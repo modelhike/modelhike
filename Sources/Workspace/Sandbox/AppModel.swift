@@ -26,6 +26,8 @@ public actor AppModel {
             }
         }
 
+        try await appendUsedBuiltinCommonTypes(with: ctx)
+
         // Resolve system → container references.
         // A `+ Container Name` line inside a system body is stored as an unresolved ref.
         // Match by givenname first, then by normalised name.

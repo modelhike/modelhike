@@ -1063,6 +1063,7 @@ No tests yet for:
 
 ## 16. Key Conventions & Patterns
 
+- **Built-in common types.** `Reference`, `CodedValue` and `ExtendedReference` are available without `common.modelhike`. `BuiltinCommonTypes` (in `Sources/Workspace/Sandbox/BuiltinCommonTypes.swift`) adds each one to the common model only when the model uses it and `common.modelhike` does not define it. `Audit` is not built in.
 - **Authored vs normalized names.** Every model element keeps two spellings: `name` is normalized (spaces removed, identifier-safe) and used for matching and codegen; `givenname` (or `TypeInfo.givenName` / `ReferenceTarget.givenName` for type and reference-target names) is what the author wrote. **Diagnostics and user-facing messages must show the authored spelling only**, and suggestion candidates should be authored too. Never interpolate `.name` into a message.
 
 
