@@ -108,7 +108,7 @@ modelhike/
 | Property | Value |
 |---|---|
 | Package name | `ModelHike` |
-| Swift tools version | 6.0 (strict concurrency enabled) |
+| Swift tools version | 6.3 (strict concurrency enabled) |
 | Platforms | Cross-platform: macOS, Linux, and Windows. `Package.swift` lists Apple minimums (macOS 13+, iOS 16+, tvOS 13+, watchOS 6+); SwiftPM builds the package on other platforms regardless. |
 | Products | `ModelHike` (library), `DevTester` (executable) |
 | External dependencies | **ModelHike library: None** — zero-dependency design. **DevTester executable: SwiftNIO** (`NIOCore`, `NIOHTTP1`, `NIOPosix`, `NIOWebSocket`) for the debug server. |
