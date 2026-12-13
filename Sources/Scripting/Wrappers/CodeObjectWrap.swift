@@ -252,7 +252,7 @@ public actor TypeProperty_Wrap: ObjectWrapper {
             case .isNumber: await item.type.isNumeric
             case .isBool, .isBoolean, .isYesNo: await item.type == .bool
             case .isString: await item.type == .string
-            case .isId: await item.type == .id
+            case .isId: await (item.type == .id ? true : item.isObjectID)
             case .isAny: await item.type == .any
             case .isDate: await item.type.isDate
             case .isBuffer: await item.type == .buffer

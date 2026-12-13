@@ -61,10 +61,12 @@ public struct HydrateModelsPass: LoadingPass {
     }
     
     private func hasIdProp(_ cls: DomainObject) async -> Bool {
-        let hasIdProp: Bool = await cls.hasProp("_id")
-        let hasIdProp2: Bool = await cls.hasProp("id")
-        
-        return hasIdProp || hasIdProp2
+        // Identity is any property marked primary (**) or typed as ID, whatever its name.
+        for prop in await cls.properties {
+            if await prop.isObjectID { return true }
+            if await prop.type == .id { return true }
+        }
+        return false
     }
 
     /// A domain object with no properties but at least one method is a service.
