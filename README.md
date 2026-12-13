@@ -51,7 +51,7 @@ Deterministic does not mean correct. Validation catches structural and semantic 
 
 The `modelhike` command-line tool is built from the companion [**smart-cli**](https://github.com/modelhike/smart-cli) repository, not from this one. It pulls in this library and the official blueprints as Swift package dependencies.
 
-**Requirements:** a Swift 6.2 toolchain on macOS, Linux, or Windows. (`modelhike-mcp`, the MCP server in the same repo, needs Swift 6.3+.)
+**Requirements:** a Swift 6.3 toolchain on macOS, Linux, or Windows.
 
 ```bash
 git clone https://github.com/modelhike/smart-cli.git
@@ -74,7 +74,7 @@ Notes:
 - `dry-run` previews the generated files and writes nothing to your output folder. `generate` persists them.
 - When a model has no `#blueprint(...)` tag, pass `--blueprint <name>` together with `--container`.
 - Every command can read the model from stdin (`--input -`) and print structured output (`--format json`). Exit codes are `0` success, `1` warnings, `2` errors, `3` parse failure, `4` generation failure.
-- Build with `swift build --product modelhike`. A bare `swift build` also builds the MCP server and its test client, whose dependencies (a current `swift-log`) need Swift 6.3 or newer. On Windows the binary is `.build\debug\modelhike.exe`.
+- Build with `swift build --product modelhike`. A bare `swift build` also builds the MCP server. On Windows the binary is `.build\debug\modelhike.exe`.
 
 For a guided walkthrough (inspecting, switching blueprints, connecting an AI agent), see the [Quickstart](Docs/quickstart.md). Full command reference: [smart-cli docs](https://github.com/modelhike/smart-cli/tree/main/docs).
 

@@ -103,7 +103,7 @@ modelhike/
 
 ## 3. Swift Package
 
-**File:** `Package.swift` (swift-tools-version: 6.0)
+**File:** `Package.swift` (swift-tools-version: 6.3)
 
 | Property | Value |
 |---|---|
@@ -1025,7 +1025,7 @@ The loader (`LocalFileModelLoader`) only reads files with extension `.modelhike`
 `README.md` is the public entry point: a short orientation for visitors who arrive from GitHub (mirroring the Source Model / Model-Native messaging on modelhike.com), a quickstart, and developer notes for this repo.
 
 - **The `modelhike` CLI is not in this repository.** The README quickstart uses the CLI from [`smart-cli`](https://github.com/modelhike/smart-cli) (`swift build --product modelhike`). A bare `swift build` in smart-cli can fail on older toolchains because of its `DevTester_MCP` target dependencies, so the README documents the `--product` form.
-- **Toolchains:** the `modelhike` CLI builds with Swift 6.2 (`swift build --product modelhike`). `modelhike-mcp`, and a bare `swift build` in smart-cli, fail on Swift 6.2.1 (`swift-log` 1.17.x uses `@nonexhaustive`) and pass on Swift 6.3.3. The project is cross-platform (macOS, Linux, Windows); keep docs platform-neutral and mention Windows binary names (`.exe`) where relevant.
+- **Toolchain:** all three projects (`modelhike`, `modelhike-blueprints`, `modelhike-cli`) use `swift-tools-version: 6.3` and require a Swift 6.3 toolchain. Swift 6.2.1 cannot build the CLI's MCP server, because `swift-log` 1.17.x uses `@nonexhaustive`. The project is cross-platform (macOS, Linux, Windows); keep docs platform-neutral and mention Windows binary names (`.exe`) where relevant.
 - **The README quickstart was verified from clean public clones** (`validate`, `dry-run`, `generate`, a W301 diagnostic, `--format json`, stdin input, `--blueprint` override, and the default `modelhike-output` folder). Re-verify it whenever the README commands, the example model, or the blueprints change.
 - **Blueprint capabilities differ.** Both official blueprints support `## list by` (NestJS gained it with the `is-list-by-custom-props` branch in `main.ss`). The NestJS output needs a `common.modelhike` beside the model (`CodedValue`, `Reference`, `ExtendedReference`, `Audit`, as in `DevTester/DevMain.swift` `getCommonTypes()`); without it `domain.entities.ts` references an undefined `Reference` and `common.classes.ts` is never written. Don't present one model as portable across blueprints without checking.
 - **`Reference@Type` targets are validated.** An undeclared target reports W301, the same as an unresolved plain property type. Check the parser test `unresolvedReferenceTarget_emitsW301` in `Tests/ValidateModels_Tests.swift` if this changes.
@@ -1170,7 +1170,7 @@ CRITICAL:
 
 ### Concurrency Model
 
-- Swift 6 (`swift-tools-version: 6.0`) with `async/await` throughout.
+- Swift 6 (`swift-tools-version: 6.3`) with `async/await` throughout.
 - All model objects (`C4Container`, `C4Component`, `DomainObject`, `Property`, `TemplateSoup`, `CodeGenerationSandbox`, etc.) are `actor`s.
 - `Sendable` protocol conformance is enforced; `nonisolated(unsafe)` used sparingly (e.g., static regex patterns).
 - Context snapshot stack (`pushSnapshot`/`popSnapshot`) provides scoped variable isolation without data races.

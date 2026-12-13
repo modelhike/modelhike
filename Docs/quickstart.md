@@ -26,8 +26,7 @@ ModelHike is cross-platform: macOS, Linux, and Windows.
 
 | You want to… | You need |
 |:-------------|:---------|
-| Run the `modelhike` CLI, or use the Swift library | Swift **6.2** toolchain |
-| Run the `modelhike-mcp` server, or do a plain `swift build` of the CLI repo | Swift **6.3** or newer (a current `swift-log`, pulled in by the MCP SDK, uses an attribute older compilers don't know) |
+| Run the `modelhike` CLI, the `modelhike-mcp` server, or use the Swift library | Swift **6.3** toolchain |
 | Generate and build a Spring Boot or NestJS project | The usual tooling for that stack (Gradle and a JDK, or Node.js), plus MongoDB for the generated services |
 
 Check your toolchain with `swift --version`.
@@ -51,7 +50,7 @@ CLI=$PWD/.build/debug/modelhike
 $CLI --help
 ```
 
-Build only the `modelhike` product with Swift 6.2. A bare `swift build` also builds the MCP server and needs Swift 6.3+ (see [section 8](#8-bring-in-an-ai-agent-mcp)).
+Build only the `modelhike` product with `swift build --product modelhike`. A bare `swift build` also builds the MCP server (see [section 8](#8-bring-in-an-ai-agent-mcp)).
 
 ---
 
@@ -187,7 +186,7 @@ Bring your own blueprints with `--blueprints <path>` or the `MODELHIKE_BLUEPRINT
 
 AI can draft and refine the model. It never decides what the compiler generates. The `modelhike-mcp` server exposes the same capabilities as the CLI as structured tools over stdio, so an agent can validate, fix, explain, and only then generate.
 
-Build it with Swift 6.3 or newer:
+Build it with Swift 6.3:
 
 ```bash
 swift build --product modelhike-mcp
