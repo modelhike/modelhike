@@ -1,7 +1,7 @@
 //
 //  InfraNode.swift
 //  ModelHike
-//  https://www.github.com/modelhike/modelhike-lib
+//  https://www.github.com/modelhike/modelhike
 //
 //  An infrastructure element declared inside a system body using a setext header.
 //  Used for databases, message brokers, caches, and other infra that don't

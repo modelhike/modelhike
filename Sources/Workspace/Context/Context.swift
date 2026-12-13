@@ -1,7 +1,7 @@
 //
 //  Context.swift
 //  ModelHike
-//  https://www.github.com/modelhike/modelhike-lib
+//  https://www.github.com/modelhike/modelhike
 //
 
 private let working_dir_var: String = "working_dir"

@@ -1,7 +1,7 @@
 //
 //  SnapshotStack.swift
 //  ModelHike
-//  https://www.github.com/modelhike/modelhike-lib
+//  https://www.github.com/modelhike/modelhike
 //
 
 public class SnapshotStack : Sequence {

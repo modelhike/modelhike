@@ -1,7 +1,7 @@
 //
 //  InlineBlueprintFinder.swift
 //  ModelHike
-//  https://www.github.com/modelhike/modelhike-lib
+//  https://www.github.com/modelhike/modelhike
 //
 
 /// A `BlueprintFinder` backed entirely by in-memory `InlineBlueprint`s.

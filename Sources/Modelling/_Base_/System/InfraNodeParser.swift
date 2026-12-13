@@ -1,7 +1,7 @@
 //
 //  InfraNodeParser.swift
 //  ModelHike
-//  https://www.github.com/modelhike/modelhike-lib
+//  https://www.github.com/modelhike/modelhike
 //
 //  Parses an infra-node setext header inside a system body:
 //

@@ -1,7 +1,7 @@
 //
 //  Node.swift
 //  ModelHike
-//  https://www.github.com/modelhike/modelhike-lib
+//  https://www.github.com/modelhike/modelhike
 //
 
 import Foundation
