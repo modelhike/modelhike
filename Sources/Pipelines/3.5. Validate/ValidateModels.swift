@@ -24,6 +24,7 @@ public struct ValidateModelsPass: LoadingPass {
         totalWarnings += await validateDuplicateMemberNames(model: model, ctx: ctx)
         totalWarnings += await validateUnresolvedTypeReferences(model: model, ctx: ctx)
         totalWarnings += await validateUnresolvedAtReferences(model: model, ctx: ctx)
+        totalWarnings += await validateIdentityMarking(model: model, ctx: ctx)
 
         if totalWarnings > 0 {
             ctx.debugLog.pipelineProgress("⚠️  Validation complete: \(totalWarnings) warning(s). Generation will continue.")
@@ -63,6 +64,32 @@ public struct ValidateModelsPass: LoadingPass {
                     availableOptionsLabel: "known modules",
                     source: source
                 )
+            }
+        }
+        return count
+    }
+
+    // MARK: - Identity marking
+
+    /// A type with an `_id` or `id` property but no primary-key marker (`**`) or ID type is treated as an
+    /// embedded type, so it gets no entity CRUD. Warn so the author can add `**` to the identity field.
+    private func validateIdentityMarking(model: AppModel, ctx: LoadContext) async -> Int {
+        var count = 0
+        for type_ in await allLoadedTypes(model: model) {
+            guard await type_.dataType == .embeddedType else { continue }
+            for prop in await type_.properties {
+                let propName = await prop.name
+                guard propName == "_id" || propName == "id" else { continue }
+                let typeName = await type_.givenname
+                let source = SourceLocation(from: prop.pInfo)
+                count += 1
+                ctx.debugLog.recordDiagnostic(
+                    .warning,
+                    code: .w308,
+                    "Type '\(typeName)' has an '\(await prop.givenname)' property but no primary-key marker (**) or ID type, so it is treated as an embedded type. Mark the identity field with ** to make it an entity.",
+                    source: source
+                )
+                break
             }
         }
         return count

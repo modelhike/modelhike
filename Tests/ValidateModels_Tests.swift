@@ -190,6 +190,24 @@ import Testing
         #expect(messages == ["Duplicate type name 'Sales Order'. First occurrence: Sales Order."])
     }
 
+    @Test func identityNamedWithoutPrimaryKeyMarker_emitsW308() async throws {
+        let messages = try await validationMessages(for: """
+            ===
+            APIs
+            ====
+            + Registry Management
+
+            === Registry Management ===
+
+            Station
+            =======
+            * _id: String
+            * code: String
+            """, code: .w308)
+
+        #expect(messages == ["Type 'Station' has an '_id' property but no primary-key marker (**) or ID type, so it is treated as an embedded type. Mark the identity field with ** to make it an entity."])
+    }
+
     @Test func customTypeKeepsNormalizedKindForCodegen() {
         let typeInfo = TypeInfo.parse("Slot Type")
 

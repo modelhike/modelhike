@@ -487,6 +487,7 @@ Each phase is a `PipelinePhase` that holds a list of `PipelinePass` implementati
   - **W305** — Duplicate property name within the same class/entity.
   - **W306** — Duplicate method name within the same class/entity.
   - **W307** — Container missing `#blueprint(name)` tag — skipped during render.
+  - **W308** — Type has an `_id` or `id` property but no `**` marker or ID type, so it is treated as an embedded type (no entity CRUD). Add `**` to the identity field.
 
 ### Phase 4 — Transform
 
@@ -998,7 +999,7 @@ Used by `DevTester` (via `Environment.debug`) to run the full pipeline against r
 - ✅ Spring Boot monorepo blueprint (`api-springboot-monorepo`) with Java symbols when that blueprint is active
 - ✅ GraphQL + gRPC API scaffolding support in the DSL and modifier libraries
 - ✅ Annotation cascade system
-- ✅ Semantic validation phase (`Validate.models()`) — emits W301–W307 diagnostics for unresolved types and `@` references, duplicate names, missing modules, and missing blueprint tags, with parsed file/line locations preserved for W301–W306 when available
+- ✅ Semantic validation phase (`Validate.models()`) — emits W301–W308 diagnostics for unresolved types and `@` references, duplicate names, missing modules, and missing blueprint tags, with parsed file/line locations preserved for W301–W306 when available
 - ✅ World-class error messages — modifier/operator errors include structured `DiagnosticSuggestion` hints generated via `Suggestions` utility (Levenshtein distance + available-options metadata); nil-condition and nil-variable-clear warnings (W201/W202); blueprint preflight check (E101)
 - ✅ Structured diagnostics in debug UI — `/api/diagnostics` endpoint; Problems panel in debug console
 - ✅ Type inference and hydration (entity/dto/cache/apiInput/embeddedType classification)

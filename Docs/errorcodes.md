@@ -26,7 +26,7 @@ It covers:
 | `E601-E617` | Model parsing |
 | `E701-E702` | Resource loading |
 | `W201-W202` | Runtime warnings |
-| `W301-W306` | Model validation warnings |
+| `W301-W306`, `W308` | Model validation warnings |
 
 ## Diagnostic Codes
 
@@ -41,6 +41,7 @@ These are emitted through `DebugEvent.diagnostic` and shown in the Problems pane
 | `W303` | Warning | Container module reference could not be resolved. | `Sources/Pipelines/3.5. Validate/ValidateModels.swift` |
 | `W304` | Warning | Duplicate normalized type name detected. | `Sources/Pipelines/3.5. Validate/ValidateModels.swift` |
 | `W305` | Warning | Duplicate property name detected within one type. | `Sources/Pipelines/3.5. Validate/ValidateModels.swift` |
+| `W308` | Warning | Type has an `_id` or `id` property but no primary-key marker (`**`) or ID type, so it is treated as an embedded type. | `Sources/Pipelines/3.5. Validate/ValidateModels.swift` |
 | `W306` | Warning | Duplicate method name detected within one type. | `Sources/Pipelines/3.5. Validate/ValidateModels.swift` |
 
 Notes:

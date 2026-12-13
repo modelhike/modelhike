@@ -84,6 +84,7 @@ public enum DiagnosticErrorCode: String, Codable, Sendable, CaseIterable {
     case w305 = "W305"
     case w306 = "W306"
     case w307 = "W307"
+    case w308 = "W308"
     case w620 = "W620"
     case w621 = "W621"
 }
