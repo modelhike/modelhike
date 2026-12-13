@@ -1,41 +1,218 @@
-# ModelHike Quickstart Guide
+# ModelHike Quickstart
 
-Welcome to ModelHike. ModelHike is the intent compiler for the AI era. Generate deterministic system diagrams and production-ready code from a single declarative intent.
-> You’re on a hike through your system’s architecture. ModelHike is the **trail map, compass, and lookout points** — all in one. You control the pace. The path is clear.
+> **Own the WHAT. Automate the HOW.**
 
-## 🧭 Why ModelHike?
+ModelHike compiles a **Source Model** (a Markdown-inspired `.modelhike` file) into real source code through framework-specific **blueprints**. This guide takes you from nothing to generated code, then shows how to connect an AI agent, use the Swift library, and debug a pipeline run.
 
-Most architecture tools are either:
+You're on a hike through your system's architecture. This is the trail map: short stops, each one checked against a real run.
 
-- **Too rigid** (low-code platforms that fight your flow)
-- **Too loose** (spec-driven AI tools that guess your intent and hallucinate code)
-- **Too complicated** (enterprise UML monsters that nobody enjoys using)
-
-ModelHike gives you:
-
-✅ **Intent-native development:** A Markdown-inspired DSL that acts as the single source of truth.
-✅ **Compilation, not generation:** 100% deterministic code generation. Same intent twice = same code twice.
-✅ **Diff the why, not the what:** Shrink the review surface. You diff 20 lines of why, not 500 files of generated what.
-✅ **AI in the Loop:** Let your AI author the intent. The compiler handles the rest.
-
-Think of it like this:
-
-> **Source intent is the new source code.** Code is downstream now. ModelHike lets you control the intent while the compiler automates the implementation.
+- [1. Prerequisites](#1-prerequisites)
+- [2. Install the CLI](#2-install-the-cli)
+- [3. Write your first model](#3-write-your-first-model)
+- [4. Validate](#4-validate)
+- [5. Inspect before you generate](#5-inspect-before-you-generate)
+- [6. Preview and generate](#6-preview-and-generate)
+- [7. Change the target stack](#7-change-the-target-stack)
+- [8. Bring in an AI agent (MCP)](#8-bring-in-an-ai-agent-mcp)
+- [9. Use ModelHike as a Swift library](#9-use-modelhike-as-a-swift-library)
+- [10. Work on the compiler and debug a run](#10-work-on-the-compiler-and-debug-a-run)
+- [Where next](#where-next)
 
 ---
 
-## 1. 👋 Quick Ascent (Quickstart)
+## 1. Prerequisites
 
-Get started with ModelHike in a few simple steps—no mountaineering gear needed.
+ModelHike is cross-platform: macOS, Linux, and Windows.
 
-### Prerequisites
+| You want to… | You need |
+|:-------------|:---------|
+| Run the `modelhike` CLI, or use the Swift library | Swift **6.2** toolchain |
+| Run the `modelhike-mcp` server, or do a plain `swift build` of the CLI repo | Swift **6.3** or newer (a current `swift-log`, pulled in by the MCP SDK, uses an attribute older compilers don't know) |
+| Generate and build a Spring Boot or NestJS project | The usual tooling for that stack (Gradle and a JDK, or Node.js), plus MongoDB for the generated services |
 
-- macOS 13+ or Linux
-- Swift 6.0 or later
+Check your toolchain with `swift --version`.
 
-### Installation
+---
 
-**As a Swift Package dependency:**
+## 2. Install the CLI
+
+The `modelhike` command-line tool lives in the companion [**smart-cli**](https://github.com/modelhike/smart-cli) repository. It depends on this repository (the compiler core) and on [modelhike-blueprints](https://github.com/modelhike/modelhike-blueprints), and SwiftPM fetches both for you.
+
+```bash
+git clone https://github.com/modelhike/smart-cli.git
+cd smart-cli
+swift build --product modelhike
+```
+
+The binary is `.build/debug/modelhike` (`.build\debug\modelhike.exe` on Windows). The examples below use a shell variable for it:
+
+```bash
+CLI=$PWD/.build/debug/modelhike
+$CLI --help
+```
+
+Build only the `modelhike` product with Swift 6.2. A bare `swift build` also builds the MCP server and needs Swift 6.3+ (see [section 8](#8-bring-in-an-ai-agent-mcp)).
+
+---
+
+## 3. Write your first model
+
+Create a working folder and save this as `flights.modelhike`:
+
+```modelhike
+===
+APIs #blueprint(api-springboot-monorepo)
+====
++ Flight Module
+
+=== Flight Module ====
+
+Flight
+==============
+** id : ID
+* arrival Station : Reference@Station
+- aslot : String
+- arrival Status : String
+* flight Key : String
+
+# APIs ["/flight"]
+@ apis:: create, delete, list, get-by-id
+## list by arrival Station
+#
+
+Station
+==============
+** id : ID
+* code : String
+```
+
+What you're looking at:
+
+| Syntax | Meaning |
+|:-------|:--------|
+| `===` … `====` | The container (`APIs`) and its module fences. `+ Flight Module` adds a module to the container. |
+| `#blueprint(...)` | The tag that picks the generation target. |
+| `**` / `*` / `-` | Identity / required / optional property. |
+| `Reference@Station` | A typed reference to another entity. |
+| `@ apis::` | Scaffolds standard operations: `create`, `get-by-id`, `list`, `update`, `delete`. |
+| `## list by …` | Adds a filtered list query. |
+
+The full syntax is in the [DSL index](../DSL/README.md) and the [core DSL spec](../DSL/modelHike.dsl.md).
+
+---
+
+## 4. Validate
+
+```bash
+$CLI validate --input flights.modelhike
+```
+
+```
+Valid: yes
+Diagnostics: 0
+Errors: 0
+Warnings: 0
+```
+
+Now break it on purpose. Change `- aslot : String` to `- aslot : Slott` and validate again:
+
+```
+Valid: no
+Diagnostics: 1
+Errors: 0
+Warnings: 1
+
+- WARN [W301] Type 'Slott' referenced by property 'aslot' in 'Flight' not found. (flights.modelhike:12)
+```
+
+Every diagnostic carries a stable code, a source location, and suggestions. Add `--format json` to get them as structured data, and read the model from stdin with `--input -`. Exit codes are `0` success, `1` warnings, `2` errors, `3` parse failure, `4` generation failure. Code meanings are in [errorcodes.md](errorcodes.md).
+
+Put the type back before moving on.
+
+---
+
+## 5. Inspect before you generate
+
+```bash
+$CLI explain --input flights.modelhike              # containers, modules, entities, API counts
+$CLI inspect Flight --input flights.modelhike       # one entity: properties, APIs
+$CLI what-depends-on Station --input flights.modelhike
+$CLI list-types --input flights.modelhike
+```
+
+`what-depends-on Station` shows that `Flight` references it, which tells you what a rename or removal would affect. `preflight` runs a readiness checklist (types resolved, modules resolved, blueprint available and assigned) before you generate.
+
+---
+
+## 6. Preview and generate
+
+```bash
+# Preview only: nothing is written to your output folder
+$CLI dry-run --input flights.modelhike --container APIs
+
+# Write the files
+$CLI generate --input flights.modelhike --container APIs --output ./generated
+```
+
+For this model, the Spring Boot blueprint produces a Gradle project of 38 files. Per entity you get a model class, an input type, a repository, a controller, one command or query class per operation, and an `Apis.http` request file. You also get a GraphQL schema, Docker files, and a PlantUML class diagram.
+
+If you omit `--output`, files go to a `modelhike-output` folder next to the model.
+
+The output is ordinary source code. Read it, test it, change it. Direct edits to generated files can be overwritten the next time you generate, so put recurring changes in the model or the blueprint.
+
+---
+
+## 7. Change the target stack
+
+The container's `#blueprint(...)` tag picks the stack. Two official blueprints exist today:
+
+| Blueprint | Output |
+|:----------|:-------|
+| `api-springboot-monorepo` | Spring Boot 3 + Java: GraphQL, reactive WebFlux, MongoDB |
+| `api-nestjs-monorepo` | NestJS + TypeScript: REST, CQRS, MongoDB |
+
+Switch by editing the tag, or by passing `--blueprint` (which also requires `--container`):
+
+```bash
+$CLI generate --input flights.modelhike --blueprint api-nestjs-monorepo --container APIs --output ./generated-nest
+```
+
+Blueprints differ in what they support, so check coverage before relying on a feature. Both official blueprints support `## list by`. The NestJS blueprint also expects a `common.modelhike` file beside the model that defines the shared types it uses: `CodedValue`, `Reference`, `ExtendedReference`, and `Audit`. The Spring Boot blueprint does not need this file. The NestJS blueprint's shared types are set up in [`getCommonTypes()`](../DevTester/DevMain.swift); copy that content into `common.modelhike`. Without it, the generated TypeScript does not compile.
+
+Bring your own blueprints with `--blueprints <path>` or the `MODELHIKE_BLUEPRINTS` environment variable. Blueprint authoring is covered by the [TemplateSoup and SoupyScript spec](../DSL/templatesoup.dsl.md).
+
+---
+
+## 8. Bring in an AI agent (MCP)
+
+AI can draft and refine the model. It never decides what the compiler generates. The `modelhike-mcp` server exposes the same capabilities as the CLI as structured tools over stdio, so an agent can validate, fix, explain, and only then generate.
+
+Build it with Swift 6.3 or newer:
+
+```bash
+swift build --product modelhike-mcp
+```
+
+Register it with your MCP-aware editor or agent (Cursor, Windsurf, Claude Code, …):
+
+```json
+{
+  "mcpServers": {
+    "modelhike": {
+      "command": "/absolute/path/to/smart-cli/.build/debug/modelhike-mcp",
+      "transportType": "stdio"
+    }
+  }
+}
+```
+
+The server provides these tools: `modelhike/validate`, `generate`, `dry-run`, `inline-generate`, `explain`, `inspect`, `what-depends-on`, `list-types`, `fix`, `preflight`, `list-blueprints`, and `dsl-schema-in-markdown`. The last one hands an agent the canonical DSL specification, so it can write valid models. See the [smart-cli docs](https://github.com/modelhike/smart-cli/tree/main/docs) for the schemas.
+
+A typical loop: the agent drafts a model, validates it, fixes the diagnostics, explains what it is about to generate, and you approve the generation.
+
+---
+
+## 9. Use ModelHike as a Swift library
 
 ```swift
 // Package.swift
@@ -44,207 +221,42 @@ dependencies: [
 ]
 ```
 
-**From source:**
+Add `.product(name: "ModelHike", package: "modelhike")` to your target. The library has no third-party dependencies. Entry points are `Pipeline`, `Pipelines.codegen`, and `PipelineConfig`. `InlineModelLoader` and `InlineGenerationHarness` let you run models and blueprints that are defined in memory, which is handy for tests.
+
+---
+
+## 10. Work on the compiler and debug a run
 
 ```bash
 git clone https://github.com/modelhike/modelhike.git
 cd modelhike
 swift build
+swift test
 ```
 
-### Running the DevTester
-
-The `DevTester` executable runs the full code generation pipeline:
+`DevTester` is the development harness. It runs the full pipeline against a model folder and a blueprints folder that you configure in [`DevTester/Environment.swift`](../DevTester/Environment.swift). The paths are resolved relative to your Documents folder, and the harness generates the `APIs` container into `<model folder>/modelhike-output/APIs`.
 
 ```bash
-swift run DevTester
+swift run DevTester                 # run the pipeline
+swift run DevTester --perf          # plus a per-phase timing report
 ```
 
-> **Note:** DevTester requires a `modelhike-blueprints` repository alongside this repo. See `DevTester/Environment.swift` for path configuration.
-
-### Visual Debugging
-
-Launch the browser-based debugger to inspect pipeline runs:
+The browser debugger lets you inspect a run: the generated file tree, template source next to output, an event trace, captured variables, and the model.
 
 ```bash
-# Post-mortem mode: pipeline runs, then browse results
-swift run DevTester --debug --debug-dev
-
-# Live stepping: watch events stream in real time
-swift run DevTester --debug-stepping --debug-dev
+swift run DevTester --debug             # run first, then browse the session
+swift run DevTester --debug-stepping    # live: events stream over WebSocket
 ```
 
-Then open `http://localhost:4800` in your browser.
-
-> **In just seconds**, see a basic full-stack app spinning up—feel that excitement of first 
-light on the trail.
----
-
-## 2. 🌟 Trailhead (What is ModelHike?)
-
-### Your friendly path into full-stack creation
-
-> **Start with AI. Freeze What Works. Build Big.**
-
-ModelHike blends the **creativity of GenAI** with the **precision of structured models**. You’ll start with AI-driven bootstrapping, then progressively lock in stable outputs as templates—all while your code, models, and templates live in Git.
-
-- **Markdown-Inspired DSL**: A simple, structured language to map your domain, like jotting notes on a trail map.
-- **AI-Powered Bootstrap & Evolution**: From initial models to evolving features, GenAI stays in your loop and generates models, code, and a live preview—your "basecamp".
-- **Intelligent Build Button**: One click locks in what you love and converts it into a reliable template-driven working app.
-- **Built for Scale & Flow**: From prototype to mega-app, with instant feedback and zero friction.
-
----
-## 🧰 Key Features
-
-- ✅ **One Build Button** — Works whether AI-generated or template-driven
-- 🧠 **GenAI Where You Need It** — Brainstorm freely, structure when ready
-- ✍️ **Markdown Models** — Human-readable source of truth
-- 🏗️ **Stack-Agnostic** — Generate code for any language or platform
-- 📦 **Supports Mega Apps** — Built for systems with complexity and scale
-
-
-
-## 💡 Philosophy
-
-> **You shouldn't have to choose between creativity and control.**
->  ModelHike lets you explore freely with GenAI and then lock in what matters—so your app grows naturally from **chaos to clarity**, one accepted file at a time.
-
-
-
-## 3. **❤️ Why You’ll Love It**
-> _Flow, joy, and developer zen_
->   - ✍️ **Markdown-inspired DSL** — type your domain like prose
->   - 🎢 **Frictionless Feedback** — live previews as you edit
->   - 🤖 **AI in the Loop** — brainstorm, bootstrap, iterate
->   - 🔒 **Freeze & Reuse** — once you love it, lock it into a template
->   - 🌳 **Git-Everything** — diffs, merges, history, peace of mind
-
-## Core Concepts
-Imagine each concept as a friendly landmark on your journey:
-
-- ✍️ **Topographic Modeling**
-    - Your models live in a **Markdown-inspired DSL**—easy to read, easy to edit.
-    - Think of it like drawing contours on a map: you define layers of your system.
-    
-- 🎢 **Flow State**
-    - Instant previews and diffs, whenever you tweak models or prompts
-    - No waiting for builds; it’s like the scenery updating as you walk.
-    
-- 🤖 **AI in the Loop**
-   - GenAI helps you bootstrap, brainstorm, and refine—your on-trail companion.
-   - You can iterate prompts or models; AI adapts to both.
-
-- 🔒 **Freeze & Reuse**
-    - Love a generated file? “Accept” it to turn it into a **deterministic template**.
-    - Templates are parameterized by your models—reproducible, versioned and testable.
-
-- 🌲 **Git-Native**
-    - All artifacts (models, templates, outputs) are plain-text—diffable, mergeable, and PR-friendly.
-    - No black-box platforms, just your familiar Git repo.
-    - No opaque platform lock-in—total team collaboration.
-
-- 🏗️ **Mega App Ready**
-    - Scale beyond MVPs: multi-service architectures, complex domains, and continuous evolution.
----
-
-## 4. 🔄 Flow Guide (How It Works)
->_Your 5-step joyride_:
->   1. **Prompt** → describe your app
->   2. **Bootstrap** → AI spins up models + code
->   3. **Edit Models** → in our Markdown-inspired DSL
->   4. **Preview & Accept** → one click to freeze into templates
->   5. **Scale & Evolve** → AI + templates dance together, all in Git
-
-Follow these laid-back steps—no sherpas required:
-
-1. **Prompt at Start** 🔍
-    - Describe your vision in plain language: `"A booking platform with chat and payments."`
-    - ModelHike uses GenAI to **bootstrap**:
-        - Initial **domain model** in Markdown-inspired DSL
-        - Initial **frontend**, **backend**, and **infra** code
-        - Live **preview** of how your system is shaping up
-
-2. **Evolve Your Model** ✍️
-    - Edit the **Markdown-inspired DSL** file to refine your domain —like sketching trail notes.
-    - Generate diffs and preview updates instantly—like redrawing your trail as you walk.
-
-3. **Iterate with AI** 🔄
-    - Tweak prompts or models; GenAI updates code where models are dynamic.
-    - Use AI for brainstorming new features or UI prototypes.
-
-4. **Freeze What Works** ✅
-
-    - Click “Accept” to freeze a file into a template—instant consistency.
-    - That template now produces the same output every time, driven by your models.
-
-5. **Progressively Transition to Structure** 🚀
-
-    - Some parts of your app remain **dynamic**, GenAI-powered (e.g., experimental features)
-    - Others become **stable, predictable**, and powered by templates
-    - You control the **transition point** for every output — from exploratory to structured
-
-    This creates a **living build system**—half AI, half compiler—tailored to your design journey.
-
-5. **Climb Higher & Continue** 🚀
-    - As you enhance models, AI and templates work together. All changes tracked in Git.
-    - Dynamic parts (experimental code) remain GenAI-driven.
-    - Stable parts are template-driven—both coexist seamlessly.
+Then open `http://localhost:4800`. Add `--debug-port=<port>` to change the port, `--no-open` to stop it opening a browser, and `--debug-dev` when you are editing the debugger UI itself (it serves the files from `DevTester/Assets`). Full guides: [VISUALDEBUG.md](debug/VISUALDEBUG.md), [DEBUGGING.md](debug/DEBUGGING.md).
 
 ---
 
-## 5. 📖 Expedition Paths (Guided Tutorials)
+## Where next
 
-Choose your route to mastery:
-_Hands-on, no yawning allowed_
+- **The language:** [DSL index](../DSL/README.md), [core spec](../DSL/modelHike.dsl.md), [worked examples](../DSL/detailed-examples.md)
+- **Blueprints and templates:** [TemplateSoup and SoupyScript](../DSL/templatesoup.dsl.md)
+- **The ideas behind it:** [modelhike.com](https://modelhike.com/) and the [FAQ](https://modelhike.com/faq.html), including when ModelHike is a poor fit
+- **Questions and bugs:** [GitHub Issues](https://github.com/modelhike/modelhike/issues)
 
-- **Quick Hike**: Bootcamp-style -- Solo bootstrap, basic model edits, and first freeze.
-- **Team Trek**: Collaborative DSL modeling, code reviews, and template sharing.
-- **Summit Push**: CI/CD integration, multi-service setups, and advanced GenAI tuning.
-
-Each path includes clear steps, interactive code snippets, animated previews and **Pro Tip Waypoints** to keep you joyful and in flow. Like a guided hike, but with code.
-
-
----
-## 6. 🔍 Compare & Decide (ModelHike vs. Others)
-
-_Why ModelHike > Bolt.new / Lovable.dev / Low-Code_
-
- - AI-only = fast but fuzzy
- - Low-code = visual but rigid
- - ModelHike = creative + precise + version-controlled
-
-| Feature                            | ModelHike                  | AI-Based Tools   | Low-Code Platforms           |
-| ---------------------------------- | -------------------------- | ---------------- | ---------------------------- |
-| 🧵 Markdown-inspired DSL            | ✅                          | ❌                | ❌                            |
-| 🧠 AI-Generated Project Bootstrap   | ✅                          | ✅                | ❌                            |
-| 🧠 Dynamic AI Evolution             | ✅                          | ✅                | ❌                            |
-| 🔄 Git Versioning                   | ✅                          | ❌                | ⚠️ Manual / Often Unsupported |
-| 🗘️ Visual Flow from Text            | ✅                          | ❌                | ✅ (Template-based)           |
-| 🔓 Open Format                      | ✅                          | ❌                | ❌                            |
-| 💬 Developer-Centric Language       | ✅                          | ⚠️ (Inconsistent) | ❌                            |
-| 🎯 Flexible Precision via Templates | ✅ Automated & model-linked | ❌                | ⚠️ Manual reuse only          |
-| 🚀 Fine-Grained Developer Control   | ✅                          | ❌                | ⚠️ Limited                    |
-| 🏗️ Scalable for Mega Apps           | ✅ Designed for scale       | ❌ MVP-focused    | ❌ Drag UI limits             |
-| 🌄 Joyful Modeling Experience       | ✅ Built for flow           | ⚠️                | ❌                            |
-
-ModelHike isn’t just another AI wrapper or diagram drawer. It’s the **trail system for your architecture journey** — guiding you, not boxing you in.
-
----
-
-## 7. 🤝 Ranger Station (Community)
-
-- **Trail Markers**: Share your own templates or discover community-built templates.
-- **Issue Trailhead**: Report bugs or test features.
-- **Group Expeditions**: Join GitHub Discussions for tips and collabs.
-
-## 8. 📍 Ready to Hike?
-
-Feel the flow, spark creativity, enjoy the journey, and build your Mega App—one joyful step at a time. 🚀
-
-- Project Roadmap — *coming soon*
-- Contribution Guide — *coming soon*
-- Design Philosophy — *coming soon*
-
-We’re building ModelHike to be the most joyful, intuitive, and structured way to model modern software.
-
-See you on the trail. 🏜️
+See you on the trail.

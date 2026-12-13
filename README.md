@@ -1,203 +1,192 @@
-# ModelHike — The Intent Compiler
+# ModelHike — The Source Model Compiler
 
-> **Diff the why, not the what.** 
-> ModelHike is the intent compiler for the AI era. Generate deterministic system diagrams and production-ready code from a single declarative intent.
+> **Own the WHAT. Automate the HOW.**
 
-| ⚔️ **Enemy** | AI hallucinations, code review hell, and architecture drift |
-|:--|:--|
-| 📜 **Philosophy** | Zero Dead Docs |
-| ⚙️ **Mechanism** | One model, multiple views |
-| 🤝 **Promise** | Intent stays synchronized across docs, diagrams, and code |
-| 🤖 **AI Angle** | AI can help author and evolve, but never silently forks intent from implementation |
+ModelHike is a typed application modeling language and compiler. You describe your application in a **Source Model** (a Markdown-inspired `.modelhike` file). Framework-specific **blueprints** compile that model into real, readable source code.
 
-One source of truth. Zero dead documentation.  
-AI in the loop — but never in control.  
-Explore with AI. Ship with determinism.  
-Build systems with structure, intent, and trust.
+This repository is the compiler core: the DSL parser, the in-memory model, the six-phase pipeline, the TemplateSoup / SoupyScript template engine, and the visual debugger. Product overview, FAQ, and the language tour live at **[modelhike.com](https://modelhike.com/)**.
 
+---
 
-```
-.modelhike files → Parse → Hydrate → Validate → Render → Output
-```
+## New here? The 60-second version
 
-All boilerplate — entities, repositories, controllers, services, DTOs, validation, and API docs — is generated from a single declarative source of truth, so your team can focus on domain rules and business logic.
+Application behavior ends up scattered across code. Take the rule *"when can a subscription be cancelled?"*: a route guard, a service check, a schema field, a test, and a feature flag each hold a piece of it. Source code says **HOW**. Nothing in the repo says **WHAT**.
 
-| Property | Description |
-|:---------|:------------|
-| 🔒 **Deterministic** | Same model + same templates = identical output. CI-safe, diffable builds. |
-| 📦 **Zero Dependencies** | Core library is fully self-contained. No third-party Swift packages. |
-| ⚡ **Swift 6** | Actors throughout, strict concurrency, fully `Sendable`-compliant. |
-| 🤖 **AI Optional** | AI bootstraps and refines; templates drive production builds. No babysitting. |
+| Layer | Artifact | Answers |
+|:------|:---------|:--------|
+| **WHY** | Intent | The purpose |
+| **WHAT** | **Source Model** (`.modelhike`) | The domain, relationships, and supported behavior |
+| **HOW** | Source code | The implementation |
 
-Result: 🚀 **Speed + Safety:** AI accelerates exploration while the system is still fluid. Templates drive bullet-proof production builds — deterministic, diffable, CI-safe.
+Spec-driven development with AI makes the spec the source of truth, but the code is still re-guessed from prose on every run. **Model-Native Development** changes that: the model is typed, versioned, validated, and *compiled*. The same model, blueprint, and toolchain produce the same output. You review a few lines of model change instead of hundreds of generated files.
+
+- **Declaration, not prose.** Entities, APIs, relationships, and rules live in one typed DSL.
+- **Compilation, not generation.** Templates and scripts do the rendering. No LLM is involved when you compile.
+- **AI in the loop, optional.** An AI agent can draft and refine models through the [Smart CLI / MCP server](https://github.com/modelhike/smart-cli). The compiler still decides what gets generated.
+- **No code cage.** Output is conventional source code you can read, test, and change. Direct edits to generated files can be overwritten on regeneration, so keep recurring changes in the model or the blueprint.
+
+Deterministic does not mean correct. Validation catches structural and semantic problems. It cannot tell you whether the model describes the right application, so tests and review still matter.
 
 ---
 
 ## Table of Contents
 
-- [The DSL](#the-dsl)
-- [How It Works](#how-it-works)
-- [Installation](#installation)
-- [Visual Debugger](#visual-debugger)
-- [Project Structure](#project-structure)
+- [Try it](#try-it)
+- [A model, end to end](#a-model-end-to-end)
+- [How the compiler works](#how-the-compiler-works)
+- [Template engine](#template-engine)
+- [Blueprints](#blueprints)
+- [The ModelHike ecosystem](#the-modelhike-ecosystem)
+- [Using the Swift library](#using-the-swift-library)
+- [Developing in this repository](#developing-in-this-repository)
+- [Visual debugger](#visual-debugger)
 - [Documentation](#documentation)
-- [Current State](#current-state)
-- [Why ModelHike?](#why-modelhike)
+- [Current state](#current-state)
+- [Contributing](#contributing)
 - [License](#license)
 
 ---
 
-## The DSL
+## Try it
 
-### Hello, Production — Real-World Walkthrough
+The `modelhike` command-line tool is built from the companion [**smart-cli**](https://github.com/modelhike/smart-cli) repository, not from this one. It pulls in this library and the official blueprints as Swift package dependencies.
 
-### Before ModelHike: The Boilerplate Problem
-```typescript
-// payment-entity.ts
-export class Payment {
-  id: string;
-  amount: number;
-  status: string = "NEW";
-  customerId: string;
-  createdAt: Date;
-  updatedAt: Date;
-}
+**Requirements:** a Swift 6.2 toolchain on macOS, Linux, or Windows. (`modelhike-mcp`, the MCP server in the same repo, needs Swift 6.3+.)
 
-// payment-repository.ts
-import { Payment } from './payment-entity';
-export class PaymentRepository {
-  async findById(id: string): Promise<Payment> { /* implementation */ }
-  async save(payment: Payment): Promise<Payment> { /* implementation */ }
-  async findByCustomerId(customerId: string): Promise<Payment[]> { /* implementation */ }
-}
-
-// payment-controller.ts
-import { Request, Response } from 'express';
-import { PaymentService } from './payment-service';
-export class PaymentController {
-  constructor(private paymentService: PaymentService) {}
-  async createPayment(req: Request, res: Response) { /* validation, mapping, error handling 
-*/ }
-  async getPaymentById(req: Request, res: Response) { /* validation, mapping, error handling 
-*/ }
-  async getCustomerPayments(req: Request, res: Response) { /* validation, mapping, error 
-handling */ }
-}
-
-// payment-service.ts
-import { Payment } from './payment-entity';
-import { PaymentRepository } from './payment-repository';
-export class PaymentService {
-  constructor(private paymentRepository: PaymentRepository) {}
-  async createPayment(data: any): Promise<Payment> { /* business logic */ }
-  async getPaymentById(id: string): Promise<Payment> { /* business logic */ }
-  async getCustomerPayments(customerId: string): Promise<Payment[]> { /* business logic */ }
-}
-
-// routes.ts, validation.ts, dto.ts, tests, swagger docs... (30+ files total)
+```bash
+git clone https://github.com/modelhike/smart-cli.git
+cd smart-cli
+swift build --product modelhike
 ```
 
-### With ModelHike: 1 Model = Complete Microservice
-ModelHike uses a Markdown-flavoured DSL to describe software systems. Here's what a model looks like:
+Save the model below as `flights.modelhike`, then validate it, preview the output, and generate:
 
-1. **Create a domain model** (`models/payments.dsl.md`):
+```bash
+CLI=.build/debug/modelhike
+
+$CLI validate --input flights.modelhike
+$CLI dry-run  --input flights.modelhike --container APIs
+$CLI generate --input flights.modelhike --container APIs --output ./generated
+```
+
+Notes:
+
+- `dry-run` previews the generated files and writes nothing to your output folder. `generate` persists them.
+- When a model has no `#blueprint(...)` tag, pass `--blueprint <name>` together with `--container`.
+- Every command can read the model from stdin (`--input -`) and print structured output (`--format json`). Exit codes are `0` success, `1` warnings, `2` errors, `3` parse failure, `4` generation failure.
+- Build with `swift build --product modelhike`. A bare `swift build` also builds the MCP server and its test client, whose dependencies (a current `swift-log`) need Swift 6.3 or newer. On Windows the binary is `.build\debug\modelhike.exe`.
+
+For a guided walkthrough (inspecting, switching blueprints, connecting an AI agent), see the [Quickstart](Docs/quickstart.md). Full command reference: [smart-cli docs](https://github.com/modelhike/smart-cli/tree/main/docs).
+
+---
+
+## A model, end to end
+
 ```modelhike
-==============================
-Payments Service (microservices) #blueprint(api-springboot-monorepo)
-==============================
-+ Payments Module
-@ auth:: JWT
-@ validation:: strict
+===
+APIs #blueprint(api-springboot-monorepo)
+====
++ Flight Module
 
-=== Payments Module ===
+=== Flight Module ====
 
-Payment
-=======
-* _id       : Id
-* amount    : Float { min = 0 }
-* customerId: Reference@User
-- status    : String = "NEW" <NEW, PENDING, COMPLETED, FAILED>
-- createdAt : Timestamp
-- updatedAt : Timestamp
-- audit     : Audit (backend)
+Flight
+==============
+** id : ID
+* arrival Station : Reference@Station
+- aslot : String
+- arrival Status : String
+* flight Key : String
 
-calculateTotal(items: [LineItem]) : Float
---------------------------------------------
-return items.sum(item.price * item.quantity)
----
-
-# APIs ["/payments"]
-@ apis:: create, get-by-id, list
-@ api:: get-customer-payments [GET "/customers/{customerId}/payments"]
-
-# Events 
-@ publish:: payment.created, payment.status-changed
-@ consume:: customer.verified
+# APIs ["/flight"]
+@ apis:: create, delete, list, get-by-id
+## list by arrival Station
 #
+
+Station
+==============
+** id : ID
+* code : String
 ```
 
-From this single model, ModelHike generates entities, repositories, controllers, services, DTOs, validation, and API routing — all wired together and ready to run.
+| Syntax | Meaning |
+|:-------|:--------|
+| `=== … ===` | Container and module fences. `+ Flight Module` adds a module to the container. |
+| `#blueprint(...)` | Tag that selects the blueprint (the generation target). |
+| `**` / `*` / `-` | Identity / required / optional property. |
+| `Reference@Station` | Typed reference to another entity. |
+| `@ apis::` | Scaffolds standard API operations (`create`, `get-by-id`, `list`, `update`, `delete`). |
+| `## list by …` | Generates a filtered list query. |
 
+With `api-springboot-monorepo`, this 24-line model compiles to a Gradle project containing, for each entity, a model class, input type, repository, controller, per-operation command and query classes, and an `Apis.http` request file. It also produces a GraphQL schema, Docker files, and a PlantUML class diagram: 38 files when run with the commands above.
 
-**DSL Highlights**
+The model can also hold behavior (typed methods with fenced logic blocks, rules, flows, and more). That behavior is described in the [DSL docs](DSL/README.md). What a given blueprint emits for a declaration depends on that blueprint, so check the blueprint before relying on a feature.
 
-| Feature | Capabilities |
-|:--------|:-------------|
-| 🏗️ **C4 Hierarchy** | System → Container → Module → Class/DTO/UIView |
-| 📐 **Typed Properties** | Constraints `{min, max}`, defaults, value sets `<A, B, C>` |
-| ⚙️ **Methods** | Typed params, return types, fenced logic blocks |
-| 🚀 **API Scaffolding** | Annotations `@apis:: create, get-by-id, list` |
-| 🧭 **Extended DSLs** | Flow, Rules, Printable, Config, UIView, Hierarchy, and Agent syntax |
-| 🌐 **Protocols** | REST, GraphQL, gRPC support |
-| 🏷️ **Extensibility** | Mixins, annotations, attributes, tags |
+Validation reports problems as structured diagnostics with stable codes and source locations. Referencing a type that doesn't exist, for instance, reports:
 
-DSL documentation index: [DSL/README.md](DSL/README.md)
-Core DSL specification: [DSL/modelHike.dsl.md](DSL/modelHike.dsl.md)
+```
+WARN [W301] Type 'Slott' referenced by property 'aslot' in 'Flight' not found. (flights.modelhike:12)
+```
 
 ---
 
-## How It Works
-
-### The 6-Phase Pipeline
+## How the compiler works
 
 ```
 Discover → Load → Hydrate → Validate → Render → Persist
 ```
 
 | Phase | What it does |
-|-------|-------------|
-| **Discover** | Walks the model directory, finds all `.modelhike` files |
-| **Load** | Parses DSL files into an in-memory model (`ModelSpace` with containers, modules, domain objects, DTOs, UIViews, flows, rules, printables, configs, hierarchy sections, and agents) |
-| **Hydrate** | Post-load refinements — port assignment, data type classification, annotation cascade |
-| **Validate** | Semantic checks — unresolved types, duplicate names, missing modules. Emits structured diagnostics (never halts) |
-| **Render** | Loads a blueprint (templates + scripts), runs `main.ss` entry-point script, generates output files |
-| **Persist** | Writes all generated files to the output directory |
+|:------|:-------------|
+| **Discover** | Finds the `.modelhike` files in the model folder. A `common.modelhike` file holds shared types and is loaded first. |
+| **Load** | Parses the DSL into an in-memory model (containers, modules, entities, DTOs, UIViews, flows, rules, printables, configs, hierarchy sections, agents). A `main.tconfig` file in the model folder supplies key-value variables for the blueprint. |
+| **Hydrate** | Post-load refinement: type classification, annotation cascade, port assignment. |
+| **Validate** | Semantic checks (unresolved types and module references, duplicate type, property, and method names, missing blueprint tags) reported as structured diagnostics. Most checks emit warnings rather than halting the run. |
+| **Render** | Loads the container's blueprint and runs its `main.ss` entry point to produce output files. |
+| **Persist** | Writes the generated files to the output directory. |
 
-
-### Template Engine: TemplateSoup + SoupyScript
-
-| Component | Description |
-|:----------|:------------|
-| 📄 **`.teso` Files** | Templates with `{{ expression }}` blocks and `:statement` script lines |
-| 📜 **`.ss` Files** | Pure SoupyScript — no prefix needed for statements |
-| 🔧 **Modifiers** | Transform inline: `{{ name &#124; capitalize }}`, `{{ prop &#124; typescriptType }}` |
-| 🎨 **Custom Modifiers** | Drop `.teso` files in `_modifiers_/` with front-matter config |
-| 🧩 **Full Scripting** | Loops, conditionals, variables, functions, file/folder operations |
-
-Template/script specification: [DSL/templatesoup.dsl.md](DSL/templatesoup.dsl.md)
-
-
-### Blueprints
-
-A **Blueprint** is a named folder of templates, scripts, and static files that drives code generation for a specific stack. The engine renders the blueprint against the parsed model to produce the output codebase.
-
-Current blueprint: `api-nestjs-monorepo` (NestJS + TypeScript + MongoDB). Spring Boot blueprint infrastructure is wired and ready for an active blueprint.
+Pipelines are assembled from composable passes in [`Sources/Pipelines`](Sources/Pipelines) (see `Pipelines.codegen`). Tools such as the Smart CLI run partial pipelines (for example, stopping before Render for `validate`). Diagnostic codes are listed in [Docs/errorcodes.md](Docs/errorcodes.md).
 
 ---
 
-## Installation
+## Template engine
 
-### As a Swift Package dependency
+Blueprints are written in **TemplateSoup** and **SoupyScript**.
+
+| Piece | Description |
+|:------|:------------|
+| **`.teso` files** | Templates with `{{ expression }}` blocks and `:statement` script lines. |
+| **`.ss` files** | SoupyScript: loops, conditionals, variables, functions, and file and folder operations. `main.ss` is the blueprint entry point. |
+| **Modifiers** | Inline transforms such as `{{ name \| lowercase }}`. A blueprint can add its own by dropping `.teso` files with front matter into `_modifiers_/`. |
+
+Specification: [DSL/templatesoup.dsl.md](DSL/templatesoup.dsl.md).
+
+---
+
+## Blueprints
+
+A **blueprint** is a folder of templates, scripts, and static files that targets one stack. Blueprints are not part of this repository. The official ones live in [**modelhike-blueprints**](https://github.com/modelhike/modelhike-blueprints).
+
+| Blueprint | Output |
+|:----------|:-------|
+| `api-nestjs-monorepo` | NestJS + TypeScript monorepo: REST, CQRS, MongoDB, Yup validation, PlantUML diagrams |
+| `api-springboot-monorepo` | Spring Boot 3 + Java: GraphQL, reactive WebFlux, MongoDB, PlantUML diagrams |
+
+A container picks its blueprint with `#blueprint(name)` and can override its output folder with `#output-folder(name)`. Blueprints differ in what they support, so the same model is not guaranteed to produce equivalent behavior across blueprints. For example, both official blueprints support `## list by`. The NestJS output also needs a `common.modelhike` file beside the model that defines the shared types it uses (see the [Quickstart](Docs/quickstart.md#7-change-the-target-stack)). Custom blueprints can be loaded from a local folder.
+
+---
+
+## The ModelHike ecosystem
+
+| Repository | Provides |
+|:-----------|:---------|
+| **modelhike** (this repo) | The `ModelHike` Swift library and the `DevTester` development harness with the visual debugger |
+| [**smart-cli**](https://github.com/modelhike/smart-cli) | The `modelhike` command-line tool and the `modelhike-mcp` server (stdio MCP tools for Cursor, Windsurf, Claude Code, and other agents) |
+| [**modelhike-blueprints**](https://github.com/modelhike/modelhike-blueprints) | Official blueprints and the `ModelHike.Blueprints` Swift package |
+
+---
+
+## Using the Swift library
 
 ```swift
 // Package.swift
@@ -206,138 +195,122 @@ dependencies: [
 ]
 ```
 
-### From source
+then add `.product(name: "ModelHike", package: "modelhike")` to your target.
+
+The `ModelHike` library has no third-party dependencies. It is built with Swift 6 strict concurrency (actors and `Sendable` types). The `DevTester` executable in this repo additionally uses SwiftNIO for the debug server.
+
+Core entry points are `Pipeline`, `Pipelines.codegen`, and `PipelineConfig`. For tests and tools, `InlineModelLoader` and `InlineGenerationHarness` run models and blueprints defined in memory.
+
+---
+
+## Developing in this repository
 
 ```bash
 git clone https://github.com/modelhike/modelhike.git
 cd modelhike
 swift build
+swift test
 ```
 
-### Running the DevTester
+| Path | Contents |
+|:-----|:---------|
+| `Sources/` | The `ModelHike` library: `Modelling/` (parser and model), `Scripting/` and `CodeGen/` (template engine), `Pipelines/`, `Workspace/`, `Debug/` |
+| `DSL/` | Canonical DSL specifications, bundled as package resources |
+| `DevTester/` | Development executable and debug server |
+| `Tests/` | Test suites |
+| `Docs/` | Debugging guides, error codes, ADRs |
 
-The `DevTester` executable is the development harness for running the full pipeline:
+### Running DevTester
+
+`DevTester` runs the full pipeline against a local model folder and a local blueprints folder. The paths are hardcoded in [`DevTester/Environment.swift`](DevTester/Environment.swift) and resolve relative to your Documents folder, so edit them to match your machine before running:
 
 ```bash
 swift run DevTester
 ```
 
-> **Note:** `DevTester` requires a `modelhike-blueprints` companion repository cloned alongside this repo. See `DevTester/Environment.swift` for path configuration.
+It currently generates the `APIs` container (`DevTester/DevMain.swift`). Pass `--perf` to print per-phase timings. To work on the compiler itself, point `localBlueprintsPath` at a checkout of [modelhike-blueprints](https://github.com/modelhike/modelhike-blueprints) (`Sources/Resources/blueprints`).
 
 ---
 
-## Visual Debugger
+## Visual debugger
 
-ModelHike ships with a browser-based visual debugger for inspecting pipeline runs — a powerful tool for blueprint development and troubleshooting.
+`DevTester` includes a browser-based debugger for inspecting a pipeline run. It is mostly useful when developing blueprints and the compiler.
 
 ```bash
-# Post-mortem: run pipeline, then inspect results
-swift run DevTester --debug --debug-dev
+# Post-mortem: run the pipeline, then browse the session
+swift run DevTester --debug
 
-# Live stepping: watch events stream in real time via WebSocket
-swift run DevTester --debug-stepping --debug-dev
+# Live: stream events over WebSocket while the pipeline runs
+swift run DevTester --debug-stepping
 ```
 
-Then open `http://localhost:4800` in your browser.
+Then open `http://localhost:4800`.
 
-| Feature | Description |
-|:--------|:------------|
-| 🗂️ **File Tree** | Folder hierarchy of all generated files |
-| 🪟 **Split View** | Template source alongside generated output |
-| 📊 **Event Trace** | Click events to jump to source locations |
-| 🔍 **Variable Inspector** | Capture state at each generation point |
-| 🌳 **Model Browser** | Navigate containers → modules → entities |
-| 🧮 **Expression Eval** | Test expressions in the footer |
-| 🔴 **Live Streaming** | WebSocket events in stepping mode |
-| ⏯️ **Stepper Panel** | Breakpoints with step over/into/out |
+| Capability | Description |
+|:-----------|:------------|
+| **File tree** | All generated files |
+| **Split view** | Template source beside generated output |
+| **Event trace** | Click events to jump to source locations |
+| **Variable inspector** | State captured at each generation point |
+| **Model browser** | Containers, modules, entities |
+| **Expression evaluation** | Try expressions in the footer |
+| **Live streaming and stepper** | WebSocket events and breakpoints in stepping mode |
 
 | Flag | Description |
-|------|-------------|
-| `--debug` | Post-mortem mode — pipeline runs first, then browse the session |
-| `--debug-stepping` | Live mode — server starts first, events stream over WebSocket |
-| `--debug-port=<port>` | HTTP server port (default: 4800) |
-| `--debug-dev` | Serve HTML from `DevTester/Assets` (for live UI edits) |
-| `--no-open` | Don't auto-open the browser |
+|:-----|:------------|
+| `--debug` | Post-mortem mode |
+| `--debug-stepping` | Live mode: the server starts first and events stream over WebSocket |
+| `--debug-port=<port>` | HTTP port (default `4800`) |
+| `--debug-dev` | Serve the UI from `DevTester/Assets` instead of bundled resources, for editing the debugger itself |
+| `--no-open` | Don't open the browser automatically |
+| `--perf` | Print a timing report after the run |
 
-Full guide: [Docs/debug/VISUALDEBUG.md](Docs/debug/VISUALDEBUG.md)
+Guides: [VISUALDEBUG.md](Docs/debug/VISUALDEBUG.md), [DEBUGGING.md](Docs/debug/DEBUGGING.md), [WEBSOCKET_PROTOCOL.md](Docs/debug/WEBSOCKET_PROTOCOL.md).
 
 ---
 
 ## Documentation
 
 | Document | Description |
-|----------|-------------|
-| [DSL Index](DSL/README.md) | Index for the DSL family and per-syntax guides |
-| [ModelHike DSL Spec](DSL/modelHike.dsl.md) | Complete DSL syntax — beginner to pro guide |
-| [Code Logic DSL](DSL/codelogic.dsl.md) | Fenced method-body logic blocks |
+|:---------|:------------|
+| [Quickstart](Docs/quickstart.md) | Step-by-step: install the CLI, write a model, validate, generate, connect an AI agent, debug |
+| [DSL index](DSL/README.md) | The DSL family and how the syntaxes compose |
+| [Core DSL spec](DSL/modelHike.dsl.md) | Entities, properties, APIs, annotations, tags |
+| [Code logic](DSL/codelogic.dsl.md) | Fenced method-body logic |
 | [TemplateSoup & SoupyScript](DSL/templatesoup.dsl.md) | Template engine and scripting language |
-| [Flow DSL](DSL/flow.dsl.md) | Lifecycle and workflow state/orchestration syntax |
-| [Rules DSL](DSL/rules.dsl.md) | Decisions, tables, scoring, formulas, matching, and constraints |
-| [Printable DSL](DSL/printable.dsl.md) | Document/output syntax for sections, tables, headers, and formats |
-| [Config DSL](DSL/config.dsl.md) | System settings, knowledge sources, and grouped config data |
-| [UIView DSL](DSL/uiview.dsl.md) | UI layout, bindings, sections, actions, and slots |
-| [Hierarchy DSL](DSL/hierarchy.dsl.md) | Self-referential entity tree operations |
-| [Agent DSL](DSL/agent.dsl.md) | Agents, sub-agents, prompts, tools, skills, MCP, commands, and guardrails |
-| [Documentation Hub](Docs/documentation.md) | Index of all available docs |
-| [Debugging Guide](Docs/debug/DEBUGGING.md) | Debug flags, hooks, and techniques |
-| [Visual Debugger](Docs/debug/VISUALDEBUG.md) | Browser-based pipeline inspector |
-| [WebSocket Protocol](Docs/debug/WEBSOCKET_PROTOCOL.md) | Live stepping message format |
+| [Flow](DSL/flow.dsl.md) · [Rules](DSL/rules.dsl.md) · [Printable](DSL/printable.dsl.md) · [Config](DSL/config.dsl.md) · [UIView](DSL/uiview.dsl.md) · [Hierarchy](DSL/hierarchy.dsl.md) · [Agent](DSL/agent.dsl.md) | Extended DSLs |
+| [Detailed examples](DSL/detailed-examples.md) | Larger worked models |
+| [Error codes](Docs/errorcodes.md) | Stable diagnostic and error codes |
 | [ADRs](Docs/ADRs.md) | Architecture decision records |
-| [Brand Guide](Docs/modelHike.brand.md) | Naming, metaphor, tone |
+| [AGENTS.md](AGENTS.md) | Detailed architecture reference for contributors and coding agents |
+| [FAQ](https://modelhike.com/faq.html) | Common questions, including when ModelHike is a poor fit |
 
 ---
 
-## Current State
+## Current state
 
-| Status | Feature |
-|--------|---------|
-| ✅ | Complete DSL parser with containers, modules, classes, DTOs, UIViews, properties, methods, APIs, Flow, Rules, Printable, Config, Hierarchy, and Agent DSLs |
-| ✅ | 6-phase pipeline: Discover → Load → Hydrate → Validate → Render → Persist |
-| ✅ | TemplateSoup + SoupyScript engine with full scripting (loops, conditionals, modifiers) |
-| ✅ | NestJS monorepo blueprint (TypeScript + MongoDB) |
-| ✅ | Semantic validation with structured diagnostics |
-| ✅ | World-class error messages with "did you mean?" suggestions |
-| ✅ | Blueprint-defined modifiers with front-matter configuration |
-| ✅ | Browser-based visual debugger with live stepping |
-| ✅ | 440 test cases |
-| ⏳ | Production CLI (`modelhike generate`, `modelhike validate`) |
-| ⏳ | Spring Boot blueprint |
-| ⏳ | VS Code extension |
-| ⏳ | Plugin system for Transform phase |
+**Working**
+
+- DSL parser for containers, modules, entities, DTOs, UIViews, flows, rules, printables, configs, hierarchy sections, and agents
+- Six-phase pipeline with structured validation diagnostics
+- TemplateSoup + SoupyScript engine with blueprint-defined modifiers
+- NestJS and Spring Boot blueprints
+- `modelhike` CLI and MCP server (in smart-cli)
+- Visual debugger with live stepping
+
+**Direction** (not shipped)
+
+- Modeling outcomes and constraints, such as a payment being authorized or a refund staying within limits, without prescribing every algorithm
+- A packaged CLI distribution
+- VS Code extension
+- Plugin system for the Transform phase
 
 ---
 
-## Why ModelHike?
+## Contributing
 
-| Pain Point | Traditional Approach | ModelHike Approach |
-|------------|---------------------|--------------------|
-| Architecture drift | Confluence docs rot, tribal knowledge | Single source-of-truth `.modelhike` models |
-| Boilerplate | Copy-paste patterns, reviews on plumbing | Templates generate proven patterns automatically |
-| AI unpredictability | Opaque code suggestions | AI is optional; core generation is deterministic |
-| Onboarding | Read thousands of files to understand the system | Read one `.modelhike` file to see the full domain |
+Bug reports and ideas are welcome in [Issues](https://github.com/modelhike/modelhike/issues). Run `swift test` before opening a pull request, and keep the DSL specs in `DSL/` in sync with any syntax change.
 
-ModelHike moves programming up a level — from line-by-line code into systems thinking and intent-driven modelling. You define the *what*; templates handle the *how*.
+## License
 
-And, just like a good hike, you always know where you are.
-
-## FAQ / Further Reading
-- [Advanced Modeling Patterns](TBD#)
-- [Migration Guide](TBD#)
-- [Architecture Decision Records](#)
-- [Community & Support](TBD#)
-
-## Ranger Station
-
-Need help or want to contribute?
-
-- [Join the Discussions](TBD)
-- [Open an Issue](TBD)
-- [Contribute a Plugin](TBD)
-
-ModelHike is open source and welcomes fellow explorers.
-
-> **We're building ModelHike to be the most joyful, intuitive, and structured way to develop modern software, in the era of AI.**
-Feel the flow, spark creativity, enjoy the journey...
-See you on the trail. 🏜️
-
-> **Built by engineers, for engineers.** Describe your architecture once, generate confidently forever.
+MIT. See [LICENSE](LICENSE). Third-party notices: [CREDITS.md](CREDITS.md).
