@@ -39,11 +39,10 @@ public struct ValidateModelsPass: LoadingPass {
     private func validateUnresolvedModules(model: AppModel, ctx: LoadContext) async -> Int {
         var count = 0
         let containers = await model.containers.snapshot()
-        let allNames: [String] = await {
+        let candidateNames: [String] = await {
             var names: [String] = []
             for c in await model.containers.snapshot() {
                 for comp in await c.components.snapshot() {
-                    names.append(await comp.name)
                     names.append(await comp.givenname)
                 }
             }
@@ -58,9 +57,9 @@ public struct ValidateModelsPass: LoadingPass {
                 ctx.debugLog.recordLookupDiagnostic(
                     .warning,
                     code: .w303,
-                    "Container '\(containerName)': module reference '+ \(member.name)' could not be resolved.",
-                    lookup: member.name,
-                    in: allNames,
+                    "Container '\(containerName)': module reference '+ \(member.givenname)' could not be resolved.",
+                    lookup: member.givenname,
+                    in: candidateNames,
                     availableOptionsLabel: "known modules",
                     source: source
                 )
@@ -85,7 +84,7 @@ public struct ValidateModelsPass: LoadingPass {
                 ctx.debugLog.recordDiagnostic(
                     .warning,
                     code: .w304,
-                    "Duplicate type name '\(name)'. First occurrence: \(existing).",
+                    "Duplicate type name '\(displayName)'. First occurrence: \(existing).",
                     source: source
                 )
             } else {
@@ -101,7 +100,7 @@ public struct ValidateModelsPass: LoadingPass {
         var count = 0
         let allTypes = await allLoadedTypes(model: model)
         for type_ in allTypes {
-            let typeName = await type_.name
+            let typeName = await type_.givenname
             var seenProps: [String: Bool] = [:]
             for prop in await type_.properties {
                 let pName = await prop.name
@@ -111,7 +110,7 @@ public struct ValidateModelsPass: LoadingPass {
                     ctx.debugLog.recordDiagnostic(
                         .warning,
                         code: .w305,
-                        "Duplicate property '\(pName)' in type '\(typeName)'.",
+                        "Duplicate property '\(await prop.givenname)' in type '\(typeName)'.",
                         source: source
                     )
                 } else {
@@ -127,7 +126,7 @@ public struct ValidateModelsPass: LoadingPass {
                     ctx.debugLog.recordDiagnostic(
                         .warning,
                         code: .w306,
-                        "Duplicate method '\(mName)' in type '\(typeName)'.",
+                        "Duplicate method '\(await method.givenname)' in type '\(typeName)'.",
                         source: source
                     )
                 } else {
@@ -144,26 +143,36 @@ public struct ValidateModelsPass: LoadingPass {
         var count = 0
         let typeItems = await allLoadedTypes(model: model)
         let knownTypeNamesSet = Set(await typeItems.asyncThrowingMap { await $0.name })
-        let knownTypeNamesSorted = knownTypeNamesSet.sorted()
+        let knownTypeGivenNames = Set(await typeItems.asyncThrowingMap { await $0.givenname }).sorted()
 
         for type_ in typeItems {
-            let ownerName = await type_.name
+            let ownerName = await type_.givenname
             for prop in await type_.properties {
-                let propName = await prop.name
+                let propName = await prop.givenname
                 let typeInfo = await prop.type
-                guard case let .customType(typeName) = typeInfo.kind else {
-                    continue
+                // (normalized name for matching, authored name for display)
+                let referencedTypes: [(name: String, givenName: String)]
+                switch typeInfo.kind {
+                case let .customType(typeName):
+                    referencedTypes = [(typeName, typeInfo.givenName ?? typeName)]
+                case let .reference(target), let .extendedReference(target):
+                    referencedTypes = [(target.targetName, target.givenName ?? target.targetName)]
+                case let .multiReference(targets), let .multiExtendedReference(targets):
+                    referencedTypes = targets.map { ($0.targetName, $0.givenName ?? $0.targetName) }
+                default:
+                    referencedTypes = []
                 }
 
-                if !knownTypeNamesSet.contains(typeName) {
+                for (typeName, givenName) in referencedTypes where !typeName.isEmpty {
+                    guard !knownTypeNamesSet.contains(typeName.normalizeForVariableName()) else { continue }
                     let source = SourceLocation(from: prop.pInfo)
                     count += 1
                     ctx.debugLog.recordLookupDiagnostic(
                         .warning,
                         code: .w301,
-                        "Type '\(typeName)' referenced by property '\(propName)' in '\(ownerName)' not found.",
-                        lookup: typeName,
-                        in: knownTypeNamesSorted,
+                        "Type '\(givenName)' referenced by property '\(propName)' in '\(ownerName)' not found.",
+                        lookup: givenName,
+                        in: knownTypeGivenNames,
                         availableOptionsLabel: "known types",
                         source: source
                     )
@@ -180,32 +189,33 @@ public struct ValidateModelsPass: LoadingPass {
     private func validateUnresolvedAtReferences(model: AppModel, ctx: LoadContext) async -> Int {
         var count = 0
         var names = Set<String>()
+        var authoredNames = Set<String>()
         // Build a global lookup set of all module/common expressions + named constraints first.
         // We validate references against this shared pool, then widen per-type scope with class-level
         // named constraints before checking that type's properties.
         for comp in await model.commonModel.snapshot() {
-            await collectExpressionAndConstraintNames(from: comp, into: &names)
+            await collectExpressionAndConstraintNames(from: comp, into: &names, authoredNames: &authoredNames)
         }
         for c in await model.containers.snapshot() {
             for comp in await c.components.snapshot() {
-                await collectExpressionAndConstraintNames(from: comp, into: &names)
+                await collectExpressionAndConstraintNames(from: comp, into: &names, authoredNames: &authoredNames)
             }
         }
 
-        let allNames = Array(names).sorted()
+        let candidateNames = Array(authoredNames).sorted()
         let knownLower = Set(names.map { $0.lowercased() })
 
         // Module-level expressions are represented as `Property` values in `component.expressions`,
         // so they can themselves contain `@...` references that need W302 validation.
         for c in await model.containers.snapshot() {
             for comp in await c.components.snapshot() {
-                count += await validateAtRefsForComponent(comp, knownLower: knownLower, allNames: allNames, ctx: ctx)
+                count += await validateAtRefsForComponent(comp, knownLower: knownLower, candidateNames: candidateNames, ctx: ctx)
             }
         }
 
         let allTypes = await allLoadedTypes(model: model)
         for type_ in allTypes {
-            let ownerName = await type_.name
+            let ownerName = await type_.givenname
             var scopeNames = knownLower
             // DomainObject adds a local scope layer: class-level named constraints are valid only
             // for properties declared on that class, so merge them here before property validation.
@@ -217,7 +227,7 @@ public struct ValidateModelsPass: LoadingPass {
                 }
             }
             for prop in await type_.properties {
-                count += await validatePropertyAtRefs(prop, ownerName: ownerName, knownLower: scopeNames, allNames: allNames, ctx: ctx)
+                count += await validatePropertyAtRefs(prop, ownerName: ownerName, knownLower: scopeNames, candidateNames: candidateNames, ctx: ctx)
             }
         }
 
@@ -251,32 +261,35 @@ public struct ValidateModelsPass: LoadingPass {
     }
 
     /// Adds a component's module-level expression names and named constraint names into one lookup pool.
-    private func collectExpressionAndConstraintNames(from component: C4Component, into names: inout Set<String>) async {
+    private func collectExpressionAndConstraintNames(from component: C4Component, into names: inout Set<String>, authoredNames: inout Set<String>) async {
         // Expressions and named constraints share the same `@Name` surface syntax, so the validator
         // keeps one combined candidate list for lookup suggestions and case-insensitive resolution.
+        // `names` is normalized for matching; `authoredNames` is what diagnostics show.
         for ex in await component.expressions {
             names.insert(await ex.name)
+            authoredNames.insert(await ex.givenname)
         }
         for c in await component.namedConstraints.snapshot() {
             if let n = c.name {
                 names.insert(n)
+                authoredNames.insert(n)
             }
         }
     }
 
     /// Reuses property-level `@Name` validation for module-level expressions, which are modelled as `Property`.
-    private func validateAtRefsForComponent(_ component: C4Component, knownLower: Set<String>, allNames: [String], ctx: LoadContext) async -> Int {
+    private func validateAtRefsForComponent(_ component: C4Component, knownLower: Set<String>, candidateNames: [String], ctx: LoadContext) async -> Int {
         var count = 0
         // A module-level expression is parsed as a `Property`, so reuse the property validator.
         for ex in await component.expressions {
-            count += await validatePropertyAtRefs(ex, ownerName: await component.name, knownLower: knownLower, allNames: allNames, ctx: ctx)
+            count += await validatePropertyAtRefs(ex, ownerName: await component.givenname, knownLower: knownLower, candidateNames: candidateNames, ctx: ctx)
         }
         return count
     }
 
     /// Emits W302 diagnostics for unresolved `@Name` references on one property:
     /// both `= @ExpressionName` defaults and `{ @constraintName }` applied constraints.
-    private func validatePropertyAtRefs(_ prop: Property, ownerName: String, knownLower: Set<String>, allNames: [String], ctx: LoadContext) async -> Int {
+    private func validatePropertyAtRefs(_ prop: Property, ownerName: String, knownLower: Set<String>, candidateNames: [String], ctx: LoadContext) async -> Int {
         var count = 0
         // `= @ExpressionName` is stored separately from constraint refs, because it is semantically
         // a default-value expression reference rather than a predicate applied from `{ ... }`.
@@ -287,9 +300,9 @@ public struct ValidateModelsPass: LoadingPass {
                 ctx.debugLog.recordLookupDiagnostic(
                     .warning,
                     code: .w302,
-                    "Unresolved `@\(ref)` default expression reference on property '\(await prop.name)' in '\(ownerName)'.",
+                    "Unresolved `@\(ref)` default expression reference on property '\(await prop.givenname)' in '\(ownerName)'.",
                     lookup: ref,
-                    in: allNames,
+                    in: candidateNames,
                     availableOptionsLabel: "known expressions/constraints",
                     source: source
                 )
@@ -303,9 +316,9 @@ public struct ValidateModelsPass: LoadingPass {
                 ctx.debugLog.recordLookupDiagnostic(
                     .warning,
                     code: .w302,
-                    "Unresolved `@\(ac)` constraint reference on property '\(await prop.name)' in '\(ownerName)'.",
+                    "Unresolved `@\(ac)` constraint reference on property '\(await prop.givenname)' in '\(ownerName)'.",
                     lookup: ac,
-                    in: allNames,
+                    in: candidateNames,
                     availableOptionsLabel: "known expressions/constraints",
                     source: source
                 )

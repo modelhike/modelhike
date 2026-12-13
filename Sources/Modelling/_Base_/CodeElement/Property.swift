@@ -148,6 +148,7 @@ public actor Property : CodeMember, HasTechnicalImplications_Actor {
     
     public func typeKind(from typeName: String) async {
         type.kind = PropertyKind.parse(typeName)
+        type.givenName = TypeInfo.givenCustomTypeName(from: typeName, kind: type.kind)
     }
     
     public func typeKind(_ kind: PropertyKind) {
@@ -258,17 +259,21 @@ public actor Property : CodeMember, HasTechnicalImplications_Actor {
 
 public struct ReferenceTarget: Sendable {
     public var targetName: String
+    /// The target name as the author wrote it. `targetName` holds the normalized name used for codegen.
+    public var givenName: String?
     public var fieldName: String?
     public var targetObject: (any CodeObject)?
     public var fieldProperty: Property?
 
     public init(
         targetName: String,
+        givenName: String? = nil,
         fieldName: String? = nil,
         targetObject: (any CodeObject)? = nil,
         fieldProperty: Property? = nil
     ) {
         self.targetName = targetName
+        self.givenName = givenName
         self.fieldName = fieldName
         self.targetObject = targetObject
         self.fieldProperty = fieldProperty
@@ -341,6 +346,7 @@ public enum PropertyKind : Equatable, Sendable {
         let components = referenceComponents(from: value)
         return ReferenceTarget(
             targetName: normalizeRawReferenceTarget(components.target),
+            givenName: components.target.trim().replacingOccurrences(of: "\"", with: "").nonEmpty,
             fieldName: components.field?.trim().nonEmpty
         )
     }

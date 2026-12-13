@@ -53,6 +53,182 @@ import Testing
         #expect(codes.contains(.w301))
     }
 
+    @Test func unresolvedReferenceTarget_emitsW301() async throws {
+        let recorder = DefaultDebugRecorder()
+        let pipeline = Pipeline {
+            LoadModelsPass()
+            HydrateModelsPass()
+            PassDownAndProcessAnnotationsPass()
+            ValidateModelsPass()
+        }
+
+        var config = PipelineConfig()
+        config.debugRecorder = recorder
+        config.flags.printDiagnosticsToStdout = false
+
+        let context = await pipeline.ws.context
+        let loader = InlineModelLoader(with: context) {
+            InlineModel {
+                """
+                ===
+                APIs
+                ====
+                + Registry Management
+
+                === Registry Management ===
+
+                Sales Order
+                ===========
+                * _id: String
+                * customer owner: Reference@Customer
+                """
+            }
+        }
+        config.modelSource = .inline(loader)
+
+        _ = try await pipeline.run(using: config)
+
+        await context.debugLog.drainRecorder()
+        let session = await recorder.session(config: config)
+        var w301Messages: [String] = []
+        for envelope in session.events {
+            if case .diagnostic(_, let code, let message, _, _) = envelope.event, code == .w301 {
+                w301Messages.append(message)
+            }
+        }
+
+        #expect(w301Messages == ["Type 'Customer' referenced by property 'customer owner' in 'Sales Order' not found."])
+    }
+
+    @Test func referenceToDeclaredMultiWordType_isResolved() async throws {
+        let recorder = DefaultDebugRecorder()
+        let pipeline = Pipeline {
+            LoadModelsPass()
+            HydrateModelsPass()
+            PassDownAndProcessAnnotationsPass()
+            ValidateModelsPass()
+        }
+
+        var config = PipelineConfig()
+        config.debugRecorder = recorder
+        config.flags.printDiagnosticsToStdout = false
+
+        let context = await pipeline.ws.context
+        let loader = InlineModelLoader(with: context) {
+            InlineModel {
+                """
+                ===
+                APIs
+                ====
+                + Registry Management
+
+                === Registry Management ===
+
+                Sales Order
+                ===========
+                * _id: String
+                * department: Reference@"Department Lookup"
+
+                Department Lookup
+                =================
+                * _id: String
+                """
+            }
+        }
+        config.modelSource = .inline(loader)
+
+        _ = try await pipeline.run(using: config)
+
+        await context.debugLog.drainRecorder()
+        let session = await recorder.session(config: config)
+        var w301Count = 0
+        for envelope in session.events {
+            if case .diagnostic(_, let code, _, _, _) = envelope.event, code == .w301 {
+                w301Count += 1
+            }
+        }
+
+        #expect(w301Count == 0)
+    }
+
+    @Test func unresolvedCustomType_showsAuthoredSpelling() async throws {
+        let messages = try await validationMessages(for: """
+            ===
+            APIs
+            ====
+            + Registry Management
+
+            === Registry Management ===
+
+            Sales Order
+            ===========
+            * _id: String
+            * slot pick: Slot Type
+            """, code: .w301)
+
+        #expect(messages == ["Type 'Slot Type' referenced by property 'slot pick' in 'Sales Order' not found."])
+    }
+
+    @Test func duplicateTypeName_showsAuthoredSpelling() async throws {
+        let messages = try await validationMessages(for: """
+            ===
+            APIs
+            ====
+            + Registry Management
+
+            === Registry Management ===
+
+            Sales Order
+            ===========
+            * _id: String
+
+            Sales Order
+            ===========
+            * _id: String
+            """, code: .w304)
+
+        #expect(messages == ["Duplicate type name 'Sales Order'. First occurrence: Sales Order."])
+    }
+
+    @Test func customTypeKeepsNormalizedKindForCodegen() {
+        let typeInfo = TypeInfo.parse("Slot Type")
+
+        #expect(typeInfo.kind == .customType("SlotType"))
+        #expect(typeInfo.givenName == "Slot Type")
+    }
+
+    private func validationMessages(for modelText: String, code: DiagnosticErrorCode) async throws -> [String] {
+        let recorder = DefaultDebugRecorder()
+        let pipeline = Pipeline {
+            LoadModelsPass()
+            HydrateModelsPass()
+            PassDownAndProcessAnnotationsPass()
+            ValidateModelsPass()
+        }
+
+        var config = PipelineConfig()
+        config.debugRecorder = recorder
+        config.flags.printDiagnosticsToStdout = false
+
+        let context = await pipeline.ws.context
+        let loader = InlineModelLoader(with: context) {
+            InlineModel { modelText }
+        }
+        config.modelSource = .inline(loader)
+
+        _ = try await pipeline.run(using: config)
+
+        await context.debugLog.drainRecorder()
+        let session = await recorder.session(config: config)
+        var messages: [String] = []
+        for envelope in session.events {
+            if case .diagnostic(_, let diagnosticCode, let message, _, _) = envelope.event, diagnosticCode == code {
+                messages.append(message)
+            }
+        }
+        return messages
+    }
+
     @Test func validationWarnings_preserveParsedSourceLocations() async throws {
         let recorder = DefaultDebugRecorder()
         let pipeline = Pipeline {

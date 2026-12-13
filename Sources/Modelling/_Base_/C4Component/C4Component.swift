@@ -167,31 +167,31 @@ public actor C4Component: ArtifactHolderWithAttachedSections, HasTechnicalImplic
 
     public init(name: String = "", @ArtifactHolderBuilder _ builder: () -> [ArtifactHolder]) {
         self.name = name.trim().normalizeForVariableName()
-        self.givenname = self.name
+        self.givenname = name.trim()
         self.items = builder()
     }
 
     public init(name: String = "", _ items: ArtifactHolder...) {
         self.name = name.trim().normalizeForVariableName()
-        self.givenname = self.name
+        self.givenname = name.trim()
         self.items = items
     }
 
     public init(name: String = "", _ items: [ArtifactHolder]) {
         self.name = name.trim().normalizeForVariableName()
-        self.givenname = self.name
+        self.givenname = name.trim()
         self.items = items
     }
 
     public init(name: String) {
         self.name = name.trim().normalizeForVariableName()
-        self.givenname = self.name
+        self.givenname = name.trim()
         self.items = []
     }
 
     public init(name: Substring) {
         self.name = String(name).trim().normalizeForVariableName()
-        self.givenname = self.name
+        self.givenname = String(name).trim()
         self.items = []
     }
 

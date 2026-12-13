@@ -37,7 +37,7 @@ These are emitted through `DebugEvent.diagnostic` and shown in the Problems pane
 | `E101` | Error | Selected blueprint is missing required `main.ss` entry point. | `Sources/Pipelines/5. Render/GenerateCodePass.swift` |
 | `W201` | Warning | Conditional expression resolved to `nil` and is treated as `false`. | `Sources/Workspace/Evaluation/ExpressionEvaluator.swift` |
 | `W202` | Warning | Existing variable was cleared because a `set` / `set-str` expression resolved to `nil`. | `Sources/Scripting/SoupyScript/Stmts/SetVar.swift`, `Sources/Scripting/SoupyScript/Stmts/SetStr.swift` |
-| `W301` | Warning | Property references a custom type that does not exist in the loaded model. | `Sources/Pipelines/3.5. Validate/ValidateModels.swift` |
+| `W301` | Warning | Property references a type or reference target (`Reference@`, `ExtendedReference@`, multi-references) that does not exist in the loaded model. | `Sources/Pipelines/3.5. Validate/ValidateModels.swift` |
 | `W303` | Warning | Container module reference could not be resolved. | `Sources/Pipelines/3.5. Validate/ValidateModels.swift` |
 | `W304` | Warning | Duplicate normalized type name detected. | `Sources/Pipelines/3.5. Validate/ValidateModels.swift` |
 | `W305` | Warning | Duplicate property name detected within one type. | `Sources/Pipelines/3.5. Validate/ValidateModels.swift` |

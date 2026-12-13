@@ -9,16 +9,21 @@ import Foundation
 public struct TypeInfo: Sendable {
     public var kind: PropertyKind
     public var isArray: Bool
+    /// The custom type name as the author wrote it. `kind` keeps the normalized name for codegen;
+    /// diagnostics show this spelling. Only set for `.customType`.
+    public var givenName: String?
     
     static func parse(_ str: String) -> TypeInfo {
-        if str.hasSuffix("[]") {
-            let typeAlone = String(str.dropLast(2))
-            let kind = PropertyKind.parse(typeAlone)
-            return TypeInfo(kind, isArray: true)
-        } else {
-            let kind = PropertyKind.parse(str)
-            return TypeInfo(kind, isArray: false)
-        }
+        let isArray = str.hasSuffix("[]")
+        let typeAlone = isArray ? String(str.dropLast(2)) : str
+        let kind = PropertyKind.parse(typeAlone)
+        return TypeInfo(kind, isArray: isArray, givenName: givenCustomTypeName(from: typeAlone, kind: kind))
+    }
+
+    static func givenCustomTypeName(from typeText: String, kind: PropertyKind) -> String? {
+        guard case .customType = kind else { return nil }
+        let alone = typeText.hasSuffix("[]") ? String(typeText.dropLast(2)) : typeText
+        return alone.trim().nonEmpty
     }
     
     public func isSameAs(_ name: String) -> Bool {
@@ -160,9 +165,10 @@ public struct TypeInfo: Sendable {
         return lhs == rhs.kind
     }
     
-    public init(_ type: PropertyKind, isArray: Bool) {
+    public init(_ type: PropertyKind, isArray: Bool, givenName: String? = nil) {
         self.kind = type
         self.isArray = isArray
+        self.givenName = givenName
     }
     
     public init(_ type: PropertyKind) {

@@ -46,7 +46,7 @@ The value proposition is the elimination of hand-written boilerplate: entities, 
 ```
 modelhike/
 ├── Package.swift               # Swift Package definition
-├── README.md                   # Public-facing docs (aspirational; some features not yet implemented)
+├── README.md                   # Public-facing README: orientation for GitHub-first visitors + developer quickstart (kept in sync with modelhike.com messaging)
 ├── AGENTS.md                   # This file — living project analysis
 ├── .ai/
 │   └── brainstorm/
@@ -87,14 +87,14 @@ modelhike/
 ├── Tests/                      # Test suites
 │
 ├── Docs/
-│   ├── documentation.md        # Product documentation outline (partially written)
 │   ├── ADRs.md                 # Architecture Decision Records (minimal)
+│   ├── errorcodes.md           # Canonical registry of stable E/W diagnostic codes
 │   ├── debug/
 │   │   ├── DEBUGGING.md        # Developer debugging guide: flags, hooks, in-template debugging
 │   │   └── VISUALDEBUG.md      # Visual debugging system: architecture, data flow, troubleshooting
 │   ├── modelHike.brand.md      # Brand guide
-│   ├── quickstart.md           # Quickstart guide
-│   └── old-detailed-readme.md  # Archived old README
+│   ├── quickstart.md           # Step-by-step guide (install CLI, model, validate, inspect, generate, switch blueprint, MCP, library, debugger); commands verified from clean clones
+│   └── _archives_/             # Archived docs (documentation.md, old-detailed-readme.md)
 │
 └── _Playground/                # gitignored — local dev testing only, never committed
 ```
@@ -109,7 +109,7 @@ modelhike/
 |---|---|
 | Package name | `ModelHike` |
 | Swift tools version | 6.0 (strict concurrency enabled) |
-| Platforms | macOS 13+, iOS 16+, tvOS 13+, watchOS 6+ |
+| Platforms | Cross-platform: macOS, Linux, and Windows. `Package.swift` lists Apple minimums (macOS 13+, iOS 16+, tvOS 13+, watchOS 6+); SwiftPM builds the package on other platforms regardless. |
 | Products | `ModelHike` (library), `DevTester` (executable) |
 | External dependencies | **ModelHike library: None** — zero-dependency design. **DevTester executable: SwiftNIO** (`NIOCore`, `NIOHTTP1`, `NIOPosix`, `NIOWebSocket`) for the debug server. |
 
@@ -293,7 +293,7 @@ Pipelines/
 │   └── PassDownAndProcessAnnotations.swift
 ├── 3.5. Validate/          # Semantic validation after hydration; emits diagnostics, does not throw
 │   ├── Validate.swift      # Factory: Validate.models()
-│   └── ValidateModels.swift # Checks: unresolved custom types (W301), unresolved `@name` refs (W302), unresolved modules (W303), duplicate type names (W304), duplicate members (W305/W306)
+│   └── ValidateModels.swift # Checks: unresolved types and reference targets (W301), unresolved `@name` refs (W302), unresolved modules (W303), duplicate type names (W304), duplicate members (W305/W306)
 ├── 4. Transform/
 │   ├── Transform.swift
 │   └── Plugins.swift
@@ -480,7 +480,7 @@ Each phase is a `PipelinePhase` that holds a list of `PipelinePass` implementati
 ### Phase 3.5 — Validate
 
 - `ValidateModelsPass` — semantic validation pass run after hydration, before rendering. Emits structured `diagnostic` debug events (never throws) so warnings appear in the Problems panel without halting the pipeline. `W301`-`W306` now point at the parsed model line that triggered the warning when source metadata is available.
-  - **W301** — Unresolved custom type reference (property refers to a type not found in `ParsedTypesCache`).
+  - **W301** — Unresolved type reference: a property's custom type, or a `Reference@` / `ExtendedReference@` target (including multi-references), not found in `ParsedTypesCache`.
   - **W302** — Unresolved `@identifier` on a property line (constraint/expression reference not found in module/class `namedConstraints`/`expressions` or `common.modelhike`).
   - **W303** — Unresolved module reference on a container (references a `+module` that was never defined).
   - **W304** — Duplicate type name within the same container.
@@ -813,7 +813,7 @@ Return `false` from `onBeforeRenderFile` to skip generating that file.
 
 **Path:** `DevTester/`
 
-The `DevTester` target is the **development harness** — an executable that imports `ModelHike` and exercises the full pipeline. It is not the production CLI (which does not yet exist in this repo).
+The `DevTester` target is the **development harness** — an executable that imports `ModelHike` and exercises the full pipeline. It is not the production CLI. The `modelhike` CLI and the `modelhike-mcp` server live in the separate [`smart-cli`](https://github.com/modelhike/smart-cli) repository, which depends on this library and on `modelhike-blueprints`.
 
 ### `DevMain.swift`
 
@@ -852,7 +852,7 @@ Defines two `OutputConfig` presets:
 | `debug` | Points to a subfolder inside `_Playground/` (gitignored, local only) | Sibling `modelhike-blueprints` repo (must be cloned separately) |
 | `production` | `~/Documents/modelhike` | `{basePath}/blueprints` |
 
-> **Note:** Both paths are hardcoded relative to `~/Documents/` using `SystemFolder.documents.path`. The `debug` config points outside the repo root to a sibling `modelhike-blueprints` repository that must be checked out separately.
+> **Note:** Both paths are hardcoded relative to `~/Documents/` using `SystemFolder.documents.path`. The relative path is appended to Documents, so an absolute path does not override it (use `../../..` style paths to reach elsewhere). Generated output goes to `<basePath>/modelhike-output/<container>`. The `debug` config points outside the repo root to a sibling `modelhike-blueprints` repository that must be checked out separately.
 
 ### Visual debugging
 
@@ -992,7 +992,7 @@ Used by `DevTester` (via `Environment.debug`) to run the full pipeline against r
 ### What Is Working
 
 - ✅ Complete DSL parser — containers, modules, submodules, classes, DTOs, UIViews, properties, annotations, tags, attributes, API blocks, custom operations, Flow, Rules, Printable, Config, Hierarchy, and Agent DSLs
-- ✅ Full 6-phase pipeline (`Discover → Load → Hydrate → Transform → Render → Persist`)
+- ✅ Full 6-phase pipeline (`Discover → Load → Hydrate → Validate → Render → Persist`; see `Pipelines.codegen`. A `Transform` phase folder exists in `Sources/Pipelines/4. Transform/` but is not part of `Pipelines.codegen`)
 - ✅ SoupyScript engine — all statement types, modifiers, operators, functions, loops, conditionals
 - ✅ NestJS monorepo blueprint (TypeScript + MongoDB) — switch `blueprintName` to use it
 - ✅ Spring Boot monorepo blueprint (`api-springboot-monorepo`) with Java symbols when that blueprint is active
@@ -1020,17 +1020,17 @@ Used by `DevTester` (via `Environment.debug`) to run the full pipeline against r
 
 The loader (`LocalFileModelLoader`) only reads files with extension `.modelhike` (via `ModelConstants.ModelFile_Extension`). Files under `DSL/` (`README.md` and `*.dsl.md`) are documentation, not model files loaded by the engine.
 
-### Gaps Between README and Implementation
+### README Scope
 
-The `README.md` describes a CLI tool with commands like `modelhike generate`, `modelhike validate`, `modelhike ai bootstrap`, etc. **None of these CLI commands exist in this repository.** The codebase is currently a Swift library + a developer executable. The CLI layer is not yet implemented.
+`README.md` is the public entry point: a short orientation for visitors who arrive from GitHub (mirroring the Source Model / Model-Native messaging on modelhike.com), a quickstart, and developer notes for this repo.
 
-Other README features not yet implemented:
-- `modelhike validate` — validation engine (no standalone validator phase)
-- `modelhike template freeze` — no freeze mechanism
-- `modelhike adr new` — no ADR scaffolding tool
-- `modelhike sbom` — no SBOM generation
-- VS Code extension — not in this repo
-- Web-based live sandbox — not in this repo
+- **The `modelhike` CLI is not in this repository.** The README quickstart uses the CLI from [`smart-cli`](https://github.com/modelhike/smart-cli) (`swift build --product modelhike`). A bare `swift build` in smart-cli can fail on older toolchains because of its `DevTester_MCP` target dependencies, so the README documents the `--product` form.
+- **Toolchains:** the `modelhike` CLI builds with Swift 6.2 (`swift build --product modelhike`). `modelhike-mcp`, and a bare `swift build` in smart-cli, fail on Swift 6.2.1 (`swift-log` 1.17.x uses `@nonexhaustive`) and pass on Swift 6.3.3. The project is cross-platform (macOS, Linux, Windows); keep docs platform-neutral and mention Windows binary names (`.exe`) where relevant.
+- **The README quickstart was verified from clean public clones** (`validate`, `dry-run`, `generate`, a W301 diagnostic, `--format json`, stdin input, `--blueprint` override, and the default `modelhike-output` folder). Re-verify it whenever the README commands, the example model, or the blueprints change.
+- **Blueprint capabilities differ.** Both official blueprints support `## list by` (NestJS gained it with the `is-list-by-custom-props` branch in `main.ss`). The NestJS output needs a `common.modelhike` beside the model (`CodedValue`, `Reference`, `ExtendedReference`, `Audit`, as in `DevTester/DevMain.swift` `getCommonTypes()`); without it `domain.entities.ts` references an undefined `Reference` and `common.classes.ts` is never written. Don't present one model as portable across blueprints without checking.
+- **`Reference@Type` targets are validated.** An undeclared target reports W301, the same as an unresolved plain property type. Check the parser test `unresolvedReferenceTarget_emitsW301` in `Tests/ValidateModels_Tests.swift` if this changes.
+- **`Docs/quickstart.md` is a verified walkthrough.** Re-run its commands (CLI install, validate, explain/inspect/what-depends-on, dry-run/generate, NestJS switch, MCP handshake, DevTester `--debug`) when blueprints, CLI flags, or toolchain requirements change.
+- Roadmap items such as the VS Code extension and the Transform-phase plugin system are not in this repo and are labelled as direction, not shipped.
 
 ### External Dependency
 
@@ -1061,6 +1061,9 @@ No tests yet for:
 ---
 
 ## 16. Key Conventions & Patterns
+
+- **Authored vs normalized names.** Every model element keeps two spellings: `name` is normalized (spaces removed, identifier-safe) and used for matching and codegen; `givenname` (or `TypeInfo.givenName` / `ReferenceTarget.givenName` for type and reference-target names) is what the author wrote. **Diagnostics and user-facing messages must show the authored spelling only**, and suggestion candidates should be authored too. Never interpolate `.name` into a message.
+
 
 ### Naming Conventions
 
