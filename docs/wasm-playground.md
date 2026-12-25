@@ -6,10 +6,10 @@ The implementation has four layers:
 
 | Layer | File | Role |
 |---|---|---|
-| Pure bridge | `wasm/playground.blood` | Request parsing, model lowering, canonical JSON responses |
-| WASM ABI shim | `wasm/wasm_main.blood` | Exported memory/entry functions |
-| Web Worker | `wasm/web/worker.js` | Versioned request protocol, caps, cancellation, stale-response control |
-| UI shell | `wasm/web/index.html` | Browser-hosted offline playground UI |
+| Pure bridge | `src/wasm/playground.blood` | Request parsing, model lowering, canonical JSON responses |
+| WASM ABI shim | `src/wasm/wasm_main.blood` | Exported memory/entry functions |
+| Web Worker | `src/wasm/web/worker.js` | Versioned request protocol, caps, cancellation, stale-response control |
+| UI shell | `src/wasm/web/index.html` | Browser-hosted offline playground UI |
 
 ---
 
@@ -207,7 +207,7 @@ Trace entries include step index, trigger, role, input object, outcome (`accepte
 
 ## WASM ABI
 
-`wasm/wasm_main.blood` is intentionally thin. It contains no system calls and exports the playground entry points with fixed names.
+`src/wasm/wasm_main.blood` is intentionally thin. It contains no system calls and exports the playground entry points with fixed names.
 
 ### `pg_run`
 
@@ -254,7 +254,7 @@ The worker checks for `pg_run` and `blood_alloc` during initialization and fails
 
 ## Web Worker protocol
 
-`wasm/web/worker.js` wraps the synchronous computational ABI in a versioned asynchronous message protocol.
+`src/wasm/web/worker.js` wraps the synchronous computational ABI in a versioned asynchronous message protocol.
 
 Constants:
 

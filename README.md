@@ -19,7 +19,7 @@ ModelHike compiles an intentional architecture and domain model into determinist
 
 ## Using the package
 
-Blood package setup, dependency declarations, API quick-start examples, build/test commands, devtester usage, and DSL embedding regeneration are documented in [Using modelhike with Blood](docs/using-with-blood.md). The package file map is in [REPO.md](REPO.md).
+Blood package setup, dependency declarations, API quick-start examples, build/test commands, devtester usage, and DSL embedding regeneration are documented in [Using modelhike with Blood](docs/using-with-blood.md). The package file map is in [REPO.md](.repo/REPO.md).
 
 ---
 
@@ -38,7 +38,7 @@ Blood package setup, dependency declarations, API quick-start examples, build/te
 
 ## Canonical DSL specifications
 
-The canonical specifications are shipped inside the package under `dsl/`; the core schema texts are embedded into `embedding/dsl_embedded.blood`. Read these as the source of truth for grammar details:
+The canonical specifications are shipped inside the package under `dsl/`; the core schema texts are embedded into `src/embedding/dsl_embedded.blood`. Read these as the source of truth for grammar details:
 
 | Specification | Scope |
 |---|---|
@@ -60,7 +60,7 @@ The canonical specifications are shipped inside the package under `dsl/`; the co
 
 ## Project layout
 
-[REPO.md](REPO.md) maps the package directories, generated files, and module responsibilities.
+[REPO.md](.repo/REPO.md) maps the package directories, generated files, and module responsibilities.
 
 ---
 
@@ -72,7 +72,7 @@ Start with [architecture](docs/architecture.md) for package boundaries, then [mo
 
 ## Contributing and security
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Third-party attribution is in [CREDITS.md](CREDITS.md).
+See [CONTRIBUTING.md](.github/CONTRIBUTING.md), [SECURITY.md](.github/SECURITY.md), and [CODE_OF_CONDUCT.md](.github/CODE_OF_CONDUCT.md). Third-party attribution is in [CREDITS.md](CREDITS.md).
 
 ## License
 

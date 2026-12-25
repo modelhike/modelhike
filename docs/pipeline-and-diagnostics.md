@@ -146,7 +146,7 @@ Severity is part of each emitted `Diagnostic`, not encoded in the code prefix al
 
 Notes:
 
-- `E604`, `E614`, and `E617` are emitted with string literals in the validator rather than centralized constants; the remaining common constants are defined in `foundation/diagnostic.blood`.
+- `E604`, `E614`, and `E617` are emitted with string literals in the validator rather than centralized constants; the remaining common constants are defined in `src/foundation/diagnostic.blood`.
 - `W307` uses a synthetic `App-State` source identity because the missing tag is a generation-selection problem rather than one authored model line.
 - Scripting can also emit uncoded diagnostics for hard template errors such as missing imports or unrecognized statements.
 

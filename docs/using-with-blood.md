@@ -138,4 +138,4 @@ After editing any canonical file in `dsl/`, regenerate the embedded copy from th
 blood run modelhike.embedding.main
 ```
 
-Do not hand-edit `embedding/dsl_embedded.blood` or `embedding/dsl_embedded_tests.blood`; both are generated from the DSL specifications by `tools/embed_dsl.blood`.
+Do not hand-edit `src/embedding/dsl_embedded.blood` or `src/embedding/dsl_embedded_tests.blood`; both are generated from the DSL specifications by `tools/embed_dsl.blood`.

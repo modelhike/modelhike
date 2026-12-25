@@ -34,7 +34,7 @@ After editing canonical DSL files under `dsl/`, regenerate the embedded schema c
 blood run modelhike.embedding.main
 ```
 
-After intentional `RefEmitter` or fixture changes, refresh `semantics/leave_ref.blood` through the same emitter computation pinned by `ref_emitter_tests.blood`.
+After intentional `RefEmitter` or fixture changes, refresh `src/semantics/leave_ref.blood` through the same emitter computation pinned by `ref_emitter_tests.blood`.
 
 ## Generated files
 

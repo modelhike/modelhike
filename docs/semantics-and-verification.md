@@ -1,6 +1,6 @@
 # Semantics and Verification
 
-The `semantics/` subsystem gives ModelHike a machine-checkable behavioral meaning independent of any generated target language. It lowers supported DSL constructs into Canonical Semantic IR, interprets that IR deterministically, explores finite bounded state spaces, emits compilable Blood reference implementations, compares model revisions, checks generated targets for conformance, monitors runtime events, and produces evidence for strict publication gates.
+The `src/semantics/` subsystem gives ModelHike a machine-checkable behavioral meaning independent of any generated target language. It lowers supported DSL constructs into Canonical Semantic IR, interprets that IR deterministically, explores finite bounded state spaces, emits compilable Blood reference implementations, compares model revisions, checks generated targets for conformance, monitors runtime events, and produces evidence for strict publication gates.
 
 The subsystem is pure except for the explicitly effectful evidence and target-conformance edges described in [architecture](architecture.md).
 
@@ -8,20 +8,20 @@ The subsystem is pure except for the explicitly effectful evidence and target-co
 
 ## Artifact Families
 
-`semantics/cache.blood`'s `manifest_families()` defines the canonical artifact-family list — the exact strings `"reference"`, `"exploration"`, `"target"`, `"scenarios"`, `"property"`, `"conformance"`, `"monitor"`, `"business-doc"`, `"report"`, and `"diff"` — used by `ArtifactManifestBuilder` when recording what a verification-first engineering run produced. Each family maps to a concrete implementation module:
+`src/semantics/cache.blood`'s `manifest_families()` defines the canonical artifact-family list — the exact strings `"reference"`, `"exploration"`, `"target"`, `"scenarios"`, `"property"`, `"conformance"`, `"monitor"`, `"business-doc"`, `"report"`, and `"diff"` — used by `ArtifactManifestBuilder` when recording what a verification-first engineering run produced. Each family maps to a concrete implementation module:
 
 | Family | Artifact | Implementation | Role | Current scope |
 |---|---|---|---|---|
-| reference | Blood reference implementation | `semantics/ref_emitter.blood` (`RefEmitter.emit`; example output `semantics/leave_ref.blood`) | Lowers supported IR into a deterministic, compilable, standalone Blood module with typed state, unrolled transitions, and compiled invariants | Entity/flow/field-constraint fragment with scalar field types; rules and decision tables are interpreted, not emitted (see emission boundaries below) |
-| exploration | Finite verification model | `semantics/verifier.blood` (`IrVerifyModel` for `pkg/verify` plus the independent `BfsExplorer`) | Bounded exhaustive exploration of the IR state space with witness traces for violations | Full two-explorer cross-checking on the `leave`, `inventory`, and `order_payment` fixtures |
-| target | Production implementation & strict publication | `pipeline/render.blood` (`GenerateCodePass`) + `pipeline/strict_publish.blood` (`StrictPublisher`) | Blueprint rendering into `ArtifactPlan`, staging, rehashing, fail-closed gate authorization, and atomic promotion | Fail-closed: `StrictPublisher.publish` refuses promotion unless `gate_evaluate` allows the evidence |
-| scenarios | Deterministic scenarios | `semantics/verifier.blood` (`ScenarioGenerator.generate`) | Derives reachability, boundary, counterexample, and acceptance scenario descriptors from exploration results | Summary descriptors, not executable target test files |
-| property | Seeded property-based testing & strict replay | Blood's `pkg/verify` (`verify.check`, `bt1_` witness tokens, `std.Tape.replaying_strict`) — demonstrated in `semantics/verifier_tests.blood` | Randomized property checking of interpreter behavior with deterministic shrinking and byte-exact tape replay | Authored per model/slice in test code; no generic runner wrapper yet |
-| conformance | Target conformance | `semantics/conformance.blood` (`ConformanceRunner`, `cf_emit_js_harness`) | Differential execution of an IR-emitted JavaScript harness through the real `node` binary against interpreter expectations | `TypeScriptNode` implemented; `JavaSpring`, `ReactWeb`, `SqlitePersistence`, `MongoPersistence` declared but unprovisioned |
-| monitor | Runtime event monitor | `semantics/monitor.blood` (`RuntimeMonitor`) | Ingests runtime events in order, deduplicates, buffers out-of-order events, detects gaps, and witnesses violations | Pure in-memory monitor with JSON checkpointing; no log/event collector adapter wired yet |
-| business-doc | Source-linked business docs | `semantics/docs_gen.blood` (`BusinessDocGenerator`) | Generates human-readable business semantics documentation with construct-to-source traceability | Implemented for the full lowered IR, with explicit opaque-construct disclosure |
-| report | Evidence bundle & strict gate policy | `semantics/evidence.blood` (`EvidenceBundle`, `GatePolicy`, `gate_evaluate`) | Content-hashed evidence identity, check/coverage records, and fail-closed authorization decisions | Implemented; consumed by `StrictPublisher` |
-| diff | Behavioral diff & change-review questions | `semantics/behavioral_diff.blood` (`BehavioralDiff.compare`) | Compares two IR revisions under one shared finite profile and produces structured change-review questions | Implemented for state/edge/violation comparison within bounded exploration |
+| reference | Blood reference implementation | `src/semantics/ref_emitter.blood` (`RefEmitter.emit`; example output `src/semantics/leave_ref.blood`) | Lowers supported IR into a deterministic, compilable, standalone Blood module with typed state, unrolled transitions, and compiled invariants | Entity/flow/field-constraint fragment with scalar field types; rules and decision tables are interpreted, not emitted (see emission boundaries below) |
+| exploration | Finite verification model | `src/semantics/verifier.blood` (`IrVerifyModel` for `pkg/verify` plus the independent `BfsExplorer`) | Bounded exhaustive exploration of the IR state space with witness traces for violations | Full two-explorer cross-checking on the `leave`, `inventory`, and `order_payment` fixtures |
+| target | Production implementation & strict publication | `src/pipeline/render.blood` (`GenerateCodePass`) + `src/pipeline/strict_publish.blood` (`StrictPublisher`) | Blueprint rendering into `ArtifactPlan`, staging, rehashing, fail-closed gate authorization, and atomic promotion | Fail-closed: `StrictPublisher.publish` refuses promotion unless `gate_evaluate` allows the evidence |
+| scenarios | Deterministic scenarios | `src/semantics/verifier.blood` (`ScenarioGenerator.generate`) | Derives reachability, boundary, counterexample, and acceptance scenario descriptors from exploration results | Summary descriptors, not executable target test files |
+| property | Seeded property-based testing & strict replay | Blood's `pkg/verify` (`verify.check`, `bt1_` witness tokens, `std.Tape.replaying_strict`) — demonstrated in `src/semantics/verifier_tests.blood` | Randomized property checking of interpreter behavior with deterministic shrinking and byte-exact tape replay | Authored per model/slice in test code; no generic runner wrapper yet |
+| conformance | Target conformance | `src/semantics/conformance.blood` (`ConformanceRunner`, `cf_emit_js_harness`) | Differential execution of an IR-emitted JavaScript harness through the real `node` binary against interpreter expectations | `TypeScriptNode` implemented; `JavaSpring`, `ReactWeb`, `SqlitePersistence`, `MongoPersistence` declared but unprovisioned |
+| monitor | Runtime event monitor | `src/semantics/monitor.blood` (`RuntimeMonitor`) | Ingests runtime events in order, deduplicates, buffers out-of-order events, detects gaps, and witnesses violations | Pure in-memory monitor with JSON checkpointing; no log/event collector adapter wired yet |
+| business-doc | Source-linked business docs | `src/semantics/docs_gen.blood` (`BusinessDocGenerator`) | Generates human-readable business semantics documentation with construct-to-source traceability | Implemented for the full lowered IR, with explicit opaque-construct disclosure |
+| report | Evidence bundle & strict gate policy | `src/semantics/evidence.blood` (`EvidenceBundle`, `GatePolicy`, `gate_evaluate`) | Content-hashed evidence identity, check/coverage records, and fail-closed authorization decisions | Implemented; consumed by `StrictPublisher` |
+| diff | Behavioral diff & change-review questions | `src/semantics/behavioral_diff.blood` (`BehavioralDiff.compare`) | Compares two IR revisions under one shared finite profile and produces structured change-review questions | Implemented for state/edge/violation comparison within bounded exploration |
 
 ### Three distinct evidence levels
 
@@ -296,7 +296,7 @@ The workflow is: capture the `bt1_...` token and shrunk `draws` from a `verify.W
 
 ## Reference Code Emission (`RefEmitter`)
 
-`RefEmitter.emit(ir, prefix)` compiles the supported fragment of a `SemanticIr` into a deterministic, compilable, standalone Blood module — the reference implementation of the model's behavior. The generated source is real Blood code: it can be checked, tested, and diffed like any hand-written module, and `semantics/leave_ref.blood` is the checked-in example artifact for the `leave` fixture. The `prefix` argument namespaces every emitted symbol so several generated modules can coexist in one package.
+`RefEmitter.emit(ir, prefix)` compiles the supported fragment of a `SemanticIr` into a deterministic, compilable, standalone Blood module — the reference implementation of the model's behavior. The generated source is real Blood code: it can be checked, tested, and diffed like any hand-written module, and `src/semantics/leave_ref.blood` is the checked-in example artifact for the `leave` fixture. The `prefix` argument namespaces every emitted symbol so several generated modules can coexist in one package.
 
 `EmittedReference` carries:
 
@@ -513,7 +513,7 @@ environment, scenarios, independent_fixtures, policy
 
 ### Strict publication
 
-`pipeline/strict_publish.blood` connects evidence to artifact publication. `StrictPublisher.publish(plan, staging_dir, dest, policy, identity, bundle, evidence_root)`:
+`src/pipeline/strict_publish.blood` connects evidence to artifact publication. `StrictPublisher.publish(plan, staging_dir, dest, policy, identity, bundle, evidence_root)`:
 
 1. stages the rendered `ArtifactPlan` into a staging directory (`StrictPublisher.stage` → `StagedPlan`);
 2. computes the `candidate_digest` over staged entries and `rehash`es the staged files from disk, so the hashed content is what is actually on disk rather than what memory claims;
