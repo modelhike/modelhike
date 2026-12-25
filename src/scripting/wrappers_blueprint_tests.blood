@@ -8,7 +8,6 @@ priv fn WrappersBlueprintTestSupport.ms() -> ModelSpace {
     PassDownAndProcessAnnotationsPass.run(move HydrateModelsPass.hydrate(move parsed))
 }
 
-
 priv fn WrappersBlueprintTestSupport.member(move value: TemplateValue, member: str, ms: ModelSpace, ctx: GenerationContext) -> TemplateValue {
     value.resolve_member(member, ms, ctx) ?? .Null
 }
@@ -20,7 +19,6 @@ priv fn WrappersBlueprintTestSupport.str(move value: TemplateValue, member: str,
 priv fn WrappersBlueprintTestSupport.bool(move value: TemplateValue, member: str, ms: ModelSpace, ctx: GenerationContext) -> bool {
     WrappersBlueprintTestSupport.member(move value, member, ms, ctx).as_bool() ?? false
 }
-
 
 test "module type filters separate entities embedded services and dtos" {
     let ms = ModelSpace.new("filters")
@@ -292,7 +290,6 @@ test "dynamic assignments on arena wrapper objects do not overwrite the loop var
     } else { assert false }
 }
 
-
 test "render folder applies include-for include-if file-name and strips teso extension" {
     let ms = WrappersBlueprintTestSupport.ms()
     let ctx = GenerationContext.new()
@@ -312,7 +309,6 @@ test "render folder applies include-for include-if file-name and strips teso ext
     assert ctx.artifacts[1].path == "static.txt"
 }
 
-
 test "inline blueprint shorthand shape renders root before empty main matching the capture fixture" {
     let ms = WrappersBlueprintTestSupport.ms()
     let ctx = GenerationContext.new()
@@ -326,7 +322,6 @@ test "inline blueprint shorthand shape renders root before empty main matching t
     assert ctx.artifacts[1].path == "Readme"
     assert ctx.artifacts[1].content == AssetContent.text("Hello from inline capture blueprint\n")
 }
-
 
 test "extended dsl wrappers expose member names and nested values" {
     let ms = ModelSpace.new("extended-wrappers")
@@ -387,7 +382,6 @@ test "extended dsl wrappers expose member names and nested values" {
     ms.add_hierarchy(move hierarchy)
     assert WrappersBlueprintTestSupport.bool(TemplateValue.HierarchyRef(HierarchyId.new(0)), "has-operations", ms, ctx)
 }
-
 
 test "module wrappers expose module expressions functions and owned extended artifacts" {
     let ms = ModelFileParser.parse("module-wrappers.modelhike", """
@@ -451,7 +445,6 @@ test "module wrappers expose module expressions functions and owned extended art
         assert WrappersBlueprintTestSupport.str(flows[0].clone(), "name", ms, ctx) == "OrderFlow"
     } else { assert false }
 }
-
 
 test "entity wrapper exposes attached hierarchy operations" {
     let ms = ModelFileParser.parse("hierarchy-wrapper.modelhike", """
@@ -770,10 +763,6 @@ priv fn WrappersBlueprintTestSupport.custom_logic_model_space() -> ModelSpace {
     let text = "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n* name: String\n\n# APIs\n## search(query: String): Customer[]\n## fetch(id: ID): Customer\n## perform(code: String): Int\n## list by name\n"
     let parsed = ModelFileParser.parse("custom-logic.modelhike", text)
     PassDownAndProcessAnnotationsPass.run(move HydrateModelsPass.hydrate(move parsed))
-}
-
-priv fn WrappersBlueprintTestSupport.api_kind(api: Api) -> str {
-    api.custom_logic_kind()
 }
 
 test "custom logic kind derives from method return shape" {

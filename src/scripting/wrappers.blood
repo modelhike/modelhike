@@ -17,37 +17,11 @@ priv fn TemplateWrappers.attributes_lookup(attributes: [Attribute], member: str)
     }
     .None
 }
-priv fn TemplateWrappers.entity_list(move ids: Vec<EntityId>) -> TemplateValue {
-    let items = Vec.new<TemplateValue>()
-    for id in ids { items.push(.EntityRef(id)) }
-    .List(items)
-}
-
-priv fn TemplateWrappers.dto_list(move ids: Vec<DtoId>) -> TemplateValue {
-    let items = Vec.new<TemplateValue>()
-    for id in ids { items.push(.DtoRef(id)) }
-    .List(items)
-}
 
 priv fn TemplateWrappers.module_list(move ids: Vec<ModuleId>) -> TemplateValue {
     let items = Vec.new<TemplateValue>()
     for id in ids { items.push(.ModuleRef(id)) }
     .List(items)
-}
-
-priv fn TemplateWrappers.kind_has_type(kind: TypeKind, ms: ModelSpace, custom_matcher: u8) -> bool {
-    match kind {
-        .CustomType(name) => {
-            if ms.find_type(name) is .Some(reg) {
-                if custom_matcher == 1u8 { return reg.artifact_kind == .Entity }
-                if custom_matcher == 2u8 { return reg.artifact_kind == .EmbeddedType }
-                if custom_matcher == 3u8 { return reg.artifact_kind == .Service }
-                if custom_matcher == 4u8 { return reg.artifact_kind == .Dto }
-            }
-            false
-        },
-        _ => false,
-    }
 }
 
 priv fn TemplateWrappers.first_reference_target(kind: TypeKind) -> Option<ReferenceTarget> {
@@ -424,7 +398,6 @@ priv fn TemplateWrappers.entity_apis(entity: DomainObject, id: EntityId) -> Temp
     for i in 0..entity.apis.len() { items.push(.ApiRef { entity: id, api_idx: i }) }
     .List(items)
 }
-
 
 priv fn TemplateWrappers.slice_without_suffix(s: str, count: u64) -> str {
     let out = std.text.Builder.new()

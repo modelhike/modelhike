@@ -3,20 +3,6 @@ namespace modelhike
 @derive(Copy)
 priv struct ConformanceTestSupport {}
 
-priv fn ConformanceTestSupport.events(pairs: Vec<(str, str, i64)>) -> Vec<ConformanceEvent> {
-    let out = Vec.new<ConformanceEvent>()
-    for (trigger, role, input) in pairs {
-        let names = Vec.new<str>()
-        let values = Vec.new<i64>()
-        if input != 999999 {
-            names.push("stock")
-            values.push(input)
-        }
-        out.push(ConformanceEvent { trigger: trigger.clone(), role: role.clone(), input_names: names, input_values: values })
-    }
-    out
-}
-
 priv fn ConformanceTestSupport.inventory_events() -> Vec<ConformanceEvent> {
     let out = Vec.new<ConformanceEvent>()
     let defs = [

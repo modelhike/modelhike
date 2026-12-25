@@ -22,19 +22,6 @@ priv fn GenerateCodePass.join(base: str, leaf: str) -> str {
     GeneratedArtifact.normalize_path("${base}/${leaf}")
 }
 
-priv fn GenerateCodePass.parent_path(path: str) -> str {
-    let bytes = std.bytes.of_str(path)
-    let end = path.len()
-    while end > 0 {
-        if bytes[end - 1] == '/' { break }
-        end -= 1
-    }
-    if end <= 1 { return "" }
-    let out = std.text.Builder.new()
-    out.push_str_range(path, 0, end - 1)
-    out.finish()
-}
-
 pub fn ArtifactPlan.sorted_artifacts(plan: ArtifactPlan) -> Vec<GeneratedArtifact> {
     let out = plan.artifacts.clone()
     out.sort_by(|a: GeneratedArtifact, b: GeneratedArtifact| -> std.Ordering { a.path.cmp(b.path) })

@@ -212,53 +212,6 @@ pub fn RuntimeMonitor.to_checkpoint_json(mon: RuntimeMonitor) -> str {
     out.finish()
 }
 
-priv fn RuntimeMonitor.raw_json_string(raw: str, key: str) -> str {
-    let needle = "\"${key}\":\""
-    if !raw.contains(needle) { return "" }
-    let bytes = std.bytes.of_str(raw)
-    let nb = std.bytes.of_str(needle)
-    let start = raw.len()
-    for i in 0..raw.len() {
-        if i + needle.len() <= raw.len() {
-            let matched = for j in 0..needle.len() {
-                if bytes[i + j] != nb[j] { break false }
-            } else { true }
-            if matched { start = i + needle.len(); break }
-        }
-    }
-    if start >= raw.len() { return "" }
-    let end = start
-    while end < raw.len() && bytes[end] != '"' { end += 1 }
-    let out = std.text.Builder.new()
-    out.push_str_range(raw, start, end - start)
-    out.finish()
-}
-
-priv fn RuntimeMonitor.raw_json_u64(raw: str, key: str) -> u64 {
-    let needle = "\"${key}\":"
-    if !raw.contains(needle) { return 0 }
-    let bytes = std.bytes.of_str(raw)
-    let nb = std.bytes.of_str(needle)
-    let start = raw.len()
-    for i in 0..raw.len() {
-        if i + needle.len() <= raw.len() {
-            let matched = for j in 0..needle.len() {
-                if bytes[i + j] != nb[j] { break false }
-            } else { true }
-            if matched { start = i + needle.len(); break }
-        }
-    }
-    if start >= raw.len() { return 0 }
-    let value: u64 = 0
-    let cursor = start
-    while cursor < raw.len() && bytes[cursor] >= '0' && bytes[cursor] <= '9' {
-        value = value * 10 + (bytes[cursor] - '0').to_u64()
-        cursor += 1
-    }
-    value
-}
-
-
 // Minimal JSON parser covering exactly what `to_checkpoint_json` emits:
 // objects, arrays, strings (with escapes), integers, and booleans.
 

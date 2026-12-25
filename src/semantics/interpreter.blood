@@ -257,14 +257,6 @@ priv fn BoolEval.parts(expr: Expr, state: DomainState, cmd: Command, env: StepEn
     }
 }
 
-priv fn Interpreter.eval_bool_or_unsupported(expr: Expr, state: DomainState, cmd: Command, env: StepEnv) -> EvalOutcome {
-    match Interpreter.eval_expr(expr, state, cmd, env) {
-        .Value(.Bool(b)) => .Value(.Bool(b)),
-        .Value(v) => .Unsupported("expected boolean expression, got ${v.display()}"),
-        .Unsupported(reason) => .Unsupported(reason.clone()),
-    }
-}
-
 pub struct InvariantIssue {
     pub invariant_id: str,
     pub message: str,
@@ -296,10 +288,6 @@ pub fn Interpreter.check_invariants(ir: SemanticIr, state: DomainState) -> Optio
         }
     }
     .None
-}
-
-priv fn Interpreter.input_has(cmd: Command, key: str) -> bool {
-    cmd.args.lookup_str(key) is .Some(_)
 }
 
 priv fn Interpreter.copy_inputs_into_state(mut state: DomainState, cmd: Command) {

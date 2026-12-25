@@ -209,10 +209,6 @@ priv fn Playground.json_str(key: str, value: str) -> JsonField {
     JsonField.new(key, .Str(value.clone()))
 }
 
-priv fn Playground.json_int(key: str, value: i64) -> JsonField {
-    JsonField.new(key, .Int(value))
-}
-
 priv fn Playground.json_u64(key: str, value: u64) -> JsonField {
     JsonField.new(key, .Int(value.to_i64()))
 }
