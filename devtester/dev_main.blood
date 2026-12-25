@@ -175,7 +175,7 @@ pub fn CoreDevReport.format_human(r: CoreDevReport) -> str {
     out.push_str("apis: ${r.apis}\n")
     out.push_str("diagnostics: ${r.diagnostic_count}\n")
     out.push_str("ir: ${r.ir_entities} entities, ${r.ir_flows} flows\n")
-    out.push_str("template statements: ${statement_inventory().len()} kinds\n")
+    out.push_str("template statements: ${TemplateStatements.inventory().len()} kinds\n")
     out.push_str("verify (leave, bounded): ${r.verify_states} states, ${r.verify_edges} edges")
     if r.verify_exhausted { out.push_str(", exhausted") }
     if !r.verify_violation.is_empty() { out.push_str(", violation: ${r.verify_violation}") }

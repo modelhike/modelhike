@@ -21,7 +21,7 @@ pub fn ConfigFile.new(identifier: str) -> ConfigFile {
     ConfigFile { identifier: identifier.clone(), entries: Vec.new<ConfigEntry>() }
 }
 
-priv fn config_unquote(value: str) -> str {
+priv fn ConfigFile.unquote(value: str) -> str {
     let t = std.text.trim(value)
     if t.len() >= 2 && ((t.starts_with("\"") && t.ends_with("\"")) || (t.starts_with("'") && t.ends_with("'"))) {
         let out = std.text.Builder.new()
@@ -32,7 +32,7 @@ priv fn config_unquote(value: str) -> str {
     }
 }
 
-priv fn config_find_byte(line: str, wanted: u8) -> Option<u64> {
+priv fn ConfigFile.find_byte(line: str, wanted: u8) -> Option<u64> {
     let bytes = std.bytes.of_str(line)
     let quote: u8 = 0
     for i in 0..line.len() {
@@ -48,22 +48,22 @@ priv fn config_find_byte(line: str, wanted: u8) -> Option<u64> {
     .None
 }
 
-priv fn config_piece(line: str, from: u64, to: u64) -> str {
+priv fn ConfigFile.piece(line: str, from: u64, to: u64) -> str {
     let out = std.text.Builder.new()
     out.push_str_range(line, from, to - from)
     out.finish()
 }
 
-priv fn config_split_at(line: str, wanted: u8) -> Option<(str, str)> {
-    if config_find_byte(line, wanted) is .Some(at) {
-        return .Some((std.text.trim(config_piece(line, 0, at)), config_unquote(config_piece(line, at + 1, line.len()))))
+priv fn ConfigFile.split_at(line: str, wanted: u8) -> Option<(str, str)> {
+    if ConfigFile.find_byte(line, wanted) is .Some(at) {
+        return .Some((std.text.trim(ConfigFile.piece(line, 0, at)), ConfigFile.unquote(ConfigFile.piece(line, at + 1, line.len()))))
     }
     .None
 }
 
-priv fn config_split_key_value(line: str) -> Option<(str, str)> {
-    if config_split_at(line, '=') is .Some(pair) { return .Some(pair) }
-    if config_split_at(line, ':') is .Some(pair) { return .Some(pair) }
+priv fn ConfigFile.split_key_value(line: str) -> Option<(str, str)> {
+    if ConfigFile.split_at(line, '=') is .Some(pair) { return .Some(pair) }
+    if ConfigFile.split_at(line, ':') is .Some(pair) { return .Some(pair) }
     .None
 }
 
@@ -80,7 +80,7 @@ pub fn ConfigFile.parse(identifier: str, source: str) -> ConfigFile {
             continue
         }
         if line.is_empty() || line.starts_with("//") || line.starts_with("#") { continue }
-        if config_split_key_value(line) is .Some((key, value)) {
+        if ConfigFile.split_key_value(line) is .Some((key, value)) {
             if !key.is_empty() {
                 out.entries.push(ConfigEntry.new(key, value, move span))
             }

@@ -1,5 +1,8 @@
 namespace modelhike
 
+@derive(Copy)
+priv struct CodelogicTestSupport {}
+
 test "codelogic parses pipe gutter nesting and control flow" {
     let logic = CodeLogic.parse_text("""
         |> IF customer.active

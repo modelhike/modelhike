@@ -1,0 +1,22 @@
+namespace modelhike
+
+@derive(Copy)
+pub struct RegexUtil {}
+
+/// Compiles a regex-builder pattern, collapsing construction/engine failures
+/// to `.None` for parser call sites that treat a bad regex as a non-match.
+pub fn RegexUtil.compile_or_none(pat: regex_builder.Pat) -> Option<regex_builder.Regex> {
+    (try pat.compile()).ok()
+}
+
+/// Compiles `pat` and returns its whole-input match.
+pub fn RegexUtil.whole_match(pat: regex_builder.Pat, text: str) -> Option<regex_builder.Match> {
+    let rx = RegexUtil.compile_or_none(pat) ?? return .None
+    rx.whole_match(text)
+}
+
+/// Compiles `pat` and returns its prefix match.
+pub fn RegexUtil.prefix_match(pat: regex_builder.Pat, text: str) -> Option<regex_builder.Match> {
+    let rx = (try pat.compile_prefix()).ok() ?? return .None
+    rx.prefix_match(text)
+}

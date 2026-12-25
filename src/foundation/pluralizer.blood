@@ -18,7 +18,7 @@ pub struct PluralRule {
 /// Uncountable words, including the ten unchanging words (`sheep`,
 /// `deer`, ...) and the canonical list's verbatim duplicate of `ice` and
 /// typo `transporation`.
-pub fn plural_uncountables() -> Vec<str> {
+pub fn Pluralizer.uncountables() -> Vec<str> {
     let words: Vec<str> = [
         "access", "accommodation", "adulthood", "advertising", "advice",
         "aggression", "aid", "air", "alcohol", "anger", "applause",
@@ -61,7 +61,7 @@ pub fn plural_uncountables() -> Vec<str> {
 }
 
 /// All 45 rules in exact evaluation order, most specific first.
-pub fn plural_rules() -> Vec<PluralRule> {
+pub fn Pluralizer.rules() -> Vec<PluralRule> {
     let rules: Vec<PluralRule> = []
     rules.push(PluralRule { pattern: "(th)is$", template: "$1ese" })
     rules.push(PluralRule { pattern: "(th)at$", template: "$1ose" })
@@ -113,7 +113,7 @@ pub fn plural_rules() -> Vec<PluralRule> {
 
 /// Expands a `$N` template against one match: absent or unmatched
 /// capture groups expand to the empty string.
-priv fn pk_expand(template: str, m: regex_builder.Match, hay: str) -> str {
+priv fn Pluralizer.expand(template: str, m: regex_builder.Match, hay: str) -> str {
     let out = std.text.Builder.new()
     let bytes = std.bytes.of_str(template)
     let n = bytes.len()
@@ -141,7 +141,7 @@ priv fn pk_expand(template: str, m: regex_builder.Match, hay: str) -> str {
 }
 
 /// Global regex replacement of all non-overlapping matches in `input`.
-priv fn pk_replace_all(rx: regex_builder.Regex, template: str, input: str) -> str {
+priv fn Pluralizer.replace_all(rx: regex_builder.Regex, template: str, input: str) -> str {
     let matches = rx.find_all(input)
     if matches.len() == 0 { return input.clone() }
     let out = std.text.Builder.new()
@@ -151,7 +151,7 @@ priv fn pk_replace_all(rx: regex_builder.Regex, template: str, input: str) -> st
         if sp.lo > cursor {
             out.push_str_range(input, cursor, sp.lo - cursor)
         }
-        out.push_str(pk_expand(template, m, input))
+        out.push_str(Pluralizer.expand(template, m, input))
         cursor = sp.hi
     }
     if cursor < input.len() {
@@ -162,10 +162,10 @@ priv fn pk_replace_all(rx: regex_builder.Regex, template: str, input: str) -> st
 
 /// Applies one rule; yields a new string only when the replacement output
 /// differs from the input.
-priv fn pk_apply_rule(pattern: str, template: str, word: str) -> Option<str> {
+priv fn Pluralizer.apply_rule(pattern: str, template: str, word: str) -> Option<str> {
     let options = regex_builder.Options { case_insensitive: true }
     if (try regex_builder.raw(pattern).compile_with(options)).ok() is .Some(rx) {
-        let replaced = pk_replace_all(rx, template, word)
+        let replaced = Pluralizer.replace_all(rx, template, word)
         if replaced != word { return .Some(replaced) }
     }
     .None
@@ -174,11 +174,11 @@ priv fn pk_apply_rule(pattern: str, template: str, word: str) -> Option<str> {
 pub fn Pluralizer.apply(word: str) -> str {
     if word.len() == 0 { return word.clone() }
     let lowered = std.text.ascii_lower_str(word)
-    for u in plural_uncountables() {
+    for u in Pluralizer.uncountables() {
         if lowered == u { return word.clone() }
     }
-    for rule in plural_rules() {
-        if pk_apply_rule(rule.pattern, rule.template, word) is .Some(out) {
+    for rule in Pluralizer.rules() {
+        if Pluralizer.apply_rule(rule.pattern, rule.template, word) is .Some(out) {
             return out
         }
     }

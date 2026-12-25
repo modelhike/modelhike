@@ -1,5 +1,8 @@
 namespace modelhike
 
+@derive(Copy)
+pub struct FiniteExploration {}
+
 /// Verdict taxonomy for finite verification reporting. Wire strings match the
 /// Evidence schema status enum.
 @derive(Copy, Eq)
@@ -68,7 +71,7 @@ pub fn FiniteProfile.digest(p: FiniteProfile) -> str {
 /// Format: `L|flow>state,flow>state|V|key:typevalue,...` where typed values are
 /// `i42` (int), `b0`/`b1` (bool), `stext` (string), `n` (null). Strings in the
 /// verification fixtures never contain `,` or `|`.
-pub fn exploration_state_key(state: DomainState) -> str {
+pub fn FiniteExploration.encode_state(state: DomainState) -> str {
     let out = std.text.Builder.new()
     out.push_str("L|")
     let flow_keys = state.lifecycles.keys()
@@ -101,7 +104,7 @@ pub fn exploration_state_key(state: DomainState) -> str {
     out.finish()
 }
 
-priv fn expl_split_once(text: str, at: u64) -> (str, str) {
+priv fn FiniteExploration.split_once(text: str, at: u64) -> (str, str) {
     let head_b = std.text.Builder.new()
     head_b.push_str_range(text, 0, at)
     let tail_b = std.text.Builder.new()
@@ -109,7 +112,7 @@ priv fn expl_split_once(text: str, at: u64) -> (str, str) {
     (head_b.finish(), tail_b.finish())
 }
 
-priv fn expl_find(text: str, needle: u8) -> Option<u64> {
+priv fn FiniteExploration.find(text: str, needle: u8) -> Option<u64> {
     let bytes = std.bytes.of_str(text)
     for i in 0..text.len() {
         if bytes[i] == needle { return .Some(i) }
@@ -118,8 +121,8 @@ priv fn expl_find(text: str, needle: u8) -> Option<u64> {
 }
 
 /// Decodes one canonical exploration key back into an interpreter state.
-/// Inverse of `exploration_state_key` for the documented value alphabet.
-pub fn exploration_state_decode(key: str) -> DomainState {
+/// Inverse of `FiniteExploration.encode_state` for the documented value alphabet.
+pub fn FiniteExploration.decode_state(key: str) -> DomainState {
     let state = DomainState.new()
     let parts = std.text.split(key, "|")
     if parts.len() >= 2 {
@@ -127,8 +130,8 @@ pub fn exploration_state_decode(key: str) -> DomainState {
         if !flow_part.is_empty() {
             for pair in std.text.split(flow_part, ",") {
                 if pair.is_empty() { continue }
-                if expl_find(pair, '>') is .Some(at) {
-                    let (name, value) = expl_split_once(pair, at)
+                if FiniteExploration.find(pair, '>') is .Some(at) {
+                    let (name, value) = FiniteExploration.split_once(pair, at)
                     if !name.is_empty() { state.lifecycles.insert(name.clone(), value.clone()) }
                 }
             }
@@ -139,8 +142,8 @@ pub fn exploration_state_decode(key: str) -> DomainState {
         if !val_part.is_empty() {
             for pair in std.text.split(val_part, ",") {
                 if pair.is_empty() { continue }
-                if expl_find(pair, ':') is .Some(at) {
-                    let (name, typed) = expl_split_once(pair, at)
+                if FiniteExploration.find(pair, ':') is .Some(at) {
+                    let (name, typed) = FiniteExploration.split_once(pair, at)
                     if typed.len() >= 1 {
                         let tag = std.bytes.of_str(typed)[0]
                         let rest_b = std.text.Builder.new()
@@ -199,7 +202,7 @@ pub fn IrExplAction.to_command(a: IrExplAction) -> Command {
 
 /// Cartesian product of bounded integer input assignments. With zero bounds the
 /// result is a single empty assignment (input-free actions).
-pub fn enumerate_input_combos(bounds: Vec<DomainBound>) -> Vec<Vec<i64>> {
+pub fn FiniteExploration.input_combos(bounds: Vec<DomainBound>) -> Vec<Vec<i64>> {
     let combos = Vec.new<Vec<i64>>()
     combos.push(Vec.new<i64>())
     for bound in bounds {
@@ -222,7 +225,7 @@ pub fn enumerate_input_combos(bounds: Vec<DomainBound>) -> Vec<Vec<i64>> {
 /// Roles eligible for one transition inside one profile: the transition's
 /// declared roles intersected with the profile universe, or `any` when the
 /// transition is unguarded by roles.
-pub fn transition_roles(transition: IrTransition, profile: FiniteProfile) -> Vec<str> {
+pub fn FiniteExploration.transition_roles(transition: IrTransition, profile: FiniteProfile) -> Vec<str> {
     let out = Vec.new<str>()
     if transition.roles.is_empty() {
         out.push("any")
@@ -234,7 +237,7 @@ pub fn transition_roles(transition: IrTransition, profile: FiniteProfile) -> Vec
     out
 }
 
-pub fn action_key(trigger: str, role: str, input_names: Vec<str>, combo: Vec<i64>) -> str {
+pub fn FiniteExploration.action_key(trigger: str, role: str, input_names: Vec<str>, combo: Vec<i64>) -> str {
     let out = std.text.Builder.new()
     out.push_str(trigger)
     out.push_str("@")
@@ -254,7 +257,7 @@ pub fn action_key(trigger: str, role: str, input_names: Vec<str>, combo: Vec<i64
 
 /// Every finite action legal to attempt in one decoded state: transitions whose
 /// source state is live, qualified by role and bounded input assignments.
-pub fn enumerate_actions_for(ir: SemanticIr, state: DomainState, profile: FiniteProfile) -> Vec<IrExplAction> {
+pub fn FiniteExploration.actions_for(ir: SemanticIr, state: DomainState, profile: FiniteProfile) -> Vec<IrExplAction> {
     let out = Vec.new<IrExplAction>()
     let input_names = Vec.new<str>()
     for bound in profile.domain_bounds { input_names.push(bound.input.clone()) }
@@ -265,10 +268,10 @@ pub fn enumerate_actions_for(ir: SemanticIr, state: DomainState, profile: Finite
         }
         for transition in flow.transitions {
             if transition.from_state != current { continue }
-            for role in transition_roles(transition, profile) {
-                for combo in enumerate_input_combos(profile.domain_bounds) {
+            for role in FiniteExploration.transition_roles(transition, profile) {
+                for combo in FiniteExploration.input_combos(profile.domain_bounds) {
                     out.push(IrExplAction {
-                        key: action_key(transition.trigger, role, input_names, combo),
+                        key: FiniteExploration.action_key(transition.trigger, role, input_names, combo),
                         trigger: transition.trigger.clone(),
                         role: role.clone(),
                         int_args: input_names.clone(),
@@ -292,7 +295,7 @@ pub struct IrVerifyModel {
 /// entity instance data. Every required field and every constrained/valid-value
 /// field is seeded so abstract exploration starts from a satisfyiable instance;
 /// fixtures document domain entities as zero-initialized at creation.
-pub fn explorer_initial_state(ir: SemanticIr) -> DomainState {
+pub fn FiniteExploration.initial_state(ir: SemanticIr) -> DomainState {
     let state = DomainState.initial(ir)
     for entity in ir.entities {
         for field in entity.fields {
@@ -308,7 +311,7 @@ pub fn explorer_initial_state(ir: SemanticIr) -> DomainState {
 /// Exploration step semantics: unlike the strict command contract, exploration
 /// enters invariant-violating states so the state audit can flag them with a
 /// reachable witness. Rejected and unsupported executions are not transitions.
-pub fn ir_verify_step(model: IrVerifyModel, state: DomainState, action: IrExplAction) -> Option<DomainState> {
+pub fn IrVerifyModel.verify_step(model: IrVerifyModel, state: DomainState, action: IrExplAction) -> Option<DomainState> {
     let cmd = action.to_command()
     let env = StepEnv.new(action.role)
     match Interpreter.step(model.ir, state, cmd, env) {
@@ -318,7 +321,7 @@ pub fn ir_verify_step(model: IrVerifyModel, state: DomainState, action: IrExplAc
     }
 }
 
-pub fn ir_verify_failures(model: IrVerifyModel, state: DomainState, mut broken: Vec<verify.FailureId>) {
+pub fn IrVerifyModel.verify_failures(model: IrVerifyModel, state: DomainState, mut broken: Vec<verify.FailureId>) {
     if Interpreter.check_invariants(model.ir, state) is .Some(issue) {
         if issue.unsupported {
             broken.push(verify.FailureId.invariant("invariant", verify.FailureKind.Custom("unsupported:${issue.invariant_id}")))
@@ -330,24 +333,24 @@ pub fn ir_verify_failures(model: IrVerifyModel, state: DomainState, mut broken: 
 
 impl verify.Model<IrExplState, IrExplAction> for IrVerifyModel {
     fn init(m: Self, mut out: Vec<IrExplState>) {
-        out.push(IrExplState { key: exploration_state_key(explorer_initial_state(m.ir)) })
+        out.push(IrExplState { key: FiniteExploration.encode_state(FiniteExploration.initial_state(m.ir)) })
     }
     fn actions(m: Self, s: IrExplState, mut out: Vec<IrExplAction>) {
-        let state = exploration_state_decode(s.key)
-        for action in enumerate_actions_for(m.ir, state, m.profile) {
-            if ir_verify_step(m, state, action) is .Some(_) {
+        let state = FiniteExploration.decode_state(s.key)
+        for action in FiniteExploration.actions_for(m.ir, state, m.profile) {
+            if m.verify_step(state, action) is .Some(_) {
                 out.push(action.clone())
             }
         }
     }
     fn step(m: Self, s: IrExplState, a: IrExplAction) -> Option<IrExplState> {
-        match ir_verify_step(m, exploration_state_decode(s.key), a) {
-            .Some(next) => .Some(IrExplState { key: exploration_state_key(next) }),
+        match m.verify_step(FiniteExploration.decode_state(s.key), a) {
+            .Some(next) => .Some(IrExplState { key: FiniteExploration.encode_state(next) }),
             .None => .None,
         }
     }
     fn check(m: Self, s: IrExplState, mut broken: Vec<verify.FailureId>) {
-        ir_verify_failures(m, exploration_state_decode(s.key), mut broken)
+        m.verify_failures(FiniteExploration.decode_state(s.key), mut broken)
     }
 }
 
@@ -369,14 +372,14 @@ pub struct BfsResult {
 @derive(Copy)
 pub struct BfsExplorer {}
 
-priv fn bfs_apply(model: IrVerifyModel, state: DomainState, action: IrExplAction) -> Option<DomainState> {
-    ir_verify_step(model, state, action)
+pub fn BfsExplorer.apply(model: IrVerifyModel, state: DomainState, action: IrExplAction) -> Option<DomainState> {
+    model.verify_step(state, action)
 }
 
 pub fn BfsExplorer.explore(ir: SemanticIr, profile: FiniteProfile) -> BfsResult {
     let model = IrVerifyModel { ir: ir.clone(), profile: profile.clone() }
-    let initial = explorer_initial_state(ir)
-    let initial_key = exploration_state_key(initial)
+    let initial = FiniteExploration.initial_state(ir)
+    let initial_key = FiniteExploration.encode_state(initial)
     let visited = std.Map.new<str, u64>()
     let parent_keys = std.Map.new<str, str>()
     let parent_actions = std.Map.new<str, str>()
@@ -395,9 +398,9 @@ pub fn BfsExplorer.explore(ir: SemanticIr, profile: FiniteProfile) -> BfsResult 
         head += 1
         let depth = depths.lookup_str(key) ?? 0u64
         if profile.max_depth > 0 && depth >= profile.max_depth { cutoff = true; continue }
-        let state = exploration_state_decode(key)
+        let state = FiniteExploration.decode_state(key)
         let broken = Vec.new<verify.FailureId>()
-        ir_verify_failures(model, state, mut broken)
+        model.verify_failures(state, mut broken)
         if !broken.is_empty() && violation_id.is_empty() {
             violation_id = broken[0].text()
             // reconstruct trace from parent chain
@@ -409,10 +412,10 @@ pub fn BfsExplorer.explore(ir: SemanticIr, profile: FiniteProfile) -> BfsResult 
             }
             for i in 0..rev.len() { violation_trace.push(rev[rev.len() - 1 - i].clone()) }
         }
-        for action in enumerate_actions_for(ir, state, profile) {
-            if bfs_apply(model, state, action) is .Some(next) {
+        for action in FiniteExploration.actions_for(ir, state, profile) {
+            if BfsExplorer.apply(model, state, action) is .Some(next) {
                 edges += 1
-                let next_key = exploration_state_key(next)
+                let next_key = FiniteExploration.encode_state(next)
                 if visited.lookup_str(next_key) is .None {
                     visited.insert(next_key.clone(), visited.len() + 1)
                     depths.insert(next_key.clone(), depth + 1)

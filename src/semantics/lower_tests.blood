@@ -1,6 +1,9 @@
 namespace modelhike
 
-priv fn lower_test_model(text: str) -> SemanticIr {
+@derive(Copy)
+priv struct LowerTestSupport {}
+
+priv fn LowerTestSupport.test_model(text: str) -> SemanticIr {
     let loaded = InlineModelLoader.single("lower.modelhike", text).load()
     let ms = HydrateModelsPass.hydrate(ModelFileParser.parse_loaded(loaded.clone()))
     SemanticLowerer.lower(ms, move loaded)
@@ -45,7 +48,7 @@ test "lowering covers entities flows rules and explicitly opaque codelogic" {
         | reject total < 0
 
         """
-    let ir = lower_test_model(text)
+    let ir = LowerTestSupport.test_model(text)
     assert ir.entities.len() == 1
     assert ir.entities[0].fields.len() == 3
     assert ir.entities[0].fields[1].constraints.len() == 1
@@ -79,7 +82,7 @@ test "unparseable expressions are explicit opaque coverage rather than silently 
         * total: Int { total >>> }
 
         """
-    let ir = lower_test_model(text)
+    let ir = LowerTestSupport.test_model(text)
     assert ir.opaque_items().len() >= 1
     assert ir.entities[0].fields[1].constraints[0] is .Opaque(_)
 }
@@ -104,7 +107,7 @@ test "decision tables lower into typed coverage-aware rule semantics" {
         || 1 | US || 5 | USPS ||
 
         """
-    let ir = lower_test_model(text)
+    let ir = LowerTestSupport.test_model(text)
     assert ir.rules.len() == 1
     assert ir.rules[0].decision_table is .Some(_)
     if ir.rules[0].decision_table is .Some(table) {
@@ -137,7 +140,7 @@ test "scoring classification and natural-language reject constraints lower into 
         | reject negative total
 
         """
-    let ir = lower_test_model(text)
+    let ir = LowerTestSupport.test_model(text)
     assert ir.rules.len() == 3
     assert ir.opaque_items().is_empty()
 

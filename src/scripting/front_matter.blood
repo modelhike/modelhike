@@ -30,7 +30,7 @@ pub fn FrontMatter.symbols_to_load(f: FrontMatter) -> Vec<str> {
     out
 }
 
-priv fn fm_is_fence(line: str) -> bool {
+priv fn FrontMatter.is_fence(line: str) -> bool {
     let t = std.text.trim(line)
     if t.len() < 3 { return false }
     for b in std.bytes.of_str(t) { if b != '-' { return false } }
@@ -40,15 +40,15 @@ priv fn fm_is_fence(line: str) -> bool {
 /// Parses simple front matter: fence lines containing only
 /// dashes, `key : value` split at the first colon, `/include-if` conditions,
 /// and body beginning after the closing fence.
-pub fn parse_front_matter(source: str) -> FrontMatter {
+pub fn FrontMatter.parse(source: str) -> FrontMatter {
     let parser = LineParser.new("template", source)
     let out = FrontMatter.empty()
-    if parser.lines.is_empty() || !fm_is_fence(parser.lines[0].raw) { return out }
+    if parser.lines.is_empty() || !FrontMatter.is_fence(parser.lines[0].raw) { return out }
     out.body_start_line = 0
     for i in 1..parser.lines.len() {
         let raw = parser.lines[i].raw
         let line = std.text.trim(raw)
-        if fm_is_fence(line) {
+        if FrontMatter.is_fence(line) {
             out.body_start_line = i + 1
             return out
         }
@@ -91,7 +91,7 @@ pub fn parse_front_matter(source: str) -> FrontMatter {
 /// directives but no-ops for the pure in-memory renderer.
 /// Unknown symbol names in `symbols-to-load` front matter are rejected:
 /// reports the error message and aborts the render.
-pub fn validate_symbols_to_load(tokens: Vec<str>, mut ctx: GenerationContext) -> bool {
+pub fn FrontMatter.validate_symbols_to_load(tokens: Vec<str>, mut ctx: GenerationContext) -> bool {
     let known = ["typescript", "mongodb_typescript", "java", "noMocking"].to_vec()
     for token in tokens {
         if !known.contains(token) {
@@ -102,21 +102,21 @@ pub fn validate_symbols_to_load(tokens: Vec<str>, mut ctx: GenerationContext) ->
     true
 }
 
-pub fn process_front_matter(source: str, ms: ModelSpace, mut ctx: GenerationContext) -> (FrontMatter, bool) {
-    let fm = parse_front_matter(source)
+pub fn FrontMatter.process(source: str, ms: ModelSpace, mut ctx: GenerationContext) -> (FrontMatter, bool) {
+    let fm = FrontMatter.parse(source)
     fm.values.for_each(|key: str, value: str| {
         ctx.set_str(key, value)
     })
     let symbols = fm.symbols_to_load()
     if !symbols.is_empty() {
-        if !validate_symbols_to_load(symbols, mut ctx) { ctx.aborted = true }
+        if !FrontMatter.validate_symbols_to_load(symbols, mut ctx) { ctx.aborted = true }
         ctx.load_symbols(symbols)
     }
     for directive in fm.unrecognised {
         ctx.diagnostics.push("unrecognised parsing directive '${directive}'")
     }
     let include = if fm.include_if is .Some(condition) {
-        evaluate_condition(condition, ms, mut ctx)
+        TemplateExpressions.evaluate_condition(condition, ms, mut ctx)
     } else { true }
     (fm, include)
 }

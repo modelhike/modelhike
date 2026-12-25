@@ -437,7 +437,7 @@ pub fn SemanticIr.semantic_digest(ir: SemanticIr) -> str {
     if ir.stored_semantic_digest.is_empty() { ir.compute_semantic_digest() } else { ir.stored_semantic_digest.clone() }
 }
 
-priv fn ir_expression_schema(id: str, tag: str, type_id: str, operands: Vec<str>, detail: JsonValue, source: IrSource) -> JsonValue {
+priv fn SemanticIr.expression_schema(id: str, tag: str, type_id: str, operands: Vec<str>, detail: JsonValue, source: IrSource) -> JsonValue {
     let operand_values = Vec.new<JsonValue>()
     for operand in operands { operand_values.push(.Str(operand.clone())) }
     JsonValue.object([
@@ -450,7 +450,7 @@ priv fn ir_expression_schema(id: str, tag: str, type_id: str, operands: Vec<str>
     ].to_vec())
 }
 
-priv fn ir_action_schema(id: str, guard_count: u64, source: IrSource, detail_json: JsonValue) -> JsonValue {
+priv fn SemanticIr.action_schema(id: str, guard_count: u64, source: IrSource, detail_json: JsonValue) -> JsonValue {
     let empty = Vec.new<JsonValue>()
     let guards = Vec.new<JsonValue>()
     for i in 0..guard_count {
@@ -476,32 +476,32 @@ pub fn SemanticIr.to_json_value(ir: SemanticIr) -> JsonValue {
     for entity in ir.entities {
         for field in entity.fields {
             for i in 0..field.constraints.len() {
-                expressions.push(ir_expression_schema("${entity.id}.${field.name}.constraint${i}", "operation", field.type_id, Vec.new<str>(), field.constraints[i].to_json_value(), field.source))
+                expressions.push(SemanticIr.expression_schema("${entity.id}.${field.name}.constraint${i}", "operation", field.type_id, Vec.new<str>(), field.constraints[i].to_json_value(), field.source))
             }
         }
         for i in 0..entity.invariants.len() {
-            expressions.push(ir_expression_schema("${entity.id}.invariant${i}", "operation", "type:bool", Vec.new<str>(), entity.invariants[i].to_json_value(), entity.source))
+            expressions.push(SemanticIr.expression_schema("${entity.id}.invariant${i}", "operation", "type:bool", Vec.new<str>(), entity.invariants[i].to_json_value(), entity.source))
         }
     }
     for flow in ir.flows {
         for transition in flow.transitions {
             if transition.guard is .Some(guard) {
-                expressions.push(ir_expression_schema("${transition.id}:guard", "operation", "type:bool", Vec.new<str>(), guard.to_json_value(), transition.source))
+                expressions.push(SemanticIr.expression_schema("${transition.id}:guard", "operation", "type:bool", Vec.new<str>(), guard.to_json_value(), transition.source))
             }
         }
     }
     for rule in ir.rules {
         for i in 0..rule.when_clauses.len() {
-            expressions.push(ir_expression_schema("${rule.id}:when${i}", "operation", "type:bool", Vec.new<str>(), rule.when_clauses[i].to_json_value(), rule.source))
+            expressions.push(SemanticIr.expression_schema("${rule.id}:when${i}", "operation", "type:bool", Vec.new<str>(), rule.when_clauses[i].to_json_value(), rule.source))
         }
         for i in 0..rule.reject_clauses.len() {
-            expressions.push(ir_expression_schema("${rule.id}:reject${i}", "operation", "type:bool", Vec.new<str>(), rule.reject_clauses[i].to_json_value(), rule.source))
+            expressions.push(SemanticIr.expression_schema("${rule.id}:reject${i}", "operation", "type:bool", Vec.new<str>(), rule.reject_clauses[i].to_json_value(), rule.source))
         }
     }
     let actions = Vec.new<JsonValue>()
     for flow in ir.flows {
         for transition in flow.transitions {
-            actions.push(ir_action_schema(transition.id, if transition.guard is .Some(_) { 1 } else { 0 }, transition.source, transition.semantic_json()))
+            actions.push(SemanticIr.action_schema(transition.id, if transition.guard is .Some(_) { 1 } else { 0 }, transition.source, transition.semantic_json()))
         }
     }
     let properties = Vec.new<JsonValue>()

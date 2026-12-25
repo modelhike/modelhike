@@ -1,6 +1,9 @@
 namespace modelhike
 
-priv fn fixture_path(rel: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+@derive(Copy)
+priv struct ContainerSystemTestSupport {}
+
+priv fn ContainerSystemTestSupport.fixture_path(rel: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
     let package_relative = "src/fixtures/${rel}"
     if std.sys.Fs.exists(package_relative)? { return package_relative }
     let workspace_relative = "modelhike/src/fixtures/${rel}"
@@ -107,7 +110,7 @@ test "system parser reads infra nodes and nested virtual groups" {
 
 test "real react fixture parses container modules entities properties and API sections" {
     provide { std.sys.Host } {
-        let fixture = std.sys.Fs.read_text(fixture_path("react/app.modelhike")?)?
+        let fixture = std.sys.Fs.read_text(ContainerSystemTestSupport.fixture_path("react/app.modelhike")?)?
         let ms = ModelFileParser.parse("app.modelhike", fixture)
         assert ms.containers.len() == 1
         assert ms.modules.len() == 1
@@ -131,8 +134,8 @@ test "real react fixture parses container modules entities properties and API se
 
 test "model file parser merges common fixture before domain fixture and config" {
     provide { std.sys.Host } {
-        let common = std.sys.Fs.read_text(fixture_path("react/common.modelhike")?)?
-        let app = std.sys.Fs.read_text(fixture_path("react/app.modelhike")?)?
+        let common = std.sys.Fs.read_text(ContainerSystemTestSupport.fixture_path("react/common.modelhike")?)?
+        let app = std.sys.Fs.read_text(ContainerSystemTestSupport.fixture_path("react/app.modelhike")?)?
         let input = LoadedInput.empty()
         input.common_model = .Some(ModelSourceFile.new("common.modelhike", common))
         input.domain_files.push(ModelSourceFile.new("app.modelhike", app))

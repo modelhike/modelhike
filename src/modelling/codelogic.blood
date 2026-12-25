@@ -1,5 +1,8 @@
 namespace modelhike
 
+@derive(Copy)
+pub struct CodeLogicSyntax {}
+
 @derive(Copy, Eq, Ord, Hash, Show, std.Json)
 pub enum CodeLogicStmtKind {
     If,
@@ -226,13 +229,7 @@ pub fn CodeLogic.empty() -> CodeLogic {
     CodeLogic { statements: Vec.new<CodeLogicStmt>() }
 }
 
-priv fn logic_slice(s: str, from: u64) -> str {
-    let out = std.text.Builder.new()
-    if from < s.len() { out.push_str_range(s, from, s.len() - from) }
-    out.finish()
-}
-
-priv fn logic_is_separator_line(line: str) -> bool {
+priv fn CodeLogic.is_separator_line(line: str) -> bool {
     for b in std.bytes.of_str(line) {
         if b != '|' && b != ' ' && b != '\t' { return false }
     }
@@ -250,7 +247,7 @@ priv struct ParsedLogicLine {
     preceded_by_separator: bool,
 }
 
-priv fn logic_build_nodes(items: [ParsedLogicLine], start: u64, base_depth: u64, in_sql: bool) -> (u64, Vec<CodeLogicStmt>) {
+priv fn CodeLogic.build_nodes(items: [ParsedLogicLine], start: u64, base_depth: u64, in_sql: bool) -> (u64, Vec<CodeLogicStmt>) {
     let out = Vec.new<CodeLogicStmt>()
     let i = start
     while i < items.len() && items[i].depth == base_depth {
@@ -263,17 +260,17 @@ priv fn logic_build_nodes(items: [ParsedLogicLine], start: u64, base_depth: u64,
         }
         i += 1
         if i < items.len() && items[i].depth > base_depth {
-            let (next, children) = logic_build_nodes(items, i, items[i].depth, std.text.lower(item.keyword) == "sql")
+            let (next, children) = CodeLogic.build_nodes(items, i, items[i].depth, std.text.lower(item.keyword) == "sql")
             node.children = children
             i = next
         }
-        let owned = codelogic_owned_continuations(std.text.lower(item.keyword))
+        let owned = CodeLogicSyntax.owned_continuations(std.text.lower(item.keyword))
         while !owned.is_empty() && i < items.len() && items[i].depth == base_depth && !items[i].preceded_by_separator && owned.contains(std.text.lower(items[i].keyword)) {
             let cont = items[i]
             let cont_node = CodeLogicStmt.new(cont.kind, cont.keyword, cont.text, cont.depth, cont.is_block_opener)
             i += 1
             if i < items.len() && items[i].depth > base_depth {
-                let (next, children) = logic_build_nodes(items, i, items[i].depth, std.text.lower(cont.keyword) == "sql")
+                let (next, children) = CodeLogic.build_nodes(items, i, items[i].depth, std.text.lower(cont.keyword) == "sql")
                 cont_node.children = children
                 i = next
             }
@@ -288,7 +285,7 @@ pub fn CodeLogic.parse_lines(move lines: Vec<str>) -> CodeLogic {
     let parsed = Vec.new<ParsedLogicLine>()
     let preceded_by_separator = false
     for raw in lines {
-        if logic_is_separator_line(raw) { preceded_by_separator = true; continue }
+        if CodeLogic.is_separator_line(raw) { preceded_by_separator = true; continue }
         let bytes = std.bytes.of_str(raw)
         let i: u64 = 0
         let n: u64 = 0
@@ -297,11 +294,11 @@ pub fn CodeLogic.parse_lines(move lines: Vec<str>) -> CodeLogic {
             else if bytes[i] == ' ' || bytes[i] == '\t' { i += 1 }
             else { break }
         }
-        let rest = std.text.trim_end(logic_slice(raw, i))
+        let rest = std.text.trim_end(TextUtil.slice_from(raw, i))
         if rest.is_empty() { preceded_by_separator = true; continue }
         let block = rest.starts_with(">")
         if block && n < 1 { continue }
-        let content = if block { std.text.trim(logic_slice(rest, 1)) } else { rest.clone() }
+        let content = if block { std.text.trim(TextUtil.slice_from(rest, 1)) } else { rest.clone() }
         if content.is_empty() { continue }
         let first = ParserUtil.first_word(content)
         let second = std.text.trim_start(ParserUtil.drop_first_word(content))
@@ -312,7 +309,7 @@ pub fn CodeLogic.parse_lines(move lines: Vec<str>) -> CodeLogic {
             parsed.push(ParsedLogicLine { depth, kind: .Assign, keyword: "assign", text: content.clone(), content, marked_block: block, is_block_opener: false, preceded_by_separator })
         } else if kind == .Unknown && block {
             parsed.push(ParsedLogicLine { depth, kind: .Unknown, keyword: lower, text: second, content, marked_block: block, is_block_opener: false, preceded_by_separator })
-        } else if kind == .Unknown || (!block && codelogic_is_sub_statement_only(lower)) {
+        } else if kind == .Unknown || (!block && CodeLogicSyntax.is_sub_statement_only(lower)) {
             parsed.push(ParsedLogicLine { depth, kind: .Unknown, keyword: "unknown", text: content.clone(), content, marked_block: block, is_block_opener: false, preceded_by_separator })
         } else {
             parsed.push(ParsedLogicLine { depth, kind, keyword: first, text: second, content, marked_block: block, is_block_opener: kind.is_block(), preceded_by_separator })
@@ -320,7 +317,7 @@ pub fn CodeLogic.parse_lines(move lines: Vec<str>) -> CodeLogic {
         preceded_by_separator = false
     }
     if parsed.is_empty() { return CodeLogic.empty() }
-    let (_, nodes) = logic_build_nodes(parsed, 0, parsed[0].depth, false)
+    let (_, nodes) = CodeLogic.build_nodes(parsed, 0, parsed[0].depth, false)
     CodeLogic { statements: nodes }
 }
 
@@ -366,7 +363,7 @@ pub fn CodeLogic.contains_websocket(c: CodeLogic) -> bool {
 /// Same-depth continuation kinds owned by each block opener (part kinds
 /// and branch kinds unioned).
 /// Keywords are the canonical lowercase pipe-gutter forms.
-pub fn codelogic_owned_continuations(keyword: str) -> Vec<str> {
+pub fn CodeLogicSyntax.owned_continuations(keyword: str) -> Vec<str> {
     let k = std.text.lower(keyword)
     if k == "if" { return ["elseif", "else"].to_vec() }
     if k == "try" { return ["catch", "finally"].to_vec() }
@@ -386,12 +383,12 @@ pub fn codelogic_owned_continuations(keyword: str) -> Vec<str> {
 /// True when the keyword is only meaningful when claimed by a parent block
 /// at the same depth without a separating blank line (all claimable kinds
 /// minus the standalone `let`/`set`).
-pub fn codelogic_is_sub_statement_only(keyword: str) -> bool {
+pub fn CodeLogicSyntax.is_sub_statement_only(keyword: str) -> bool {
     let k = std.text.lower(keyword)
     if k == "let" || k == "set" { return false }
     let kw = k.clone()
     for owner in ["if", "try", "switch", "db", "db-update", "db-proc-call", "db-raw", "http", "websocket", "http-graphql", "http-raw", "grpc", "notify", "publish"] {
-        if codelogic_owned_continuations(owner).contains(kw) { return true }
+        if CodeLogicSyntax.owned_continuations(owner).contains(kw) { return true }
     }
     false
 }
@@ -399,7 +396,7 @@ pub fn codelogic_is_sub_statement_only(keyword: str) -> bool {
 /// True when `child_kind` is a branch continuation clause owned by a block of
 /// `parent_kind` (`elseif`/`else` under `if`, `catch`/`finally` under `try`,
 /// `case`/`default` under `switch`).
-pub fn codelogic_is_branch_child(parent_kind: str, child_kind: str) -> bool {
+pub fn CodeLogicSyntax.is_branch_child(parent_kind: str, child_kind: str) -> bool {
     let p = std.text.lower(parent_kind)
     let c = std.text.lower(child_kind)
     if p == "if" { return c == "elseif" || c == "else-if" || c == "else" }
@@ -410,7 +407,7 @@ pub fn codelogic_is_branch_child(parent_kind: str, child_kind: str) -> bool {
 
 /// True for data-access and network block kinds that can absorb a direct
 /// `let` child as their result binding.
-pub fn codelogic_supports_result_let(kind: str) -> bool {
+pub fn CodeLogicSyntax.supports_result_let(kind: str) -> bool {
     let k = std.text.lower(kind)
     k == "db" || k == "db-raw" || k == "db-proc-call" || k == "http" || k == "websocket" || k == "http-graphql" || k == "grpc"
 }

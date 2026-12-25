@@ -54,7 +54,7 @@ pub fn ConfigObject.new(givenname: str, move span: SourceSpan) -> ConfigObject {
     }
 }
 
-priv fn config_parse_property(text: str, depth: u64, move span: SourceSpan) -> Option<ConfigProperty> {
+priv fn ConfigObject.parse_property(text: str, depth: u64, move span: SourceSpan) -> Option<ConfigProperty> {
     let separator = if text.contains("=") { "=" } else if text.contains("->") { "->" } else if text.contains(":") { ":" } else { return .None }
     let parts = std.text.split(text, separator)
     if parts.len() < 2 { return .None }
@@ -102,7 +102,7 @@ pub fn ConfigObjectParser.parse(mut parser: LineParser) -> Option<ConfigObject> 
             item.groups.push(ConfigGroup { name: std.text.trim(out.finish()), properties: Vec.new<ConfigProperty>(), span: line_span.clone() })
             in_group = true
             true
-        } else if config_parse_property(text, depth, move line_span.clone()) is .Some(property) {
+        } else if ConfigObject.parse_property(text, depth, move line_span.clone()) is .Some(property) {
             if (depth > 0 || in_group) && !item.groups.is_empty() {
                 item.groups[item.groups.len() - 1].properties.push(move property)
             } else {

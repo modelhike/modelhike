@@ -75,7 +75,7 @@ pub fn WorkingMemory.keys(m: WorkingMemory) -> Vec<str> {
     out
 }
 
-priv fn wm_split_first_dot(path: str) -> (str, Option<str>) {
+priv fn WorkingMemory.split_first_dot(path: str) -> (str, Option<str>) {
     if (try path.find(".")).ok() is .Some(at) {
         let left = std.text.Builder.new()
         left.push_str_range(path, 0, at)
@@ -87,14 +87,14 @@ priv fn wm_split_first_dot(path: str) -> (str, Option<str>) {
     }
 }
 
-priv fn wm_set_in_map(move root: TemplateValue, path: str, move value: TemplateValue) -> TemplateValue {
-    let (head, tail) = wm_split_first_dot(path)
+priv fn TemplateValue.set_in_map(move root: TemplateValue, path: str, move value: TemplateValue) -> TemplateValue {
+    let (head, tail) = WorkingMemory.split_first_dot(path)
     if !(root is .Map(_)) { root = TemplateValue.map() }
     match move root {
         .Map(map) => {
         if tail is .Some(rest) {
             let child = if map.get_cloned(head) is .Some(existing) { existing } else { TemplateValue.map() }
-            let updated = wm_set_in_map(move child, rest, move value)
+            let updated = child.set_in_map(rest, move value)
             map.insert(head, move updated)
         } else {
             map.insert(head, move value)
@@ -108,10 +108,10 @@ priv fn wm_set_in_map(move root: TemplateValue, path: str, move value: TemplateV
 /// Assigns either a plain variable or a dotted dynamic-object path such as
 /// `api.cqrs-name`, materialising intermediate objects as ordered maps.
 pub fn WorkingMemory.set_path(mut m: WorkingMemory, path: str, move value: TemplateValue) {
-    let (root, tail) = wm_split_first_dot(path)
+    let (root, tail) = WorkingMemory.split_first_dot(path)
     if tail is .Some(rest) {
         let existing = m.get(root) ?? TemplateValue.map()
-        let updated = wm_set_in_map(move existing, rest, move value)
+        let updated = existing.set_in_map(rest, move value)
         m.set(root, move updated)
     } else {
         m.set(root, move value)
@@ -121,10 +121,10 @@ pub fn WorkingMemory.set_path(mut m: WorkingMemory, path: str, move value: Templ
 /// Removes either a plain variable or the leaf of a dotted dynamic-object
 /// path, keeping intermediate objects in place.
 pub fn WorkingMemory.remove_path(mut m: WorkingMemory, path: str) {
-    let (root, tail) = wm_split_first_dot(path)
+    let (root, tail) = WorkingMemory.split_first_dot(path)
     if tail is .Some(rest) {
         if m.get(root) is .Some(existing) {
-            let updated = wm_remove_in_map(move existing, rest)
+            let updated = existing.remove_in_map(rest)
             m.set(root, move updated)
         }
     } else {
@@ -132,13 +132,13 @@ pub fn WorkingMemory.remove_path(mut m: WorkingMemory, path: str) {
     }
 }
 
-priv fn wm_remove_in_map(move root: TemplateValue, path: str) -> TemplateValue {
-    let (head, tail) = wm_split_first_dot(path)
+priv fn TemplateValue.remove_in_map(move root: TemplateValue, path: str) -> TemplateValue {
+    let (head, tail) = WorkingMemory.split_first_dot(path)
     match move root {
         .Map(map) => {
             if tail is .Some(rest) {
                 if map.get_cloned(head) is .Some(child) {
-                    let updated = wm_remove_in_map(move child, rest)
+                    let updated = child.remove_in_map(rest)
                     map.insert(head, move updated)
                 }
             } else {
@@ -151,21 +151,21 @@ priv fn wm_remove_in_map(move root: TemplateValue, path: str) -> TemplateValue {
 }
 
 pub fn WorkingMemory.get_path(m: WorkingMemory, path: str) -> Option<TemplateValue> {
-    let (root, tail) = wm_split_first_dot(path)
+    let (root, tail) = WorkingMemory.split_first_dot(path)
     let current = m.get(root) ?? return .None
     if tail is .Some(rest) {
-        template_map_get_path(move current, rest)
+        current.get_path(rest)
     } else {
         .Some(move current)
     }
 }
 
-pub fn template_map_get_path(move value: TemplateValue, path: str) -> Option<TemplateValue> {
-    let (head, tail) = wm_split_first_dot(path)
+pub fn TemplateValue.get_path(move value: TemplateValue, path: str) -> Option<TemplateValue> {
+    let (head, tail) = WorkingMemory.split_first_dot(path)
     match move value {
         .Map(map) => {
             let next = map.get_cloned(head) ?? return .None
-            if tail is .Some(rest) { template_map_get_path(move next, rest) } else { .Some(move next) }
+            if tail is .Some(rest) { next.get_path(rest) } else { .Some(move next) }
         },
         _ => .None,
     }
@@ -191,7 +191,7 @@ pub fn TemplateFunctionDef.new(name: str, move params: Vec<str>, move body_lines
 /// Normalizes blueprint output paths into artifact-relative form: no leading
 /// slash and no duplicate separators. Blueprint working directories often use
 /// a leading `/` to mean the generation root, not a host filesystem root.
-pub fn normalize_artifact_path(path: str) -> str {
+pub fn GeneratedArtifact.normalize_path(path: str) -> str {
     let bytes = std.bytes.of_str(path)
     let out = std.bytes.Bytes.new()
     let last_slash = true
@@ -217,7 +217,7 @@ pub struct GeneratedArtifact {
 
 pub fn GeneratedArtifact.text(path: str, content: str) -> GeneratedArtifact {
     GeneratedArtifact {
-        path: normalize_artifact_path(path),
+        path: GeneratedArtifact.normalize_path(path),
         content: AssetContent.text(content),
         mode: 420u32,
         template_name: .None,
@@ -226,7 +226,7 @@ pub fn GeneratedArtifact.text(path: str, content: str) -> GeneratedArtifact {
 }
 
 
-priv fn ctx_split_first_dot(path: str) -> (str, Option<str>) {
+priv fn GenerationContext.split_first_dot(path: str) -> (str, Option<str>) {
     if (try path.find(".")).ok() is .Some(at) {
         let left = std.text.Builder.new()
         left.push_str_range(path, 0, at)
@@ -241,7 +241,7 @@ priv fn ctx_split_first_dot(path: str) -> (str, Option<str>) {
 /// Stable identity used for dynamic fields attached to arena-backed wrapper
 /// objects, supporting reference-style mutation without cloning
 /// model graphs into template values.
-pub fn template_value_identity(v: TemplateValue) -> Option<str> {
+pub fn TemplateValue.identity(v: TemplateValue) -> Option<str> {
     match v {
         .SystemRef(id) => .Some("system:${id.index()}"),
         .ContainerRef(id) => .Some("container:${id.index()}"),
@@ -266,15 +266,15 @@ pub fn template_value_identity(v: TemplateValue) -> Option<str> {
     }
 }
 
-priv fn ctx_set_path(mut ctx: GenerationContext, path: str, move value: TemplateValue) {
-    let (root, tail) = ctx_split_first_dot(path)
+priv fn GenerationContext.set_path(mut ctx: GenerationContext, path: str, move value: TemplateValue) {
+    let (root, tail) = GenerationContext.split_first_dot(path)
     if tail is .Some(rest) {
         if ctx.memory.get(root) is .Some(existing) {
             if existing is .Map(_) {
                 ctx.memory.set_path(path, move value)
                 return
             }
-            if template_value_identity(existing) is .Some(identity) {
+            if existing.identity() is .Some(identity) {
                 ctx.object_values.insert("${identity}.${rest}", move value)
                 return
             }
@@ -339,11 +339,11 @@ pub fn GenerationContext.pop_snapshot(mut ctx: GenerationContext) {
 }
 
 pub fn GenerationContext.set(mut ctx: GenerationContext, name: str, move value: TemplateValue) {
-    ctx_set_path(mut ctx, name, move value)
+    ctx.set_path(name, move value)
 }
 
 pub fn GenerationContext.set_local(mut ctx: GenerationContext, name: str, move value: TemplateValue) {
-    ctx_set_path(mut ctx, name, move value)
+    ctx.set_path(name, move value)
 }
 
 pub fn GenerationContext.get(ctx: GenerationContext, name: str) -> Option<TemplateValue> {

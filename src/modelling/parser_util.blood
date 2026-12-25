@@ -52,26 +52,11 @@ pub fn NamedConstraint.new(name: str, expression: str, move span: SourceSpan) ->
     NamedConstraint { name: std.text.trim(name), expression: std.text.trim(expression), span, description: .None }
 }
 
-priv fn nc_slice(s: str, from: u64, to: u64) -> str {
-    let out = std.text.Builder.new()
-    out.push_str_range(s, from, to - from)
-    out.finish()
-}
-
-priv fn nc_brace_balance(s: str) -> i64 {
-    let balance: i64 = 0
-    for b in std.bytes.of_str(s) {
-        if b == '{' { balance += 1 }
-        if b == '}' { balance -= 1 }
-    }
-    balance
-}
-
 pub fn NamedConstraint.is_start_line(line: str) -> bool {
     if ParserUtil.first_word(line) != "=" { return false }
     let rest = std.text.trim(ParserUtil.drop_first_word(line))
     let colon = rest.find(":") ?? return false
-    let after = std.text.trim(nc_slice(rest, colon + 1, rest.len()))
+    let after = std.text.trim(TextUtil.slice(rest, colon + 1, rest.len()))
     after.starts_with("{")
 }
 
@@ -81,10 +66,10 @@ pub fn NamedConstraint.parse_from_parser(mut parser: LineParser) -> Option<Named
     let span = parser.current_span(0)
     let rest = std.text.trim(ParserUtil.drop_first_word(line))
     let colon = rest.find(":") ?? return .None
-    let name = std.text.trim(nc_slice(rest, 0, colon))
-    let combined = std.text.trim(nc_slice(rest, colon + 1, rest.len()))
+    let name = std.text.trim(TextUtil.slice(rest, 0, colon))
+    let combined = std.text.trim(TextUtil.slice(rest, colon + 1, rest.len()))
     parser.skip_line()
-    while nc_brace_balance(combined) != 0 && parser.lines_remaining() {
+    while ParserUtil.brace_balance(combined) != 0 && parser.lines_remaining() {
         combined.push("\n")
         combined.push(parser.current_line())
         parser.skip_line()
@@ -92,11 +77,11 @@ pub fn NamedConstraint.parse_from_parser(mut parser: LineParser) -> Option<Named
     let open = combined.find("{") ?? return .None
     let close = combined.rfind("}") ?? return .None
     if close <= open { return .None }
-    let constraint = NamedConstraint.new(name, nc_slice(combined, open + 1, close), move span)
+    let constraint = NamedConstraint.new(name, TextUtil.slice(combined, open + 1, close), move span)
     // Inline `--` description after the closing brace, plus following `--`
     // continuation lines, become the constraint's documentation.
     if close + 1 < combined.len() {
-        let tail = std.text.trim(nc_slice(combined, close + 1, combined.len()))
+        let tail = std.text.trim(TextUtil.slice(combined, close + 1, combined.len()))
         if tail.starts_with("--") {
             let desc = std.text.trim(ParserUtil.drop_first_word(tail))
             if !desc.is_empty() { constraint.description = ParserUtil.joined_description(constraint.description, .Some(desc)) }
@@ -129,17 +114,11 @@ pub fn PendingMetadata.is_empty(p: PendingMetadata) -> bool {
     p.description is .None && p.parameter_metadata_lines.is_empty()
 }
 
-priv fn pu_slice(s: str, from: u64, to: u64) -> str {
-    let out = std.text.Builder.new()
-    out.push_str_range(s, from, to - from)
-    out.finish()
-}
-
-priv fn pu_is_space(b: u8) -> bool {
+priv fn ParserUtil.is_space(b: u8) -> bool {
     b == ' ' || b == '\t' || b == '\r' || b == '\n'
 }
 
-priv fn pu_is_ident(b: u8) -> bool {
+priv fn ParserUtil.is_ident(b: u8) -> bool {
     (b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z') || (b >= '0' && b <= '9') || b == '_' || b >= 128u8
 }
 
@@ -161,17 +140,17 @@ pub fn ParserUtil.first_word(line: str) -> str {
     let t = std.text.trim(line)
     let bytes = std.bytes.of_str(t)
     let end: u64 = 0
-    while end < t.len() && !pu_is_space(bytes[end]) { end += 1 }
-    pu_slice(t, 0, end)
+    while end < t.len() && !ParserUtil.is_space(bytes[end]) { end += 1 }
+    TextUtil.slice(t, 0, end)
 }
 
 pub fn ParserUtil.drop_first_word(line: str) -> str {
     let t = std.text.trim(line)
     let bytes = std.bytes.of_str(t)
     let end: u64 = 0
-    while end < t.len() && !pu_is_space(bytes[end]) { end += 1 }
-    while end < t.len() && pu_is_space(bytes[end]) { end += 1 }
-    if end >= t.len() { "" } else { pu_slice(t, end, t.len()) }
+    while end < t.len() && !ParserUtil.is_space(bytes[end]) { end += 1 }
+    while end < t.len() && ParserUtil.is_space(bytes[end]) { end += 1 }
+    if end >= t.len() { "" } else { TextUtil.slice(t, end, t.len()) }
 }
 
 pub fn ParserUtil.extract_inline_description(line: str) -> (str, Option<str>) {
@@ -185,8 +164,8 @@ pub fn ParserUtil.extract_inline_description(line: str) -> (str, Option<str>) {
         } else if b == '\"' || b == '\'' {
             quote = b
         } else if b == ' ' && bytes[i + 1] == '-' && bytes[i + 2] == '-' && bytes[i + 3] == ' ' {
-            let before = std.text.trim(pu_slice(line, 0, i))
-            let desc = std.text.trim(pu_slice(line, i + 4, line.len()))
+            let before = std.text.trim(TextUtil.slice(line, 0, i))
+            let desc = std.text.trim(TextUtil.slice(line, i + 4, line.len()))
             return (before, if desc.is_empty() { .None } else { .Some(desc) })
         }
         i += 1
@@ -222,8 +201,8 @@ pub fn ParserUtil.extract_name_and_tag_string(line: str) -> (str, Option<str>) {
         } else if b == '\"' || b == '\'' {
             quote = b
         } else if b == '#' {
-            let name = std.text.trim(pu_slice(t, 0, i))
-            let tags = pu_slice(t, i, t.len())
+            let name = std.text.trim(TextUtil.slice(t, 0, i))
+            let tags = TextUtil.slice(t, i, t.len())
             return (name, if tags.is_empty() { .None } else { .Some(tags) })
         }
     }
@@ -254,19 +233,19 @@ pub fn ParserUtil.split_top_level_commas(raw: str) -> Vec<str> {
         } else if b == '{' { brace += 1
         } else if b == '}' && brace > 0 { brace -= 1
         } else if b == ',' && paren == 0 && angle == 0 && bracket == 0 && brace == 0 {
-            let piece = std.text.trim(pu_slice(raw, start, i))
+            let piece = std.text.trim(TextUtil.slice(raw, start, i))
             if !piece.is_empty() { out.push(piece) }
             start = i + 1
         }
     }
-    let last = std.text.trim(pu_slice(raw, start, raw.len()))
+    let last = std.text.trim(TextUtil.slice(raw, start, raw.len()))
     if !last.is_empty() { out.push(last) }
     out
 }
 
 pub fn ParserUtil.parse_valid_value_set(raw: str) -> Vec<str> {
     let out = Vec.new<str>()
-    let compiled = (try mh_valid_value().compile()).ok()
+    let compiled = (try ModelRegex.valid_value().compile()).ok()
     if compiled is .Some(rx) {
         for m in rx.find_all(raw) {
             if m.group_owned(0, raw) is .Some(value) { out.push(value) }
@@ -277,7 +256,7 @@ pub fn ParserUtil.parse_valid_value_set(raw: str) -> Vec<str> {
 
 pub fn ParserUtil.parse_attributes(raw: str) -> Vec<Attribute> {
     let out = Vec.new<Attribute>()
-    let compiled = (try mh_attributes_capturing().compile()).ok()
+    let compiled = (try ModelRegex.attributes_capturing().compile()).ok()
     if compiled is .Some(rx) {
         for m in rx.find_all(raw) {
             if m.group_owned(1, raw) is .Some(key) {
@@ -292,17 +271,17 @@ pub fn ParserUtil.parse_attributes(raw: str) -> Vec<Attribute> {
     out
 }
 
-priv fn pu_is_bare_assignment(piece: str, at: u64) -> bool {
+priv fn ParserUtil.is_bare_assignment(piece: str, at: u64) -> bool {
     let bytes = std.bytes.of_str(piece)
     if at > 0 {
         let prev = bytes[at - 1]
         if prev == '>' || prev == '<' || prev == '!' || prev == '=' { return false }
     }
     if at + 1 < piece.len() && bytes[at + 1] == '=' { return false }
-    let name = std.text.trim(pu_slice(piece, 0, at))
+    let name = std.text.trim(TextUtil.slice(piece, 0, at))
     if name.is_empty() { return false }
     for i in 0..name.len() {
-        if !pu_is_ident(std.bytes.of_str(name)[i]) { return false }
+        if !ParserUtil.is_ident(std.bytes.of_str(name)[i]) { return false }
     }
     true
 }
@@ -313,10 +292,10 @@ pub fn ParserUtil.parse_constraints(raw: str) -> Vec<ConstraintItem> {
         let bytes = std.bytes.of_str(piece)
         let eq: Option<u64> = .None
         for i in 0..piece.len() {
-            if bytes[i] == '=' && pu_is_bare_assignment(piece, i) { eq = .Some(i); break }
+            if bytes[i] == '=' && ParserUtil.is_bare_assignment(piece, i) { eq = .Some(i); break }
         }
         if eq is .Some(at) {
-            out.push(ConstraintItem.new(pu_slice(piece, 0, at), pu_slice(piece, at + 1, piece.len())))
+            out.push(ConstraintItem.new(TextUtil.slice(piece, 0, at), TextUtil.slice(piece, at + 1, piece.len())))
         } else if !std.text.trim(piece).is_empty() && !std.text.trim(piece).starts_with("@") {
             out.push(ConstraintItem.new("", piece))
         }
@@ -330,16 +309,16 @@ pub fn ParserUtil.extract_at_references(raw: str) -> Vec<str> {
     let i: u64 = 0
     while i < raw.len() {
         if bytes[i] != '@' { i += 1; continue }
-        if i > 0 && pu_is_ident(bytes[i - 1]) { i += 1; continue }
+        if i > 0 && ParserUtil.is_ident(bytes[i - 1]) { i += 1; continue }
         let start = i + 1
         let end = start
-        while end < raw.len() && pu_is_ident(bytes[end]) { end += 1 }
+        while end < raw.len() && ParserUtil.is_ident(bytes[end]) { end += 1 }
         if end == start { i += 1; continue }
         if end + 1 < raw.len() && bytes[end] == ':' && bytes[end + 1] == ':' {
             i = end + 2
             continue
         }
-        out.push(pu_slice(raw, start, end))
+        out.push(TextUtil.slice(raw, start, end))
         i = end
     }
     out
@@ -347,7 +326,7 @@ pub fn ParserUtil.extract_at_references(raw: str) -> Vec<str> {
 
 pub fn ParserUtil.parse_tags(raw: str) -> Vec<Tag> {
     let out = Vec.new<Tag>()
-    let compiled = (try mh_tag_item_capturing().compile()).ok()
+    let compiled = (try ModelRegex.tag_item_capturing().compile()).ok()
     if compiled is .Some(rx) {
         for m in rx.find_all(raw) {
             if m.group_owned(1, raw) is .Some(name) {
@@ -364,7 +343,7 @@ pub fn ParserUtil.parse_tags(raw: str) -> Vec<Tag> {
 
 pub fn ParserUtil.parse_technical_implications(raw: str) -> Vec<str> {
     let out = Vec.new<str>()
-    let compiled = (try mh_technical_implication_bracket_inner_capturing().compile()).ok()
+    let compiled = (try ModelRegex.technical_implication_bracket_inner_capturing().compile()).ok()
     if compiled is .Some(rx) {
         for m in rx.find_all(raw) {
             if m.group_owned(1, raw) is .Some(inner) {
@@ -380,7 +359,7 @@ pub fn ParserUtil.api_route_prefix(notes: Vec<str>) -> Option<str> {
     let found = false
     for note in notes {
         let segment = std.text.trim(note)
-        let unquoted = if segment.len() >= 2 && segment.starts_with("\"") && segment.ends_with("\"") { pu_slice(segment, 1, segment.len() - 1) } else { segment }
+        let unquoted = if segment.len() >= 2 && segment.starts_with("\"") && segment.ends_with("\"") { TextUtil.slice(segment, 1, segment.len() - 1) } else { segment }
         if unquoted.starts_with("/") {
             out.push_str(unquoted)
             found = true
@@ -410,7 +389,7 @@ pub struct NameMetadata {
 pub fn ParserUtil.parse_name_metadata(line0: str) -> Option<NameMetadata> {
     let (line, _) = ParserUtil.extract_inline_description(line0)
     let found = try {
-        let rx = mh_container_member_capturing().compile()?
+        let rx = ModelRegex.container_member_capturing().compile()?
         rx.whole_match(line)
     } catch {
         regex_builder.BuildError.Refused { .. } => .None,

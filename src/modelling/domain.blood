@@ -1,5 +1,8 @@
 namespace modelhike
 
+@derive(Copy)
+priv struct DomainParser {}
+
 @derive(Copy, Eq, Ord, Hash, Show, std.Json)
 pub enum PropertyRequired {
     Optional,
@@ -39,7 +42,7 @@ pub struct Property {
     pub span: SourceSpan,
 }
 
-priv fn domain_parse_multiplicity(raw: str) -> Multiplicity {
+priv fn DomainParser.parse_multiplicity(raw: str) -> Multiplicity {
     let t = std.text.trim(raw)
     if t == "*" { return .NoBounds }
     let parts = std.text.split(t, "..")
@@ -87,7 +90,7 @@ pub fn Property.parse_line(line: str, move span: SourceSpan) -> Option<Property>
     let body0 = ParserUtil.drop_first_word(original)
     let (body, inline_desc) = ParserUtil.extract_inline_description(body0)
     let found = try {
-        let rx = mh_property_capturing().compile()?
+        let rx = ModelRegex.property_capturing().compile()?
         rx.whole_match(body)
     } catch {
         regex_builder.BuildError.Refused { .. } => .None,
@@ -111,7 +114,7 @@ pub fn Property.parse_line(line: str, move span: SourceSpan) -> Option<Property>
         prop.type_info = TypeInfo.parse(type_name)
         if m.group_owned(3, body) is .Some(mult) {
             prop.type_info.is_array = true
-            prop.array_multiplicity = domain_parse_multiplicity(mult)
+            prop.array_multiplicity = DomainParser.parse_multiplicity(mult)
         }
         if m.group_owned(4, body) is .Some(default_value) {
             let d = std.text.trim(default_value)
@@ -160,7 +163,7 @@ pub fn DerivedProperty.parse_line(line: str, move span: SourceSpan) -> Option<De
     let body0 = ParserUtil.drop_first_word(original)
     let (body, inline_desc) = ParserUtil.extract_inline_description(body0)
     let found = try {
-        let rx = mh_derived_property_capturing().compile()?
+        let rx = ModelRegex.derived_property_capturing().compile()?
         rx.whole_match(body)
     } catch {
         regex_builder.BuildError.Refused { .. } => .None,
@@ -287,7 +290,7 @@ pub struct MethodObject {
     pub span: SourceSpan,
 }
 
-priv fn domain_split_once_byte(s: str, wanted: u8) -> Option<(str, str)> {
+priv fn DomainParser.split_once_byte(s: str, wanted: u8) -> Option<(str, str)> {
     let bytes = std.bytes.of_str(s)
     for i in 0..s.len() {
         if bytes[i] == wanted {
@@ -318,11 +321,11 @@ pub fn MethodParam.parse_segment(segment: str) -> Option<MethodParam> {
         out.push_str_range(s, 3, s.len() - 3)
         s = std.text.trim(out.finish())
     }
-    if domain_split_once_byte(s, ':') is .Some((name, remainder)) {
+    if DomainParser.split_once_byte(s, ':') is .Some((name, remainder)) {
         let (type_part, default_part) = ParserUtil.extract_inline_description(remainder)
         metadata.description = default_part.clone()
         let type_text = std.text.trim(type_part)
-        if domain_split_once_byte(type_text, '=') is .Some((typ, default)) {
+        if DomainParser.split_once_byte(type_text, '=') is .Some((typ, default)) {
             metadata.default_value = .Some(std.text.trim(default))
             return .Some(MethodParam.new(name, typ, move metadata))
         }
@@ -339,7 +342,7 @@ pub fn MethodObject.parse_signature(signature0: str, move span: SourceSpan) -> O
         std.text.trim(out.finish())
     } else { signature1 }
     let found = try {
-        let rx = mh_method_capturing().compile()?
+        let rx = ModelRegex.method_capturing().compile()?
         rx.whole_match(signature)
     } catch {
         regex_builder.BuildError.Refused { .. } => .None,
@@ -384,7 +387,7 @@ pub fn MethodObject.parse_signature(signature0: str, move span: SourceSpan) -> O
         }
     }
     let found_paramless = try {
-        let rx = mh_method_paramless_capturing().compile()?
+        let rx = ModelRegex.method_paramless_capturing().compile()?
         rx.whole_match(signature)
     } catch {
         regex_builder.BuildError.Refused { .. } => .None,
@@ -574,7 +577,7 @@ pub fn MethodObject.apply_pending_metadata(mut method: MethodObject, move pendin
     }
 }
 
-priv fn domain_tilde_fence(line: str) -> Option<str> {
+priv fn DomainParser.tilde_fence(line: str) -> Option<str> {
     let t = std.text.trim(line)
     if t.len() >= 3 && (LineParser.has_only(t, '`') || LineParser.has_only(t, '\'') || LineParser.has_only(t, '"')) { return .Some(t) }
     .None
@@ -593,7 +596,7 @@ pub fn MethodObject.parse_from_parser(mut parser: LineParser) -> Option<MethodOb
                 let line = parser.lookahead_line(offset)
                 if line.is_empty() || LineParser.is_comment_line(line) { offset += 1 } else { break }
             }
-            if parser.position() + offset < parser.line_count() && domain_tilde_fence(parser.lookahead_line(offset)) is .Some(marker) {
+            if parser.position() + offset < parser.line_count() && DomainParser.tilde_fence(parser.lookahead_line(offset)) is .Some(marker) {
                 parser.skip_lines(offset + 1)
                 let lines = Vec.new<str>()
                 while parser.lines_remaining() {
@@ -614,7 +617,7 @@ pub fn MethodObject.parse_from_parser(mut parser: LineParser) -> Option<MethodOb
                     parser.skip_line()
                     break
                 }
-                if domain_is_top_level_boundary(parser) { break }
+                if DomainParser.is_top_level_boundary(parser) { break }
                 let line = parser.current_line()
                 if !line.is_empty() {
                     let c = std.bytes.of_str(line)[0]
@@ -633,7 +636,7 @@ pub fn MethodObject.parse_from_parser(mut parser: LineParser) -> Option<MethodOb
     .None
 }
 
-priv fn domain_is_top_level_boundary(parser: LineParser) -> bool {
+priv fn DomainParser.is_top_level_boundary(parser: LineParser) -> bool {
     DomainObjectParser.can_parse(parser) || DtoObjectParser.can_parse(parser) || ModuleParser.can_parse(parser) || ContainerParser.can_parse(parser) || SystemParser.can_parse(parser)
 }
 
@@ -656,7 +659,7 @@ pub fn DomainObjectParser.parse(mut parser: LineParser) -> Option<DomainObject> 
     while parser.lines_remaining() {
         let line = parser.current_line()
         if line.is_empty() || LineParser.is_comment_line(line) { parser.skip_line(); continue }
-        if domain_is_top_level_boundary(parser) { break }
+        if DomainParser.is_top_level_boundary(parser) { break }
         if AttachedSection.is_start_line(line) {
             let parsed_section = AttachedSection.parse(mut parser)
             if parsed_section is .Some(section) {
@@ -747,7 +750,7 @@ pub fn DtoObjectParser.parse(mut parser: LineParser) -> Option<DtoObject> {
     while parser.lines_remaining() {
         let line = parser.current_line()
         if line.is_empty() || LineParser.is_comment_line(line) { parser.skip_line(); continue }
-        if domain_is_top_level_boundary(parser) { break }
+        if DomainParser.is_top_level_boundary(parser) { break }
         if AttachedSection.is_start_line(line) {
             let parsed_section = AttachedSection.parse(mut parser)
             if parsed_section is .Some(section) {

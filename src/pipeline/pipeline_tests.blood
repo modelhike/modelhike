@@ -1,6 +1,9 @@
 namespace modelhike
 
-priv fn pipeline_span() -> SourceSpan {
+@derive(Copy)
+priv struct PipelineTestSupport {}
+
+priv fn PipelineTestSupport.span() -> SourceSpan {
     SourceSpan.empty()
 }
 
@@ -9,8 +12,8 @@ test "bare references have empty targets and no unresolved warning" {
         if TypeKind.parse(name) is .Reference(target) { assert target.target_name == "" } else { assert false }
     }
     if TypeKind.parse("ExtendedReference") is .ExtendedReference(target) { assert target.target_name == "" } else { assert false }
-    let diagnostics = pipeline_validate_text("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nOrder\n=====\n* a: Reference\n* b: Ref\n* c: ExtendedReference\n")
-    assert pipeline_count_code(diagnostics, "W301") == 0
+    let diagnostics = PipelineTestSupport.validate_text("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nOrder\n=====\n* a: Reference\n* b: Ref\n* c: ExtendedReference\n")
+    assert PipelineTestSupport.count_code(diagnostics, "W301") == 0
 }
 
 test "container binding distinguishes composites in inline and bundle rendering" {
@@ -47,57 +50,57 @@ test "container binding distinguishes composites in inline and bundle rendering"
 }
 
 test "hydration classifies entity cache api input embedded and service kinds" {
-    let entity = DomainObject.new("Customer", .Unclassified, pipeline_span())
-    let prop = Property.parse_line("** id: ID", pipeline_span()) ?? return assert false
+    let entity = DomainObject.new("Customer", .Unclassified, PipelineTestSupport.span())
+    let prop = Property.parse_line("** id: ID", PipelineTestSupport.span()) ?? return assert false
     entity.properties.push(move prop)
     assert HydrateModelsPass.classify_entity(entity) == .Entity
 
-    let cache = DomainObject.new("SessionCache", .Unclassified, pipeline_span())
-    let prop = Property.parse_line("** id: ID", pipeline_span()) ?? return assert false
+    let cache = DomainObject.new("SessionCache", .Unclassified, PipelineTestSupport.span())
+    let prop = Property.parse_line("** id: ID", PipelineTestSupport.span()) ?? return assert false
     cache.properties.push(move prop)
     assert HydrateModelsPass.classify_entity(cache) == .Cache
 
-    let input = DomainObject.new("CustomerInput", .Unclassified, pipeline_span())
-    let prop = Property.parse_line("** id: ID", pipeline_span()) ?? return assert false
+    let input = DomainObject.new("CustomerInput", .Unclassified, PipelineTestSupport.span())
+    let prop = Property.parse_line("** id: ID", PipelineTestSupport.span()) ?? return assert false
     input.properties.push(move prop)
     assert HydrateModelsPass.classify_entity(input) == .ApiInput
 
-    let embedded = DomainObject.new("Address", .Unclassified, pipeline_span())
-    let prop = Property.parse_line("* line1: String", pipeline_span()) ?? return assert false
+    let embedded = DomainObject.new("Address", .Unclassified, PipelineTestSupport.span())
+    let prop = Property.parse_line("* line1: String", PipelineTestSupport.span()) ?? return assert false
     embedded.properties.push(move prop)
     assert HydrateModelsPass.classify_entity(embedded) == .EmbeddedType
 
-    let service = DomainObject.new("Payment Service", .Unclassified, pipeline_span())
-    let method = MethodObject.parse_signature("~ charge(amount: Decimal): Bool", pipeline_span()) ?? return assert false
+    let service = DomainObject.new("Payment Service", .Unclassified, PipelineTestSupport.span())
+    let method = MethodObject.parse_signature("~ charge(amount: Decimal): Bool", PipelineTestSupport.span()) ?? return assert false
     service.methods.push(move method)
     assert HydrateModelsPass.classify_entity(service) == .Service
 }
 
 test "hydration resolves mixins derived fields types and references" {
     let ms = ModelSpace.new("links")
-    let entity = DomainObject.new("Customer", .Unclassified, pipeline_span())
-    let name = Property.parse_line("* full name: String -- source", pipeline_span()) ?? return assert false
-    let parent = Property.parse_line("* parent: Ref@CUSTOMER.FULLNAME", pipeline_span()) ?? return assert false
-    let copy = Property.parse_line("* copy: customer", pipeline_span()) ?? return assert false
+    let entity = DomainObject.new("Customer", .Unclassified, PipelineTestSupport.span())
+    let name = Property.parse_line("* full name: String -- source", PipelineTestSupport.span()) ?? return assert false
+    let parent = Property.parse_line("* parent: Ref@CUSTOMER.FULLNAME", PipelineTestSupport.span()) ?? return assert false
+    let copy = Property.parse_line("* copy: customer", PipelineTestSupport.span()) ?? return assert false
     entity.properties.push(move name)
     entity.properties.push(move parent)
     entity.properties.push(move copy)
     ms.add_entity(move entity)
-    let entity_mixin = DomainObject.new("Profile", .Unclassified, pipeline_span())
+    let entity_mixin = DomainObject.new("Profile", .Unclassified, PipelineTestSupport.span())
     entity_mixin.attributes.push(Attribute.new("Customer", ""))
     entity_mixin.tags.push(Tag.with_arg("saved-from", "customer"))
     ms.add_entity(move entity_mixin)
-    let dto = DtoObject.new("CustomerDto", pipeline_span())
+    let dto = DtoObject.new("CustomerDto", PipelineTestSupport.span())
     dto.attributes.push(Attribute.new("CUSTOMER", ""))
     dto.tags.push(Tag.with_arg("saved-from", "customer"))
-    let derived = DerivedProperty.parse_line(". full name -- override", pipeline_span()) ?? return assert false
-    let missing = DerivedProperty.parse_line(". missing", pipeline_span()) ?? return assert false
+    let derived = DerivedProperty.parse_line(". full name -- override", PipelineTestSupport.span()) ?? return assert false
+    let missing = DerivedProperty.parse_line(". missing", PipelineTestSupport.span()) ?? return assert false
     dto.derived_properties.push(move derived)
     dto.derived_properties.push(move missing)
     ms.add_dto(move dto)
-    let input_dto = DtoObject.new("CustomerInput", pipeline_span())
+    let input_dto = DtoObject.new("CustomerInput", PipelineTestSupport.span())
     input_dto.attributes.push(Attribute.new("CustomerDto", ""))
-    let inherited = DerivedProperty.parse_line(". full name", pipeline_span()) ?? return assert false
+    let inherited = DerivedProperty.parse_line(". full name", PipelineTestSupport.span()) ?? return assert false
     input_dto.derived_properties.push(move inherited)
     ms.add_dto(move input_dto)
     let hydrated = HydrateModelsPass.hydrate(move ms)
@@ -219,14 +222,14 @@ test "validation emits exact E605 for malformed property syntax" {
     }
 }
 
-priv fn pipeline_validation_diagnostics(text: str) -> Vec<Diagnostic> {
+priv fn PipelineTestSupport.validation_diagnostics(text: str) -> Vec<Diagnostic> {
     let loaded = InlineModelLoader.single("warnings.modelhike", text).load()
     let parsed = ModelFileParser.parse_loaded(loaded.clone())
     let ms = PassDownAndProcessAnnotationsPass.run(move HydrateModelsPass.hydrate(move parsed))
     ValidateModelsPass.validate(ms, move loaded)
 }
 
-priv fn pipeline_codes(diagnostics: [Diagnostic]) -> Vec<str> {
+priv fn PipelineTestSupport.codes(diagnostics: [Diagnostic]) -> Vec<str> {
     let out = Vec.new<str>()
     for diagnostic in diagnostics {
         if diagnostic.code is .Some(code) { out.push(code.clone()) }
@@ -234,7 +237,7 @@ priv fn pipeline_codes(diagnostics: [Diagnostic]) -> Vec<str> {
     out
 }
 
-priv fn pipeline_has_code(diagnostics: [Diagnostic], wanted: str) -> bool {
+priv fn PipelineTestSupport.has_code(diagnostics: [Diagnostic], wanted: str) -> bool {
     for diagnostic in diagnostics {
         if diagnostic.code == .Some(wanted.clone()) { return true }
     }
@@ -243,8 +246,8 @@ priv fn pipeline_has_code(diagnostics: [Diagnostic], wanted: str) -> bool {
 
 test "validation emits W303 W304 W305 W306 W301 W302 and W308 with exact locations and order" {
     let text = "===\nAPIs\n====\n+ Missing Module\n+ Registry Management\n\n=== Registry Management ===\n\nSubscription\n============\n* _id: String\n* owner: CustomerProfile\n* ref: String = @missingExpr\n* name: String\n* name: String\n~ ping\n~ ping\n\nSubscription\n============\n* _id: String\n"
-    let diagnostics = pipeline_validation_diagnostics(text)
-    assert pipeline_codes(diagnostics) == ["W303", "W304", "W305", "W306", "W301", "W302", "W308", "W308"]
+    let diagnostics = PipelineTestSupport.validation_diagnostics(text)
+    assert PipelineTestSupport.codes(diagnostics) == ["W303", "W304", "W305", "W306", "W301", "W302", "W308", "W308"]
     assert diagnostics[0].message == "Container 'APIs': module reference '+ Missing Module' could not be resolved."
     if diagnostics[0].source is .Some(source) { assert source.line == 4 && source.file == "warnings.modelhike" } else { assert false }
     assert diagnostics[1].message == "Duplicate type name 'Subscription'. First occurrence: Subscription."
@@ -262,13 +265,13 @@ test "validation emits W303 W304 W305 W306 W301 W302 and W308 with exact locatio
 
 test "validation W302 resolves module expressions and entity named constraints case insensitively" {
     let text = "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n= defaultScore: Int\n= positive: { amount > 0 }\n\nInvoice\n=======\n** id: ID\n= localCheck: { amount > 0 }\n* score: Int = @defaultscore\n* amount: Int { @POSITIVE, @localcheck }\n"
-    let diagnostics = pipeline_validation_diagnostics(text)
-    assert !pipeline_has_code(diagnostics, "W302")
+    let diagnostics = PipelineTestSupport.validation_diagnostics(text)
+    assert !PipelineTestSupport.has_code(diagnostics, "W302")
 }
 
 test "validation W302 reports unresolved constraint references distinctly" {
     let text = "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nInvoice\n=======\n** id: ID\n* amount: Int { @missingConstraint }\n"
-    let diagnostics = pipeline_validation_diagnostics(text)
+    let diagnostics = PipelineTestSupport.validation_diagnostics(text)
     assert diagnostics.len() == 1
     assert diagnostics[0].code == .Some("W302")
     assert diagnostics[0].message == "Unresolved `@missingConstraint` constraint reference on property 'amount' in 'Invoice'."
@@ -276,7 +279,7 @@ test "validation W302 reports unresolved constraint references distinctly" {
 
 test "validation W301 displays authored multiword custom type spelling" {
     let text = "===\nAPIs\n====\n+ Registry Management\n\n=== Registry Management ===\n\nSales Order\n===========\n** id: ID\n* slot pick: Slot Type\n"
-    let diagnostics = pipeline_validation_diagnostics(text)
+    let diagnostics = PipelineTestSupport.validation_diagnostics(text)
     assert diagnostics.len() == 1
     assert diagnostics[0].code == .Some("W301")
     assert diagnostics[0].message == "Type 'Slot Type' referenced by property 'slot pick' in 'Sales Order' not found."
@@ -284,12 +287,12 @@ test "validation W301 displays authored multiword custom type spelling" {
 
 test "validation negative cases avoid W303 W304 W305 W306 and W308" {
     let text = "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n* email: String\n~ ping\n"
-    let diagnostics = pipeline_validation_diagnostics(text)
+    let diagnostics = PipelineTestSupport.validation_diagnostics(text)
     assert diagnostics.is_empty()
 }
 
 test "validation emits exact E621 for empty-paren tags" {
-    let diagnostics = pipeline_validation_diagnostics("===\nAPIs #blueprint()\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n")
+    let diagnostics = PipelineTestSupport.validation_diagnostics("===\nAPIs #blueprint()\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n")
     assert diagnostics.len() == 1
     assert diagnostics[0].code == .Some("E621")
     assert diagnostics[0].severity is .Error
@@ -297,19 +300,19 @@ test "validation emits exact E621 for empty-paren tags" {
 }
 
 test "validation emits exact E620 for constraint references outside the brace block" {
-    let diagnostics = pipeline_validation_diagnostics("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n* email: String @Positive\n")
+    let diagnostics = PipelineTestSupport.validation_diagnostics("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n* email: String @Positive\n")
     assert diagnostics.len() == 1
     assert diagnostics[0].code == .Some("E620")
     assert diagnostics[0].message == "Named constraint reference(s) @Positive must appear inside the { } constraint block, not outside. Move @Positive into { ... }."
 }
 
 test "validation allows the default expression reference outside braces without E620" {
-    let diagnostics = pipeline_validation_diagnostics("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\n@defaultTotal = 0\n\nCustomer\n========\n** id: ID\n* total: Int = @defaultTotal { @defaultTotal }\n")
-    assert !pipeline_has_code(diagnostics, "E620")
+    let diagnostics = PipelineTestSupport.validation_diagnostics("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\n@defaultTotal = 0\n\nCustomer\n========\n** id: ID\n* total: Int = @defaultTotal { @defaultTotal }\n")
+    assert !PipelineTestSupport.has_code(diagnostics, "E620")
 }
 
 test "validation emits exact E606 for invalid method lines" {
-    let diagnostics = pipeline_validation_diagnostics("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n~ broken method line (((\n")
+    let diagnostics = PipelineTestSupport.validation_diagnostics("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n~ broken method line (((\n")
     assert diagnostics.len() == 1
     assert diagnostics[0].code == .Some("E606")
     assert diagnostics[0].message == "invalid method: ~ broken method line ((("
@@ -332,12 +335,12 @@ test "parser does not hang on stray hash-tag lines or truncated container fences
 }
 
 test "validation emits W306 for duplicate methods inside dtos" {
-    let diagnostics = pipeline_validation_diagnostics("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomerDto\n/======/\n~ x(): Int\n~ x(): Int\n")
-    assert pipeline_has_code(diagnostics, "W306")
+    let diagnostics = PipelineTestSupport.validation_diagnostics("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomerDto\n/======/\n~ x(): Int\n~ x(): Int\n")
+    assert PipelineTestSupport.has_code(diagnostics, "W306")
 }
 
 test "validation emits exact E618 for unowned same-depth keyword" {
-    let diagnostics = pipeline_validation_diagnostics("===\nAPIs\n====\n+ Registry Management\n\n=== Registry Management ===\n\nRegistry\n========\n* _id: Id\n* name: String\n\ncheckStatus(percent: Float) : Float\n-----------------------------------\n|> IF percent <= 0\n|return \"yes\"\nreturn \"no\"\n---\n")
+    let diagnostics = PipelineTestSupport.validation_diagnostics("===\nAPIs\n====\n+ Registry Management\n\n=== Registry Management ===\n\nRegistry\n========\n* _id: Id\n* name: String\n\ncheckStatus(percent: Float) : Float\n-----------------------------------\n|> IF percent <= 0\n|return \"yes\"\nreturn \"no\"\n---\n")
     let joined = Vec.new<str>()
     for d in diagnostics { joined.push(d.message.clone()) }
     assert joined.len() == 1
@@ -346,35 +349,35 @@ test "validation emits exact E618 for unowned same-depth keyword" {
 }
 
 test "validation emits exact E618 for standalone sub-statement keyword" {
-    let diagnostics = pipeline_validation_diagnostics("===\nAPIs\n====\n+ Registry Management\n\n=== Registry Management ===\n\nRegistry\n========\n* _id: Id\n* name: String\n\ncheckStatus(percent: Float) : Float\n-----------------------------------\n|> IF percent <= 0\n|return \"yes\"\n\n|> ELSE\n|return \"no\"\n---\n")
+    let diagnostics = PipelineTestSupport.validation_diagnostics("===\nAPIs\n====\n+ Registry Management\n\n=== Registry Management ===\n\nRegistry\n========\n* _id: Id\n* name: String\n\ncheckStatus(percent: Float) : Float\n-----------------------------------\n|> IF percent <= 0\n|return \"yes\"\n\n|> ELSE\n|return \"no\"\n---\n")
     assert diagnostics.len() == 1
     assert diagnostics[0].code == .Some("E618")
     assert diagnostics[0].message == "'else' cannot appear as a standalone statement. It must be claimed by its parent block at the same depth without a separating blank line."
 }
 
 test "validation accepts well-formed codelogic ownership without E618" {
-    let diagnostics = pipeline_validation_diagnostics("===\nAPIs\n====\n+ Registry Management\n\n=== Registry Management ===\n\nRegistry\n========\n* _id: Id\n* name: String\n\ncheckStatus(percent: Float) : Float\n-----------------------------------\n|> IF percent <= 0\n|return \"yes\"\n|> ELSE\n|return \"no\"\n---\n")
+    let diagnostics = PipelineTestSupport.validation_diagnostics("===\nAPIs\n====\n+ Registry Management\n\n=== Registry Management ===\n\nRegistry\n========\n* _id: Id\n* name: String\n\ncheckStatus(percent: Float) : Float\n-----------------------------------\n|> IF percent <= 0\n|return \"yes\"\n|> ELSE\n|return \"no\"\n---\n")
     for d in diagnostics {
         assert d.code != .Some("E618")
     }
 }
 
-priv fn output_folder_ms(content: str) -> ModelSpace {
+priv fn PipelineTestSupport.output_folder_ms(content: str) -> ModelSpace {
     PassDownAndProcessAnnotationsPass.run(move HydrateModelsPass.hydrate(move ModelFileParser.parse("fixture.modelhike", content)))
 }
 
 test "output folder suffix defaults to the normalized container name" {
-    let ms = output_folder_ms("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n")
+    let ms = PipelineTestSupport.output_folder_ms("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n")
     assert GenerateCodePass.output_folder_suffix(ms.containers[0]) == "APIs"
 }
 
 test "output folder suffix uses the output-folder tag value when present" {
-    let ms = output_folder_ms("===\nAPIs #output-folder(base-services-hrservices)\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n")
+    let ms = PipelineTestSupport.output_folder_ms("===\nAPIs #output-folder(base-services-hrservices)\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n")
     assert GenerateCodePass.output_folder_suffix(ms.containers[0]) == "base-services-hrservices"
 }
 
 test "rendered artifact paths are prefixed with the output-folder value" {
-    let ms = output_folder_ms("===\nAPIs #output-folder(base-services-hrservices)\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n")
+    let ms = PipelineTestSupport.output_folder_ms("===\nAPIs #output-folder(base-services-hrservices)\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n")
     let snap = InlineBlueprintSnapshot.new("outtest")
     snap.add_file("", "main.ss", "render-file \"readme\" as \"Readme\"\n")
     snap.add_file("", "readme.teso", "hello\n")
@@ -421,13 +424,13 @@ test "tconfig variables are seeded into the generation context for render inline
     } else { assert false }
 }
 
-priv fn pipeline_validate_text(text: str) -> Vec<Diagnostic> {
+priv fn PipelineTestSupport.validate_text(text: str) -> Vec<Diagnostic> {
     let loaded = InlineModelLoader.single("ext.modelhike", text).load()
     let ms = ModelFileParser.parse_loaded(loaded.clone())
     ValidateModelsPass.validate(ms, move loaded)
 }
 
-priv fn pipeline_count_code(diagnostics: Vec<Diagnostic>, code: str) -> u64 {
+priv fn PipelineTestSupport.count_code(diagnostics: Vec<Diagnostic>, code: str) -> u64 {
     let n: u64 = 0
     for d in diagnostics {
         if d.code == .Some(code.clone()) { n += 1 }
@@ -437,7 +440,7 @@ priv fn pipeline_count_code(diagnostics: Vec<Diagnostic>, code: str) -> u64 {
 
 test "validation warns W620 for flow without initial transition and unknown states" {
     let text = "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nOrder Flow\n>>>>>>>>>>\nstate DRAFT\n\\__ DRAFT -> SUBMITTED : submit\n\\__ BOGUS -> DRAFT : reset\n"
-    let diagnostics = pipeline_validate_text(text)
+    let diagnostics = PipelineTestSupport.validate_text(text)
     let flow_warnings = Vec.new<str>()
     for d in diagnostics {
         if d.code == .Some("W620") { flow_warnings.push(d.message.clone()) }
@@ -452,7 +455,7 @@ test "validation warns W620 for flow without initial transition and unknown stat
 
 test "validation warns W620 for rules without input and output directives" {
     let text = "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nEligibility Rules\n?????????????????\nrule eligible\n| when order.total > 0\n| then approve\n"
-    let diagnostics = pipeline_validate_text(text)
+    let diagnostics = PipelineTestSupport.validate_text(text)
     let messages = Vec.new<str>()
     for d in diagnostics {
         if d.code == .Some("W620") { messages.push(d.message.clone()) }
@@ -465,7 +468,7 @@ test "validation warns W620 for rules without input and output directives" {
 
 test "validation locates rules missing-directive warnings at the first directive" {
     let text = "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nDiscounts\n?????????\n@ input:: price: Int\n|| price || discount ||\n|| 100 || 10 ||\n"
-    let diagnostics = pipeline_validate_text(text)
+    let diagnostics = PipelineTestSupport.validate_text(text)
     let messages = Vec.new<str>()
     for d in diagnostics {
         if d.code == .Some("W620") {
@@ -479,7 +482,7 @@ test "validation locates rules missing-directive warnings at the first directive
 
 test "validation warns W620 for unrecognized rules and config lines" {
     let text = "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nDiscounts\n?????????\n@ input:: price: Int\n@ output:: discount: Int\n|| price || discount ||\n|| 100 || 10 || unexpected ||\nnonsense line here\n\nCalendar (calendar)\n::::::::::::::::::::\ntimezone = UTC\nstray content\n"
-    let diagnostics = pipeline_validate_text(text)
+    let diagnostics = PipelineTestSupport.validate_text(text)
     let messages = Vec.new<str>()
     for d in diagnostics {
         if d.code == .Some("W620") { messages.push(d.message.clone()) }
@@ -491,7 +494,7 @@ test "validation warns W620 for unrecognized rules and config lines" {
 
 test "validation warns W620 for config without kind and printable without output" {
     let text = "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCalendar Rules\n::::::::::::::\ntimezone = UTC\n\nInvoice Report (Order)\n/#####/\nheader:\n| Invoice\n"
-    let diagnostics = pipeline_validate_text(text)
+    let diagnostics = PipelineTestSupport.validate_text(text)
     let messages = Vec.new<str>()
     for d in diagnostics {
         if d.code == .Some("W620") { messages.push(d.message.clone()) }
@@ -502,8 +505,8 @@ test "validation warns W620 for config without kind and printable without output
 
 test "validation warns W621 for virtual group body line without pipe prefix" {
     let text = "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n\n* * *\nCapture System\n* * *\n+--- Runtime\n| good\nstray line\n+---\n* * *\n"
-    let diagnostics = pipeline_validate_text(text)
-    assert pipeline_count_code(diagnostics, "W621") == 1
+    let diagnostics = PipelineTestSupport.validate_text(text)
+    assert PipelineTestSupport.count_code(diagnostics, "W621") == 1
     let found = false
     for d in diagnostics {
         if d.code == .Some("W621") {
@@ -517,8 +520,8 @@ test "validation warns W621 for virtual group body line without pipe prefix" {
 
 test "validation warns W620 for infra node header not starting with a letter" {
     let text = "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n\n* * *\nCapture System\n* * *\n123database [mongodb]\n++++\n* * *\n"
-    let diagnostics = pipeline_validate_text(text)
-    assert pipeline_count_code(diagnostics, "W620") >= 1
+    let diagnostics = PipelineTestSupport.validate_text(text)
+    assert PipelineTestSupport.count_code(diagnostics, "W620") >= 1
     let found = false
     for d in diagnostics {
         if d.code == .Some("W620") && d.message.starts_with("Infra node header") { found = true }
@@ -529,7 +532,7 @@ test "validation warns W620 for infra node header not starting with a letter" {
 
 test "validation warns W620 for decision table row cell count mismatch" {
     let text = "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nEligibility Rules\n?????????????????\n@ input:: order: Order\n@ output:: decision: String\n|| total | count || decision\n|| small || decline\n"
-    let diagnostics = pipeline_validate_text(text)
+    let diagnostics = PipelineTestSupport.validate_text(text)
     let found = false
     for d in diagnostics {
         if d.code == .Some("W620") && d.message.starts_with("Decision table row has") { found = true }
@@ -538,7 +541,7 @@ test "validation warns W620 for decision table row cell count mismatch" {
 }
 
 test "validation treats whitespace-only tag parentheses as empty" {
-    let diagnostics = pipeline_validation_diagnostics("===\nAPIs #blueprint( )\n====\n+ Billing\n")
+    let diagnostics = PipelineTestSupport.validation_diagnostics("===\nAPIs #blueprint( )\n====\n+ Billing\n")
     assert diagnostics.len() == 1
     assert diagnostics[0].code == .Some("E621")
 }

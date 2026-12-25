@@ -37,7 +37,7 @@ pub struct RuntimeMonitor {
 pub fn RuntimeMonitor.new(ir: SemanticIr) -> RuntimeMonitor {
     RuntimeMonitor {
         ir: ir.clone(),
-        state: explorer_initial_state(ir),
+        state: FiniteExploration.initial_state(ir),
         next_seq: 0,
         seen_ids: Vec.new<str>(),
         buffer_seqs: Vec.new<u64>(),
@@ -47,7 +47,7 @@ pub fn RuntimeMonitor.new(ir: SemanticIr) -> RuntimeMonitor {
     }
 }
 
-priv fn mon_apply(mut mon: RuntimeMonitor, event: MonitorEvent) -> MonitorStatus {
+priv fn RuntimeMonitor.apply(mut mon: RuntimeMonitor, event: MonitorEvent) -> MonitorStatus {
     let cmd = Command.new(event.action)
     for i in 0..event.input_names.len() {
         if !event.redacted_fields.contains(event.input_names[i]) {
@@ -80,7 +80,7 @@ priv fn mon_apply(mut mon: RuntimeMonitor, event: MonitorEvent) -> MonitorStatus
     }
 }
 
-priv fn mon_drain(mut mon: RuntimeMonitor) {
+priv fn RuntimeMonitor.drain(mut mon: RuntimeMonitor) {
     let progressed = true
     while progressed {
         progressed = false
@@ -99,7 +99,7 @@ priv fn mon_drain(mut mon: RuntimeMonitor) {
                     // desynchronize the buffer; surface as violation instead of silence
                     mon.violations.push("monitor buffer desynchronized at seq ${ev.seq}")
                 }
-                mon_apply(mut mon, ev)
+                mon.apply( ev)
                 progressed = true
                 break
             }
@@ -116,8 +116,8 @@ pub fn RuntimeMonitor.ingest(mut mon: RuntimeMonitor, event: MonitorEvent) -> Mo
     mon.seen_ids.push(event.event_id.clone())
     if event.seq < mon.next_seq { return MonitorStatus.Duplicate }
     if event.seq == mon.next_seq {
-        let status = mon_apply(mut mon, event)
-        mon_drain(mut mon)
+        let status = mon.apply( event)
+        mon.drain()
         return status
     }
     let gap = MonitorStatus.UnknownGap { expected_seq: mon.next_seq, observed_seq: event.seq }
@@ -126,14 +126,6 @@ pub fn RuntimeMonitor.ingest(mut mon: RuntimeMonitor, event: MonitorEvent) -> Mo
         mon.buffer_events.push(event.clone())
     }
     gap
-}
-
-priv fn json_escape_text(text: str) -> str {
-    let out = std.text.Builder.new()
-    out.push_str("\"")
-    out.push_str(std.text.replace(std.text.replace(text, "\\", "\\\\"), "\"", "\\\""))
-    out.push_str("\"")
-    out.finish()
 }
 
 /// Deterministic checkpoint: sorted seen ids, sorted buffered events, the
@@ -160,20 +152,20 @@ pub fn RuntimeMonitor.to_checkpoint_json(mon: RuntimeMonitor) -> str {
         let ev = mon.buffer_events[order[k]].clone()
         out.push_str("{")
         out.push_str("\"action\":")
-        out.push_str(json_escape_text(ev.action))
+        out.push_str(JsonEncoding.escape_text(ev.action))
         out.push_str(",")
         out.push_str("\"eventId\":")
-        out.push_str(json_escape_text(ev.event_id))
+        out.push_str(JsonEncoding.escape_text(ev.event_id))
         out.push_str(",")
         out.push_str("\"redacted\":[")
         for ri in 0..ev.redacted_fields.len() {
             if ri > 0 { out.push_str(",") }
-            out.push_str(json_escape_text(ev.redacted_fields[ri]))
+            out.push_str(JsonEncoding.escape_text(ev.redacted_fields[ri]))
         }
         out.push_str("]")
         out.push_str(",")
         out.push_str("\"role\":")
-        out.push_str(json_escape_text(ev.actor_role))
+        out.push_str(JsonEncoding.escape_text(ev.actor_role))
         out.push_str(",")
         out.push_str("\"seq\":")
         out.push_u64(ev.seq)
@@ -181,7 +173,7 @@ pub fn RuntimeMonitor.to_checkpoint_json(mon: RuntimeMonitor) -> str {
         out.push_str("\"inputNames\":[")
         for ni in 0..ev.input_names.len() {
             if ni > 0 { out.push_str(",") }
-            out.push_str(json_escape_text(ev.input_names[ni]))
+            out.push_str(JsonEncoding.escape_text(ev.input_names[ni]))
         }
         out.push_str("]")
         out.push_str(",")
@@ -203,24 +195,24 @@ pub fn RuntimeMonitor.to_checkpoint_json(mon: RuntimeMonitor) -> str {
     out.push_str("\"seenIds\":[")
     for i in 0..ids.len() {
         if i > 0 { out.push_str(",") }
-        out.push_str(json_escape_text(ids[i]))
+        out.push_str(JsonEncoding.escape_text(ids[i]))
     }
     out.push_str("]")
     out.push_str(",")
     out.push_str("\"state\":")
-    out.push_str(json_escape_text(exploration_state_key(mon.state)))
+    out.push_str(JsonEncoding.escape_text(FiniteExploration.encode_state(mon.state)))
     out.push_str(",")
     out.push_str("\"violations\":[")
     for i in 0..mon.violations.len() {
         if i > 0 { out.push_str(",") }
-        out.push_str(json_escape_text(mon.violations[i]))
+        out.push_str(JsonEncoding.escape_text(mon.violations[i]))
     }
     out.push_str("]")
     out.push_str("}")
     out.finish()
 }
 
-priv fn mon_json_string(raw: str, key: str) -> str {
+priv fn RuntimeMonitor.raw_json_string(raw: str, key: str) -> str {
     let needle = "\"${key}\":\""
     if !raw.contains(needle) { return "" }
     let bytes = std.bytes.of_str(raw)
@@ -242,7 +234,7 @@ priv fn mon_json_string(raw: str, key: str) -> str {
     out.finish()
 }
 
-priv fn mon_json_u64(raw: str, key: str) -> u64 {
+priv fn RuntimeMonitor.raw_json_u64(raw: str, key: str) -> u64 {
     let needle = "\"${key}\":"
     if !raw.contains(needle) { return 0 }
     let bytes = std.bytes.of_str(raw)
@@ -284,7 +276,7 @@ priv struct MonJsonCursor {
     pub pos: u64,
 }
 
-priv fn mon_json_ws(mut c: MonJsonCursor) {
+priv fn MonJsonCursor.ws(mut c: MonJsonCursor) {
     while c.pos < c.bytes.len() {
         let b = c.bytes[c.pos]
         if b == ' ' || b == '\t' || b == '\n' || b == '\r' {
@@ -295,7 +287,7 @@ priv fn mon_json_ws(mut c: MonJsonCursor) {
     }
 }
 
-priv fn mon_json_push_scalar(mut out: std.text.Builder, cp: u32) {
+priv fn MonJsonCursor.push_scalar(mut out: std.text.Builder, cp: u32) {
     if cp < 128 {
         out.push_byte(cp.to_u8())
     } else if cp < 2048 {
@@ -313,7 +305,7 @@ priv fn mon_json_push_scalar(mut out: std.text.Builder, cp: u32) {
     }
 }
 
-priv fn mon_json_hex4(mut c: MonJsonCursor) -> u32 {
+priv fn MonJsonCursor.hex4(mut c: MonJsonCursor) -> u32 {
     let v: u32 = 0
     for k in 0..4 {
         if c.pos >= c.bytes.len() { break }
@@ -333,7 +325,7 @@ priv fn mon_json_hex4(mut c: MonJsonCursor) -> u32 {
     v
 }
 
-priv fn mon_json_string_at(mut c: MonJsonCursor) -> str {
+priv fn MonJsonCursor.string_at(mut c: MonJsonCursor) -> str {
     let out = std.text.Builder.new()
     if c.pos >= c.bytes.len() || c.bytes[c.pos] != '"' { return "" }
     c.pos = c.pos + 1
@@ -351,7 +343,7 @@ priv fn mon_json_string_at(mut c: MonJsonCursor) -> str {
             } else if e == 'r' {
                 out.push_byte('\r')
             } else if e == 'u' {
-                mon_json_push_scalar(mut out, mon_json_hex4(mut c))
+                MonJsonCursor.push_scalar(mut out, c.hex4())
             } else {
                 out.push_byte(e)
             }
@@ -362,57 +354,57 @@ priv fn mon_json_string_at(mut c: MonJsonCursor) -> str {
     out.finish()
 }
 
-priv fn mon_json_value(mut c: MonJsonCursor) -> MonJson {
-    mon_json_ws(mut c)
+priv fn MonJsonCursor.value(mut c: MonJsonCursor) -> MonJson {
+    c.ws()
     if c.pos >= c.bytes.len() { return MonJson.JNull }
     let b = c.bytes[c.pos]
     if b == '"' {
-        return MonJson.JStr { s: mon_json_string_at(mut c) }
+        return MonJson.JStr { s: c.string_at() }
     }
     if b == '{' {
         c.pos = c.pos + 1
         let keys = Vec.new<str>()
         let vals = Vec.new<MonJson>()
-        mon_json_ws(mut c)
+        c.ws()
         if c.pos < c.bytes.len() && c.bytes[c.pos] == '}' {
             c.pos = c.pos + 1
             return MonJson.JObj { keys, vals }
         }
         loop {
-            mon_json_ws(mut c)
-            keys.push(mon_json_string_at(mut c))
-            mon_json_ws(mut c)
+            c.ws()
+            keys.push(c.string_at())
+            c.ws()
             if c.pos < c.bytes.len() && c.bytes[c.pos] == ':' { c.pos = c.pos + 1 }
-            vals.push(mon_json_value(mut c))
-            mon_json_ws(mut c)
+            vals.push(c.value())
+            c.ws()
             if c.pos < c.bytes.len() && c.bytes[c.pos] == ',' {
                 c.pos = c.pos + 1
             } else {
                 break
             }
         }
-        mon_json_ws(mut c)
+        c.ws()
         if c.pos < c.bytes.len() && c.bytes[c.pos] == '}' { c.pos = c.pos + 1 }
         return MonJson.JObj { keys, vals }
     }
     if b == '[' {
         c.pos = c.pos + 1
         let items = Vec.new<MonJson>()
-        mon_json_ws(mut c)
+        c.ws()
         if c.pos < c.bytes.len() && c.bytes[c.pos] == ']' {
             c.pos = c.pos + 1
             return MonJson.JArr { items }
         }
         loop {
-            items.push(mon_json_value(mut c))
-            mon_json_ws(mut c)
+            items.push(c.value())
+            c.ws()
             if c.pos < c.bytes.len() && c.bytes[c.pos] == ',' {
                 c.pos = c.pos + 1
             } else {
                 break
             }
         }
-        mon_json_ws(mut c)
+        c.ws()
         if c.pos < c.bytes.len() && c.bytes[c.pos] == ']' { c.pos = c.pos + 1 }
         return MonJson.JArr { items }
     }
@@ -432,7 +424,7 @@ priv fn mon_json_value(mut c: MonJsonCursor) -> MonJson {
     if neg { MonJson.JInt { i: 0 - v } } else { MonJson.JInt { i: v } }
 }
 
-priv fn mon_json_get(v: MonJson, key: str) -> MonJson {
+priv fn MonJson.get(v: MonJson, key: str) -> MonJson {
     if v is .JObj { keys, vals } {
         for i in 0..keys.len() {
             if keys[i] == key { return vals[i].clone() }
@@ -441,17 +433,17 @@ priv fn mon_json_get(v: MonJson, key: str) -> MonJson {
     MonJson.JNull
 }
 
-priv fn mon_json_as_str(v: MonJson) -> str {
+priv fn MonJson.as_str(v: MonJson) -> str {
     if v is .JStr { s } { return s.clone() }
     ""
 }
 
-priv fn mon_json_as_i64(v: MonJson) -> i64 {
+priv fn MonJson.as_i64(v: MonJson) -> i64 {
     if v is .JInt { i } { return i }
     0
 }
 
-priv fn mon_json_items(v: MonJson) -> Vec<MonJson> {
+priv fn MonJson.items(v: MonJson) -> Vec<MonJson> {
     if v is .JArr { items } { return items.clone() }
     Vec.new<MonJson>()
 }
@@ -462,34 +454,34 @@ priv fn mon_json_items(v: MonJson) -> Vec<MonJson> {
 pub fn RuntimeMonitor.from_checkpoint(ir: SemanticIr, raw: str) -> RuntimeMonitor {
     let mon = RuntimeMonitor.new(ir)
     let cursor = MonJsonCursor { bytes: std.bytes.of_str(raw), pos: 0 }
-    let root = mon_json_value(mut cursor)
-    mon.next_seq = mon_json_as_i64(mon_json_get(root, "nextSeq")).to_u64()
-    let state_key = mon_json_as_str(mon_json_get(root, "state"))
-    if !state_key.is_empty() { mon.state = exploration_state_decode(state_key) }
-    for idv in mon_json_items(mon_json_get(root, "seenIds")) {
-        mon.seen_ids.push(mon_json_as_str(idv))
+    let root = cursor.value()
+    mon.next_seq = root.get("nextSeq").as_i64().to_u64()
+    let state_key = root.get("state").as_str()
+    if !state_key.is_empty() { mon.state = FiniteExploration.decode_state(state_key) }
+    for idv in root.get("seenIds").items() {
+        mon.seen_ids.push(idv.as_str())
     }
-    for vv in mon_json_items(mon_json_get(root, "violations")) {
-        mon.violations.push(mon_json_as_str(vv))
+    for vv in root.get("violations").items() {
+        mon.violations.push(vv.as_str())
     }
-    for ev in mon_json_items(mon_json_get(root, "buffered")) {
+    for ev in root.get("buffered").items() {
         let restored = MonitorEvent {
-            event_id: mon_json_as_str(mon_json_get(ev, "eventId")),
-            seq: mon_json_as_i64(mon_json_get(ev, "seq")).to_u64(),
-            actor_role: mon_json_as_str(mon_json_get(ev, "role")),
-            action: mon_json_as_str(mon_json_get(ev, "action")),
+            event_id: ev.get("eventId").as_str(),
+            seq: ev.get("seq").as_i64().to_u64(),
+            actor_role: ev.get("role").as_str(),
+            action: ev.get("action").as_str(),
             input_names: Vec.new<str>(),
             input_values: Vec.new<i64>(),
             redacted_fields: Vec.new<str>(),
         }
-        for nv in mon_json_items(mon_json_get(ev, "inputNames")) {
-            restored.input_names.push(mon_json_as_str(nv))
+        for nv in ev.get("inputNames").items() {
+            restored.input_names.push(nv.as_str())
         }
-        for iv in mon_json_items(mon_json_get(ev, "inputValues")) {
-            restored.input_values.push(mon_json_as_i64(iv))
+        for iv in ev.get("inputValues").items() {
+            restored.input_values.push(iv.as_i64())
         }
-        for rv in mon_json_items(mon_json_get(ev, "redacted")) {
-            restored.redacted_fields.push(mon_json_as_str(rv))
+        for rv in ev.get("redacted").items() {
+            restored.redacted_fields.push(rv.as_str())
         }
         mon.buffer_seqs.push(restored.seq)
         mon.buffer_events.push(restored)

@@ -63,12 +63,12 @@ pub fn InlineModelLoader.load(move loader: InlineModelLoader) -> LoadedInput {
     loader.input
 }
 
-priv fn loader_join(dir: str, leaf: str) -> str {
+priv fn InlineModelLoader.join(dir: str, leaf: str) -> str {
     if dir.is_empty() || dir == "." { return leaf.clone() }
     if dir.ends_with("/") { "${dir}${leaf}" } else { "${dir}/${leaf}" }
 }
 
-priv fn loader_dirname(path: str) -> str {
+priv fn InlineModelLoader.dirname(path: str) -> str {
     let bytes = std.bytes.of_str(path)
     let i = path.len()
     while i > 0 {
@@ -83,7 +83,7 @@ priv fn loader_dirname(path: str) -> str {
     "."
 }
 
-priv fn loader_read_if_exists(path: str) -> Option<ModelSourceFile> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+priv fn InlineModelLoader.read_if_exists(path: str) -> Option<ModelSourceFile> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     if std.sys.Fs.exists(path)? {
         return .Some(ModelSourceFile.new(path, std.sys.Fs.read_text(path)?))
     }
@@ -94,14 +94,14 @@ pub fn InputResolver.load_file_or_directory(path: str) -> LoadedInput needs { st
     let input = LoadedInput.empty()
     let stat = std.sys.Fs.stat(path)?
     if stat.kind == std.sys.FileKind.Dir {
-        let common_path = loader_join(path, "common.modelhike")
-        let config_path = loader_join(path, "main.tconfig")
-        input.common_model = loader_read_if_exists(common_path)?
-        input.generation_config = loader_read_if_exists(config_path)?
+        let common_path = InlineModelLoader.join(path, "common.modelhike")
+        let config_path = InlineModelLoader.join(path, "main.tconfig")
+        input.common_model = InlineModelLoader.read_if_exists(common_path)?
+        input.generation_config = InlineModelLoader.read_if_exists(config_path)?
         let entries = std.sys.Fs.list(path)?
         for entry in entries {
             if entry.kind == std.sys.FileKind.File && entry.name.ends_with(".modelhike") && entry.name != "common.modelhike" {
-                let file_path = loader_join(path, entry.name)
+                let file_path = InlineModelLoader.join(path, entry.name)
                 input.domain_files.push(ModelSourceFile.new(file_path, std.sys.Fs.read_text(file_path)?))
             }
         }
@@ -110,8 +110,8 @@ pub fn InputResolver.load_file_or_directory(path: str) -> LoadedInput needs { st
     }
 
     input.domain_files.push(ModelSourceFile.new(path, std.sys.Fs.read_text(path)?))
-    let dir = loader_dirname(path)
-    input.common_model = loader_read_if_exists(loader_join(dir, "common.modelhike"))?
-    input.generation_config = loader_read_if_exists(loader_join(dir, "main.tconfig"))?
+    let dir = InlineModelLoader.dirname(path)
+    input.common_model = InlineModelLoader.read_if_exists(InlineModelLoader.join(dir, "common.modelhike"))?
+    input.generation_config = InlineModelLoader.read_if_exists(InlineModelLoader.join(dir, "main.tconfig"))?
     input
 }

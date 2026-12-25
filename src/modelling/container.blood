@@ -189,7 +189,7 @@ pub fn C4Component.new(givenname: str, level: u64, move span: SourceSpan) -> C4C
     }
 }
 
-priv fn component_first_word_fence_count(line0: str) -> u64 {
+priv fn C4Component.first_word_fence_count(line0: str) -> u64 {
     let line = std.text.trim(line0)
     let bytes = std.bytes.of_str(line)
     let end: u64 = 0
@@ -201,7 +201,7 @@ priv fn component_first_word_fence_count(line0: str) -> u64 {
     end
 }
 
-priv fn component_last_word_is_fence(line0: str) -> bool {
+priv fn C4Component.last_word_is_fence(line0: str) -> bool {
     let line = std.text.trim(line0)
     let bytes = std.bytes.of_str(line)
     let start = line.len()
@@ -214,7 +214,7 @@ priv fn component_last_word_is_fence(line0: str) -> bool {
 }
 
 pub fn ModuleParser.level(parser: LineParser) -> u64 {
-    component_first_word_fence_count(parser.current_line())
+    C4Component.first_word_fence_count(parser.current_line())
 }
 
 pub fn ModuleParser.can_parse(parser: LineParser) -> bool {
@@ -223,7 +223,7 @@ pub fn ModuleParser.can_parse(parser: LineParser) -> bool {
 
 pub fn ModuleParser.can_parse_level(parser: LineParser, level: u64) -> bool {
     let line = parser.current_line()
-    component_first_word_fence_count(line) == level && component_last_word_is_fence(line) && !std.text.trim(line).is_empty()
+    C4Component.first_word_fence_count(line) == level && C4Component.last_word_is_fence(line) && !std.text.trim(line).is_empty()
 }
 
 pub fn SubModuleParser.can_parse(parser: LineParser) -> bool {

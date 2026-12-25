@@ -1,5 +1,8 @@
 namespace modelhike
 
+@derive(Copy)
+priv struct AssetTestSupport {}
+
 test "foundation EmbeddedAsset metadata lookup bytes and executable mode" {
     let text = EmbeddedAsset.new("a.txt", 420u32, Digest.sha256_str("abc"), .Text("abc"))
     assert text.bytes_len() == 3

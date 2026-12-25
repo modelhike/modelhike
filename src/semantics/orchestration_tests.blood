@@ -1,5 +1,8 @@
 namespace modelhike
 
+@derive(Copy)
+priv struct OrchestrationTestSupport {}
+
 test "good orchestration model is exhaustive finite with no violations" {
     let found = verify.spec<GoodOrchestrationModel, OrchState, OrchAction>(GoodOrchestrationModel {}).try_explore(.{ name: "orchestration-good" })
     assert found.space.is_exhausted()
@@ -18,10 +21,10 @@ test "mutant orchestration model violates with a replayable witness" {
         assert failure.contains("published-with-stale-proof") || failure.contains("dry-run-wrote-artifacts") || failure.contains("crash-without-rollback")
         if witness is verify.Witness.Trace { steps: trace, .. } {
             assert trace.len() > 0
-            match orch_replay_bad(trace) {
+            match OrchState.replay_bad(trace) {
                 .Some(end) => {
                     let broken = Vec.new<verify.FailureId>()
-                    orch_check(end, mut broken)
+                    end.check(mut broken)
                     assert !broken.is_empty()
                 },
                 .None => assert false,
@@ -36,8 +39,11 @@ test "mutant orchestration model violates with a replayable witness" {
 
 test "good orchestration rejects publish without authorization freshness and dry-run" {
     let base = OrchState { phase: OrchPhase.Authorized, proof_fresh: true, writes: false, dry_run: false, rolled_back: false }
-    assert orch_step_good(base, OrchAction.Publish) is .Some(_)
-    assert orch_step_good(OrchState { proof_fresh: false, ..base }, OrchAction.Publish) is .None
-    assert orch_step_good(OrchState { dry_run: true, ..base }, OrchAction.Publish) is .None
-    assert orch_step_good(OrchState { phase: OrchPhase.Verified, ..base }, OrchAction.Publish) is .None
+    assert base.step_good(OrchAction.Publish) is .Some(_)
+    let stale_proof = OrchState { proof_fresh: false, ..base }
+    assert stale_proof.step_good(OrchAction.Publish) is .None
+    let dry_run = OrchState { dry_run: true, ..base }
+    assert dry_run.step_good(OrchAction.Publish) is .None
+    let unverified = OrchState { phase: OrchPhase.Verified, ..base }
+    assert unverified.step_good(OrchAction.Publish) is .None
 }

@@ -1,9 +1,12 @@
 namespace modelhike
 
+@derive(Copy)
+priv struct DocsGenTestSupport {}
+
 test "business docs are deterministic and traceable to source spans" {
     provide { std.sys.Host } {
-        let text = verify_fixture_text("inventory.modelhike")?
-        let ir = lower_verify_fixture("inventory.modelhike", text)
+        let text = VerifyTestFixtures.fixture_text("inventory.modelhike")?
+        let ir = VerifyTestFixtures.lower_fixture("inventory.modelhike", text)
         let bundle = BusinessDocGenerator.generate(ir)
         let bundle2 = BusinessDocGenerator.generate(ir)
         assert bundle.markdown == bundle2.markdown
@@ -26,8 +29,8 @@ test "business docs are deterministic and traceable to source spans" {
 
 test "business docs surface invariant text and rule rejects" {
     provide { std.sys.Host } {
-        let text = verify_fixture_text("inventory.modelhike")?
-        let ir = lower_verify_fixture("inventory.modelhike", text)
+        let text = VerifyTestFixtures.fixture_text("inventory.modelhike")?
+        let ir = VerifyTestFixtures.lower_fixture("inventory.modelhike", text)
         let bundle = BusinessDocGenerator.generate(ir)
         assert bundle.markdown.contains("invariants:")
         assert bundle.markdown.contains("reject: negative stock")

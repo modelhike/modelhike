@@ -1,5 +1,8 @@
 namespace modelhike
 
+@derive(Copy)
+priv struct ModelSpaceTestSupport {}
+
 test "typed arena ids are copyable ordered hashable handles" {
     let a = EntityId.new(2)
     let b = a

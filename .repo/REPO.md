@@ -40,6 +40,7 @@ modelhike/
 │   │   ├── diagnostic.blood
 │   │   ├── digest.blood
 │   │   ├── pluralizer.blood
+│   │   ├── regex_util.blood
 │   │   ├── source_span.blood
 │   │   └── text_util.blood
 │   ├── modelling/

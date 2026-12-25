@@ -50,7 +50,7 @@ Single-file input loads that file as the sole domain file and then looks for adj
 | `ModelFileParser.parse_into_space(ms, identifier, content)` | Merge one source into an existing model space |
 | `ModelFileParser.parse_loaded(input)` | Parse common input and all domain files into one `ModelSpace` |
 
-When a model uses built-in common types without defining them, `BuiltinCommonTypes.append_used` injects canonical definitions for `Reference`, `CodedValue`, or `ExtendedReference` into a synthetic `Commons` module. The helper `is_common_model_file` recognizes user and injected common sources.
+When a model uses built-in common types without defining them, `BuiltinCommonTypes.append_used` injects canonical definitions for `Reference`, `CodedValue`, or `ExtendedReference` into a synthetic `Commons` module. The helper `BuiltinCommonTypes.is_common_model_file` recognizes user and injected common sources.
 
 ---
 
@@ -73,7 +73,7 @@ Key functions include `normalize_for_variable_name`, `first_word`, `drop_first_w
 
 ### `model_regex.blood`
 
-The model regex catalog is implemented with `regex_builder`. It defines composable `regex_builder.Pat` values for whitespace, identifiers, names with whitespace, variables, object properties, integer and decimal literals, quoted strings, function names, valid values, and method/parameter patterns. Because fragments are typed `Pat` values, parser regexes are composed without handwritten escaping or precedence errors.
+The model regex catalog is implemented with `regex_builder` and exposed as `ModelRegex`. It composes shared lexical fragments from `CommonRegex` with higher-level ModelHike patterns for quoted-string and number captures, function names, valid values, tags, attributes, constraints, members, infrastructure headers, and custom list APIs. Because fragments are typed `Pat` values, parser regexes are composed without handwritten escaping or precedence errors.
 
 ---
 
@@ -300,7 +300,7 @@ Capability queries:
 
 The statement-kind inventory is intentionally broad and exact. It includes control flow (`If`, `ElseIf`, `Else`, `For`, `While`, `Try`, `Catch`, `Finally`, `Throw`, `Switch`, `Case`, `Default`, compiler conditionals), ordinary logic (`Call`, `Assign`, `Return`, `Expr`, `Raw`, `Let`, `Match`, `When`, `EndMatch`), collection pipelines (`Pipe`, `Filter`, `Select`, `Map`, `Reduce`), database/query operations (`Db`, `Where`, `Include`, `OrderBy`, `Skip`, `Take`, `ToList`, `First`, `Single`, `DbInsert`, `DbUpdate`, `DbDelete`, `Set`, `GroupBy`, `Aggregate`, `DbProcCall`, `Params`, `Sql`, `DbRaw`, `DbEnv`), transactions (`Transaction`, `Savepoint`, `Commit`, `Rollback`), network operations (`Http`, `WebSocket`, `Path`, `Query`, `Headers`, `Auth`, `Expect`, `Body`, `HttpGraphQL`, `Variables`, `Grpc`, `Payload`, `Metadata`, `HttpRaw`), notification/publication operations (`Note`, `Notify`, `To`, `Subject`, `Title`, `Message`, `Priority`, `Severity`, `Channel`, `Data`, `Template`, `Publish`), plus `Break`, `Continue`, `NeedsReview`, and `Unknown`.
 
-Block/leaf behavior is strict: `CodeLogicStmtKind.is_block` identifies block openers, while `codelogic_owned_continuations`, `codelogic_is_sub_statement_only`, `codelogic_is_branch_child`, and `codelogic_supports_result_let` define continuation ownership. A same-depth continuation is owned only when no blank/pipe-only separator intervenes; violations produce `E618` diagnostics during validation.
+Block/leaf behavior is strict: `CodeLogicStmtKind.is_block` identifies block openers, while `CodeLogicSyntax.owned_continuations`, `CodeLogicSyntax.is_sub_statement_only`, `CodeLogicSyntax.is_branch_child`, and `CodeLogicSyntax.supports_result_let` define continuation ownership. A same-depth continuation is owned only when no blank/pipe-only separator intervenes; violations produce `E618` diagnostics during validation.
 
 The normative grammar is [codelogic.dsl.md](../dsl/codelogic.dsl.md).
 

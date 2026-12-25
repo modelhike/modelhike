@@ -1,5 +1,8 @@
 namespace modelhike
 
+@derive(Copy)
+priv struct AgentParser {}
+
 @derive(Eq, Ord, Hash, Copy, Show)
 pub enum AgentComponentKind {
     Agent,
@@ -85,13 +88,13 @@ pub fn AgentObject.new(givenname: str, kind: AgentComponentKind, move span: Sour
     }
 }
 
-priv fn agent_parse_header(line: str) -> Option<NameMetadata> {
+priv fn AgentParser.parse_header(line: str) -> Option<NameMetadata> {
     let inner0 = ExtendedDsl.drop_first_and_last_words(line)
     let (inner, _) = ParserUtil.extract_inline_description(inner0)
     ParserUtil.parse_name_metadata(inner)
 }
 
-priv fn agent_metadata_has_raw_attr(meta: NameMetadata, wanted: str) -> bool {
+priv fn AgentParser.metadata_has_raw_attr(meta: NameMetadata, wanted: str) -> bool {
     if meta.attribute_string is .Some(raw) {
         for piece in ExtendedDsl.split_comma_list(raw) {
             if piece == wanted { return true }
@@ -100,14 +103,14 @@ priv fn agent_metadata_has_raw_attr(meta: NameMetadata, wanted: str) -> bool {
     false
 }
 
-priv fn agent_header_has_attr(line: str, wanted: str) -> bool {
-    if agent_parse_header(line) is .Some(meta) {
-        return agent_metadata_has_raw_attr(meta, wanted)
+priv fn AgentParser.header_has_attr(line: str, wanted: str) -> bool {
+    if AgentParser.parse_header(line) is .Some(meta) {
+        return AgentParser.metadata_has_raw_attr(meta, wanted)
     }
     false
 }
 
-priv fn agent_resource_kind(attribute_string: Option<str>) -> Option<AgentResourceKind> {
+priv fn AgentParser.resource_kind(attribute_string: Option<str>) -> Option<AgentResourceKind> {
     if attribute_string is .Some(raw) {
         let attrs = ExtendedDsl.split_comma_list(raw)
         if attrs.len() == 0 { return .Some(.Tool) }
@@ -131,10 +134,10 @@ priv fn agent_resource_kind(attribute_string: Option<str>) -> Option<AgentResour
 pub fn AgentParser.can_parse_agent(parser: LineParser) -> bool {
     (ModuleParser.can_parse_level(parser, 3) || SubModuleParser.can_parse(parser)) &&
     LineParser.has_only(parser.lookahead_line(1), '~') &&
-    (agent_header_has_attr(parser.current_line(), "agent") || agent_header_has_attr(parser.current_line(), "sub-agent"))
+    (AgentParser.header_has_attr(parser.current_line(), "agent") || AgentParser.header_has_attr(parser.current_line(), "sub-agent"))
 }
 
-priv fn agent_parse_delegation(text: str, move span: SourceSpan) -> Option<AgentDelegation> {
+priv fn AgentParser.parse_delegation(text: str, move span: SourceSpan) -> Option<AgentDelegation> {
     let words = ["decide", "run", "source", "mcp", "invoke"]
     for keyword in words {
         if text.starts_with("${keyword} @\"") {
@@ -160,8 +163,8 @@ pub fn AgentParser.parse(mut parser: LineParser) -> Option<AgentObject> {
     let header_line = parser.current_line()
     let header_inner0 = ExtendedDsl.drop_first_and_last_words(header_line)
     let (_, header_inline_desc) = ParserUtil.extract_inline_description(header_inner0)
-    let kind = if agent_header_has_attr(header_line, "sub-agent") { AgentComponentKind.SubAgent } else { AgentComponentKind.Agent }
-    let item = if agent_parse_header(header_line) is .Some(meta) {
+    let kind = if AgentParser.header_has_attr(header_line, "sub-agent") { AgentComponentKind.SubAgent } else { AgentComponentKind.Agent }
+    let item = if AgentParser.parse_header(header_line) is .Some(meta) {
         let o = AgentObject.new(meta.name, kind, move span)
         o.attributes = meta.attributes.clone()
         o.technical_implications = meta.technical_implications.clone()
@@ -203,7 +206,7 @@ pub fn AgentParser.parse(mut parser: LineParser) -> Option<AgentObject> {
             if ParserUtil.parse_name_metadata(tool_header) is .Some(meta) {
                 let tool_span = parser.current_span(0)
                 let tool_name = meta.name.clone()
-                if agent_resource_kind(meta.attribute_string) is .Some(resource) {
+                if AgentParser.resource_kind(meta.attribute_string) is .Some(resource) {
                     parser.skip_lines(2)
                     let tool = AgentTool { name: tool_name, resource_kind: resource, description_lines: Vec.new<str>(), method: .None, directives: Vec.new<DslDirective>(), prompts: Vec.new<AgentPrompt>(), delegations: Vec.new<AgentDelegation>(), span: tool_span }
                     item.tools.push(move tool)
@@ -251,7 +254,7 @@ pub fn AgentParser.parse(mut parser: LineParser) -> Option<AgentObject> {
                 item.tools[tool_index].description_lines.push(std.text.trim(ParserUtil.drop_first_word(text)))
             } else if DslDirective.parse_line(text, move line_span.clone()) is .Some(directive) {
                 item.tools[tool_index].directives.push(move directive)
-            } else if depth > 0 && agent_parse_delegation(text, move line_span.clone()) is .Some(delegation) {
+            } else if depth > 0 && AgentParser.parse_delegation(text, move line_span.clone()) is .Some(delegation) {
                 item.tools[tool_index].delegations.push(move delegation)
             } else if MethodObject.can_parse(parser) {
                 if MethodObject.parse_from_parser(mut parser) is .Some(method) {

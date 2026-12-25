@@ -82,7 +82,7 @@ pub fn Diagnostic.new(severity: DiagnosticSeverity, code: Option<str>, message: 
 @derive(Copy)
 pub struct Suggestions {}
 
-priv fn suggestion_min3(a: u64, b: u64, c: u64) -> u64 {
+priv fn Suggestions.min3(a: u64, b: u64, c: u64) -> u64 {
     let m = if a < b { a } else { b }
     if m < c { m } else { c }
 }
@@ -90,7 +90,7 @@ priv fn suggestion_min3(a: u64, b: u64, c: u64) -> u64 {
 /// Decodes UTF-8 bytes into Unicode scalar values (codepoints), matching
 /// Precomposed-string element semantics: one element per
 /// scalar rather than per byte.
-priv fn utf8_scalars(s: str) -> Vec<u32> {
+priv fn Suggestions.utf8_scalars(s: str) -> Vec<u32> {
     let bytes = std.bytes.of_str(s)
     let out = Vec.new<u32>()
     let i: u64 = 0
@@ -123,8 +123,8 @@ priv fn utf8_scalars(s: str) -> Vec<u32> {
 }
 
 pub fn Suggestions.levenshtein(a: str, b: str) -> u64 {
-    let ab = utf8_scalars(a)
-    let bb = utf8_scalars(b)
+    let ab = Suggestions.utf8_scalars(a)
+    let bb = Suggestions.utf8_scalars(b)
     let rows = ab.len() + 1
     let cols = bb.len() + 1
     let dp = Vec.new<u64>()
@@ -139,7 +139,7 @@ pub fn Suggestions.levenshtein(a: str, b: str) -> u64 {
                 let left = dp[i * cols + j - 1]
                 let diag = dp[(i - 1) * cols + j - 1]
                 let cost = if ab[i - 1] == bb[j - 1] { 0 } else { 1 }
-                dp.push(suggestion_min3(above + 1, left + 1, diag + cost))
+                dp.push(Suggestions.min3(above + 1, left + 1, diag + cost))
             }
         }
     }

@@ -1,5 +1,8 @@
 namespace modelhike
 
+@derive(Copy)
+priv struct LineParserTestSupport {}
+
 test "line parser strips UTF-8 BOM and preserves original byte spans across CRLF" {
     let parser = LineParser.new("fixture.modelhike", "\u{feff}first\r\n  second  \n// comment\nlast")
     assert parser.line_count() == 4

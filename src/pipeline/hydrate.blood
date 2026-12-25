@@ -7,7 +7,7 @@ pub fn HydrateModelsPass.microservice_port(index: u64) -> u64 {
     3001 + index
 }
 
-priv fn hydrate_type_is_id(t: TypeInfo) -> bool {
+priv fn HydrateModelsPass.type_is_id(t: TypeInfo) -> bool {
     t.kind == TypeKind.Id
 }
 
@@ -16,7 +16,7 @@ pub fn HydrateModelsPass.classify_entity(entity: DomainObject) -> ArtifactKind {
     if entity.givenname.ends_with("Input") { return .ApiInput }
     let has_id = false
     for prop in entity.properties {
-        if prop.is_object_id || hydrate_type_is_id(prop.type_info) { has_id = true }
+        if prop.is_object_id || HydrateModelsPass.type_is_id(prop.type_info) { has_id = true }
     }
     if has_id { return .Entity }
     if entity.properties.is_empty() && !entity.methods.is_empty() { return .Service }
@@ -52,14 +52,14 @@ pub fn HydrateModelsPass.resolve_modules_for_container(ms: ModelSpace, container
     out
 }
 
-priv fn hydrate_config_port(ms: ModelSpace) -> u64 {
+priv fn HydrateModelsPass.config_port(ms: ModelSpace) -> u64 {
     if ms.tconfig.get("api-port-start") is .Some(value) {
         return std.text.parse_u64(value) ?? 3000
     }
     3000
 }
 
-priv fn hydrate_extract_mixins(ms: ModelSpace, attributes: [Attribute], tags: [Tag], existing: [str]) -> (Vec<Attribute>, Vec<str>) {
+priv fn HydrateModelsPass.extract_mixins(ms: ModelSpace, attributes: [Attribute], tags: [Tag], existing: [str]) -> (Vec<Attribute>, Vec<str>) {
     let kept = Vec.new<Attribute>()
     let mixins = existing.to_vec()
     for attr in attributes {
@@ -78,7 +78,7 @@ priv fn hydrate_extract_mixins(ms: ModelSpace, attributes: [Attribute], tags: [T
     (kept, mixins)
 }
 
-pub fn hydrate_find_mixin_property(ms: ModelSpace, mixins: [str], name: str, givenname: str) -> Option<Property> {
+pub fn HydrateModelsPass.find_mixin_property(ms: ModelSpace, mixins: [str], name: str, givenname: str) -> Option<Property> {
     let wanted = std.text.lower(name)
     let given = std.text.lower(givenname)
     for mixin in mixins {
@@ -98,11 +98,11 @@ pub fn hydrate_find_mixin_property(ms: ModelSpace, mixins: [str], name: str, giv
     .None
 }
 
-priv fn hydrate_reference_target(ms: ModelSpace, move target: ReferenceTarget) -> ReferenceTarget {
+priv fn HydrateModelsPass.reference_target(ms: ModelSpace, move target: ReferenceTarget) -> ReferenceTarget {
     let reg_opt: Option<TypeRegistration> = if ms.find_type(target.target_name) is .Some(reg) { .Some(reg) } else if target.given_name is .Some(given) { ms.find_type(given) } else { .None }
     if reg_opt is .Some(reg) {
         target.target_name = reg.name.clone()
-        if target.field_name is .Some(field) && hydrate_find_mixin_property(ms, [reg.name].to_vec(), field, field) is .Some(prop) {
+        if target.field_name is .Some(field) && HydrateModelsPass.find_mixin_property(ms, [reg.name].to_vec(), field, field) is .Some(prop) {
             target.field_name = .Some(prop.name.clone())
             target.field_type_name = .Some(prop.type_info.type_name_for_debugging())
         }
@@ -110,19 +110,19 @@ priv fn hydrate_reference_target(ms: ModelSpace, move target: ReferenceTarget) -
     target
 }
 
-priv fn hydrate_property_type(ms: ModelSpace, move prop: Property) -> Property {
+priv fn HydrateModelsPass.property_type(ms: ModelSpace, move prop: Property) -> Property {
     prop.type_info.kind = match move prop.type_info.kind {
         .CustomType(raw) => if ms.find_type(raw) is .Some(reg) { .CustomType(reg.name.clone()) } else { .CustomType(move raw) },
-        .Reference(target) => .Reference(hydrate_reference_target(ms, move target)),
-        .ExtendedReference(target) => .ExtendedReference(hydrate_reference_target(ms, move target)),
+        .Reference(target) => .Reference(HydrateModelsPass.reference_target(ms, move target)),
+        .ExtendedReference(target) => .ExtendedReference(HydrateModelsPass.reference_target(ms, move target)),
         .MultiReference(targets) => {
             let resolved = Vec.new<ReferenceTarget>()
-            for target in targets { resolved.push(hydrate_reference_target(ms, target.clone())) }
+            for target in targets { resolved.push(HydrateModelsPass.reference_target(ms, target.clone())) }
             .MultiReference(move resolved)
         },
         .MultiExtendedReference(targets) => {
             let resolved = Vec.new<ReferenceTarget>()
-            for target in targets { resolved.push(hydrate_reference_target(ms, target.clone())) }
+            for target in targets { resolved.push(HydrateModelsPass.reference_target(ms, target.clone())) }
             .MultiExtendedReference(move resolved)
         },
         other => move other,
@@ -133,7 +133,7 @@ priv fn hydrate_property_type(ms: ModelSpace, move prop: Property) -> Property {
 pub fn HydrateModelsPass.hydrate(move ms: ModelSpace) -> ModelSpace {
     BuiltinCommonTypes.append_used(mut ms)
     for entity in mut ms.entities {
-        if is_common_model_file(entity.span.file) {
+        if BuiltinCommonTypes.is_common_model_file(entity.span.file) {
             entity.artifact_kind = .ValueType
         } else {
             entity.artifact_kind = HydrateModelsPass.classify_entity(entity)
@@ -150,12 +150,12 @@ pub fn HydrateModelsPass.hydrate(move ms: ModelSpace) -> ModelSpace {
         }
     }
     for i in 0..ms.entities.len() {
-        let (attrs, mixins) = hydrate_extract_mixins(ms, ms.entities[i].attributes, ms.entities[i].tags, ms.entities[i].mixins)
+        let (attrs, mixins) = HydrateModelsPass.extract_mixins(ms, ms.entities[i].attributes, ms.entities[i].tags, ms.entities[i].mixins)
         ms.entities[i].attributes = move attrs
         ms.entities[i].mixins = move mixins
     }
     for i in 0..ms.dtos.len() {
-        let (attrs, mixins) = hydrate_extract_mixins(ms, ms.dtos[i].attributes, ms.dtos[i].tags, ms.dtos[i].mixins)
+        let (attrs, mixins) = HydrateModelsPass.extract_mixins(ms, ms.dtos[i].attributes, ms.dtos[i].tags, ms.dtos[i].mixins)
         ms.dtos[i].attributes = move attrs
         ms.dtos[i].mixins = move mixins
     }
@@ -163,7 +163,7 @@ pub fn HydrateModelsPass.hydrate(move ms: ModelSpace) -> ModelSpace {
         for i in 0..ms.dtos.len() {
             let properties = Vec.new<Property>()
             for derived in ms.dtos[i].derived_properties {
-                if hydrate_find_mixin_property(ms, ms.dtos[i].mixins, derived.name, derived.givenname) is .Some(prop) {
+                if HydrateModelsPass.find_mixin_property(ms, ms.dtos[i].mixins, derived.name, derived.givenname) is .Some(prop) {
                     if derived.description is .Some(desc) { prop.description = .Some(desc.clone()) }
                     properties.push(move prop)
                 }
@@ -174,22 +174,22 @@ pub fn HydrateModelsPass.hydrate(move ms: ModelSpace) -> ModelSpace {
     for _ in 0..2 {
         for i in 0..ms.entities.len() {
             for j in 0..ms.entities[i].properties.len() {
-                ms.entities[i].properties[j] = hydrate_property_type(ms, ms.entities[i].properties[j].clone())
+                ms.entities[i].properties[j] = HydrateModelsPass.property_type(ms, ms.entities[i].properties[j].clone())
             }
         }
         for i in 0..ms.dtos.len() {
             for j in 0..ms.dtos[i].properties.len() {
-                ms.dtos[i].properties[j] = hydrate_property_type(ms, ms.dtos[i].properties[j].clone())
+                ms.dtos[i].properties[j] = HydrateModelsPass.property_type(ms, ms.dtos[i].properties[j].clone())
             }
         }
         for i in 0..ms.modules.len() {
             for j in 0..ms.modules[i].expressions.len() {
-                ms.modules[i].expressions[j] = hydrate_property_type(ms, ms.modules[i].expressions[j].clone())
+                ms.modules[i].expressions[j] = HydrateModelsPass.property_type(ms, ms.modules[i].expressions[j].clone())
             }
         }
     }
 
-    let start_port = hydrate_config_port(ms)
+    let start_port = HydrateModelsPass.config_port(ms)
     let component_index: u64 = 0
     for container in ms.containers.clone() {
         for module_id in HydrateModelsPass.resolve_modules_for_container(ms, container) {
@@ -211,19 +211,19 @@ pub fn HydrateModelsPass.hydrate(move ms: ModelSpace) -> ModelSpace {
 @derive(Copy)
 pub struct PassDownAndProcessAnnotationsPass {}
 
-priv fn annotations_has(annotations: [Annotation], wanted: str) -> bool {
+priv fn PassDownAndProcessAnnotationsPass.has_annotation(annotations: [Annotation], wanted: str) -> bool {
     for annotation in annotations {
         if std.text.lower(annotation.name) == wanted { return true }
     }
     false
 }
 
-priv fn passdown_add_standard_api(mut entity: DomainObject, kind: ApiType) {
+priv fn PassDownAndProcessAnnotationsPass.add_standard_api(mut entity: DomainObject, kind: ApiType) {
     entity.apis.push(Api.new(kind, kind.as_str(), entity.span.clone()))
 }
 
 
-priv fn passdown_parse_mapping(mapping0: str) -> Option<(str, str)> {
+priv fn PassDownAndProcessAnnotationsPass.parse_mapping(mapping0: str) -> Option<(str, str)> {
     let mapping = std.text.trim(mapping0)
     if (try mapping.find("->")).ok() is .Some(at) {
         let left = std.text.Builder.new()
@@ -235,7 +235,7 @@ priv fn passdown_parse_mapping(mapping0: str) -> Option<(str, str)> {
     .None
 }
 
-priv fn passdown_configure_api_names(mut entity: DomainObject) {
+priv fn PassDownAndProcessAnnotationsPass.configure_api_names(mut entity: DomainObject) {
     let entity_name = entity.name.clone()
     let plural = TextUtil.pluralize(entity_name)
     let annotations = entity.annotations.clone()
@@ -288,7 +288,7 @@ priv fn passdown_configure_api_names(mut entity: DomainObject) {
             for annotation in annotations {
                 if std.text.lower(annotation.name) == "list-api" {
                     for mapping in std.text.split(annotation.value, ";") {
-                        if passdown_parse_mapping(mapping) is .Some((key, value)) {
+                        if PassDownAndProcessAnnotationsPass.parse_mapping(mapping) is .Some((key, value)) {
                             api.query_params.push(ApiQueryParam { key, mapping: value })
                         }
                     }
@@ -330,19 +330,19 @@ pub fn PassDownAndProcessAnnotationsPass.process_entity(move entity: DomainObjec
         entity.apis.append_move(move res.apis)
         if res.suppress_default_apis { suppress_default = true }
     }
-    if entity.apis.is_empty() && !suppress_default && !annotations_has(entity.annotations, "no-apis") {
-        passdown_add_standard_api(mut entity, .Create)
-        passdown_add_standard_api(mut entity, .Update)
-        passdown_add_standard_api(mut entity, .Delete)
-        passdown_add_standard_api(mut entity, .GetById)
-        passdown_add_standard_api(mut entity, .List)
+    if entity.apis.is_empty() && !suppress_default && !PassDownAndProcessAnnotationsPass.has_annotation(entity.annotations, "no-apis") {
+        PassDownAndProcessAnnotationsPass.add_standard_api(mut entity, .Create)
+        PassDownAndProcessAnnotationsPass.add_standard_api(mut entity, .Update)
+        PassDownAndProcessAnnotationsPass.add_standard_api(mut entity, .Delete)
+        PassDownAndProcessAnnotationsPass.add_standard_api(mut entity, .GetById)
+        PassDownAndProcessAnnotationsPass.add_standard_api(mut entity, .List)
     }
-    if annotations_has(entity.annotations, "list-api") && !suppress_default && !annotations_has(entity.annotations, "no-apis") {
+    if PassDownAndProcessAnnotationsPass.has_annotation(entity.annotations, "list-api") && !suppress_default && !PassDownAndProcessAnnotationsPass.has_annotation(entity.annotations, "no-apis") {
         let has_list = false
         for api in entity.apis { if api.api_type == .List { has_list = true } }
-        if !has_list { passdown_add_standard_api(mut entity, .List) }
+        if !has_list { PassDownAndProcessAnnotationsPass.add_standard_api(mut entity, .List) }
     }
-    passdown_configure_api_names(mut entity)
+    PassDownAndProcessAnnotationsPass.configure_api_names(mut entity)
     entity
 }
 
@@ -358,13 +358,13 @@ pub fn PassDownAndProcessAnnotationsPass.process_dto(move dto: DtoObject) -> Dto
     dto
 }
 
-priv fn passdown_collect_module_entities(ms: ModelSpace, module_id: ModuleId, mut out: Vec<u64>, mut dto_out: Vec<u64>) {
+priv fn PassDownAndProcessAnnotationsPass.collect_module_entities(ms: ModelSpace, module_id: ModuleId, mut out: Vec<u64>, mut dto_out: Vec<u64>) {
     let module = ms.modules[module_id.index()]
     let entity_ids = module.entity_ids.clone()
     let submodule_ids = module.submodule_ids.clone()
     for entity_id in entity_ids { out.push(entity_id.index()) }
     for dto_id in module.dto_ids { dto_out.push(dto_id.index()) }
-    for sub in submodule_ids { passdown_collect_module_entities(ms, sub, mut out, mut dto_out) }
+    for sub in submodule_ids { PassDownAndProcessAnnotationsPass.collect_module_entities(ms, sub, mut out, mut dto_out) }
 }
 
 pub fn PassDownAndProcessAnnotationsPass.run(move ms: ModelSpace) -> ModelSpace {
@@ -374,7 +374,7 @@ pub fn PassDownAndProcessAnnotationsPass.run(move ms: ModelSpace) -> ModelSpace 
         let entity_indexes = Vec.new<u64>()
         let dto_indexes = Vec.new<u64>()
         for module_id in HydrateModelsPass.resolve_modules_for_container(ms, container) {
-            passdown_collect_module_entities(ms, module_id, mut entity_indexes, mut dto_indexes)
+            PassDownAndProcessAnnotationsPass.collect_module_entities(ms, module_id, mut entity_indexes, mut dto_indexes)
         }
         for dto_index in dto_indexes {
             for annotation in container.annotations {

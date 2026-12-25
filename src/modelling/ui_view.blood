@@ -71,17 +71,17 @@ pub fn UiView.new(givenname: str, move span: SourceSpan) -> UiView {
     }
 }
 
-priv fn ui_after_marker(text: str) -> str {
+priv fn UiView.after_marker(text: str) -> str {
     let out = std.text.Builder.new()
     out.push_str_range(text, 1, text.len() - 1)
     std.text.trim(out.finish())
 }
 
-priv fn ui_parse_binding(text0: str, move span: SourceSpan) -> Option<UiViewBinding> {
+priv fn UiView.parse_binding(text0: str, move span: SourceSpan) -> Option<UiViewBinding> {
     if text0.is_empty() { return .None }
     let first = std.bytes.of_str(text0)[0]
     if first != '*' && first != '-' && first != '_' && first != '.' && first != '+' && first != '=' { return .None }
-    let rest = ui_after_marker(text0)
+    let rest = UiView.after_marker(text0)
     let parts = std.text.split(rest, ":")
     let name = ParserUtil.normalize_for_variable_name(if parts.len() > 0 { parts[0].clone() } else { rest.clone() })
     .Some(UiViewBinding {
@@ -92,16 +92,16 @@ priv fn ui_parse_binding(text0: str, move span: SourceSpan) -> Option<UiViewBind
     })
 }
 
-priv fn ui_parse_slot(text: str, move span: SourceSpan) -> Option<UiViewSlot> {
+priv fn UiView.parse_slot(text: str, move span: SourceSpan) -> Option<UiViewSlot> {
     if !text.starts_with("* ") || !text.contains("@\"") { return .None }
     let reference = ExtendedDsl.extract_between(text, '"', '"') ?? return .None
-    let rest = ui_after_marker(text)
+    let rest = UiView.after_marker(text)
     let parts = std.text.split(rest, ":")
     if parts.len() < 2 { return .None }
     .Some(UiViewSlot { name: ParserUtil.normalize_for_variable_name(parts[0]), reference, directives: Vec.new<DslBodyLine>(), span })
 }
 
-priv fn ui_add_binding(mut item: UiView, move binding: UiViewBinding) {
+priv fn UiView.add_binding(mut item: UiView, move binding: UiViewBinding) {
     if !item.sections.is_empty() {
         item.sections[item.sections.len() - 1].controls.push(move binding)
     } else {
@@ -159,14 +159,14 @@ pub fn UiViewParser.parse(mut parser: LineParser) -> Option<UiView> {
             out.push_str_range(text, 0, text.len() - 1)
             item.sections.push(UiViewSection { name: std.text.trim(out.finish()), controls: Vec.new<UiViewBinding>(), span: line_span.clone() })
             true
-        } else if ui_parse_slot(text, move line_span.clone()) is .Some(slot) {
+        } else if UiView.parse_slot(text, move line_span.clone()) is .Some(slot) {
             item.slots.push(move slot)
             true
         } else if depth > 0 || !item.slots.is_empty() {
             if !item.slots.is_empty() { item.slots[item.slots.len() - 1].directives.push(DslBodyLine.new(text, depth, move line_span.clone())) }
             true
-        } else if ui_parse_binding(text, move line_span.clone()) is .Some(binding) {
-            ui_add_binding(mut item, move binding)
+        } else if UiView.parse_binding(text, move line_span.clone()) is .Some(binding) {
+            item.add_binding(move binding)
             true
         } else {
             false

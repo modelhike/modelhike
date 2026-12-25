@@ -71,7 +71,7 @@ Useful public helpers:
 | `HydrateModelsPass.classify_dto(dto)` | Computes `ArtifactKind` for DTO-like objects |
 | `HydrateModelsPass.resolve_module_for_container(ms, container)` | First module resolution for a container |
 | `HydrateModelsPass.resolve_modules_for_container(ms, container)` | All module resolutions for a container |
-| `hydrate_find_mixin_property(ms, mixins, name, givenname)` | Mixin property lookup |
+| `HydrateModelsPass.find_mixin_property(ms, mixins, name, givenname)` | Mixin property lookup |
 
 Hydration is deterministic: default listener assignment derives from the stable module index/order, and explicit module attributes win over defaults.
 
@@ -95,7 +95,7 @@ Individual object transforms are exposed as `process_entity` and `process_dto`.
 
 ## Validation
 
-`ValidateModelsPass.validate(ms, move input)` performs syntax-oriented validation over the original input plus semantic validation over the hydrated model. `validate_syntax_errors(loaded)` exposes only the syntax-oriented pass.
+`ValidateModelsPass.validate(ms, move input)` performs syntax-oriented validation over the original input plus semantic validation over the hydrated model. `ValidateModelsPass.syntax_errors(loaded)` exposes only the syntax-oriented pass.
 
 Validation categories include:
 
@@ -243,7 +243,7 @@ There is no automatic fallback to lenient publication.
 | `StrictPublisher.publish_authorized(staged, dest)` | Post-authorization rehash and promotion path |
 | `PublishOutcome` | `Published`, `GateDenied`, `TamperDetected`, or `IoFailed` |
 
-`publish` evaluates `gate_evaluate(policy, identity, bundle, evidence_root)` before any destination write. If authorization is denied, no destination write occurs. After authorization, `publish_authorized` rehashes every staged file. A mismatch returns `TamperDetected` and prevents promotion, protecting against time-of-check/time-of-use modification. Only byte-identical staged content is promoted.
+`publish` evaluates `policy.evaluate(identity, bundle, evidence_root)` before any destination write. If authorization is denied, no destination write occurs. After authorization, `publish_authorized` rehashes every staged file. A mismatch returns `TamperDetected` and prevents promotion, protecting against time-of-check/time-of-use modification. Only byte-identical staged content is promoted.
 
 ### Selecting a publisher
 

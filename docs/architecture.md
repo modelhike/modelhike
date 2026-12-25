@@ -14,7 +14,7 @@
                                         │
 ┌──────────────┐          ┌─────────────▼─────────────┐         ┌──────────────┐
 │    wasm      │          │          pipeline         │         │ conformance  │
-│ pg_handle /  │          │ hydrate validate render   │         │ runner edge  │
+│ Playground.handle /  │          │ hydrate validate render   │         │ runner edge  │
 │ WASM exports │          │ persist strict publishing │         └──────┬───────┘
 └──────┬───────┘          └─────────────┬─────────────┘                │
        │                                │                              │
@@ -43,11 +43,11 @@ Dependencies point inward/upward only in the direction shown by the diagram: `sr
 | Boundary | Public effectful entry points | Effects |
 |---|---|---|
 | Input loading | `InputResolver.load_file_or_directory(path)` | `std.sys.Fs` |
-| Blueprint loading | `load_local_blueprint_dir`, `BlueprintAggregator.add_local_root`, `BlueprintAggregator.bundle_named` | `std.sys.Fs` |
+| Blueprint loading | `BlueprintAssetBundle.load_local_dir`, `BlueprintAggregator.add_local_root`, `BlueprintAggregator.bundle_named` | `std.sys.Fs` |
 | Lenient publication | `Publisher.resolve_target`, `Publisher.publish` | `std.sys.Fs` |
 | Shell execution | `PersistArtifactsPass.run_shell_commands` | `std.sys.Fs`, `std.sys.Process` |
 | Strict publication | `StrictPublisher.stage`, `rehash`, `promote`, `publish`, `publish_authorized` | `std.sys.Fs` |
-| Evidence gate validation | `gate_safe_evidence`, `gate_evaluate` | `std.sys.Fs` |
+| Evidence gate validation | `RawEvidenceFile.is_safe_within`, `GatePolicy.evaluate` | `std.sys.Fs` |
 | Target conformance | `ConformanceRunner.check_node`, `ConformanceRunner.check_node_source` | `std.sys.Fs`, `std.sys.Process` |
 | Devtester executable | `main` in `devtester/dev_main.blood` | `std.sys.Env`, `std.sys.Fs`, `std.os.Libc` |
 | Embedding generator | `main` in `tools/embed_dsl.blood` | `std.sys.Fs`, `std.os.Libc` |
@@ -146,15 +146,19 @@ Canonical encoding is used for fingerprints, evidence bundles, playground respon
 
 `TextUtil` provides the naming primitives used by the parser and templates:
 
-`to_camel`, `to_pascal`, `to_snake`, `to_kebab`, `to_upper_snake`, `capitalize_first`, `lowercase_first`, `pluralize`, and `singularize`.
+`to_camel`, `to_pascal`, `to_snake`, `to_kebab`, `to_upper_snake`, `capitalize_first`, `lowercase_first`, `pluralize`, and `singularize`. `TextUtil.slice` is the shared bounded byte-range slicing helper used by parsers and template code.
 
 ### `pluralizer.blood` — pluralization rules
 
-`Pluralizer.apply(word)` applies ordered pluralization rules plus an uncountable-word list. `plural_rules()` and `plural_uncountables()` expose the deterministic rule tables used by the transformation.
+`Pluralizer.apply(word)` applies ordered pluralization rules plus an uncountable-word list. `Pluralizer.rules()` and `Pluralizer.uncountables()` expose the deterministic rule tables used by the transformation.
+
+### `regex_util.blood` — regex compilation helpers
+
+`RegexUtil` centralizes the lenient compile/match boundary used by parser code: `compile_or_none`, `whole_match`, and `prefix_match` collapse regex construction or engine failure into `.None` so callers can treat an invalid pattern as a non-match without duplicating error-handling glue.
 
 ### `common_regex.blood` — shared lexical patterns
 
-`CommonRegexPatterns` exposes reusable `regex_builder.Pat` fragments for whitespace, names, variables, object properties, integers, doubles, and string literals. The model parser builds on these common fragments instead of duplicating raw regex strings.
+`CommonRegex` exposes reusable `regex_builder.Pat` fragments for whitespace, names, variables, object properties, integers, doubles, and string literals. The model parser builds on these common fragments instead of duplicating raw regex strings.
 
 ### `asset.blood` — blueprint and artifact content
 

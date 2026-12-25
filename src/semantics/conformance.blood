@@ -1,5 +1,8 @@
 namespace modelhike
 
+@derive(Copy)
+pub struct ConformanceHarness {}
+
 // Target conformance. Emits real, specialized target harness code (Node.js
 // JavaScript) from `SemanticIr` covering the supported expression fragment,
 // executes it with the actually installed toolchain, and compares per-step
@@ -88,7 +91,7 @@ pub struct ConformanceRunner {}
 
 // Compiles one IR expression to a JS expression over `s.values` (state) and
 // `inp` (event inputs). Empty means outside the supported fragment.
-pub fn cf_compile_expr_js(e: Expr) -> str {
+pub fn ConformanceHarness.compile_expr_js(e: Expr) -> str {
     match e {
         .LitInt(v) => "${v}",
         .LitBool(v) => if v { "true" } else { "false" },
@@ -104,20 +107,20 @@ pub fn cf_compile_expr_js(e: Expr) -> str {
         .Input(name) => "iv(s, inp, \"${name}\")",
         .Not(operands) => {
             if operands.len() != 1 { return "" }
-            let inner = cf_compile_expr_js(operands[0].clone())
+            let inner = ConformanceHarness.compile_expr_js(operands[0].clone())
             if inner.is_empty() { return "" }
             "(!(${inner}))"
         },
         .IsPresent(operands) => {
             if operands.len() != 1 { return "" }
-            let inner = cf_compile_expr_js(operands[0].clone())
+            let inner = ConformanceHarness.compile_expr_js(operands[0].clone())
             if inner.is_empty() { return "" }
             "((${inner}) !== undefined && (${inner}) !== null)"
         },
         .BinOp(op, operands) => {
             if operands.len() != 2 { return "" }
-            let left = cf_compile_expr_js(operands[0].clone())
-            let right = cf_compile_expr_js(operands[1].clone())
+            let left = ConformanceHarness.compile_expr_js(operands[0].clone())
+            let right = ConformanceHarness.compile_expr_js(operands[1].clone())
             if left.is_empty() || right.is_empty() { return "" }
             match op {
                 .Eq => "((${left}) === (${right}))",
@@ -138,7 +141,7 @@ pub fn cf_compile_expr_js(e: Expr) -> str {
     }
 }
 
-priv fn cf_js_escape(text: str) -> str {
+priv fn ConformanceHarness.js_escape(text: str) -> str {
     std.text.replace(std.text.replace(text, "\\", "\\\\"), "\"", "\\\"")
 }
 
@@ -147,27 +150,27 @@ priv fn cf_js_escape(text: str) -> str {
 /// first trigger-matching transition is decisive, rules then evaluate in order
 /// (rejects abort the step), and invariants are audited last. Returns empty
 /// when the IR uses constructs outside the supported fragment.
-pub fn cf_emit_js_harness(ir: SemanticIr) -> str {
+pub fn ConformanceHarness.emit_js_harness(ir: SemanticIr) -> str {
     let unsupported = false
     for rule in ir.rules {
         if rule.decision_table is .Some(_) { unsupported = true }
         for clause in rule.when_clauses {
-            if cf_compile_expr_js(clause).is_empty() { unsupported = true }
+            if ConformanceHarness.compile_expr_js(clause).is_empty() { unsupported = true }
         }
         for assignment in rule.then_assignments {
-            if cf_compile_expr_js(assignment.expression).is_empty() { unsupported = true }
+            if ConformanceHarness.compile_expr_js(assignment.expression).is_empty() { unsupported = true }
         }
     }
     for entity in ir.entities {
         for field in entity.fields {
             for constraint in field.constraints {
-                if cf_compile_expr_js(constraint).is_empty() { unsupported = true }
+                if ConformanceHarness.compile_expr_js(constraint).is_empty() { unsupported = true }
             }
         }
     }
     for flow in ir.flows {
         for transition in flow.transitions {
-            if transition.guard is .Some(g) && cf_compile_expr_js(g).is_empty() { unsupported = true }
+            if transition.guard is .Some(g) && ConformanceHarness.compile_expr_js(g).is_empty() { unsupported = true }
         }
     }
     if unsupported { return "" }
@@ -193,12 +196,12 @@ pub fn cf_emit_js_harness(ir: SemanticIr) -> str {
     // spec data: flows/transitions/roles, fields, rules
     out.push_str("{\n  flows: [\n")
     for flow in ir.flows {
-        out.push_str("    { name: \"${cf_js_escape(flow.name)}\", initial: \"${cf_js_escape(flow.initial_state)}\", transitions: [\n")
+        out.push_str("    { name: \"${ConformanceHarness.js_escape(flow.name)}\", initial: \"${ConformanceHarness.js_escape(flow.initial_state)}\", transitions: [\n")
         for transition in flow.transitions {
-            out.push_str("      { from: \"${cf_js_escape(transition.from_state)}\", to: \"${cf_js_escape(transition.to_state)}\", trigger: \"${cf_js_escape(transition.trigger)}\", roles: [")
+            out.push_str("      { from: \"${ConformanceHarness.js_escape(transition.from_state)}\", to: \"${ConformanceHarness.js_escape(transition.to_state)}\", trigger: \"${ConformanceHarness.js_escape(transition.trigger)}\", roles: [")
             for i in 0..transition.roles.len() {
                 if i > 0 { out.push_str(", ") }
-                out.push_str("\"${cf_js_escape(transition.roles[i])}\"")
+                out.push_str("\"${ConformanceHarness.js_escape(transition.roles[i])}\"")
             }
             out.push_str("] },\n")
         }
@@ -237,7 +240,7 @@ pub fn cf_emit_js_harness(ir: SemanticIr) -> str {
             }
             let ci: u64 = 0
             for constraint in field.constraints {
-                out.push_str("  if (!${cf_compile_expr_js(constraint)}) return \"${entity.id}.${field.name}:constraint${ci}\";\n")
+                out.push_str("  if (!${ConformanceHarness.compile_expr_js(constraint)}) return \"${entity.id}.${field.name}:constraint${ci}\";\n")
                 ci += 1
             }
         }
@@ -250,19 +253,19 @@ pub fn cf_emit_js_harness(ir: SemanticIr) -> str {
         if !rule.when_clauses.is_empty() || !rule.reject_messages.is_empty() {
             out.push_str("  {\n    let when = true;\n")
             for clause in rule.when_clauses {
-                out.push_str("    if (!(${cf_compile_expr_js(clause)})) when = false;\n")
+                out.push_str("    if (!(${ConformanceHarness.compile_expr_js(clause)})) when = false;\n")
             }
             if !rule.reject_messages.is_empty() {
                 out.push_str("    if (when) return \"reject\";\n")
             } else {
                 for assignment in rule.then_assignments {
-                    out.push_str("    if (when) s.values[\"${assignment.target}\"] = ${cf_compile_expr_js(assignment.expression)};\n")
+                    out.push_str("    if (when) s.values[\"${assignment.target}\"] = ${ConformanceHarness.compile_expr_js(assignment.expression)};\n")
                 }
             }
             out.push_str("  }\n")
         } else {
             for assignment in rule.then_assignments {
-                out.push_str("  s.values[\"${assignment.target}\"] = ${cf_compile_expr_js(assignment.expression)};\n")
+                out.push_str("  s.values[\"${assignment.target}\"] = ${ConformanceHarness.compile_expr_js(assignment.expression)};\n")
             }
         }
     }
@@ -317,7 +320,7 @@ pub fn cf_emit_js_harness(ir: SemanticIr) -> str {
 
 // ---------- events encoding + interpreter expectations ----------
 
-pub fn cf_encode_events(events: Vec<ConformanceEvent>) -> str {
+pub fn ConformanceHarness.encode_events(events: Vec<ConformanceEvent>) -> str {
     let out = std.text.Builder.new()
     for ev in events {
         out.push_str(ev.trigger)
@@ -337,9 +340,9 @@ pub fn cf_encode_events(events: Vec<ConformanceEvent>) -> str {
 
 /// Canonical expected outcome lines computed with the pure interpreter, in the
 /// same format the JS harness prints.
-pub fn cf_interpreter_expectations(ir: SemanticIr, events: Vec<ConformanceEvent>) -> Vec<str> {
+pub fn ConformanceHarness.interpreter_expectations(ir: SemanticIr, events: Vec<ConformanceEvent>) -> Vec<str> {
     let lines = Vec.new<str>()
-    let state = explorer_initial_state(ir)
+    let state = FiniteExploration.initial_state(ir)
     for i in 0..events.len() {
         let ev = events[i].clone()
         let cmd = Command.new(ev.trigger)
@@ -360,14 +363,14 @@ pub fn cf_interpreter_expectations(ir: SemanticIr, events: Vec<ConformanceEvent>
             },
             .Unsupported { .. } => "unsupported",
         }
-        lines.push("step ${i} outcome=${tag} state=${exploration_state_key(state)}")
+        lines.push("step ${i} outcome=${tag} state=${FiniteExploration.encode_state(state)}")
     }
     lines
 }
 
 // ---------- runner ----------
 
-priv fn cf_run_status(program: str, args: Vec<str>, cwd: str) -> (i64, str, str) needs { std.sys.Process } {
+priv fn ConformanceHarness.run_status(program: str, args: Vec<str>, cwd: str) -> (i64, str, str) needs { std.sys.Process } {
     let cmd = std.sys.command(program)
     for a in args { cmd.args.push(a.clone()) }
     cmd.cwd = cwd.clone()
@@ -390,7 +393,7 @@ priv fn cf_run_status(program: str, args: Vec<str>, cwd: str) -> (i64, str, str)
 /// Executes the emitted JS harness with the real installed `node` binary and
 /// compares every step line byte-for-byte with interpreter expectations.
 pub fn ConformanceRunner.check_node(fixture: str, ir: SemanticIr, events: Vec<ConformanceEvent>, workdir: str) -> ConformanceReport needs { std.sys.Fs, std.sys.Process } {
-    let harness = cf_emit_js_harness(ir)
+    let harness = ConformanceHarness.emit_js_harness(ir)
     if harness.is_empty() {
         return ConformanceReport {
             fixture: fixture.clone(),
@@ -428,12 +431,12 @@ pub fn ConformanceRunner.check_node_source(fixture: str, ir: SemanticIr, events:
     let events_path = "${workdir}/events.txt"
     try {
         std.sys.write_text(harness_path, harness)?
-        std.sys.write_text(events_path, cf_encode_events(events))?
+        std.sys.write_text(events_path, ConformanceHarness.encode_events(events))?
     } catch {
         std.sys.IoError { .. } => return ConformanceReport { detail: "failed to write harness/events", ..base },
     }
-    let expected = cf_interpreter_expectations(ir, events)
-    let (code, stdout_text, stderr_text) = cf_run_status("node", [harness_path, events_path].to_vec(), workdir)
+    let expected = ConformanceHarness.interpreter_expectations(ir, events)
+    let (code, stdout_text, stderr_text) = ConformanceHarness.run_status("node", [harness_path, events_path].to_vec(), workdir)
     let report = ConformanceReport {
         command: "node ${harness_name} events.txt",
         exit_code: code,

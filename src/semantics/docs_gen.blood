@@ -13,24 +13,24 @@ pub struct BusinessDocBundle {
 @derive(Copy)
 pub struct BusinessDocGenerator {}
 
-priv fn doc_source_ref(src: IrSource) -> str {
+priv fn BusinessDocGenerator.source_ref(src: IrSource) -> str {
     "${src.source_id}:${src.line} (bytes ${src.start_byte}..${src.end_byte})"
 }
 
-priv fn doc_trace_entry(mut entries: Vec<str>, kind: str, id: str, src: IrSource) {
+priv fn BusinessDocGenerator.trace_entry(mut entries: Vec<str>, kind: str, id: str, src: IrSource) {
     let entry = std.text.Builder.new()
     entry.push_str("{")
     entry.push_str("\"id\":")
-    entry.push_str(json_escape_text(id))
+    entry.push_str(JsonEncoding.escape_text(id))
     entry.push_str(",")
     entry.push_str("\"kind\":")
-    entry.push_str(json_escape_text(kind))
+    entry.push_str(JsonEncoding.escape_text(kind))
     entry.push_str(",")
     entry.push_str("\"line\":")
     entry.push_u64(src.line)
     entry.push_str(",")
     entry.push_str("\"source\":")
-    entry.push_str(json_escape_text(src.source_id))
+    entry.push_str(JsonEncoding.escape_text(src.source_id))
     entry.push_str(",")
     entry.push_str("\"span\":[")
     entry.push_u64(src.start_byte)
@@ -40,7 +40,7 @@ priv fn doc_trace_entry(mut entries: Vec<str>, kind: str, id: str, src: IrSource
     entries.push(entry.finish())
 }
 
-priv fn doc_expr_text(e: Expr) -> str {
+priv fn BusinessDocGenerator.expr_text(e: Expr) -> str {
     // compact human rendering of the supported expression fragment
     match e {
         .LitInt(v) => "${v}",
@@ -50,7 +50,7 @@ priv fn doc_expr_text(e: Expr) -> str {
         .Field(name) => name.clone(),
         .Input(name) => "input.${name}",
         .Not(operands) => {
-            if operands.len() == 1 { "not (${doc_expr_text(operands[0].clone())})" } else { "not(?)" }
+            if operands.len() == 1 { "not (${BusinessDocGenerator.expr_text(operands[0].clone())})" } else { "not(?)" }
         },
         .BinOp(op, operands) => {
             if operands.len() == 2 {
@@ -68,11 +68,11 @@ priv fn doc_expr_text(e: Expr) -> str {
                     .Mul => "*",
                     .Div => "/",
                 }
-                "(${doc_expr_text(operands[0].clone())} ${sym} ${doc_expr_text(operands[1].clone())})"
+                "(${BusinessDocGenerator.expr_text(operands[0].clone())} ${sym} ${BusinessDocGenerator.expr_text(operands[1].clone())})"
             } else { "(?)" }
         },
         .IsPresent(operands) => {
-            if operands.len() == 1 { "present(${doc_expr_text(operands[0].clone())})" } else { "present(?)" }
+            if operands.len() == 1 { "present(${BusinessDocGenerator.expr_text(operands[0].clone())})" } else { "present(?)" }
         },
         _ => "<opaque expression>",
     }
@@ -90,7 +90,7 @@ pub fn BusinessDocGenerator.generate(ir: SemanticIr) -> BusinessDocBundle {
     doc.push_str("## Entities\n\n")
     for entity in ir.entities {
         doc.push_str("### ${entity.name}\n\n")
-        doc_trace_entry(mut entries, "entity", entity.id, entity.source)
+        BusinessDocGenerator.trace_entry(mut entries, "entity", entity.id, entity.source)
         for field in entity.fields {
             let req = if field.required { "required" } else { "optional" }
             doc.push_str("- `${field.name}` (${field.type_id}, ${req})")
@@ -98,7 +98,7 @@ pub fn BusinessDocGenerator.generate(ir: SemanticIr) -> BusinessDocBundle {
                 doc.push_str(" — invariants: ")
                 for i in 0..field.constraints.len() {
                     if i > 0 { doc.push_str(", ") }
-                    let text = doc_expr_text(field.constraints[i].clone())
+                    let text = BusinessDocGenerator.expr_text(field.constraints[i].clone())
                     doc.push_str("`")
                     doc.push_str(text)
                     doc.push_str("`")
@@ -107,8 +107,8 @@ pub fn BusinessDocGenerator.generate(ir: SemanticIr) -> BusinessDocBundle {
                     }
                 }
             }
-            doc.push_str(" — *defined at ${doc_source_ref(field.source)}*\n")
-            doc_trace_entry(mut entries, "field", "${entity.id}.${field.name}", field.source)
+            doc.push_str(" — *defined at ${BusinessDocGenerator.source_ref(field.source)}*\n")
+            BusinessDocGenerator.trace_entry(mut entries, "field", "${entity.id}.${field.name}", field.source)
         }
         doc.push_str("\n")
     }
@@ -116,14 +116,14 @@ pub fn BusinessDocGenerator.generate(ir: SemanticIr) -> BusinessDocBundle {
     doc.push_str("## Flows\n\n")
     for flow in ir.flows {
         doc.push_str("### ${flow.name}\n\n")
-        doc.push_str("Initial state: `${flow.initial_state}` — *defined at ${doc_source_ref(flow.source)}*\n\n")
-        doc_trace_entry(mut entries, "flow", flow.id, flow.source)
+        doc.push_str("Initial state: `${flow.initial_state}` — *defined at ${BusinessDocGenerator.source_ref(flow.source)}*\n\n")
+        BusinessDocGenerator.trace_entry(mut entries, "flow", flow.id, flow.source)
         doc.push_str("| From | To | Trigger | Roles | Guard | Source |\n")
         doc.push_str("|------|----|---------|-------|-------|--------|\n")
         for t in flow.transitions {
             doc.push_str("| `${t.from_state}` | `${t.to_state}` | `${t.trigger}` | ${t.roles} | ")
             if t.guard is .Some(g) {
-                let text = doc_expr_text(g)
+                let text = BusinessDocGenerator.expr_text(g)
                 doc.push_str("`")
                 doc.push_str(text)
                 doc.push_str("`")
@@ -131,8 +131,8 @@ pub fn BusinessDocGenerator.generate(ir: SemanticIr) -> BusinessDocBundle {
                     opaque.push("flow ${flow.name} transition ${t.trigger} guard uses an opaque expression")
                 }
             } else { doc.push_str("—") }
-            doc.push_str(" | ${doc_source_ref(t.source)} |\n")
-            doc_trace_entry(mut entries, "transition", t.id, t.source)
+            doc.push_str(" | ${BusinessDocGenerator.source_ref(t.source)} |\n")
+            BusinessDocGenerator.trace_entry(mut entries, "transition", t.id, t.source)
         }
         doc.push_str("\n")
     }
@@ -140,17 +140,17 @@ pub fn BusinessDocGenerator.generate(ir: SemanticIr) -> BusinessDocBundle {
     doc.push_str("## Rules\n\n")
     for rule in ir.rules {
         doc.push_str("### ${rule.name}\n\n")
-        doc.push_str("*defined at ${doc_source_ref(rule.source)}*\n\n")
-        doc_trace_entry(mut entries, "rule", rule.id, rule.source)
+        doc.push_str("*defined at ${BusinessDocGenerator.source_ref(rule.source)}*\n\n")
+        BusinessDocGenerator.trace_entry(mut entries, "rule", rule.id, rule.source)
         for clause in rule.when_clauses {
-            let text = doc_expr_text(clause)
+            let text = BusinessDocGenerator.expr_text(clause)
             doc.push_str("- when `${text}`\n")
             if text.contains("opaque") {
                 opaque.push("rule ${rule.name} when-clause uses an opaque expression")
             }
         }
         for assignment in rule.then_assignments {
-            doc.push_str("- then `${assignment.target} = ${doc_expr_text(assignment.expression)}`\n")
+            doc.push_str("- then `${assignment.target} = ${BusinessDocGenerator.expr_text(assignment.expression)}`\n")
         }
         for message in rule.reject_messages {
             doc.push_str("- reject: ${message}\n")

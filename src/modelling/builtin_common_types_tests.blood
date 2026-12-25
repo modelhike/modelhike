@@ -1,10 +1,13 @@
 namespace modelhike
 
-priv fn bct_hydrate(content: str) -> ModelSpace {
+@derive(Copy)
+priv struct BuiltinCommonTypesTestSupport {}
+
+priv fn BuiltinCommonTypesTestSupport.hydrate(content: str) -> ModelSpace {
     HydrateModelsPass.hydrate(move ModelFileParser.parse("fixture.modelhike", content))
 }
 
-priv fn bct_count_named(ms: ModelSpace, wanted: str) -> u64 {
+priv fn BuiltinCommonTypesTestSupport.count_named(ms: ModelSpace, wanted: str) -> u64 {
     let n: u64 = 0
     for entity in ms.entities {
         if entity.name == wanted || entity.givenname == wanted { n += 1 }
@@ -13,39 +16,39 @@ priv fn bct_count_named(ms: ModelSpace, wanted: str) -> u64 {
 }
 
 test "builtin common types inject only used reference types" {
-    let ms = bct_hydrate("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n\nOrder\n=====\n** id: ID\n* customer: Reference@Customer\n")
-    assert bct_count_named(ms, "Reference") == 1
-    assert bct_count_named(ms, "CodedValue") == 0
-    assert bct_count_named(ms, "ExtendedReference") == 0
+    let ms = BuiltinCommonTypesTestSupport.hydrate("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n\nOrder\n=====\n** id: ID\n* customer: Reference@Customer\n")
+    assert BuiltinCommonTypesTestSupport.count_named(ms, "Reference") == 1
+    assert BuiltinCommonTypesTestSupport.count_named(ms, "CodedValue") == 0
+    assert BuiltinCommonTypesTestSupport.count_named(ms, "ExtendedReference") == 0
 }
 
 test "builtin common types inject coded value and extended reference when used" {
-    let ms = bct_hydrate("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n* status: CodedValue@status\n* link: ExtendedReference@Customer\n")
-    assert bct_count_named(ms, "CodedValue") == 1
-    assert bct_count_named(ms, "ExtendedReference") == 1
-    assert bct_count_named(ms, "Reference") == 0
+    let ms = BuiltinCommonTypesTestSupport.hydrate("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n* status: CodedValue@status\n* link: ExtendedReference@Customer\n")
+    assert BuiltinCommonTypesTestSupport.count_named(ms, "CodedValue") == 1
+    assert BuiltinCommonTypesTestSupport.count_named(ms, "ExtendedReference") == 1
+    assert BuiltinCommonTypesTestSupport.count_named(ms, "Reference") == 0
 }
 
 test "builtin common types skip injection when the model defines the type" {
-    let ms = bct_hydrate("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nReference\n=========\n* ref: String\n\nCustomer\n========\n** id: ID\n* customer: Reference@Customer\n")
-    assert bct_count_named(ms, "Reference") == 1
+    let ms = BuiltinCommonTypesTestSupport.hydrate("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nReference\n=========\n* ref: String\n\nCustomer\n========\n** id: ID\n* customer: Reference@Customer\n")
+    assert BuiltinCommonTypesTestSupport.count_named(ms, "Reference") == 1
 }
 
 test "builtin common types do not inject unused types" {
-    let ms = bct_hydrate("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n* name: String\n")
+    let ms = BuiltinCommonTypesTestSupport.hydrate("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n* name: String\n")
     assert ms.entities.len() == 1
 }
 
 test "injected builtin types are findable through the get-object modifier" {
-    let ms = bct_hydrate("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n* customer: Reference@Customer\n")
+    let ms = BuiltinCommonTypesTestSupport.hydrate("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n* customer: Reference@Customer\n")
     let ctx = GenerationContext.new()
-    let found = evaluate_expression("'Reference' | get-object", ms, mut ctx)
+    let found = TemplateExpressions.evaluate("'Reference' | get-object", ms, mut ctx)
     assert found is .EntityRef(_)
     assert ctx.diagnostics.is_empty()
 }
 
 test "injected builtin types are classified as value types" {
-    let ms = bct_hydrate("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n* customer: Reference@Customer\n* status: CodedValue@status\n* link: ExtendedReference@Customer\n")
+    let ms = BuiltinCommonTypesTestSupport.hydrate("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n* customer: Reference@Customer\n* status: CodedValue@status\n* link: ExtendedReference@Customer\n")
     let found: u64 = 0
     for entity in ms.entities {
         if entity.name == "Reference" || entity.name == "CodedValue" || entity.name == "ExtendedReference" {
@@ -58,7 +61,7 @@ test "injected builtin types are classified as value types" {
 }
 
 test "container commons includes the injected commons module" {
-    let ms = bct_hydrate("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n* customer: Reference@Customer\n")
+    let ms = BuiltinCommonTypesTestSupport.hydrate("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n* customer: Reference@Customer\n")
     let ctx = GenerationContext.new()
     let container: TemplateValue = .ContainerRef(ContainerId.new(0))
     if container.resolve_member("commons", ms, ctx) is .Some(.List(mods)) {

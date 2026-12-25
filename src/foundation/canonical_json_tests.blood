@@ -1,5 +1,8 @@
 namespace modelhike
 
+@derive(Copy)
+priv struct CanonicalJsonTestSupport {}
+
 test "foundation JsonValue canonical sorted compact encoding" {
     let value = JsonObject.new()
         .field_str("zed", "α/\\\"")

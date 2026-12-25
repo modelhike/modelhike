@@ -18,13 +18,7 @@ pub struct LineParser {
     pub cursor: u64,
 }
 
-priv fn line_slice(s: str, from: u64, to: u64) -> str {
-    let out = std.text.Builder.new()
-    out.push_str_range(s, from, to - from)
-    out.finish()
-}
-
-priv fn line_split_source(source: str) -> Vec<SourceLine> {
+priv fn LineParser.split_source(source: str) -> Vec<SourceLine> {
     let bytes = std.bytes.of_str(source)
     let out = Vec.new<SourceLine>()
     let start: u64 = if source.len() >= 3 && bytes[0] == 0xefu8 && bytes[1] == 0xbbu8 && bytes[2] == 0xbfu8 { 3 } else { 0 }
@@ -32,7 +26,7 @@ priv fn line_split_source(source: str) -> Vec<SourceLine> {
     let line_no: u64 = 1
     while i < source.len() {
         if bytes[i] == '\n' || bytes[i] == '\r' {
-            out.push(SourceLine.new(line_slice(source, start, i), start, i, line_no))
+            out.push(SourceLine.new(TextUtil.slice(source, start, i), start, i, line_no))
             if bytes[i] == '\r' && i + 1 < source.len() && bytes[i + 1] == '\n' {
                 i += 2
             } else {
@@ -45,7 +39,7 @@ priv fn line_split_source(source: str) -> Vec<SourceLine> {
         }
     }
     if start < source.len() {
-        out.push(SourceLine.new(line_slice(source, start, source.len()), start, source.len(), line_no))
+        out.push(SourceLine.new(TextUtil.slice(source, start, source.len()), start, source.len(), line_no))
     } else if source.len() == 0 {
         out.push(SourceLine.new("", 0, 0, 1))
     } else if start == source.len() {
@@ -55,7 +49,7 @@ priv fn line_split_source(source: str) -> Vec<SourceLine> {
 }
 
 pub fn LineParser.new(file: str, source: str) -> LineParser {
-    LineParser { file: file.clone(), lines: line_split_source(source), cursor: 0 }
+    LineParser { file: file.clone(), lines: LineParser.split_source(source), cursor: 0 }
 }
 
 pub fn LineParser.line_count(p: LineParser) -> u64 {

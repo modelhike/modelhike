@@ -32,7 +32,7 @@ Blood package setup, dependency declarations, API quick-start examples, build/te
 | [Pipeline and diagnostics](docs/pipeline-and-diagnostics.md) | Load→persist stages, hydration, validation, rendering, diagnostics, publishing |
 | [Scripting and templates](docs/scripting-and-templates.md) | TemplateSoup/SoupyScript execution, front matter, statements, expressions, modifiers, wrappers, blueprints |
 | [Semantics and verification](docs/semantics-and-verification.md) | Artifact-family architecture, Canonical IR, interpreter, dual-explorer verification, property testing, Blood reference emission, diffing, conformance, monitoring, evidence gates, strict publication |
-| [WASM playground](docs/wasm-playground.md) | Offline compute architecture, `pg_handle` methods, canonical JSON, WASM ABI, worker protocol |
+| [WASM playground](docs/wasm-playground.md) | Offline compute architecture, `Playground.handle` methods, canonical JSON, WASM ABI, worker protocol |
 
 ---
 

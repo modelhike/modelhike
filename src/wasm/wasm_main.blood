@@ -9,7 +9,7 @@ pub fn wasm_main() {
 @export("pg_run")
 pub fn pg_run_export(input: [u8], mut out: [u8]) -> u32 {
     let text = std.bytes.Bytes.from_vec(input.to_vec()).into_str_lossy()
-    let result = pg_handle(text)
+    let result = Playground.handle(text)
     let result_bytes = std.bytes.of_str(result)
     if result_bytes.len() > out.len() {
         // signal truncation need: return required length with high bit set

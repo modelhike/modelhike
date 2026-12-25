@@ -1,5 +1,8 @@
 namespace modelhike
 
+@derive(Copy)
+priv struct ConfigParserTestSupport {}
+
 test "config parser reads front matter colon key values in fixture shape" {
     let config = ConfigFile.parse("main.tconfig", """
         -----

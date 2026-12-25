@@ -1,16 +1,16 @@
 namespace modelhike
 
-priv fn digest_push_hex_byte(mut out: std.bytes.Bytes, b: u8) {
+priv fn Digest.push_hex_byte(mut out: std.bytes.Bytes, b: u8) {
     let hi = b >> 4
     let lo = b & 0x0f
     out.push_byte(if hi < 10 { '0' + hi } else { 'a' + hi - 10 })
     out.push_byte(if lo < 10 { '0' + lo } else { 'a' + lo - 10 })
 }
 
-priv fn digest_hex32(digest: [u8; 32]) -> str {
+priv fn Digest.hex32(digest: [u8; 32]) -> str {
     let out = std.bytes.Bytes.with_capacity(64)
     for i in 0..32u64 {
-        digest_push_hex_byte(mut out, digest[i])
+        Digest.push_hex_byte(mut out, digest[i])
     }
     out.to_str() ?? ""
 }
@@ -19,9 +19,9 @@ priv fn digest_hex32(digest: [u8; 32]) -> str {
 pub struct Digest {}
 
 pub fn Digest.sha256_str(s: str) -> str {
-    digest_hex32(std.crypto.sha256(std.bytes.of_str(s)))
+    Digest.hex32(std.crypto.sha256(std.bytes.of_str(s)))
 }
 
 pub fn Digest.sha256_bytes(bytes: [u8]) -> str {
-    digest_hex32(std.crypto.sha256(bytes))
+    Digest.hex32(std.crypto.sha256(bytes))
 }

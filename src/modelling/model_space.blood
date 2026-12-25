@@ -1,5 +1,8 @@
 namespace modelhike
 
+@derive(Copy)
+priv struct TypeParser {}
+
 @derive(Copy, Eq, Ord, Hash, Show, std.Json)
 pub enum ArtifactKind {
     Entity,
@@ -68,13 +71,7 @@ pub struct TypeInfo {
     pub given_name: Option<str>,
 }
 
-priv fn type_slice(s: str, from: u64, to: u64) -> str {
-    let out = std.text.Builder.new()
-    out.push_str_range(s, from, to - from)
-    out.finish()
-}
-
-priv fn type_last_byte(s: str, wanted: u8) -> Option<u64> {
+priv fn TypeParser.last_byte(s: str, wanted: u8) -> Option<u64> {
     let bytes = std.bytes.of_str(s)
     let i = s.len()
     while i > 0 {
@@ -84,7 +81,7 @@ priv fn type_last_byte(s: str, wanted: u8) -> Option<u64> {
     .None
 }
 
-priv fn type_reference_components(value: str) -> (str, Option<str>) {
+priv fn TypeParser.reference_components(value: str) -> (str, Option<str>) {
     let trimmed = std.text.trim(value)
     if trimmed.is_empty() { return ("", .None) }
     let bytes = std.bytes.of_str(trimmed)
@@ -93,26 +90,26 @@ priv fn type_reference_components(value: str) -> (str, Option<str>) {
         while i > 1 {
             i -= 1
             if bytes[i - 1] == '\"' && bytes[i] == '.' {
-                return (type_slice(trimmed, 0, i - 1), .Some(type_slice(trimmed, i + 1, trimmed.len())))
+                return (TextUtil.slice(trimmed, 0, i - 1), .Some(TextUtil.slice(trimmed, i + 1, trimmed.len())))
             }
         }
     }
-    if type_last_byte(trimmed, '.') is .Some(at) {
-        return (type_slice(trimmed, 0, at), .Some(type_slice(trimmed, at + 1, trimmed.len())))
+    if TypeParser.last_byte(trimmed, '.') is .Some(at) {
+        return (TextUtil.slice(trimmed, 0, at), .Some(TextUtil.slice(trimmed, at + 1, trimmed.len())))
     }
     (trimmed, .None)
 }
 
-priv fn type_normalize_reference_target(value: str) -> str {
+priv fn TypeParser.normalize_reference_target(value: str) -> str {
     let no_quotes = std.text.replace(std.text.trim(value), "\"", "")
     if no_quotes.contains(".") || no_quotes.contains(" ") { no_quotes } else { ParserUtil.normalize_for_variable_name(no_quotes) }
 }
 
 pub fn ReferenceTarget.parse(value: str) -> ReferenceTarget {
-    let (target, field) = type_reference_components(value)
+    let (target, field) = TypeParser.reference_components(value)
     let cleaned = std.text.replace(target, "\"", "")
     ReferenceTarget.new(
-        type_normalize_reference_target(target),
+        TypeParser.normalize_reference_target(target),
         if cleaned.is_empty() { .None } else { .Some(std.text.trim(cleaned)) },
         if field is .Some(f) { if std.text.trim(f).is_empty() { .None } else { .Some(std.text.trim(f)) } } else { .None },
     )
@@ -125,8 +122,8 @@ pub fn TypeKind.parse(type_text: str) -> TypeKind {
     for i in 0..trimmed.len() {
         if bytes[i] == '@' { at_pos = .Some(i); break }
     }
-    let head = if at_pos is .Some(at) { type_slice(trimmed, 0, at) } else { trimmed.clone() }
-    let tail = if at_pos is .Some(at) { type_slice(trimmed, at + 1, trimmed.len()) } else { trimmed.clone() }
+    let head = if at_pos is .Some(at) { TextUtil.slice(trimmed, 0, at) } else { trimmed.clone() }
+    let tail = if at_pos is .Some(at) { TextUtil.slice(trimmed, at + 1, trimmed.len()) } else { trimmed.clone() }
     let lower = std.text.lower(head)
     if lower == "int" || lower == "integer" || lower == "int8" || lower == "int16" || lower == "int32" || lower == "int64" || lower == "uint8" || lower == "uint16" || lower == "uint32" || lower == "uint64" || lower == "byte" || lower == "short" || lower == "long" || lower == "bigint" || lower == "smallint" || lower == "tinyint" { return .Int }
     if lower == "decimal" || lower == "money" || lower == "smallmoney" || lower == "currency" { return .Decimal }
@@ -163,7 +160,7 @@ pub fn TypeKind.parse(type_text: str) -> TypeKind {
 pub fn TypeInfo.parse(type_text: str) -> TypeInfo {
     let trimmed = std.text.trim(type_text)
     let is_array = trimmed.ends_with("[]")
-    let alone = if is_array { type_slice(trimmed, 0, trimmed.len() - 2) } else { trimmed.clone() }
+    let alone = if is_array { TextUtil.slice(trimmed, 0, trimmed.len() - 2) } else { trimmed.clone() }
     let kind = TypeKind.parse(alone)
     let given: Option<str> = match kind {
         .CustomType(_) => if std.text.trim(alone).is_empty() { .None } else { .Some(std.text.trim(alone)) },
@@ -193,7 +190,7 @@ priv fn ReferenceTarget.object_string(t: ReferenceTarget) -> str {
     t.target_name.clone()
 }
 
-priv fn type_join_reference_targets(targets: [ReferenceTarget]) -> str {
+priv fn TypeParser.join_reference_targets(targets: [ReferenceTarget]) -> str {
     let rendered = Vec.new<str>()
     for target in targets { rendered.push(target.object_string()) }
     std.text.join(rendered, ",")
@@ -202,9 +199,9 @@ priv fn type_join_reference_targets(targets: [ReferenceTarget]) -> str {
 pub fn TypeInfo.object_string(t: TypeInfo) -> str {
     match t.kind {
         .Reference(target) => if target.target_name.is_empty() { "Reference" } else { "Ref@${target.object_string()}" },
-        .MultiReference(targets) => if targets.is_empty() { "Reference" } else { "Reference@${type_join_reference_targets(targets)}" },
+        .MultiReference(targets) => if targets.is_empty() { "Reference" } else { "Reference@${TypeParser.join_reference_targets(targets)}" },
         .ExtendedReference(target) => if target.target_name.is_empty() { "ExtendedReference" } else { "ExtendedReference@${target.object_string()}" },
-        .MultiExtendedReference(targets) => if targets.is_empty() { "ExtendedReference" } else { "ExtendedReference@${type_join_reference_targets(targets)}" },
+        .MultiExtendedReference(targets) => if targets.is_empty() { "ExtendedReference" } else { "ExtendedReference@${TypeParser.join_reference_targets(targets)}" },
         .CodedValue(_) => "CodedValue",
         .CustomType(name) => name.clone(),
         _ => "",

@@ -1,56 +1,59 @@
 namespace modelhike
 
-priv fn cxr(src: str) -> str {
-    if ConstraintExpr.parse(src) is .Some(expr) { ConstraintExpr.render(expr) } else { "<parse-failure>" }
+@derive(Copy)
+priv struct ConstraintExprTestSupport {}
+
+priv fn ConstraintExprTestSupport.render(src: str) -> str {
+    if ConstraintExpr.parse(src) is .Some(expr) { expr.render() } else { "<parse-failure>" }
 }
 
 test "constraint expr parses identifiers literals and rounds trip canonically" {
-    assert cxr("name") == "name"
-    assert cxr("42") == "42"
-    assert cxr("4.5") == "4.5"
-    assert cxr("'hello'") == "\"hello\""
-    assert cxr("true") == "true"
-    assert cxr("false") == "false"
-    assert cxr("null") == "nil"
-    assert cxr("nil") == "nil"
+    assert ConstraintExprTestSupport.render("name") == "name"
+    assert ConstraintExprTestSupport.render("42") == "42"
+    assert ConstraintExprTestSupport.render("4.5") == "4.5"
+    assert ConstraintExprTestSupport.render("'hello'") == "\"hello\""
+    assert ConstraintExprTestSupport.render("true") == "true"
+    assert ConstraintExprTestSupport.render("false") == "false"
+    assert ConstraintExprTestSupport.render("null") == "nil"
+    assert ConstraintExprTestSupport.render("nil") == "nil"
 }
 
 test "constraint expr binary operators respect precedence" {
-    assert cxr("a == 1 && b == 2") == "a == 1 && b == 2"
-    assert cxr("a == 1 || b == 2 && c == 3") == "a == 1 || b == 2 && c == 3"
-    assert cxr("1 + 2 * 3") == "1 + 2 * 3"
-    assert cxr("a > 5") == "a > 5"
-    assert cxr("a >= 5") == "a >= 5"
-    assert cxr("a < 5") == "a < 5"
-    assert cxr("a <= 5") == "a <= 5"
-    assert cxr("a != 5") == "a != 5"
-    assert cxr("name like '%x%'") == "name like \"%x%\""
-    assert cxr("status in ['a', 'b']") == "status in [\"a\", \"b\"]"
+    assert ConstraintExprTestSupport.render("a == 1 && b == 2") == "a == 1 && b == 2"
+    assert ConstraintExprTestSupport.render("a == 1 || b == 2 && c == 3") == "a == 1 || b == 2 && c == 3"
+    assert ConstraintExprTestSupport.render("1 + 2 * 3") == "1 + 2 * 3"
+    assert ConstraintExprTestSupport.render("a > 5") == "a > 5"
+    assert ConstraintExprTestSupport.render("a >= 5") == "a >= 5"
+    assert ConstraintExprTestSupport.render("a < 5") == "a < 5"
+    assert ConstraintExprTestSupport.render("a <= 5") == "a <= 5"
+    assert ConstraintExprTestSupport.render("a != 5") == "a != 5"
+    assert ConstraintExprTestSupport.render("name like '%x%'") == "name like \"%x%\""
+    assert ConstraintExprTestSupport.render("status in ['a', 'b']") == "status in [\"a\", \"b\"]"
 }
 
 test "constraint expr parenthesizes lower precedence children" {
-    assert cxr("(a || b) && c") == "(a || b) && c"
-    assert cxr("a - (b - c)") == "a - (b - c)"
-    assert cxr("a - b - c") == "a - b - c"
-    assert cxr("a / (b / c)") == "a / (b / c)"
-    assert cxr("(1 + 2) * 3") == "(1 + 2) * 3"
+    assert ConstraintExprTestSupport.render("(a || b) && c") == "(a || b) && c"
+    assert ConstraintExprTestSupport.render("a - (b - c)") == "a - (b - c)"
+    assert ConstraintExprTestSupport.render("a - b - c") == "a - b - c"
+    assert ConstraintExprTestSupport.render("a / (b / c)") == "a / (b / c)"
+    assert ConstraintExprTestSupport.render("(1 + 2) * 3") == "(1 + 2) * 3"
 }
 
 test "constraint expr unary and between and is null" {
-    assert cxr("!flag") == "!flag"
-    assert cxr("!(a && b)") == "!(a && b)"
-    assert cxr("-5") == "-5"
-    assert cxr("~bits") == "~bits"
-    assert cxr("age between 18 and 65") == "age between 18 and 65"
-    assert cxr("x is null") == "x == nil"
-    assert cxr("x is not null") == "x != nil"
+    assert ConstraintExprTestSupport.render("!flag") == "!flag"
+    assert ConstraintExprTestSupport.render("!(a && b)") == "!(a && b)"
+    assert ConstraintExprTestSupport.render("-5") == "-5"
+    assert ConstraintExprTestSupport.render("~bits") == "~bits"
+    assert ConstraintExprTestSupport.render("age between 18 and 65") == "age between 18 and 65"
+    assert ConstraintExprTestSupport.render("x is null") == "x == nil"
+    assert ConstraintExprTestSupport.render("x is not null") == "x != nil"
 }
 
 test "constraint expr functions lists and grouped" {
-    assert cxr("len(items) > 0") == "len(items) > 0"
-    assert cxr("max(a, b)") == "max(a, b)"
-    assert cxr("[1, 2, 3]") == "[1, 2, 3]"
-    assert cxr("(a)") == "(a)"
+    assert ConstraintExprTestSupport.render("len(items) > 0") == "len(items) > 0"
+    assert ConstraintExprTestSupport.render("max(a, b)") == "max(a, b)"
+    assert ConstraintExprTestSupport.render("[1, 2, 3]") == "[1, 2, 3]"
+    assert ConstraintExprTestSupport.render("(a)") == "(a)"
 }
 
 test "constraint expr rejects malformed input" {
@@ -61,8 +64,8 @@ test "constraint expr rejects malformed input" {
 }
 
 test "constraint expr escaped strings render with escapes" {
-    assert cxr("\"a\\\"b\"") == "\"a\\\"b\""
-    assert cxr("'it\\'s'") == "\"it's\""
+    assert ConstraintExprTestSupport.render("\"a\\\"b\"") == "\"a\\\"b\""
+    assert ConstraintExprTestSupport.render("'it\\'s'") == "\"it's\""
 }
 
 test "named constraint parses inline and continuation descriptions" {

@@ -8,19 +8,19 @@ The subsystem is pure except for the explicitly effectful evidence and target-co
 
 ## Artifact Families
 
-`src/semantics/cache.blood`'s `manifest_families()` defines the canonical artifact-family list — the exact strings `"reference"`, `"exploration"`, `"target"`, `"scenarios"`, `"property"`, `"conformance"`, `"monitor"`, `"business-doc"`, `"report"`, and `"diff"` — used by `ArtifactManifestBuilder` when recording what a verification-first engineering run produced. Each family maps to a concrete implementation module:
+`src/semantics/cache.blood`'s `ArtifactManifestBuilder.all_families()` defines the canonical artifact-family list — the exact strings `"reference"`, `"exploration"`, `"target"`, `"scenarios"`, `"property"`, `"conformance"`, `"monitor"`, `"business-doc"`, `"report"`, and `"diff"` — used by `ArtifactManifestBuilder` when recording what a verification-first engineering run produced. Each family maps to a concrete implementation module:
 
 | Family | Artifact | Implementation | Role | Current scope |
 |---|---|---|---|---|
 | reference | Blood reference implementation | `src/semantics/ref_emitter.blood` (`RefEmitter.emit`; example output `src/semantics/leave_ref.blood`) | Lowers supported IR into a deterministic, compilable, standalone Blood module with typed state, unrolled transitions, and compiled invariants | Entity/flow/field-constraint fragment with scalar field types; rules and decision tables are interpreted, not emitted (see emission boundaries below) |
 | exploration | Finite verification model | `src/semantics/verifier.blood` (`IrVerifyModel` for `pkg/verify` plus the independent `BfsExplorer`) | Bounded exhaustive exploration of the IR state space with witness traces for violations | Full two-explorer cross-checking on the `leave`, `inventory`, and `order_payment` fixtures |
-| target | Production implementation & strict publication | `src/pipeline/render.blood` (`GenerateCodePass`) + `src/pipeline/strict_publish.blood` (`StrictPublisher`) | Blueprint rendering into `ArtifactPlan`, staging, rehashing, fail-closed gate authorization, and atomic promotion | Fail-closed: `StrictPublisher.publish` refuses promotion unless `gate_evaluate` allows the evidence |
+| target | Production implementation & strict publication | `src/pipeline/render.blood` (`GenerateCodePass`) + `src/pipeline/strict_publish.blood` (`StrictPublisher`) | Blueprint rendering into `ArtifactPlan`, staging, rehashing, fail-closed gate authorization, and atomic promotion | Fail-closed: `StrictPublisher.publish` refuses promotion unless `GatePolicy.evaluate` allows the evidence |
 | scenarios | Deterministic scenarios | `src/semantics/verifier.blood` (`ScenarioGenerator.generate`) | Derives reachability, boundary, counterexample, and acceptance scenario descriptors from exploration results | Summary descriptors, not executable target test files |
 | property | Seeded property-based testing & strict replay | Blood's `pkg/verify` (`verify.check`, `bt1_` witness tokens, `std.Tape.replaying_strict`) — demonstrated in `src/semantics/verifier_tests.blood` | Randomized property checking of interpreter behavior with deterministic shrinking and byte-exact tape replay | Authored per model/slice in test code; no generic runner wrapper yet |
-| conformance | Target conformance | `src/semantics/conformance.blood` (`ConformanceRunner`, `cf_emit_js_harness`) | Differential execution of an IR-emitted JavaScript harness through the real `node` binary against interpreter expectations | `TypeScriptNode` implemented; `JavaSpring`, `ReactWeb`, `SqlitePersistence`, `MongoPersistence` declared but unprovisioned |
+| conformance | Target conformance | `src/semantics/conformance.blood` (`ConformanceRunner`, `ConformanceHarness.emit_js_harness`) | Differential execution of an IR-emitted JavaScript harness through the real `node` binary against interpreter expectations | `TypeScriptNode` implemented; `JavaSpring`, `ReactWeb`, `SqlitePersistence`, `MongoPersistence` declared but unprovisioned |
 | monitor | Runtime event monitor | `src/semantics/monitor.blood` (`RuntimeMonitor`) | Ingests runtime events in order, deduplicates, buffers out-of-order events, detects gaps, and witnesses violations | Pure in-memory monitor with JSON checkpointing; no log/event collector adapter wired yet |
 | business-doc | Source-linked business docs | `src/semantics/docs_gen.blood` (`BusinessDocGenerator`) | Generates human-readable business semantics documentation with construct-to-source traceability | Implemented for the full lowered IR, with explicit opaque-construct disclosure |
-| report | Evidence bundle & strict gate policy | `src/semantics/evidence.blood` (`EvidenceBundle`, `GatePolicy`, `gate_evaluate`) | Content-hashed evidence identity, check/coverage records, and fail-closed authorization decisions | Implemented; consumed by `StrictPublisher` |
+| report | Evidence bundle & strict gate policy | `src/semantics/evidence.blood` (`EvidenceBundle`, `GatePolicy`, `GatePolicy.evaluate`) | Content-hashed evidence identity, check/coverage records, and fail-closed authorization decisions | Implemented; consumed by `StrictPublisher` |
 | diff | Behavioral diff & change-review questions | `src/semantics/behavioral_diff.blood` (`BehavioralDiff.compare`) | Compares two IR revisions under one shared finite profile and produces structured change-review questions | Implemented for state/edge/violation comparison within bounded exploration |
 
 ### Three distinct evidence levels
@@ -205,18 +205,18 @@ violation_trace, zero_transitions
 
 `IrVerifyModel { ir, profile }` adapts the same model to Blood's `verify` package. The adapter exposes:
 
-- `ir_verify_step` — transition function;
-- `ir_verify_failures` — invariant checker;
-- `enumerate_actions_for` — deterministic action enumeration;
-- `explorer_initial_state` — initial state construction.
+- `IrVerifyModel.verify_step` — transition function;
+- `IrVerifyModel.verify_failures` — invariant checker;
+- `FiniteExploration.actions_for` — deterministic action enumeration;
+- `FiniteExploration.initial_state` — initial state construction.
 
 ### Dual-explorer cross-checking
 
 The same IR/profile pair is explored twice — once by Blood's `pkg/verify` engine through the `IrVerifyModel` adapter, once by the independent `BfsExplorer` — and the two explorations must agree exactly:
 
 ```blood
-let ir = lower_verify_fixture("leave.modelhike", text)
-let profile = leave_profile()
+let ir = VerifyTestFixtures.lower_fixture("leave.modelhike", text)
+let profile = VerifyTestFixtures.leave_profile()
 
 // independent proof exploration through pkg/verify
 let model = IrVerifyModel { ir: ir.clone(), profile: profile.clone() }
@@ -253,8 +253,8 @@ Scenarios are deterministic summary descriptors — for the `inventory` fixture 
 Beyond graph exploration, `pkg/verify`'s seeded property checker tests randomized inputs directly against `Interpreter.step`. The canonical example from `verifier_tests.blood` checks that no `deplete` input draw may violate the inventory invariant:
 
 ```blood
-priv fn inventory_deplete_outcome_violates(ir: SemanticIr, draw: i64) -> bool {
-    let state = explorer_initial_state(ir)
+priv fn VerifyTestFixtures.inventory_deplete_outcome_violates(ir: SemanticIr, draw: i64) -> bool {
+    let state = FiniteExploration.initial_state(ir)
     let cmd = Command.new("deplete")
     cmd.args.insert("stock", .Int(draw))
     match Interpreter.step(ir, state, cmd, StepEnv.new("any")) {
@@ -266,7 +266,7 @@ priv fn inventory_deplete_outcome_violates(ir: SemanticIr, draw: i64) -> bool {
 // the good model passes 200 seeded trials
 let good = verify.check(name: "inventory-deplete-good", seed: 494u64, trials: 200u64, shrink_replays: 512u64) { mut t =>
     let draw = t.uint_span(0u64, 2u64).to_i64() - 1
-    !inventory_deplete_outcome_violates(good_ir, draw)
+    !VerifyTestFixtures.inventory_deplete_outcome_violates(good_ir, draw)
 }
 assert good is verify.Proof.Sampled { .. }
 ```
@@ -282,7 +282,7 @@ if bad is verify.Proof.Violated { witness, .. } {
             // strict tape replay reproduces the violation byte-for-byte:
             let tape = std.Tape.replaying_strict(draws)
             let draw = tape.uint_span(0u64, 2u64).to_i64() - 1
-            assert inventory_deplete_outcome_violates(bad_ir, draw)
+            assert VerifyTestFixtures.inventory_deplete_outcome_violates(bad_ir, draw)
             // and the replay consumed the tape exactly, with nothing left over
             assert std.tape.check_exact(tape) is .None
         }
@@ -345,7 +345,7 @@ pub struct leaverefState {
 ### Emission usage
 
 ```blood
-let ir = lower_verify_fixture("leave.modelhike", text)
+let ir = VerifyTestFixtures.lower_fixture("leave.modelhike", text)
 let reference = RefEmitter.emit(ir, "leaveref")
 
 assert reference.source_digest.len() == 64
@@ -417,11 +417,11 @@ Pass, Violated, NotRun, Error
 
 ### Node.js harness
 
-`cf_emit_js_harness(ir)` emits a self-contained JavaScript harness implementing the fixture semantics. If the IR uses constructs outside the supported emission fragment, the harness is empty and the verdict is honestly `NotRun` with detail `"ir uses constructs outside the supported target emission fragment"` — never a fake pass.
+`ConformanceHarness.emit_js_harness(ir)` emits a self-contained JavaScript harness implementing the fixture semantics. If the IR uses constructs outside the supported emission fragment, the harness is empty and the verdict is honestly `NotRun` with detail `"ir uses constructs outside the supported target emission fragment"` — never a fake pass.
 
 `ConformanceRunner.check_node(fixture, ir, events, workdir)` writes the harness plus an encoded `events.txt` into the workdir and executes it through the **real installed `node` binary** (`needs { std.sys.Fs, std.sys.Process }`). `check_node_source` is the mutation-control entry point: it accepts explicit harness source/name so tests can inject deliberately broken harnesses and prove the runner catches them. Event traces are `ConformanceEvent { trigger, role, input_names, input_values }`.
 
-Differential checking compares every target-observed step line byte-for-byte with `cf_interpreter_expectations` — the reference `Interpreter`'s expected outcomes for the same event sequence. Reports hash stdout/stderr rather than relying on platform-specific formatting.
+Differential checking compares every target-observed step line byte-for-byte with `ConformanceHarness.interpreter_expectations` — the reference `Interpreter`'s expected outcomes for the same event sequence. Reports hash stdout/stderr rather than relying on platform-specific formatting.
 
 ### Honest scope notes
 
@@ -507,7 +507,7 @@ environment, scenarios, independent_fixtures, policy
 
 `GatePolicy` contains `PolicyRequirement` values plus required coverage IDs. `GatePolicy.digest()` fingerprints the canonical policy. `ArtifactsBundle` records artifact file family, path, SHA-256, origin IDs, and status under an evidence identity.
 
-`gate_evaluate(policy, expected, bundle, root)` is fail-closed. It validates identity equality, hash shape, required checks, allowed statuses, coverage requirements, evidence path safety, and file hashes. `GateDecision.is_allowed()` is true only when every requirement passes.
+`policy.evaluate(expected, bundle, root)` is fail-closed. It validates identity equality, hash shape, required checks, allowed statuses, coverage requirements, evidence path safety, and file hashes. `GateDecision.is_allowed()` is true only when every requirement passes.
 
 `TraceWitness` and `WitnessStep` encode machine-checkable counterexample/acceptance traces with action, actor, arguments, environment, outcome, and before/after state JSON.
 
@@ -544,7 +544,7 @@ profile_digest, engine_digest, policy_digest
 
 This means cache corruption can cause recomputation but never stale or altered payload use. **Scope note:** the cache is a pure in-memory content-addressed structure; it is not yet wired into CLI disk caching.
 
-`ArtifactManifestBuilder` accumulates artifact file records by family/path/digest. `manifest_families()` exposes the canonical family list `["reference", "exploration", "target", "scenarios", "property", "conformance", "monitor", "business-doc", "report", "diff"]`, `families_present()` reports what was accumulated in canonical order, and `build(identity)` creates an `ArtifactsBundle` for evidence.
+`ArtifactManifestBuilder` accumulates artifact file records by family/path/digest. `ArtifactManifestBuilder.all_families()` exposes the canonical family list `["reference", "exploration", "target", "scenarios", "property", "conformance", "monitor", "business-doc", "report", "diff"]`, `families_present()` reports what was accumulated in canonical order, and `build(identity)` creates an `ArtifactsBundle` for evidence.
 
 ---
 
@@ -592,7 +592,7 @@ Source edits invalidate proof freshness. Crashes roll back writes. The checked i
 - dry-run writes (`dry-run-wrote-artifacts`);
 - crash states with writes but no rollback (`crash-without-rollback`).
 
-`GoodOrchestrationModel` is the intended model. `BadOrchestrationModel` is a deliberate negative-control mutation that skips stale-proof and dry-run protection on publish and omits rollback on crash. Comparing their verification results demonstrates that the orchestration invariants are capable of catching real lifecycle mutations. `orch_replay_bad(trace)` independently replays mutant traces for witness audit.
+`GoodOrchestrationModel` is the intended model. `BadOrchestrationModel` is a deliberate negative-control mutation that skips stale-proof and dry-run protection on publish and omits rollback on crash. Comparing their verification results demonstrates that the orchestration invariants are capable of catching real lifecycle mutations. `OrchState.replay_bad(trace)` independently replays mutant traces for witness audit.
 
 **Scope note:** the model covers a single pipeline lifecycle with edit/crash/cancel interference — `OrchState` carries one phase and no request identity, so multi-request interleaved concurrency (two overlapping pipeline runs competing over one output tree) is not part of the model.
 

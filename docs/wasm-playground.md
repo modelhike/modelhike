@@ -18,7 +18,7 @@ The implementation has four layers:
 The core bridge is:
 
 ```blood
-pub fn pg_handle(input: str) -> str
+pub fn Playground.handle(input: str) -> str
 ```
 
 It accepts one UTF-8 text request and returns one single-line canonical JSON object. Canonical JSON has sorted object keys and no insignificant whitespace, so native and WASM responses can be compared byte-for-byte.
@@ -37,7 +37,7 @@ request text
   -> canonical JSON
 ```
 
-No Web Worker or browser API is required by `pg_handle`; it is testable as an ordinary pure Blood function.
+No Web Worker or browser API is required by `Playground.handle`; it is testable as an ordinary pure Blood function.
 
 ---
 
@@ -315,7 +315,7 @@ This allows a host to inject scope/wasm bytes and exercise the exact protocol de
 
 ## Operational rules
 
-1. Treat `pg_handle` output as data, not as trusted executable markup.
+1. Treat `Playground.handle` output as data, not as trusted executable markup.
 2. Keep the WASM artifact and worker protocol versioned together.
 3. Use bounded profiles; do not attempt unbounded verification in a browser worker.
 4. Validate `apiVersion === 1` during initialization.

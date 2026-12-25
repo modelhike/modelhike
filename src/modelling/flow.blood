@@ -145,20 +145,20 @@ pub fn FlowObject.new(givenname: str, move span: SourceSpan) -> FlowObject {
     }
 }
 
-priv fn flow_after_prefix(text: str, prefix: str) -> str {
+priv fn FlowObject.after_prefix(text: str, prefix: str) -> str {
     if !text.starts_with(prefix) || text.len() < prefix.len() { return text.clone() }
     let out = std.text.Builder.new()
     out.push_str_range(text, prefix.len(), text.len() - prefix.len())
     std.text.trim(out.finish())
 }
 
-priv fn flow_split_arrow(text: str) -> Vec<str> {
+priv fn FlowObject.split_arrow(text: str) -> Vec<str> {
     if text.contains("-->") { return std.text.split(text, "-->") }
     std.text.split(text, "->")
 }
 
-priv fn flow_parse_transition(text0: str, move span: SourceSpan) -> Option<FlowTransition> {
-    let text = if text0.starts_with("\\__") { flow_after_prefix(text0, "\\__") } else { text0.clone() }
+priv fn FlowObject.parse_transition(text0: str, move span: SourceSpan) -> Option<FlowTransition> {
+    let text = if text0.starts_with("\\__") { FlowObject.after_prefix(text0, "\\__") } else { text0.clone() }
     let pieces = std.text.split(text, ":")
     let route_text = std.text.trim(if pieces.len() > 0 { pieces[0] } else { "" })
     let event_text = if pieces.len() > 1 { std.text.trim(pieces[1]) } else { "" }
@@ -174,7 +174,7 @@ priv fn flow_parse_transition(text0: str, move span: SourceSpan) -> Option<FlowT
         let cut = std.text.trim(outb.finish())
         if cut.is_empty() { .None } else { .Some(cut) }
     }
-    let route = flow_split_arrow(route_text)
+    let route = FlowObject.split_arrow(route_text)
     if route.len() < 2 { return .None }
     .Some(FlowTransition {
         from: std.text.trim(route[0]),
@@ -187,7 +187,7 @@ priv fn flow_parse_transition(text0: str, move span: SourceSpan) -> Option<FlowT
     })
 }
 
-priv fn flow_parse_participant(text: str, move span: SourceSpan) -> Option<FlowParticipant> {
+priv fn FlowObject.parse_participant(text: str, move span: SourceSpan) -> Option<FlowParticipant> {
     if !text.starts_with("[") { return .None }
     if ExtendedDsl.extract_between(text, '[', ']') is .Some(name) {
         let close = text.find("]") ?? return .None
@@ -195,13 +195,13 @@ priv fn flow_parse_participant(text: str, move span: SourceSpan) -> Option<FlowP
         rest.push_str_range(text, close + 1, text.len() - close - 1)
         let after = std.text.trim(rest.finish())
         if after.starts_with("as ") {
-            return .Some(FlowParticipant { name, kind: flow_after_prefix(after, "as"), span })
+            return .Some(FlowParticipant { name, kind: FlowObject.after_prefix(after, "as"), span })
         }
     }
     .None
 }
 
-priv fn flow_parse_message(text: str, move span: SourceSpan) -> Option<FlowMessage> {
+priv fn FlowObject.parse_message(text: str, move span: SourceSpan) -> Option<FlowMessage> {
     let arrows = ["~~>", "-->", "<--"]
     for arrow in arrows {
         if text.contains(arrow) {
@@ -218,9 +218,9 @@ priv fn flow_parse_message(text: str, move span: SourceSpan) -> Option<FlowMessa
     .None
 }
 
-priv fn flow_parse_wait(text: str, move span: SourceSpan) -> Option<FlowWait> {
+priv fn FlowObject.parse_wait(text: str, move span: SourceSpan) -> Option<FlowWait> {
     if !text.starts_with("wait ") { return .None }
-    let body = flow_after_prefix(text, "wait")
+    let body = FlowObject.after_prefix(text, "wait")
     let result_parts = std.text.split(body, "->")
     let left = std.text.split(result_parts[0], ":")
     if left.len() < 2 { return .None }
@@ -228,7 +228,7 @@ priv fn flow_parse_wait(text: str, move span: SourceSpan) -> Option<FlowWait> {
     .Some(FlowWait { participant: std.text.trim(left[0]), task: std.text.trim(left[1]), result, directives: Vec.new<DslBodyLine>(), span })
 }
 
-priv fn flow_parse_call(text: str, move span: SourceSpan) -> Option<FlowCall> {
+priv fn FlowObject.parse_call(text: str, move span: SourceSpan) -> Option<FlowCall> {
     let kind = if text.starts_with("run @\"") { "run" } else if text.starts_with("decide @\"") { "decide" } else if text.starts_with("generate @\"") { "generate" } else { return .None }
     let target = ExtendedDsl.extract_between(text, '"', '"') ?? return .None
     let bytes = std.bytes.of_str(text)
@@ -251,14 +251,14 @@ priv fn flow_parse_call(text: str, move span: SourceSpan) -> Option<FlowCall> {
     .Some(FlowCall { kind, target, arguments, result, span })
 }
 
-priv fn flow_parse_branch(text: str, depth: u64, move span: SourceSpan) -> FlowBranch {
+priv fn FlowObject.parse_branch(text: str, depth: u64, move span: SourceSpan) -> FlowBranch {
     if text == "end" { return FlowBranch { keyword: "end", condition: .None, depth, span } }
     let keyword = if text.starts_with("|> ELSEIF") { "elseif" } else if text.starts_with("|> ELSE") { "else" } else { "if" }
     let stripped = std.text.trim(std.text.replace(std.text.replace(std.text.replace(text, "|> ELSEIF", ""), "|> ELSE", ""), "|> IF", ""))
     FlowBranch { keyword, condition: if stripped.is_empty() { .None } else { .Some(stripped) }, depth, span }
 }
 
-priv fn flow_append_action(mut item: FlowObject, text: str, depth: u64, move span: SourceSpan) {
+priv fn FlowObject.append_action(mut item: FlowObject, text: str, depth: u64, move span: SourceSpan) {
     let action = FlowAction { text: text.clone(), depth, span: span.clone() }
     if text == "terminal" && !item.states.is_empty() {
         item.states[item.states.len() - 1].is_terminal = true
@@ -294,7 +294,7 @@ pub fn FlowParser.parse(mut parser: LineParser) -> Option<FlowObject> {
         let line_span = parser.current_span(0)
         if line.starts_with("|> IF") || line.starts_with("|> ELSEIF") || line.starts_with("|> ELSE") {
             item.raw_lines.push(line.clone())
-            item.branches.push(flow_parse_branch(line, 0, move line_span))
+            item.branches.push(FlowObject.parse_branch(line, 0, move line_span))
             parser.skip_line()
             continue
         }
@@ -302,35 +302,35 @@ pub fn FlowParser.parse(mut parser: LineParser) -> Option<FlowObject> {
         if text.is_empty() { parser.skip_line(); continue }
         item.raw_lines.push(line.clone())
         if depth > 0 && (text.starts_with("> IF") || text.starts_with("> ELSEIF") || text.starts_with("> ELSE")) {
-            item.branches.push(flow_parse_branch("|${text}", depth - 1, move line_span))
+            item.branches.push(FlowObject.parse_branch("|${text}", depth - 1, move line_span))
             parser.skip_line()
             continue
         }
         if DslDirective.parse_line(text, move line_span.clone()) is .Some(directive) {
             item.directives.push(move directive)
         } else if text.starts_with("state ") {
-            item.states.push(FlowState { name: flow_after_prefix(text, "state"), actions: Vec.new<FlowAction>(), is_terminal: false, span: line_span.clone() })
+            item.states.push(FlowState { name: FlowObject.after_prefix(text, "state"), actions: Vec.new<FlowAction>(), is_terminal: false, span: line_span.clone() })
         } else if text.starts_with("\\__") || text.starts_with("[*]") || text.contains("--> [*]") {
-            if flow_parse_transition(text, move line_span.clone()) is .Some(transition) { item.transitions.push(move transition) }
-        } else if flow_parse_participant(text, move line_span.clone()) is .Some(participant) {
+            if FlowObject.parse_transition(text, move line_span.clone()) is .Some(transition) { item.transitions.push(move transition) }
+        } else if FlowObject.parse_participant(text, move line_span.clone()) is .Some(participant) {
             item.participants.push(move participant)
-        } else if flow_parse_message(text, move line_span.clone()) is .Some(message) {
+        } else if FlowObject.parse_message(text, move line_span.clone()) is .Some(message) {
             item.messages.push(move message)
-        } else if flow_parse_wait(text, move line_span.clone()) is .Some(wait) {
+        } else if FlowObject.parse_wait(text, move line_span.clone()) is .Some(wait) {
             item.waits.push(move wait)
-        } else if flow_parse_call(text, move line_span.clone()) is .Some(call) {
+        } else if FlowObject.parse_call(text, move line_span.clone()) is .Some(call) {
             item.calls.push(move call)
         } else if text.starts_with("return ") {
-            item.returns.push(DslBodyLine.new(flow_after_prefix(text, "return"), depth, move line_span.clone()))
+            item.returns.push(DslBodyLine.new(FlowObject.after_prefix(text, "return"), depth, move line_span.clone()))
         } else if text.starts_with("==>") {
-            item.steps.push(FlowStep { title: flow_after_prefix(text, "==>"), span: line_span.clone() })
+            item.steps.push(FlowStep { title: FlowObject.after_prefix(text, "==>"), span: line_span.clone() })
         } else if text.starts_with("---") {
-            let name = flow_after_prefix(text, "---")
+            let name = FlowObject.after_prefix(text, "---")
             item.parallel_regions.push(FlowParallelRegion { name: if name.is_empty() { .None } else { .Some(name) }, actions: Vec.new<FlowAction>(), span: line_span.clone() })
         } else if text.starts_with("|> IF") || text.starts_with("|> ELSEIF") || text.starts_with("|> ELSE") || text == "end" {
-            item.branches.push(flow_parse_branch(text, depth, move line_span.clone()))
+            item.branches.push(FlowObject.parse_branch(text, depth, move line_span.clone()))
         } else if depth > 0 || !item.states.is_empty() || !item.transitions.is_empty() || !item.waits.is_empty() || !item.parallel_regions.is_empty() {
-            flow_append_action(mut item, text, depth, move line_span)
+            item.append_action(text, depth, move line_span)
         }
         parser.skip_line()
     }

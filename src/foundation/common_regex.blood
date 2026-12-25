@@ -1,9 +1,9 @@
 namespace modelhike
 
 @derive(Copy)
-pub struct CommonRegexPatterns {}
+pub struct CommonRegex {}
 
-priv fn common_ident_start() -> regex_builder.Pat {
+priv fn CommonRegex.ident_start() -> regex_builder.Pat {
     regex_builder.char_class { cc =>
         cc.any_of("_")
         cc.range('A', 'Z')
@@ -11,7 +11,7 @@ priv fn common_ident_start() -> regex_builder.Pat {
     }
 }
 
-priv fn common_object_start() -> regex_builder.Pat {
+priv fn CommonRegex.object_start() -> regex_builder.Pat {
     regex_builder.char_class { cc =>
         cc.any_of("@_")
         cc.range('A', 'Z')
@@ -19,7 +19,7 @@ priv fn common_object_start() -> regex_builder.Pat {
     }
 }
 
-priv fn common_ident_tail(chars: str) -> regex_builder.Pat {
+pub fn CommonRegex.ident_tail(chars: str) -> regex_builder.Pat {
     regex_builder.char_class { cc =>
         cc.any_of(chars)
         cc.range('A', 'Z')
@@ -28,19 +28,19 @@ priv fn common_ident_tail(chars: str) -> regex_builder.Pat {
     }
 }
 
-pub fn CommonRegexPatterns.whitespace() -> regex_builder.Pat {
+pub fn CommonRegex.whitespace() -> regex_builder.Pat {
     regex_builder.build { p =>
         p.whitespaces()
     }
 }
 
-pub fn CommonRegexPatterns.whitespace1() -> regex_builder.Pat {
+pub fn CommonRegex.whitespace1() -> regex_builder.Pat {
     regex_builder.build { p =>
         p.whitespaces1()
     }
 }
 
-pub fn CommonRegexPatterns.non_whitespace() -> regex_builder.Pat {
+pub fn CommonRegex.non_whitespace() -> regex_builder.Pat {
     regex_builder.build { p =>
         p.one_or_more { q =>
             q.non_whitespace()
@@ -48,7 +48,7 @@ pub fn CommonRegexPatterns.non_whitespace() -> regex_builder.Pat {
     }
 }
 
-pub fn CommonRegexPatterns.anything() -> regex_builder.Pat {
+pub fn CommonRegex.anything() -> regex_builder.Pat {
     regex_builder.build { p =>
         p.one_or_more_reluctant { q =>
             q.any()
@@ -56,35 +56,35 @@ pub fn CommonRegexPatterns.anything() -> regex_builder.Pat {
     }
 }
 
-pub fn CommonRegexPatterns.name_with_whitespace() -> regex_builder.Pat {
+pub fn CommonRegex.name_with_whitespace() -> regex_builder.Pat {
     regex_builder.build { p =>
-        p.add(common_ident_start())
-        p.zero_or_more_pat(common_ident_tail("_- "))
+        p.add(CommonRegex.ident_start())
+        p.zero_or_more_pat(CommonRegex.ident_tail("_- "))
     }
 }
 
-pub fn CommonRegexPatterns.variable() -> regex_builder.Pat {
+pub fn CommonRegex.variable() -> regex_builder.Pat {
     regex_builder.build { p =>
-        p.add(common_ident_start())
-        p.zero_or_more_pat(common_ident_tail("_-"))
+        p.add(CommonRegex.ident_start())
+        p.zero_or_more_pat(CommonRegex.ident_tail("_-"))
     }
 }
 
-pub fn CommonRegexPatterns.object_property() -> regex_builder.Pat {
+pub fn CommonRegex.object_property() -> regex_builder.Pat {
     regex_builder.build { p =>
-        p.add(common_object_start())
-        p.zero_or_more_pat(common_ident_tail("._-"))
+        p.add(CommonRegex.object_start())
+        p.zero_or_more_pat(CommonRegex.ident_tail("._-"))
     }
 }
 
-pub fn CommonRegexPatterns.variable_or_object_property() -> regex_builder.Pat {
+pub fn CommonRegex.variable_or_object_property() -> regex_builder.Pat {
     regex_builder.choice { c =>
-        c.add(CommonRegexPatterns.object_property())
-        c.add(CommonRegexPatterns.variable())
+        c.add(CommonRegex.object_property())
+        c.add(CommonRegex.variable())
     }
 }
 
-pub fn CommonRegexPatterns.integer() -> regex_builder.Pat {
+pub fn CommonRegex.integer() -> regex_builder.Pat {
     regex_builder.build { p =>
         p.one_or_more { q =>
             q.digit()
@@ -92,29 +92,37 @@ pub fn CommonRegexPatterns.integer() -> regex_builder.Pat {
     }
 }
 
-pub fn CommonRegexPatterns.double() -> regex_builder.Pat {
+pub fn CommonRegex.double() -> regex_builder.Pat {
     regex_builder.build { p =>
-        p.add(CommonRegexPatterns.integer())
+        p.add(CommonRegex.integer())
         p.lit(".")
-        p.add(CommonRegexPatterns.integer())
+        p.add(CommonRegex.integer())
     }
 }
 
-pub fn CommonRegexPatterns.string_literal() -> regex_builder.Pat {
+pub fn CommonRegex.single_quoted_string() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.lit("'")
+        p.zero_or_more { q =>
+            q.none_of("'")
+        }
+        p.lit("'")
+    }
+}
+
+pub fn CommonRegex.double_quoted_string() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.lit("\"")
+        p.zero_or_more { q =>
+            q.none_of("\"")
+        }
+        p.lit("\"")
+    }
+}
+
+pub fn CommonRegex.string_literal() -> regex_builder.Pat {
     regex_builder.choice { c =>
-        c.add(regex_builder.build { p =>
-            p.lit("'")
-            p.zero_or_more { q =>
-                q.none_of("'")
-            }
-            p.lit("'")
-        })
-        c.add(regex_builder.build { p =>
-            p.lit("\"")
-            p.zero_or_more { q =>
-                q.none_of("\"")
-            }
-            p.lit("\"")
-        })
+        c.add(CommonRegex.single_quoted_string())
+        c.add(CommonRegex.double_quoted_string())
     }
 }

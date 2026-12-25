@@ -1,5 +1,8 @@
 namespace modelhike
 
+@derive(Copy)
+priv struct ParserUtilTestSupport {}
+
 test "parser util normalizes names and extracts inline descriptions exactly" {
     assert ParserUtil.normalize_for_variable_name("full Name") == "fullName"
     assert ParserUtil.normalize_for_variable_name("1st Layer") == "value1stLayer"

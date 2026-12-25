@@ -1,43 +1,49 @@
 namespace modelhike
 
-priv fn ll_slice(s: str, from: u64, to: u64) -> str {
-    let out = std.text.Builder.new()
-    out.push_str_range(s, from, to - from)
-    out.finish()
-}
+@derive(Copy)
+pub struct TemplateText {}
 
-priv fn ll_is_upper(b: u8) -> bool { b >= 'A' && b <= 'Z' }
-priv fn ll_is_lower(b: u8) -> bool { b >= 'a' && b <= 'z' }
-priv fn ll_is_digit(b: u8) -> bool { b >= '0' && b <= '9' }
-priv fn ll_is_alpha(b: u8) -> bool { ll_is_upper(b) || ll_is_lower(b) }
-priv fn ll_lower_byte(b: u8) -> u8 { if ll_is_upper(b) { b + 32u8 } else { b } }
+@derive(Copy)
+pub struct TypeScriptTypes {}
 
-pub fn text_upper_first(s: str) -> str {
+@derive(Copy)
+pub struct JavaTypes {}
+
+@derive(Copy)
+pub struct GraphqlTypes {}
+
+priv fn TemplateText.is_upper(b: u8) -> bool { b >= 'A' && b <= 'Z' }
+priv fn TemplateText.is_lower(b: u8) -> bool { b >= 'a' && b <= 'z' }
+priv fn TemplateText.is_digit(b: u8) -> bool { b >= '0' && b <= '9' }
+priv fn TemplateText.is_alpha(b: u8) -> bool { TemplateText.is_upper(b) || TemplateText.is_lower(b) }
+priv fn TemplateText.lower_byte(b: u8) -> u8 { if TemplateText.is_upper(b) { b + 32u8 } else { b } }
+
+pub fn TemplateText.upper_first(s: str) -> str {
     if s.is_empty() { return "" }
     let bytes = std.bytes.of_str(s)
     let out = std.bytes.Bytes.new()
     let first = bytes[0]
-    if ll_is_lower(first) { out.push_byte(first - 32u8) } else { out.push_byte(first) }
+    if TemplateText.is_lower(first) { out.push_byte(first - 32u8) } else { out.push_byte(first) }
     for i in 1..s.len() { out.push_byte(bytes[i]) }
     out.to_str() ?? s.clone()
 }
 
-pub fn text_lower_first(s: str) -> str {
+pub fn TemplateText.lower_first(s: str) -> str {
     if s.is_empty() { return "" }
     let bytes = std.bytes.of_str(s)
     let out = std.bytes.Bytes.new()
-    out.push_byte(ll_lower_byte(bytes[0]))
+    out.push_byte(TemplateText.lower_byte(bytes[0]))
     for i in 1..s.len() { out.push_byte(bytes[i]) }
     out.to_str() ?? s.clone()
 }
 
-pub fn text_capitalise_words(s: str) -> str {
+pub fn TemplateText.capitalise_words(s: str) -> str {
     let bytes = std.bytes.of_str(s)
     let out = std.bytes.Bytes.new()
     let boundary = true
     for b in bytes {
-        if ll_is_alpha(b) {
-            if boundary { out.push_byte(if ll_is_lower(b) { b - 32u8 } else { b }) } else { out.push_byte(ll_lower_byte(b)) }
+        if TemplateText.is_alpha(b) {
+            if boundary { out.push_byte(if TemplateText.is_lower(b) { b - 32u8 } else { b }) } else { out.push_byte(TemplateText.lower_byte(b)) }
             boundary = false
         } else {
             out.push_byte(b)
@@ -49,7 +55,7 @@ pub fn text_capitalise_words(s: str) -> str {
 
 /// Every maximal run of characters outside `[A-Za-z0-9]` collapses into one
 /// `-` through regex replacement.
-pub fn text_normalize_for_folder_name(s: str) -> str {
+pub fn TemplateText.normalize_for_folder_name(s: str) -> str {
     if (try regex_builder.raw("[^A-Za-z0-9]+").compile()).ok() is .Some(rx) {
         rx.replace_all(s, "-")
     } else { s.clone() }
@@ -57,15 +63,15 @@ pub fn text_normalize_for_folder_name(s: str) -> str {
 
 /// Spaces become `.` first, then every maximal run of characters outside
 /// `[A-Za-z_.0-9]` collapses into one `_` through regex replacement.
-pub fn text_normalize_for_package_name(s: str) -> str {
+pub fn TemplateText.normalize_for_package_name(s: str) -> str {
     let spaced = std.text.replace(s, " ", ".")
     let normalized = if (try regex_builder.raw("[^A-Za-z_.0-9]+").compile()).ok() is .Some(rx) {
         rx.replace_all(spaced, "_")
     } else { spaced }
-    if !normalized.is_empty() && ll_is_digit(std.bytes.of_str(normalized)[0]) { "value${normalized}" } else { normalized }
+    if !normalized.is_empty() && TemplateText.is_digit(std.bytes.of_str(normalized)[0]) { "value${normalized}" } else { normalized }
 }
 
-priv fn ll_replace_camel_boundaries(s: str, pattern: str, template: str) -> str {
+priv fn TemplateText.replace_camel_boundaries(s: str, pattern: str, template: str) -> str {
     if (try regex_builder.raw(pattern).compile()).ok() is .Some(rx) {
         rx.replace_all_template(s, template)
     } else { s.clone() }
@@ -73,29 +79,29 @@ priv fn ll_replace_camel_boundaries(s: str, pattern: str, template: str) -> str 
 
 /// Camel-case splitting through the three ordered capture-template regex
 /// replacements: acronym runs, lowercase-to-upper/digit, and digit-to-upper.
-pub fn text_split_camel(s: str, separator: str) -> str {
+pub fn TemplateText.split_camel(s: str, separator: str) -> str {
     let template = "$$1${separator}$$2"
-    let step1 = ll_replace_camel_boundaries(s, "([A-Z]+)([A-Z][a-z]|[0-9])", template)
-    let step2 = ll_replace_camel_boundaries(step1, "([a-z])([A-Z]|[0-9])", template)
-    let step3 = ll_replace_camel_boundaries(step2, "([0-9])([A-Z])", template)
+    let step1 = TemplateText.replace_camel_boundaries(s, "([A-Z]+)([A-Z][a-z]|[0-9])", template)
+    let step2 = TemplateText.replace_camel_boundaries(step1, "([a-z])([A-Z]|[0-9])", template)
+    let step3 = TemplateText.replace_camel_boundaries(step2, "([0-9])([A-Z])", template)
     std.text.lower(step3)
 }
 
-pub fn text_camel_to_kebab(s: str) -> str {
-    text_split_camel(s, "-")
+pub fn TemplateText.camel_to_kebab(s: str) -> str {
+    TemplateText.split_camel(s, "-")
 }
 
-pub fn text_camel_to_snake(s: str) -> str {
-    text_split_camel(s, "_")
+pub fn TemplateText.camel_to_snake(s: str) -> str {
+    TemplateText.split_camel(s, "_")
 }
 
 /// English pluralization, delegating to the rules engine in
 /// `foundation/pluralizer.blood`.
-pub fn text_pluralize(word: str) -> str {
+pub fn TemplateText.pluralize(word: str) -> str {
     Pluralizer.apply(word)
 }
 
-pub fn typescript_typename_for_kind(kind: TypeKind) -> str {
+pub fn TypeScriptTypes.typename(kind: TypeKind) -> str {
     match kind {
         .Unknown => "UnKnown",
         .Int => "number",
@@ -118,7 +124,7 @@ pub fn typescript_typename_for_kind(kind: TypeKind) -> str {
     }
 }
 
-pub fn typescript_default_value_for_kind(kind: TypeKind) -> str {
+pub fn TypeScriptTypes.default_value(kind: TypeKind) -> str {
     match kind {
         .Unknown => "UnKnown",
         .Int => "0",
@@ -137,7 +143,7 @@ pub fn typescript_default_value_for_kind(kind: TypeKind) -> str {
     }
 }
 
-pub fn java_typename_for_kind(kind: TypeKind) -> str {
+pub fn JavaTypes.typename(kind: TypeKind) -> str {
     match kind {
         .Unknown => "UnKnown",
         .Int => "Integer",
@@ -160,7 +166,7 @@ pub fn java_typename_for_kind(kind: TypeKind) -> str {
     }
 }
 
-pub fn java_default_value_for_kind(kind: TypeKind) -> str {
+pub fn JavaTypes.default_value(kind: TypeKind) -> str {
     match kind {
         .Unknown => "UnKnown",
         .Int => "0",
@@ -177,7 +183,7 @@ pub fn java_default_value_for_kind(kind: TypeKind) -> str {
     }
 }
 
-pub fn graphql_typename_for_kind(kind: TypeKind) -> str {
+pub fn GraphqlTypes.typename(kind: TypeKind) -> str {
     match kind {
         .Unknown => "UnKnown",
         .Int => "Int",

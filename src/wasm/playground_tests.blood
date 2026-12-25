@@ -1,25 +1,28 @@
 namespace modelhike
 
-priv fn pg_request(method: str, rel: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
-    let text = verify_fixture_text(rel)?
+@derive(Copy)
+priv struct PlaygroundTestSupport {}
+
+priv fn PlaygroundTestSupport.request(method: str, rel: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let text = VerifyTestFixtures.fixture_text(rel)?
     "${method}\n${text}"
 }
 
 test "playground parse verify explain and preview produce canonical json for all fixtures" {
     provide { std.sys.Host } {
         for fixture in ["inventory", "leave", "order_payment"].to_vec() {
-            let parse_out = pg_handle(pg_request("parse", "${fixture}.modelhike")?)
+            let parse_out = Playground.handle(PlaygroundTestSupport.request("parse", "${fixture}.modelhike")?)
             assert parse_out.contains("\"method\":\"parse\"")
             assert parse_out.contains("\"entities\":1")
             assert parse_out.contains("\"flows\":1")
             assert parse_out.contains("\"semanticDigest\":\"")
-            let verify_out = pg_handle(pg_request("verify", "${fixture}.modelhike")?)
+            let verify_out = Playground.handle(PlaygroundTestSupport.request("verify", "${fixture}.modelhike")?)
             assert verify_out.contains("\"method\":\"verify\"")
             assert verify_out.contains("\"states\":")
             assert verify_out.contains("\"exhausted\":true")
-            let explain_out = pg_handle(pg_request("explain", "${fixture}.modelhike")?)
+            let explain_out = Playground.handle(PlaygroundTestSupport.request("explain", "${fixture}.modelhike")?)
             assert explain_out.contains("\"markdownSha256\":\"")
-            let preview_out = pg_handle(pg_request("preview", "${fixture}.modelhike")?)
+            let preview_out = Playground.handle(PlaygroundTestSupport.request("preview", "${fixture}.modelhike")?)
             assert preview_out.contains("\"emitted\":true")
         }
     }
@@ -27,19 +30,19 @@ test "playground parse verify explain and preview produce canonical json for all
 
 test "playground deterministic and handles malformed input honestly" {
     provide { std.sys.Host } {
-        let req = pg_request("verify", "inventory.modelhike")?
-        assert pg_handle(req) == pg_handle(req)
-        let bad = pg_handle("nonexistent-method\nmodel")
+        let req = PlaygroundTestSupport.request("verify", "inventory.modelhike")?
+        assert Playground.handle(req) == Playground.handle(req)
+        let bad = Playground.handle("nonexistent-method\nmodel")
         assert bad.contains("\"error\":\"unknown method")
-        let empty = pg_handle("")
+        let empty = Playground.handle("")
         assert empty.contains("error")
     }
 }
 
 test "playground rich responses expose structured model detail" {
     provide { std.sys.Host } {
-        let leave = pg_request("verify", "leave.modelhike")?
-        let leave_out = pg_handle(leave)
+        let leave = PlaygroundTestSupport.request("verify", "leave.modelhike")?
+        let leave_out = Playground.handle(leave)
         assert leave_out.contains("\"verdict\":\"exhaustive_finite\"")
         assert leave_out.contains("\"states\":4")
         assert leave_out.contains("\"domainBounds\":[]")
@@ -49,29 +52,29 @@ test "playground rich responses expose structured model detail" {
         assert leave_out.contains("\"unreachableStates\":[\"CANCELLED\"]")
         assert leave_out.contains("\"invariantsChecked\":[")
         assert leave_out.contains("\"scenarios\":[")
-        let inventory_out = pg_handle(pg_request("verify", "inventory.modelhike")?)
+        let inventory_out = Playground.handle(PlaygroundTestSupport.request("verify", "inventory.modelhike")?)
         assert inventory_out.contains("\"domainBounds\":[{\"hi\":2,\"input\":\"stock\",\"lo\":-1}]")
         assert inventory_out.contains("\"rejectedCount\":")
-        let custom = "verify\nmax_states=3\nbounds=stock=0..1\n--model--\n${verify_fixture_text("inventory.modelhike")?}"
-        let custom_out = pg_handle(custom)
+        let custom = "verify\nmax_states=3\nbounds=stock=0..1\n--model--\n${VerifyTestFixtures.fixture_text("inventory.modelhike")?}"
+        let custom_out = Playground.handle(custom)
         assert custom_out.contains("\"maxStates\":3")
         assert custom_out.contains("\"domainBounds\":[{\"hi\":1,\"input\":\"stock\",\"lo\":0}]")
         assert custom_out.contains("\"cutoff\":true")
-        let parse_out = pg_handle(pg_request("parse", "leave.modelhike")?)
+        let parse_out = Playground.handle(PlaygroundTestSupport.request("parse", "leave.modelhike")?)
         assert parse_out.contains("\"entityList\":[")
         assert parse_out.contains("\"flowList\":[")
         assert parse_out.contains("\"ruleList\":[")
         assert parse_out.contains("\"coverage\":[")
         assert parse_out.contains("\"diagnostics\":[")
-        let explain_out = pg_handle(pg_request("explain", "leave.modelhike")?)
+        let explain_out = Playground.handle(PlaygroundTestSupport.request("explain", "leave.modelhike")?)
         assert explain_out.contains("\"markdown\":\"")
         assert explain_out.contains("\"traceability\":[")
         assert explain_out.contains("\"opaqueNotes\":[")
-        let preview_out = pg_handle(pg_request("preview", "leave.modelhike")?)
+        let preview_out = Playground.handle(PlaygroundTestSupport.request("preview", "leave.modelhike")?)
         assert preview_out.contains("\"harness\":\"")
         assert preview_out.contains("\"language\":\"javascript\"")
-        let step_input = "step\nsubmit|employee|\n--model--\n${verify_fixture_text("leave.modelhike")?}"
-        let step_out = pg_handle(step_input)
+        let step_input = "step\nsubmit|employee|\n--model--\n${VerifyTestFixtures.fixture_text("leave.modelhike")?}"
+        let step_out = Playground.handle(step_input)
         assert step_out.contains("\"trace\":[")
         assert step_out.contains("\"initialState\":{")
         assert step_out.contains("\"finalState\":{")
@@ -83,16 +86,16 @@ test "playground rich responses expose structured model detail" {
 
 test "playground verify honors profile overrides and normalizes inverted bounds" {
     provide { std.sys.Host } {
-        let inventory = verify_fixture_text("inventory.modelhike")?
-        let custom = pg_handle("verify\nmax_states=4\nmax_depth=2\nbounds=stock=2..0\nroles=any\n--model--\n${inventory}")
+        let inventory = VerifyTestFixtures.fixture_text("inventory.modelhike")?
+        let custom = Playground.handle("verify\nmax_states=4\nmax_depth=2\nbounds=stock=2..0\nroles=any\n--model--\n${inventory}")
         assert custom.contains("\"maxStates\":4")
         assert custom.contains("\"maxDepth\":2")
         assert custom.contains("\"domainBounds\":[{\"hi\":2,\"input\":\"stock\",\"lo\":0}]")
         assert custom.contains("\"roles\":[\"any\"]")
-        let cleared = pg_handle("verify\nbounds=\n--model--\n${inventory}")
+        let cleared = Playground.handle("verify\nbounds=\n--model--\n${inventory}")
         assert cleared.contains("\"domainBounds\":[]")
-        let leave = verify_fixture_text("leave.modelhike")?
-        let roles = pg_handle("verify\nroles=custom_role\n--model--\n${leave}")
+        let leave = VerifyTestFixtures.fixture_text("leave.modelhike")?
+        let roles = Playground.handle("verify\nroles=custom_role\n--model--\n${leave}")
         assert roles.contains("\"roles\":[\"custom_role\"]")
         assert roles.contains("\"verdict\":\"zero_transitions\"")
         assert roles.contains("\"zeroTransitions\":true")
@@ -119,7 +122,7 @@ state DEPLETED
 [*] --> IN_STOCK
 \\__ IN_STOCK -> DEPLETED : deplete [any]
 """
-    let out = pg_handle("verify\n${model}")
+    let out = Playground.handle("verify\n${model}")
     assert out.contains("\"verdict\":\"violated\"")
     assert out.contains("\"violationSteps\":1")
     assert !out.contains("\"violationId\":\"\"")
@@ -132,20 +135,20 @@ state DEPLETED
 
 test "playground step method replays events deterministically" {
     provide { std.sys.Host } {
-        let text = verify_fixture_text("inventory.modelhike")?
+        let text = VerifyTestFixtures.fixture_text("inventory.modelhike")?
         let input = "step\ndeplete|any|stock=1\nrestock|any|stock=2\n--model--\n${text}"
-        let out = pg_handle(input)
+        let out = Playground.handle(input)
         assert out.contains("\"method\":\"step\"")
         assert out.contains("\"steps\":2")
         assert out.contains("\"outcomesSha256\":\"")
-        assert pg_handle(input) == out
+        assert Playground.handle(input) == out
     }
 }
 
 test "playground verify clamps numeric overrides and ignores malformed option lines" {
     provide { std.sys.Host } {
-        let inventory = verify_fixture_text("inventory.modelhike")?
-        let out = pg_handle("verify\nmax_states=99999\nmax_depth=not-a-number\nignored-line\nbounds=stock=high..low,broken\nroles=\n--model--\n${inventory}")
+        let inventory = VerifyTestFixtures.fixture_text("inventory.modelhike")?
+        let out = Playground.handle("verify\nmax_states=99999\nmax_depth=not-a-number\nignored-line\nbounds=stock=high..low,broken\nroles=\n--model--\n${inventory}")
         assert out.contains("\"maxStates\":512")
         assert out.contains("\"maxDepth\":12")
         assert out.contains("\"domainBounds\":[{\"hi\":0,\"input\":\"stock\",\"lo\":0}]")
@@ -155,9 +158,9 @@ test "playground verify clamps numeric overrides and ignores malformed option li
 
 test "playground step ignores malformed events and parses invalid integers as zero" {
     provide { std.sys.Host } {
-        let text = verify_fixture_text("inventory.modelhike")?
+        let text = VerifyTestFixtures.fixture_text("inventory.modelhike")?
         let input = "step\nignored-malformed-line\ndeplete|any|stock=abc,broken\n--model--\n${text}"
-        let out = pg_handle(input)
+        let out = Playground.handle(input)
         assert out.contains("\"method\":\"step\"")
         assert out.contains("\"steps\":1")
         assert out.contains("\"inputs\":{\"stock\":0}")
@@ -165,39 +168,39 @@ test "playground step ignores malformed events and parses invalid integers as ze
 }
 
 test "playground valid methods with empty models return structured empty results" {
-    let parse_out = pg_handle("parse\n")
+    let parse_out = Playground.handle("parse\n")
     assert parse_out.contains("\"method\":\"parse\"")
     assert parse_out.contains("\"entities\":0")
     assert parse_out.contains("\"flows\":0")
-    let verify_out = pg_handle("verify\n")
+    let verify_out = Playground.handle("verify\n")
     assert verify_out.contains("\"method\":\"verify\"")
     assert verify_out.contains("\"states\":")
-    let explain_out = pg_handle("explain\n")
+    let explain_out = Playground.handle("explain\n")
     assert explain_out.contains("\"markdown\":\"")
-    let preview_out = pg_handle("preview\n")
+    let preview_out = Playground.handle("preview\n")
     assert preview_out.contains("\"emitted\":true")
 }
 
 test "emit playground expected outputs when MH_PLAYGROUND_OUT is set" {
     provide { std.sys.Host } {
         // unconditional invariant: all methods encode for inventory
-        let probe = pg_handle(pg_request("parse", "inventory.modelhike")?)
+        let probe = Playground.handle(PlaygroundTestSupport.request("parse", "inventory.modelhike")?)
         assert probe.contains("\"method\":\"parse\"")
         if std.sys.Env.var_non_empty("MH_PLAYGROUND_OUT") is .Some(dir) {
             std.sys.Fs.make_dir_all(dir)?
             for fixture in ["inventory", "leave", "order_payment"].to_vec() {
                 for method in ["parse", "verify", "explain", "preview"].to_vec() {
-                    let input = pg_request(method, "${fixture}.modelhike")?
-                    let output = pg_handle(input)
+                    let input = PlaygroundTestSupport.request(method, "${fixture}.modelhike")?
+                    let output = Playground.handle(input)
                     std.sys.write_text("${dir}/expected-${fixture}-${method}.json", output)?
                     std.sys.write_text("${dir}/input-${fixture}-${method}.txt", input)?
                     assert std.sys.Fs.exists("${dir}/expected-${fixture}-${method}.json")?
                 }
             }
-            let text = verify_fixture_text("inventory.modelhike")?
+            let text = VerifyTestFixtures.fixture_text("inventory.modelhike")?
             let step_input = "step\ndeplete|any|stock=1\nrestock|any|stock=2\n--model--\n${text}"
             std.sys.write_text("${dir}/input-inventory-step.txt", step_input)?
-            std.sys.write_text("${dir}/expected-inventory-step.json", pg_handle(step_input))?
+            std.sys.write_text("${dir}/expected-inventory-step.json", Playground.handle(step_input))?
         }
     }
 }

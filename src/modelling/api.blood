@@ -110,7 +110,7 @@ pub fn Api.parse_standard_annotations_full(annotations: Vec<Annotation>, route_p
                 let v = std.text.lower(std.text.trim(raw_value))
                 if v == "crud" {
                     for kind in [ApiType.Create, ApiType.Update, ApiType.Delete, ApiType.GetById, ApiType.List] {
-                        let api = Api.new(kind, ApiType.as_str(kind), span.clone())
+                        let api = Api.new(kind, kind.as_str(), span.clone())
                         api.route_prefix = route_prefix.clone()
                         out.push(api)
                     }
@@ -134,18 +134,12 @@ pub fn Api.parse_standard_annotations(annotations: Vec<Annotation>, move span: S
     Api.parse_standard_annotations_full(annotations, .None, move span).apis
 }
 
-priv fn api_slice(s: str, from: u64) -> str {
-    let out = std.text.Builder.new()
-    if from < s.len() { out.push_str_range(s, from, s.len() - from) }
-    out.finish()
-}
-
 pub fn Api.parse_custom_line(line0: str, move span: SourceSpan) -> Option<Api> {
     let original = std.text.trim(line0)
     if !original.starts_with("##") { return .None }
-    let line = std.text.trim(api_slice(original, 2))
+    let line = std.text.trim(TextUtil.slice_from(original, 2))
     let options = regex_builder.Options { case_insensitive: true }
-    let conditional_rx = (try mh_custom_list_api_with_condition().compile_with(options)).ok()
+    let conditional_rx = (try ModelRegex.custom_list_api_with_condition().compile_with(options)).ok()
     let conditional_found: Option<regex_builder.Match> = if conditional_rx is .Some(rx) { rx.whole_match(line) } else { .None }
     if conditional_found is .Some(m) {
         let prop1 = if m.group_owned(1, line) is .Some(v) { std.text.trim(v) } else { return .None }
@@ -157,7 +151,7 @@ pub fn Api.parse_custom_line(line0: str, move span: SourceSpan) -> Option<Api> {
         api.condition_and = std.text.lower(op) == "and"
         return .Some(api)
     }
-    let single_rx = (try mh_custom_list_api_single_property().compile_with(options)).ok()
+    let single_rx = (try ModelRegex.custom_list_api_single_property().compile_with(options)).ok()
     let single_found: Option<regex_builder.Match> = if single_rx is .Some(rx) { rx.whole_match(line) } else { .None }
     if single_found is .Some(m) {
         if m.group_owned(1, line) is .Some(prop) {

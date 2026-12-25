@@ -1,5 +1,11 @@
 namespace modelhike
 
+@derive(Copy)
+pub struct TemplateModifiers {}
+
+@derive(Copy)
+priv struct SampleJson {}
+
 @derive(Copy, Eq, Show)
 pub enum ModifierKind {
     Lowercase,
@@ -104,14 +110,14 @@ pub fn ModifierKind.is_known(kind: ModifierKind) -> bool {
 }
 
 
-priv fn mod_pad2(n: i64) -> str {
+priv fn TemplateModifiers.pad2(n: i64) -> str {
     if n < 10 { return "0${n}" }
     "${n}"
 }
 
 priv const MOD_MONTH_NAMES: str = "January,February,March,April,May,June,July,August,September,October,November,December"
 
-priv fn mod_month_name(month: i64, abbreviate: bool) -> str {
+priv fn TemplateModifiers.month_name(month: i64, abbreviate: bool) -> str {
     let names = std.text.split(MOD_MONTH_NAMES, ",")
     if month < 1 || month > 12 { return "" }
     let full = names[(month - 1).to_u64()]
@@ -125,7 +131,7 @@ priv fn mod_month_name(month: i64, abbreviate: bool) -> str {
 
 /// Formats an ISO-8601 date string with `yyyy yy MMMM MMM MM dd HH mm ss`
 /// tokens, scanning the pattern so overlapping tokens stay distinct.
-priv fn mod_format_date(iso: str, pattern: str) -> str {
+priv fn TemplateModifiers.format_date(iso: str, pattern: str) -> str {
     let year: i64 = 0
     let month: i64 = 0
     let day: i64 = 0
@@ -152,13 +158,13 @@ priv fn mod_format_date(iso: str, pattern: str) -> str {
             let ys = "${year}"
             if ys.len() >= 2 { out.push_str_range(ys, ys.len() - 2, 2) } else { out.push_str(ys) }
             i += 2
-        } else if pattern[i..].starts_with("MMMM") { out.push_str(mod_month_name(month, false)); i += 4
-        } else if pattern[i..].starts_with("MMM") { out.push_str(mod_month_name(month, true)); i += 3
-        } else if pattern[i..].starts_with("MM") { out.push_str(mod_pad2(month)); i += 2
-        } else if pattern[i..].starts_with("dd") { out.push_str(mod_pad2(day)); i += 2
-        } else if pattern[i..].starts_with("HH") { out.push_str(mod_pad2(hour)); i += 2
-        } else if pattern[i..].starts_with("mm") { out.push_str(mod_pad2(minute)); i += 2
-        } else if pattern[i..].starts_with("ss") { out.push_str(mod_pad2(second)); i += 2
+        } else if pattern[i..].starts_with("MMMM") { out.push_str(TemplateModifiers.month_name(month, false)); i += 4
+        } else if pattern[i..].starts_with("MMM") { out.push_str(TemplateModifiers.month_name(month, true)); i += 3
+        } else if pattern[i..].starts_with("MM") { out.push_str(TemplateModifiers.pad2(month)); i += 2
+        } else if pattern[i..].starts_with("dd") { out.push_str(TemplateModifiers.pad2(day)); i += 2
+        } else if pattern[i..].starts_with("HH") { out.push_str(TemplateModifiers.pad2(hour)); i += 2
+        } else if pattern[i..].starts_with("mm") { out.push_str(TemplateModifiers.pad2(minute)); i += 2
+        } else if pattern[i..].starts_with("ss") { out.push_str(TemplateModifiers.pad2(second)); i += 2
         } else {
             out.push_str_range(pattern, i, 1)
             i += 1
@@ -167,19 +173,19 @@ priv fn mod_format_date(iso: str, pattern: str) -> str {
     out.finish()
 }
 
-priv fn mod_string(value: TemplateValue) -> str {
+priv fn TemplateModifiers.string(value: TemplateValue) -> str {
     value.as_str() ?? value.to_display_str()
 }
 
-priv fn mod_number(value: TemplateValue) -> f64 {
+priv fn TemplateModifiers.number(value: TemplateValue) -> f64 {
     value.as_float() ?? 0.0
 }
 
-priv fn mod_int_number(x: f64) -> TemplateValue {
+priv fn TemplateModifiers.int_number(x: f64) -> TemplateValue {
     if x == x.to_i64().to_f64() { .Float(x) } else { .Float(x) }
 }
 
-priv fn mod_url_encode(s: str) -> str {
+priv fn TemplateModifiers.url_encode(s: str) -> str {
     let out = std.bytes.Bytes.new()
     for b in std.bytes.of_str(s) {
         let safe = (b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z') || (b >= '0' && b <= '9')
@@ -193,19 +199,19 @@ priv fn mod_url_encode(s: str) -> str {
     out.to_str() ?? s.clone()
 }
 
-priv fn mod_hex_digit(b: u8) -> Option<u8> {
+priv fn TemplateModifiers.hex_digit(b: u8) -> Option<u8> {
     if b >= '0' && b <= '9' { return .Some(b - '0') }
     if b >= 'A' && b <= 'F' { return .Some(b - 'A' + 10u8) }
     if b >= 'a' && b <= 'f' { return .Some(b - 'a' + 10u8) }
     .None
 }
 
-priv fn mod_url_decode(s: str) -> str {
+priv fn TemplateModifiers.url_decode(s: str) -> str {
     let bytes = std.bytes.of_str(s)
     let out = std.bytes.Bytes.new()
     let i: u64 = 0
     while i < s.len() {
-        if bytes[i] == '%' && i + 2 < s.len() && mod_hex_digit(bytes[i + 1]) is .Some(hi) && mod_hex_digit(bytes[i + 2]) is .Some(lo) {
+        if bytes[i] == '%' && i + 2 < s.len() && TemplateModifiers.hex_digit(bytes[i + 1]) is .Some(hi) && TemplateModifiers.hex_digit(bytes[i + 2]) is .Some(lo) {
             out.push_byte(hi * 16u8 + lo)
             i += 3
         } else {
@@ -216,7 +222,7 @@ priv fn mod_url_decode(s: str) -> str {
     out.to_str() ?? s.clone()
 }
 
-priv fn mod_compare_values(a: TemplateValue, b: TemplateValue) -> i64 {
+priv fn TemplateModifiers.compare_values(a: TemplateValue, b: TemplateValue) -> i64 {
     if a.as_float() is .Some(x) && b.as_float() is .Some(y) {
         if x < y { return -1 }
         if x > y { return 1 }
@@ -227,12 +233,12 @@ priv fn mod_compare_values(a: TemplateValue, b: TemplateValue) -> i64 {
     if x < y { -1 } else if x > y { 1 } else { 0 }
 }
 
-priv fn mod_sort_list(move items: Vec<TemplateValue>) -> Vec<TemplateValue> {
+priv fn TemplateModifiers.sort_list(move items: Vec<TemplateValue>) -> Vec<TemplateValue> {
     let n = items.len()
     for i in 0..n {
         let j = i + 1
         while j < n {
-            if mod_compare_values(items[i], items[j]) > 0 {
+            if TemplateModifiers.compare_values(items[i], items[j]) > 0 {
                 let tmp = items[i].clone()
                 items[i] = items[j].clone()
                 items[j] = tmp
@@ -243,7 +249,7 @@ priv fn mod_sort_list(move items: Vec<TemplateValue>) -> Vec<TemplateValue> {
     items
 }
 
-priv fn mod_list_numbers(items: Vec<TemplateValue>) -> Vec<f64> {
+priv fn TemplateModifiers.list_numbers(items: Vec<TemplateValue>) -> Vec<f64> {
     let nums = Vec.new<f64>()
     for item in items {
         if item.as_float() is .Some(x) { nums.push(x) }
@@ -251,7 +257,7 @@ priv fn mod_list_numbers(items: Vec<TemplateValue>) -> Vec<f64> {
     nums
 }
 
-priv fn mod_sample_scalar(kind: TypeKind, name: str, valid_values: Vec<str>) -> str {
+pub fn TemplateModifiers.sample_scalar(kind: TypeKind, name: str, valid_values: Vec<str>) -> str {
     match kind {
         .Int => "42",
         .Decimal => "42",
@@ -276,29 +282,29 @@ priv fn mod_sample_scalar(kind: TypeKind, name: str, valid_values: Vec<str>) -> 
     }
 }
 
-priv fn mod_sample_json_scalar(kind: TypeKind, name: str) -> str {
+priv fn TemplateModifiers.sample_json_scalar(kind: TypeKind, name: str) -> str {
     match kind {
         .Any => "\"000000000000000000000001\"",
         .Buffer => "Buffer",
         .Unknown => "--UnKnown--",
-        _ => mod_sample_scalar(kind, name, Vec.new<str>()),
+        _ => TemplateModifiers.sample_scalar(kind, name, Vec.new<str>()),
     }
 }
 
-priv fn mod_find_recursive_prop_idx(ms: ModelSpace, entity_idx: u64, path: str, depth: u64) -> Option<u64> {
+priv fn TemplateModifiers.find_recursive_prop_idx(ms: ModelSpace, entity_idx: u64, path: str, depth: u64) -> Option<u64> {
     if depth > 32 || entity_idx >= ms.entities.len() { return .None }
     let pieces = std.text.split(path, ".")
     if pieces.is_empty() { return .None }
-    if mod_find_prop_in_entity(ms, entity_idx, pieces[0]) is .Some(prop_idx) {
+    if TemplateModifiers.find_prop_in_entity(ms, entity_idx, pieces[0]) is .Some(prop_idx) {
         if pieces.len() == 1 { return .Some(prop_idx) }
         let prop = ms.entities[entity_idx].properties[prop_idx]
-        if mod_type_object_name(prop.type_info.kind) is .Some(object_name) && ms.find_type(object_name) is .Some(reg) && !reg.is_dto {
+        if TemplateModifiers.type_object_name(prop.type_info.kind) is .Some(object_name) && ms.find_type(object_name) is .Some(reg) && !reg.is_dto {
             let rest_b = std.text.Builder.new()
             for pi in 1..pieces.len() {
                 if pi > 1 { rest_b.push_str(".") }
                 rest_b.push_str(pieces[pi])
             }
-            return mod_find_recursive_prop_idx(ms, reg.arena_index, rest_b.finish(), depth + 1)
+            return TemplateModifiers.find_recursive_prop_idx(ms, reg.arena_index, rest_b.finish(), depth + 1)
         }
     }
     .None
@@ -307,20 +313,20 @@ priv fn mod_find_recursive_prop_idx(ms: ModelSpace, entity_idx: u64, path: str, 
 /// Recursive property lookup returning both the owning entity index and the
 /// property index inside that entity. Nested paths walk into child entities,
 /// so the owner is not necessarily the entity the path started from.
-pub fn mod_find_recursive_prop(ms: ModelSpace, entity_idx: u64, path: str, depth: u64) -> Option<(u64, u64)> {
+pub fn TemplateModifiers.find_recursive_prop(ms: ModelSpace, entity_idx: u64, path: str, depth: u64) -> Option<(u64, u64)> {
     if depth > 32 || entity_idx >= ms.entities.len() { return .None }
     let pieces = std.text.split(path, ".")
     if pieces.is_empty() { return .None }
-    if mod_find_prop_in_entity(ms, entity_idx, pieces[0]) is .Some(prop_idx) {
+    if TemplateModifiers.find_prop_in_entity(ms, entity_idx, pieces[0]) is .Some(prop_idx) {
         if pieces.len() == 1 { return .Some((entity_idx, prop_idx)) }
         let prop = ms.entities[entity_idx].properties[prop_idx]
-        if mod_type_object_name(prop.type_info.kind) is .Some(object_name) && ms.find_type(object_name) is .Some(reg) && !reg.is_dto {
+        if TemplateModifiers.type_object_name(prop.type_info.kind) is .Some(object_name) && ms.find_type(object_name) is .Some(reg) && !reg.is_dto {
             let rest_b = std.text.Builder.new()
             for pi in 1..pieces.len() {
                 if pi > 1 { rest_b.push_str(".") }
                 rest_b.push_str(pieces[pi])
             }
-            return mod_find_recursive_prop(ms, reg.arena_index, rest_b.finish(), depth + 1)
+            return TemplateModifiers.find_recursive_prop(ms, reg.arena_index, rest_b.finish(), depth + 1)
         }
     }
     .None
@@ -329,11 +335,11 @@ pub fn mod_find_recursive_prop(ms: ModelSpace, entity_idx: u64, path: str, depth
 /// Finds the first array-typed property along a dotted path that still has
 /// remaining segments after it, returning the prefix up to and including the
 /// array property plus the remaining path after the dot.
-pub fn mod_find_recursive_array_prop(ms: ModelSpace, entity_idx: u64, path: str, depth: u64) -> Option<(str, str)> {
+pub fn TemplateModifiers.find_recursive_array_prop(ms: ModelSpace, entity_idx: u64, path: str, depth: u64) -> Option<(str, str)> {
     if depth > 32 || entity_idx >= ms.entities.len() { return .None }
     let pieces = std.text.split(path, ".")
     if pieces.len() < 2 { return .None }
-    if mod_find_prop_in_entity(ms, entity_idx, pieces[0]) is .Some(prop_idx) {
+    if TemplateModifiers.find_prop_in_entity(ms, entity_idx, pieces[0]) is .Some(prop_idx) {
         let prop = ms.entities[entity_idx].properties[prop_idx]
         if prop.type_info.is_array {
             let rest_b = std.text.Builder.new()
@@ -343,13 +349,13 @@ pub fn mod_find_recursive_array_prop(ms: ModelSpace, entity_idx: u64, path: str,
             }
             return .Some((pieces[0].clone(), rest_b.finish()))
         }
-        if mod_type_object_name(prop.type_info.kind) is .Some(object_name) && ms.find_type(object_name) is .Some(reg) && !reg.is_dto {
+        if TemplateModifiers.type_object_name(prop.type_info.kind) is .Some(object_name) && ms.find_type(object_name) is .Some(reg) && !reg.is_dto {
             let rest_b = std.text.Builder.new()
             for pi in 1..pieces.len() {
                 if pi > 1 { rest_b.push_str(".") }
                 rest_b.push_str(pieces[pi])
             }
-            if mod_find_recursive_array_prop(ms, reg.arena_index, rest_b.finish(), depth + 1) is .Some((inner_prefix, remaining)) {
+            if TemplateModifiers.find_recursive_array_prop(ms, reg.arena_index, rest_b.finish(), depth + 1) is .Some((inner_prefix, remaining)) {
                 return .Some(("${pieces[0]}.${inner_prefix}", remaining))
             }
         }
@@ -357,15 +363,15 @@ pub fn mod_find_recursive_array_prop(ms: ModelSpace, entity_idx: u64, path: str,
     .None
 }
 
-priv fn mod_map_get(map: std.OrderedMap<str, TemplateValue>, key: str) -> Option<TemplateValue> {
+priv fn TemplateModifiers.map_get(map: std.OrderedMap<str, TemplateValue>, key: str) -> Option<TemplateValue> {
     map.get_cloned(key)
 }
 
-priv fn mod_map_str(map: std.OrderedMap<str, TemplateValue>, key: str) -> str {
-    if mod_map_get(map, key) is .Some(v) { v.to_display_str() } else { "" }
+priv fn TemplateModifiers.map_str(map: std.OrderedMap<str, TemplateValue>, key: str) -> str {
+    if TemplateModifiers.map_get(map, key) is .Some(v) { v.to_display_str() } else { "" }
 }
 
-priv fn mod_sample_for_kind(kind: TypeKind, name: str, end_range: bool, include_sep: bool) -> str {
+priv fn TemplateModifiers.sample_for_kind(kind: TypeKind, name: str, end_range: bool, include_sep: bool) -> str {
     let suffix = if include_sep { "&" } else { "" }
     match kind {
         .Int | .Decimal | .Double | .Float => if end_range { "75${suffix}" } else { "25${suffix}" },
@@ -377,7 +383,7 @@ priv fn mod_sample_for_kind(kind: TypeKind, name: str, end_range: bool, include_
     }
 }
 
-priv fn mod_dto_property_path(ms: ModelSpace, dto: DtoId, path: str, depth: u64) -> Option<Property> {
+priv fn TemplateModifiers.dto_property_path(ms: ModelSpace, dto: DtoId, path: str, depth: u64) -> Option<Property> {
     if depth > 32 || dto.index() >= ms.dtos.len() { return .None }
     let parts = std.text.split(path, ".")
     if parts.is_empty() { return .None }
@@ -385,9 +391,9 @@ priv fn mod_dto_property_path(ms: ModelSpace, dto: DtoId, path: str, depth: u64)
         if std.text.lower(prop.name) != std.text.lower(parts[0]) && std.text.lower(prop.givenname) != std.text.lower(parts[0]) { continue }
         if parts.len() == 1 { return .Some(prop.clone()) }
         let rest = std.text.join(parts[1..].to_vec(), ".")
-        if mod_type_object_name(prop.type_info.kind) is .Some(name) && ms.find_type(name) is .Some(reg) {
-            if reg.is_dto { return mod_dto_property_path(ms, DtoId.new(reg.arena_index), rest, depth + 1) }
-            if mod_find_recursive_prop(ms, reg.arena_index, rest, depth + 1) is .Some((owner, index)) {
+        if TemplateModifiers.type_object_name(prop.type_info.kind) is .Some(name) && ms.find_type(name) is .Some(reg) {
+            if reg.is_dto { return TemplateModifiers.dto_property_path(ms, DtoId.new(reg.arena_index), rest, depth + 1) }
+            if TemplateModifiers.find_recursive_prop(ms, reg.arena_index, rest, depth + 1) is .Some((owner, index)) {
                 return .Some(ms.entities[owner].properties[index].clone())
             }
         }
@@ -396,7 +402,7 @@ priv fn mod_dto_property_path(ms: ModelSpace, dto: DtoId, path: str, depth: u64)
     .None
 }
 
-priv fn mod_dto_array_path(ms: ModelSpace, dto: DtoId, path: str, depth: u64) -> Option<(str, str)> {
+priv fn TemplateModifiers.dto_array_path(ms: ModelSpace, dto: DtoId, path: str, depth: u64) -> Option<(str, str)> {
     if depth > 32 || dto.index() >= ms.dtos.len() { return .None }
     let parts = std.text.split(path, ".")
     if parts.len() < 2 { return .None }
@@ -404,11 +410,11 @@ priv fn mod_dto_array_path(ms: ModelSpace, dto: DtoId, path: str, depth: u64) ->
     for prop in ms.dtos[dto.index()].properties {
         if std.text.lower(prop.name) != std.text.lower(parts[0]) && std.text.lower(prop.givenname) != std.text.lower(parts[0]) { continue }
         if prop.type_info.is_array { return .Some((parts[0].clone(), rest)) }
-        if mod_type_object_name(prop.type_info.kind) is .Some(name) && ms.find_type(name) is .Some(reg) {
+        if TemplateModifiers.type_object_name(prop.type_info.kind) is .Some(name) && ms.find_type(name) is .Some(reg) {
             let found = if reg.is_dto {
-                mod_dto_array_path(ms, DtoId.new(reg.arena_index), rest, depth + 1)
+                TemplateModifiers.dto_array_path(ms, DtoId.new(reg.arena_index), rest, depth + 1)
             } else {
-                mod_find_recursive_array_prop(ms, reg.arena_index, rest, depth + 1)
+                TemplateModifiers.find_recursive_array_prop(ms, reg.arena_index, rest, depth + 1)
             }
             if found is .Some((prefix, remaining)) { return .Some(("${parts[0]}.${prefix}", remaining)) }
         }
@@ -417,30 +423,30 @@ priv fn mod_dto_array_path(ms: ModelSpace, dto: DtoId, path: str, depth: u64) ->
     .None
 }
 
-priv fn mod_filter_property_kind(ms: ModelSpace, entity_idx: u64, dto: Option<DtoId>, path: str) -> TypeKind {
+priv fn TemplateModifiers.filter_property_kind(ms: ModelSpace, entity_idx: u64, dto: Option<DtoId>, path: str) -> TypeKind {
     if dto is .Some(id) {
-        if mod_dto_property_path(ms, id, path, 0) is .Some(prop) { return prop.type_info.kind.clone() }
-    } else if mod_find_recursive_prop(ms, entity_idx, path, 0) is .Some((owner, index)) {
+        if TemplateModifiers.dto_property_path(ms, id, path, 0) is .Some(prop) { return prop.type_info.kind.clone() }
+    } else if TemplateModifiers.find_recursive_prop(ms, entity_idx, path, 0) is .Some((owner, index)) {
         return ms.entities[owner].properties[index].type_info.kind.clone()
     }
     .Unknown
 }
 
-priv fn mod_sample_query_for_api(api: Api, entity: Option<EntityId>, dto: Option<DtoId>, ms: ModelSpace) -> str {
+priv fn TemplateModifiers.sample_query_for_api(api: Api, entity: Option<EntityId>, dto: Option<DtoId>, ms: ModelSpace) -> str {
     let out = std.text.Builder.new()
     for qi in 0..api.query_params.len() {
         let qp = api.query_params[qi]
         let key_parts = std.text.split(qp.key, ",")
         let first0 = if key_parts.is_empty() { qp.key.clone() } else { std.text.trim(key_parts[0]) }
-        let first = if first0.ends_with("...") && first0.len() >= 3 { std.text.trim(slice_mod(first0, 0, first0.len() - 3)) } else { first0.clone() }
+        let first = if first0.ends_with("...") && first0.len() >= 3 { std.text.trim(TextUtil.slice(first0, 0, first0.len() - 3)) } else { first0.clone() }
         let second = if key_parts.len() > 1 { std.text.trim(key_parts[1]) } else { "" }
         let mappings = std.text.split(qp.mapping, ",")
         let prop_path = if mappings.is_empty() { qp.mapping.clone() } else { std.text.trim(mappings[0]) }
-        let prop: Option<Property> = if entity is .Some(id) && mod_find_recursive_prop(ms, id.index(), prop_path, 0) is .Some((owner, pi)) {
+        let prop: Option<Property> = if entity is .Some(id) && TemplateModifiers.find_recursive_prop(ms, id.index(), prop_path, 0) is .Some((owner, pi)) {
             .Some(ms.entities[owner].properties[pi].clone())
-        } else if dto is .Some(id) { mod_dto_property_path(ms, id, prop_path, 0) } else { .None }
-        let sample_start = if prop is .Some(value) { mod_sample_for_kind(value.type_info.kind, value.name, false, false) } else { "" }
-        let sample_end = if prop is .Some(value) { mod_sample_for_kind(value.type_info.kind, value.name, true, qi + 1 < api.query_params.len()) } else { "" }
+        } else if dto is .Some(id) { TemplateModifiers.dto_property_path(ms, id, prop_path, 0) } else { .None }
+        let sample_start = if prop is .Some(value) { TemplateModifiers.sample_for_kind(value.type_info.kind, value.name, false, false) } else { "" }
+        let sample_end = if prop is .Some(value) { TemplateModifiers.sample_for_kind(value.type_info.kind, value.name, true, qi + 1 < api.query_params.len()) } else { "" }
         if !second.is_empty() {
             out.push_str("${first}=${sample_start}&${second}=${sample_end}")
         } else {
@@ -450,20 +456,20 @@ priv fn mod_sample_query_for_api(api: Api, entity: Option<EntityId>, dto: Option
     out.finish()
 }
 
-priv fn mod_filter_string(map: std.OrderedMap<str, TemplateValue>, ms: ModelSpace) -> str {
-    let param_name = mod_map_str(map, "param-name")
-    let second_name = mod_map_str(map, "second-param-name")
-    let mapping = mod_map_str(map, "mapping")
-    let multiple = if mod_map_get(map, "has-multiple-params") is .Some(v) { v.is_truthy() } else { false }
-    let entity_idx = std.text.parse_u64(mod_map_str(map, "entity-index")) ?? 0
-    let dto_text = mod_map_str(map, "dto-index")
+pub fn TemplateModifiers.filter_string(map: std.OrderedMap<str, TemplateValue>, ms: ModelSpace) -> str {
+    let param_name = TemplateModifiers.map_str(map, "param-name")
+    let second_name = TemplateModifiers.map_str(map, "second-param-name")
+    let mapping = TemplateModifiers.map_str(map, "mapping")
+    let multiple = if TemplateModifiers.map_get(map, "has-multiple-params") is .Some(v) { v.is_truthy() } else { false }
+    let entity_idx = std.text.parse_u64(TemplateModifiers.map_str(map, "entity-index")) ?? 0
+    let dto_text = TemplateModifiers.map_str(map, "dto-index")
     let dto: Option<DtoId> = if dto_text.is_empty() { .None } else if (try std.text.parse_u64(dto_text)).ok() is .Some(i) { .Some(DtoId.new(i)) } else { .None }
     let mappings = std.text.split(mapping, ",")
     if mappings.is_empty() || (dto is .None && entity_idx >= ms.entities.len()) { return "" }
     let out = std.text.Builder.new()
     let multi_mapping = mappings.len() > 1
     let first_path = std.text.trim(mappings[0])
-    let first_kind = mod_filter_property_kind(ms, entity_idx, dto, first_path)
+    let first_kind = TemplateModifiers.filter_property_kind(ms, entity_idx, dto, first_path)
     if multiple { out.push_str("if (this.${param_name} && [...this.${param_name}]?.length) {\n") }
     else if first_kind == .String || first_kind == .Date || first_kind == .DateTime { out.push_str("if (this.${param_name}?.length) {\n") }
     else { out.push_str("if (this.${param_name}) {\n") }
@@ -473,8 +479,8 @@ priv fn mod_filter_string(map: std.OrderedMap<str, TemplateValue>, ms: ModelSpac
         let prop_path = std.text.trim(mappings[mi])
         let prefix = if multi_mapping { "{ '${prop_path}':" } else { "query.set('${prop_path}'," }
         let suffix = if multi_mapping { " }," } else { ");" }
-        let kind = mod_filter_property_kind(ms, entity_idx, dto, prop_path)
-        let array_path = if dto is .Some(id) { mod_dto_array_path(ms, id, prop_path, 0) } else { mod_find_recursive_array_prop(ms, entity_idx, prop_path, 0) }
+        let kind = TemplateModifiers.filter_property_kind(ms, entity_idx, dto, prop_path)
+        let array_path = if dto is .Some(id) { TemplateModifiers.dto_array_path(ms, id, prop_path, 0) } else { TemplateModifiers.find_recursive_array_prop(ms, entity_idx, prop_path, 0) }
         if prop_path.contains(".") && kind == .String && array_path is .Some((array_prop_name, remaining_name)) {
             let elem_prefix = if multi_mapping { "{ '${array_prop_name}':" } else { "query.set('${array_prop_name}'," }
             let key_expr = if remaining_name.contains(".") { "'${remaining_name}'" } else { remaining_name.clone() }
@@ -509,15 +515,15 @@ priv fn mod_filter_string(map: std.OrderedMap<str, TemplateValue>, ms: ModelSpac
     out.finish()
 }
 
-pub fn sample_json_for_entity(ms: ModelSpace, id: EntityId) -> str {
-    sample_json_render_object(ms, false, id.index(), 0, true, false)
+pub fn TemplateModifiers.sample_json_for_entity(ms: ModelSpace, id: EntityId) -> str {
+    SampleJson.render_object(ms, false, id.index(), 0, true, false)
 }
 
-pub fn sample_json_for_dto(ms: ModelSpace, id: DtoId) -> str {
-    sample_json_render_object(ms, true, id.index(), 0, true, false)
+pub fn TemplateModifiers.sample_json_for_dto(ms: ModelSpace, id: DtoId) -> str {
+    SampleJson.render_object(ms, true, id.index(), 0, true, false)
 }
 
-priv fn sample_json_required_properties(props: [Property]) -> Vec<Property> {
+priv fn SampleJson.required_properties(props: [Property]) -> Vec<Property> {
     let required = Vec.new<Property>()
     for prop in props {
         if (prop.required == .Mandatory || prop.required == .PrimaryKey) && !(prop.type_info.kind == .Id) { required.push(prop.clone()) }
@@ -525,51 +531,51 @@ priv fn sample_json_required_properties(props: [Property]) -> Vec<Property> {
     required
 }
 
-priv fn sample_json_properties_for(ms: ModelSpace, is_dto: bool, index: u64) -> Vec<Property> {
+priv fn SampleJson.properties_for(ms: ModelSpace, is_dto: bool, index: u64) -> Vec<Property> {
     if is_dto {
-        if index < ms.dtos.len() { return sample_json_required_properties(ms.dtos[index].properties) }
+        if index < ms.dtos.len() { return SampleJson.required_properties(ms.dtos[index].properties) }
     } else if index < ms.entities.len() {
-        return sample_json_required_properties(ms.entities[index].properties)
+        return SampleJson.required_properties(ms.entities[index].properties)
     }
     Vec.new<Property>()
 }
 
-priv fn sample_json_render_property(ms: ModelSpace, prop: Property, owner_is_dto: bool, owner_index: u64, depth: u64, quoted_names: bool, include_comma: bool) -> str {
+priv fn SampleJson.render_property(ms: ModelSpace, prop: Property, owner_is_dto: bool, owner_index: u64, depth: u64, quoted_names: bool, include_comma: bool) -> str {
     let prefix = if prop.type_info.is_array { " [" } else { "" }
     let close = if prop.type_info.is_array { "]" } else { "" }
     let comma = if include_comma { "," } else { "" }
     if prop.type_info.kind is .CustomType(name) {
         if depth < 8 && ms.find_type(name) is .Some(reg) {
             if reg.is_dto != owner_is_dto || reg.arena_index != owner_index {
-                let nested = sample_json_render_object(ms, reg.is_dto, reg.arena_index, depth + 1, quoted_names, true)
+                let nested = SampleJson.render_object(ms, reg.is_dto, reg.arena_index, depth + 1, quoted_names, true)
                 return "${prefix}${nested}${close}${comma}"
             }
         }
         return "--UnKnown--"
     }
     if prop.type_info.kind == .Unknown { return "--UnKnown--" }
-    let scalar = mod_sample_json_scalar(prop.type_info.kind, prop.name)
+    let scalar = TemplateModifiers.sample_json_scalar(prop.type_info.kind, prop.name)
     "${prefix} ${scalar}${close}${comma}"
 }
 
-priv fn sample_json_render_object(ms: ModelSpace, is_dto: bool, index: u64, depth: u64, quoted_names: bool, open_braces: bool) -> str {
+priv fn SampleJson.render_object(ms: ModelSpace, is_dto: bool, index: u64, depth: u64, quoted_names: bool, open_braces: bool) -> str {
     if depth > 8 || (is_dto && index >= ms.dtos.len()) || (!is_dto && index >= ms.entities.len()) { return "" }
-    let props = sample_json_properties_for(ms, is_dto, index)
+    let props = SampleJson.properties_for(ms, is_dto, index)
     let out = std.text.Builder.new()
     out.push_str(if open_braces { "{\n" } else { "\n" })
     for i in 0..props.len() {
         let prop = props[i]
         out.push_str("    ")
         if quoted_names { out.push_str("\"${prop.name}\":") } else { out.push_str("${prop.name}:") }
-        out.push_str(sample_json_render_property(ms, prop, is_dto, index, depth, quoted_names, i + 1 < props.len()))
+        out.push_str(SampleJson.render_property(ms, prop, is_dto, index, depth, quoted_names, i + 1 < props.len()))
         out.push_str("\t\n")
     }
     if open_braces { out.push_str("    }") }
     out.finish()
 }
 
-pub fn sample_value_for_template_value(v: TemplateValue, ms: ModelSpace) -> TemplateValue {
-    if template_type_info(v, ms) is .Some(info) {
+pub fn TemplateModifiers.sample_value(v: TemplateValue, ms: ModelSpace) -> TemplateValue {
+    if v.type_info(ms) is .Some(info) {
         let name = match v {
             .PropertyRef { entity, prop_idx } => if entity.index() < ms.entities.len() && prop_idx < ms.entities[entity.index()].properties.len() { ms.entities[entity.index()].properties[prop_idx].name.clone() } else { "string" },
             .DtoPropertyRef { dto, prop_idx } => if dto.index() < ms.dtos.len() && prop_idx < ms.dtos[dto.index()].properties.len() { ms.dtos[dto.index()].properties[prop_idx].name.clone() } else { "string" },
@@ -585,14 +591,14 @@ pub fn sample_value_for_template_value(v: TemplateValue, ms: ModelSpace) -> Temp
         if info.is_object() {
             if v is .TypeValue(_) && !(info.kind is .CustomType(_)) { return .Str("") }
             if ms.find_type(info.object_string()) is .Some(reg) {
-                return .Str(sample_json_render_object(ms, reg.is_dto, reg.arena_index, 0, false, true))
+                return .Str(SampleJson.render_object(ms, reg.is_dto, reg.arena_index, 0, false, true))
             }
             return .Str("")
         }
         if info.kind == .Buffer { return .Str("[]") }
         if info.kind == .Any { return .Str("") }
         if info.kind == .Unknown { return .Str("----ERROR-------") }
-        let scalar = mod_sample_scalar(info.kind, name, valids)
+        let scalar = TemplateModifiers.sample_scalar(info.kind, name, valids)
         let prefix = if info.is_array { " [" } else { "" }
         let suffix = if info.is_array { "]" } else { "" }
         return .Str("${prefix} ${scalar}${suffix}")
@@ -600,14 +606,14 @@ pub fn sample_value_for_template_value(v: TemplateValue, ms: ModelSpace) -> Temp
     .Str("----ERROR----")
 }
 
-priv fn mod_type_candidates(ms: ModelSpace) -> Vec<str> {
+priv fn TemplateModifiers.type_candidates(ms: ModelSpace) -> Vec<str> {
     let out = Vec.new<str>()
     for entity in ms.entities { out.push(entity.name.clone()) }
     for dto in ms.dtos { out.push(dto.name.clone()) }
     out
 }
 
-priv fn mod_lookup_object(ms: ModelSpace, name: str) -> TemplateValue {
+priv fn TemplateModifiers.lookup_object(ms: ModelSpace, name: str) -> TemplateValue {
     if ms.find_type(name) is .Some(reg) {
         if reg.is_dto { return .DtoRef(DtoId.new(reg.arena_index)) }
         return .EntityRef(EntityId.new(reg.arena_index))
@@ -623,16 +629,16 @@ priv fn mod_lookup_object(ms: ModelSpace, name: str) -> TemplateValue {
 
 /// `get-object` with object-type-not-found lookup diagnostics when
 /// the type name cannot be resolved.
-priv fn mod_lookup_object_reporting(ms: ModelSpace, name: str, mut ctx: GenerationContext) -> TemplateValue {
-    let found = mod_lookup_object(ms, name)
+priv fn TemplateModifiers.lookup_object_reporting(ms: ModelSpace, name: str, mut ctx: GenerationContext) -> TemplateValue {
+    let found = TemplateModifiers.lookup_object(ms, name)
     if found is .Null {
-        ctx.diagnostics.push(Suggestions.lookup_failure_message("Object type '${name}' not found.", name, mod_type_candidates(ms), .Some("known types")))
+        ctx.diagnostics.push(Suggestions.lookup_failure_message("Object type '${name}' not found.", name, TemplateModifiers.type_candidates(ms), .Some("known types")))
     }
     found
 }
 
 
-priv fn mod_type_object_name(kind: TypeKind) -> Option<str> {
+priv fn TemplateModifiers.type_object_name(kind: TypeKind) -> Option<str> {
     match kind {
         .CustomType(name) => .Some(name.clone()),
         .Reference(target) => .Some(target.target_name.clone()),
@@ -641,7 +647,7 @@ priv fn mod_type_object_name(kind: TypeKind) -> Option<str> {
     }
 }
 
-priv fn mod_find_prop_in_entity(ms: ModelSpace, entity_idx: u64, name: str) -> Option<u64> {
+priv fn TemplateModifiers.find_prop_in_entity(ms: ModelSpace, entity_idx: u64, name: str) -> Option<u64> {
     if entity_idx >= ms.entities.len() { return .None }
     for i in 0..ms.entities[entity_idx].properties.len() {
         let prop = ms.entities[entity_idx].properties[i]
@@ -650,30 +656,30 @@ priv fn mod_find_prop_in_entity(ms: ModelSpace, entity_idx: u64, name: str) -> O
     .None
 }
 
-priv fn mod_last_recursive_prop(ms: ModelSpace, entity_idx: u64, path: str, depth: u64) -> TemplateValue {
+priv fn TemplateModifiers.last_recursive_prop(ms: ModelSpace, entity_idx: u64, path: str, depth: u64) -> TemplateValue {
     if depth > 32 { return .Null }
     let pieces = std.text.split(path, ".")
     if pieces.is_empty() { return .Null }
     let head = pieces[0]
-    if mod_find_prop_in_entity(ms, entity_idx, head) is .Some(prop_idx) {
+    if TemplateModifiers.find_prop_in_entity(ms, entity_idx, head) is .Some(prop_idx) {
         let prop = ms.entities[entity_idx].properties[prop_idx]
         if pieces.len() == 1 { return .PropertyRef { entity: EntityId.new(entity_idx), prop_idx } }
-        if mod_type_object_name(prop.type_info.kind) is .Some(object_name) {
+        if TemplateModifiers.type_object_name(prop.type_info.kind) is .Some(object_name) {
             if ms.find_type(object_name) is .Some(reg) {
                 let rest_b = std.text.Builder.new()
                 for pi in 1..pieces.len() {
                     if pi > 1 { rest_b.push_str(".") }
                     rest_b.push_str(pieces[pi])
                 }
-                if reg.is_dto { return mod_last_recursive_dto_prop(ms, reg.arena_index, rest_b.finish(), depth + 1) }
-                return mod_last_recursive_prop(ms, reg.arena_index, rest_b.finish(), depth + 1)
+                if reg.is_dto { return TemplateModifiers.last_recursive_dto_prop(ms, reg.arena_index, rest_b.finish(), depth + 1) }
+                return TemplateModifiers.last_recursive_prop(ms, reg.arena_index, rest_b.finish(), depth + 1)
             }
         }
     }
     .Null
 }
 
-pub fn mod_last_recursive_dto_prop(ms: ModelSpace, dto_idx: u64, path: str, depth: u64) -> TemplateValue {
+pub fn TemplateModifiers.last_recursive_dto_prop(ms: ModelSpace, dto_idx: u64, path: str, depth: u64) -> TemplateValue {
     if depth > 32 || dto_idx >= ms.dtos.len() { return .Null }
     let pieces = std.text.split(path, ".")
     if pieces.is_empty() { return .Null }
@@ -681,22 +687,22 @@ pub fn mod_last_recursive_dto_prop(ms: ModelSpace, dto_idx: u64, path: str, dept
         let prop = ms.dtos[dto_idx].properties[i]
         if std.text.lower(prop.name) != std.text.lower(pieces[0]) && std.text.lower(prop.givenname) != std.text.lower(pieces[0]) { continue }
         if pieces.len() == 1 { return .DtoPropertyRef { dto: DtoId.new(dto_idx), prop_idx: i } }
-        if mod_type_object_name(prop.type_info.kind) is .Some(name) && ms.find_type(name) is .Some(reg) {
+        if TemplateModifiers.type_object_name(prop.type_info.kind) is .Some(name) && ms.find_type(name) is .Some(reg) {
             let rest = std.text.join(pieces[1..].to_vec(), ".")
-            if reg.is_dto { return mod_last_recursive_dto_prop(ms, reg.arena_index, rest, depth + 1) }
-            return mod_last_recursive_prop(ms, reg.arena_index, rest, depth + 1)
+            if reg.is_dto { return TemplateModifiers.last_recursive_dto_prop(ms, reg.arena_index, rest, depth + 1) }
+            return TemplateModifiers.last_recursive_prop(ms, reg.arena_index, rest, depth + 1)
         }
         return .Null
     }
     .Null
 }
 
-priv fn mod_get_last_recursive_prop(value: TemplateValue, args: Vec<TemplateValue>, ms: ModelSpace, mut ctx: GenerationContext) -> TemplateValue {
+priv fn TemplateModifiers.get_last_recursive_prop(value: TemplateValue, args: Vec<TemplateValue>, ms: ModelSpace, mut ctx: GenerationContext) -> TemplateValue {
     if args.is_empty() { return .Null }
     let object_name = args[0].to_display_str()
     if ms.find_type(object_name) is .Some(reg) {
         let prop_name = value.to_display_str()
-        let found = if reg.is_dto { mod_last_recursive_dto_prop(ms, reg.arena_index, prop_name, 0) } else { mod_last_recursive_prop(ms, reg.arena_index, prop_name, 0) }
+        let found = if reg.is_dto { TemplateModifiers.last_recursive_dto_prop(ms, reg.arena_index, prop_name, 0) } else { TemplateModifiers.last_recursive_prop(ms, reg.arena_index, prop_name, 0) }
         if found is .Null {
             let candidates = Vec.new<str>()
             if reg.is_dto && reg.arena_index < ms.dtos.len() {
@@ -708,11 +714,11 @@ priv fn mod_get_last_recursive_prop(value: TemplateValue, args: Vec<TemplateValu
         }
         return move found
     }
-    ctx.diagnostics.push(Suggestions.lookup_failure_message("Object type '${object_name}' not found.", object_name, mod_type_candidates(ms), .Some("known types")))
+    ctx.diagnostics.push(Suggestions.lookup_failure_message("Object type '${object_name}' not found.", object_name, TemplateModifiers.type_candidates(ms), .Some("known types")))
     .Null
 }
 
-priv fn mod_apis_for_value(v: TemplateValue, ms: ModelSpace) -> TemplateValue {
+priv fn TemplateModifiers.apis_for_value(v: TemplateValue, ms: ModelSpace) -> TemplateValue {
     if v is .DtoRef(id) && id.index() < ms.dtos.len() {
         let items = Vec.new<TemplateValue>()
         for i in 0..ms.dtos[id.index()].apis.len() { items.push(.DtoApiRef { dto: id, api_idx: i }) }
@@ -726,7 +732,7 @@ priv fn mod_apis_for_value(v: TemplateValue, ms: ModelSpace) -> TemplateValue {
         }
     }
     if v is .Str(name) {
-        let obj = mod_lookup_object(ms, name)
+        let obj = TemplateModifiers.lookup_object(ms, name)
         if obj is .DtoRef(id) && id.index() < ms.dtos.len() {
             let items = Vec.new<TemplateValue>()
             for i in 0..ms.dtos[id.index()].apis.len() { items.push(.DtoApiRef { dto: id, api_idx: i }) }
@@ -744,7 +750,7 @@ priv fn mod_apis_for_value(v: TemplateValue, ms: ModelSpace) -> TemplateValue {
 }
 
 
-priv fn mod_blueprint_input_type_matches(value: TemplateValue, expected0: str) -> bool {
+priv fn TemplateModifiers.blueprint_input_type_matches(value: TemplateValue, expected0: str) -> bool {
     let expected = std.text.lower(std.text.trim(expected0))
     if expected.is_empty() || expected == "any" { return true }
     if expected == "string" { return value is .Str(_) }
@@ -759,7 +765,7 @@ priv fn mod_blueprint_input_type_matches(value: TemplateValue, expected0: str) -
 /// raw modifier-call parsing lives in the expression evaluator.
 /// E205 message: `'<name>' not found` plus the lookup suffix over
 /// every built-in modifier and any blueprint `_modifiers_/*.teso` custom ones.
-priv fn modifier_not_found_message(name: str, ctx: GenerationContext) -> str {
+priv fn TemplateModifiers.not_found_message(name: str, ctx: GenerationContext) -> str {
     let candidates = Vec.new<str>()
     for known in ["lowercase", "uppercase", "lowerFirst", "upperFirst", "capitalise", "trim", "replace", "nl2br", "length", "urlEncode", "urlDecode", "abs", "min", "max", "sort", "reverse", "first", "last", "join", "sum", "avg", "count", "sqrt", "round", "date", "format", "keys", "values", "kebabCase", "split-camel-to-kebabCase", "snakeCase", "identifier-case", "package-case", "plural", "typename", "default-value", "graphql-typename", "filter-string", "sample-json", "sample-value", "sample-query", "get-object", "get-last-recursive-prop", "apis"] {
         candidates.push(known.clone())
@@ -775,18 +781,18 @@ priv fn modifier_not_found_message(name: str, ctx: GenerationContext) -> str {
 }
 
 /// Built-in modifiers that require at least one argument.
-priv fn mod_requires_arguments(name: str) -> bool {
+priv fn TemplateModifiers.requires_arguments(name: str) -> bool {
     name == "replace" || name == "format" || name == "get-last-recursive-prop"
 }
 
 /// Built-in modifiers that accept (but do not require) arguments.
-priv fn mod_accepts_optional_arguments(name: str) -> bool {
+priv fn TemplateModifiers.accepts_optional_arguments(name: str) -> bool {
     name == "join" || name == "round" || name == "min" || name == "max"
 }
 
 /// Input type validation for built-in modifiers. Returns false and records an
 /// `E208` diagnostic when the input value has an incompatible type.
-priv fn mod_check_builtin_input_type(kind: ModifierKind, value: TemplateValue, name: str, mut ctx: GenerationContext) -> bool {
+priv fn TemplateModifiers.check_builtin_input_type(kind: ModifierKind, value: TemplateValue, name: str, mut ctx: GenerationContext) -> bool {
     let string_only = kind == .Lowercase || kind == .Uppercase || kind == .LowerFirst || kind == .UpperFirst || kind == .Capitalise || kind == .Trim || kind == .Replace || kind == .Nl2br || kind == .Length || kind == .UrlEncode || kind == .UrlDecode || kind == .KebabCase || kind == .SplitCamelToKebabCase || kind == .SnakeCase || kind == .IdentifierCase || kind == .PackageCase || kind == .Plural
     if string_only {
         if value is .Str(_) { return true }
@@ -821,15 +827,15 @@ priv fn mod_check_builtin_input_type(kind: ModifierKind, value: TemplateValue, n
 
 /// Applies a modifier with argument-shape and input-type validation,
 /// emitting `E207`/`E208` guidance diagnostics for misuse.
-pub fn apply_modifier_checked(move value: TemplateValue, name: str, move args: Vec<TemplateValue>, has_parens: bool, ms: ModelSpace, mut ctx: GenerationContext) -> TemplateValue {
+pub fn TemplateValue.apply_modifier_checked(move value: TemplateValue, name: str, move args: Vec<TemplateValue>, has_parens: bool, ms: ModelSpace, mut ctx: GenerationContext) -> TemplateValue {
     let kind = ModifierKind.parse(name)
     if kind != .BlueprintCustom && kind != .Unknown {
-        if mod_requires_arguments(name) {
+        if TemplateModifiers.requires_arguments(name) {
             if !has_parens || args.is_empty() {
                 ctx.diagnostics.push("'${name}' requires arguments — use '${name}(arg1, …)'")
                 return .Null
             }
-        } else if !mod_accepts_optional_arguments(name) && has_parens {
+        } else if !TemplateModifiers.accepts_optional_arguments(name) && has_parens {
             ctx.diagnostics.push("'${name}' does not accept arguments — use '| ${name}' without parentheses")
             return .Null
         }
@@ -841,12 +847,12 @@ pub fn apply_modifier_checked(move value: TemplateValue, name: str, move args: V
             ctx.diagnostics.push("Modifier '${name}' cannot be applied to a value of type '${value.type_name()}'. Expected 'String'.")
             return .Null
         }
-        if !mod_check_builtin_input_type(kind, value, name, mut ctx) { return .Null }
-        return apply_modifier(move value, name, move args, ms, mut ctx)
+        if !TemplateModifiers.check_builtin_input_type(kind, value, name, mut ctx) { return .Null }
+        return value.apply_modifier(name, move args, ms, mut ctx)
     }
     let custom_path = "_modifiers_/${name}.teso"
     if ctx.blueprint_assets.get_view(custom_path) is .Some(asset) && asset.as_text() is .Some(source) {
-        let fm = parse_front_matter(source)
+        let fm = FrontMatter.parse(source)
         let declares_params = fm.get("params") is .Some(params_raw) && !std.text.trim(params_raw).is_empty()
         if declares_params && (!has_parens || args.is_empty()) {
             ctx.diagnostics.push("'${name}' requires arguments — use '${name}(arg1, …)'")
@@ -856,42 +862,42 @@ pub fn apply_modifier_checked(move value: TemplateValue, name: str, move args: V
             ctx.diagnostics.push("'${name}' does not accept arguments — use '| ${name}' without parentheses")
             return .Null
         }
-        if fm.get("type") is .Some(expected) && !mod_blueprint_input_type_matches(value, expected) {
+        if fm.get("type") is .Some(expected) && !TemplateModifiers.blueprint_input_type_matches(value, expected) {
             ctx.diagnostics.push("Modifier '${name}' cannot be applied to a value of type '${value.type_name()}'. Expected a compatible input type.")
             return .Null
         }
     }
-    apply_modifier(move value, name, move args, ms, mut ctx)
+    value.apply_modifier(name, move args, ms, mut ctx)
 }
 
-pub fn apply_modifier(move value: TemplateValue, name: str, move args: Vec<TemplateValue>, ms: ModelSpace, mut ctx: GenerationContext) -> TemplateValue {
+pub fn TemplateValue.apply_modifier(move value: TemplateValue, name: str, move args: Vec<TemplateValue>, ms: ModelSpace, mut ctx: GenerationContext) -> TemplateValue {
     let kind = ModifierKind.parse(name)
     match kind {
-        .Lowercase => .Str(std.text.lower(mod_string(value))),
-        .Uppercase => .Str(std.text.upper(mod_string(value))),
-        .LowerFirst => .Str(text_lower_first(mod_string(value))),
-        .UpperFirst => .Str(text_upper_first(mod_string(value))),
-        .Capitalise => .Str(text_capitalise_words(mod_string(value))),
-        .Trim => .Str(std.text.trim(mod_string(value))),
+        .Lowercase => .Str(std.text.lower(TemplateModifiers.string(value))),
+        .Uppercase => .Str(std.text.upper(TemplateModifiers.string(value))),
+        .LowerFirst => .Str(TemplateText.lower_first(TemplateModifiers.string(value))),
+        .UpperFirst => .Str(TemplateText.upper_first(TemplateModifiers.string(value))),
+        .Capitalise => .Str(TemplateText.capitalise_words(TemplateModifiers.string(value))),
+        .Trim => .Str(std.text.trim(TemplateModifiers.string(value))),
         .Replace => {
             if args.len() >= 2 {
-                .Str(std.text.replace(mod_string(value), mod_string(args[0]), mod_string(args[1])))
+                .Str(std.text.replace(TemplateModifiers.string(value), TemplateModifiers.string(args[0]), TemplateModifiers.string(args[1])))
             } else { value }
         },
-        .Nl2br => .Str(std.text.replace(std.text.replace(mod_string(value), "\r\n", "<br/>"), "\n", "<br/>")),
-        .Length => .Float(std.text.grapheme_count(mod_string(value)).to_f64()),
-        .UrlEncode => .Str(mod_url_encode(mod_string(value))),
-        .UrlDecode => .Str(mod_url_decode(mod_string(value))),
-        .Abs => .Float(if mod_number(value) < 0.0 { 0.0 - mod_number(value) } else { mod_number(value) }),
+        .Nl2br => .Str(std.text.replace(std.text.replace(TemplateModifiers.string(value), "\r\n", "<br/>"), "\n", "<br/>")),
+        .Length => .Float(std.text.grapheme_count(TemplateModifiers.string(value)).to_f64()),
+        .UrlEncode => .Str(TemplateModifiers.url_encode(TemplateModifiers.string(value))),
+        .UrlDecode => .Str(TemplateModifiers.url_decode(TemplateModifiers.string(value))),
+        .Abs => .Float(if TemplateModifiers.number(value) < 0.0 { 0.0 - TemplateModifiers.number(value) } else { TemplateModifiers.number(value) }),
         .Min => {
             if value is .List(items) {
-                let nums = mod_list_numbers(items)
+                let nums = TemplateModifiers.list_numbers(items)
                 if nums.is_empty() { return .Null }
                 let best = nums[0]
                 for n in nums { if n < best { best = n } }
                 .Float(best)
             } else {
-                let nums = mod_list_numbers(args)
+                let nums = TemplateModifiers.list_numbers(args)
                 if nums.is_empty() { return .Null }
                 let best = nums[0]
                 for n in nums { if n < best { best = n } }
@@ -900,13 +906,13 @@ pub fn apply_modifier(move value: TemplateValue, name: str, move args: Vec<Templ
         },
         .Max => {
             if value is .List(items) {
-                let nums = mod_list_numbers(items)
+                let nums = TemplateModifiers.list_numbers(items)
                 if nums.is_empty() { return .Null }
                 let best = nums[0]
                 for n in nums { if n > best { best = n } }
                 .Float(best)
             } else {
-                let nums = mod_list_numbers(args)
+                let nums = TemplateModifiers.list_numbers(args)
                 if nums.is_empty() { return .Null }
                 let best = nums[0]
                 for n in nums { if n > best { best = n } }
@@ -914,7 +920,7 @@ pub fn apply_modifier(move value: TemplateValue, name: str, move args: Vec<Templ
             }
         },
         .Sort => {
-            if value is .List(items) { .List(mod_sort_list(move items.clone())) } else { value }
+            if value is .List(items) { .List(TemplateModifiers.sort_list(move items.clone())) } else { value }
         },
         .Reverse => {
             if value is .List(items) {
@@ -927,7 +933,7 @@ pub fn apply_modifier(move value: TemplateValue, name: str, move args: Vec<Templ
         .Last => if value is .List(items) { if items.is_empty() { .Null } else { items[items.len() - 1].clone() } } else { value },
         .Join => {
             if value is .List(items) {
-                let sep = if args.is_empty() { "" } else { mod_string(args[0]) }
+                let sep = if args.is_empty() { "" } else { TemplateModifiers.string(args[0]) }
                 let parts = Vec.new<str>()
                 for item in items { parts.push(item.to_display_str()) }
                 .Str(std.text.join(parts, sep))
@@ -936,24 +942,24 @@ pub fn apply_modifier(move value: TemplateValue, name: str, move args: Vec<Templ
         .Sum => {
             if value is .List(items) {
                 let total = 0.0
-                for n in mod_list_numbers(items) { total += n }
+                for n in TemplateModifiers.list_numbers(items) { total += n }
                 .Float(total)
             } else {
                 let total = 0.0
-                for n in mod_list_numbers(args) { total += n }
+                for n in TemplateModifiers.list_numbers(args) { total += n }
                 .Float(total)
             }
         },
         .Avg => {
             if value is .List(items) {
-                let nums = mod_list_numbers(items)
+                let nums = TemplateModifiers.list_numbers(items)
                 if nums.is_empty() { .Null } else {
                     let total = 0.0
                     for n in nums { total += n }
                     .Float(total / nums.len().to_f64())
                 }
             } else {
-                let nums = mod_list_numbers(args)
+                let nums = TemplateModifiers.list_numbers(args)
                 if nums.is_empty() { .Null } else {
                     let total = 0.0
                     for n in nums { total += n }
@@ -962,14 +968,14 @@ pub fn apply_modifier(move value: TemplateValue, name: str, move args: Vec<Templ
             }
         },
         .Count => {
-            if value is .List(items) { .Float(items.len().to_f64()) } else if value is .Map(map) { .Float(map.len().to_f64()) } else { .Float(std.text.grapheme_count(mod_string(value)).to_f64()) }
+            if value is .List(items) { .Float(items.len().to_f64()) } else if value is .Map(map) { .Float(map.len().to_f64()) } else { .Float(std.text.grapheme_count(TemplateModifiers.string(value)).to_f64()) }
         },
         .Sqrt => {
-            let x = if args.is_empty() { mod_number(value) } else { mod_number(args[0]) }
+            let x = if args.is_empty() { TemplateModifiers.number(value) } else { TemplateModifiers.number(args[0]) }
             .Float(x.sqrt())
         },
         .Round => {
-            let x = if args.is_empty() { mod_number(value) } else { mod_number(args[0]) }
+            let x = if args.is_empty() { TemplateModifiers.number(value) } else { TemplateModifiers.number(args[0]) }
             .Float(x.round())
         },
         .Date => {
@@ -982,20 +988,20 @@ pub fn apply_modifier(move value: TemplateValue, name: str, move args: Vec<Templ
                 let h = if num.len() > 3 { num[3] } else { 0 }
                 let mi = if num.len() > 4 { num[4] } else { 0 }
                 let sec = if num.len() > 5 { num[5] } else { 0 }
-                .Str("${y}-${mod_pad2(mo)}-${mod_pad2(d)}T${mod_pad2(h)}:${mod_pad2(mi)}:${mod_pad2(sec)}Z")
+                .Str("${y}-${TemplateModifiers.pad2(mo)}-${TemplateModifiers.pad2(d)}T${TemplateModifiers.pad2(h)}:${TemplateModifiers.pad2(mi)}:${TemplateModifiers.pad2(sec)}Z")
             } else { .Null }
         },
         .Format => {
             if args.len() > 0 {
-                .Str(mod_format_date(mod_string(value), mod_string(args[0])))
-            } else { .Str(mod_string(value)) }
+                .Str(TemplateModifiers.format_date(TemplateModifiers.string(value), TemplateModifiers.string(args[0])))
+            } else { .Str(TemplateModifiers.string(value)) }
         },
         .Keys => {
             if value is .Map(map) {
                 let keys = Vec.new<str>()
                 map.for_each(|key: str, _v: TemplateValue| { keys.push(key.clone()) })
                 keys.sort()
-                wr_str_list_pub(move keys)
+                TemplateValue.str_list(move keys)
             } else { .List(Vec.new<TemplateValue>()) }
         },
         .Values => {
@@ -1020,42 +1026,42 @@ pub fn apply_modifier(move value: TemplateValue, name: str, move args: Vec<Templ
                 .List(vals)
             } else { .List(Vec.new<TemplateValue>()) }
         },
-        .KebabCase => .Str(text_normalize_for_folder_name(mod_string(value))),
-        .SplitCamelToKebabCase => .Str(text_camel_to_kebab(mod_string(value))),
-        .SnakeCase => .Str(text_camel_to_snake(mod_string(value))),
-        .IdentifierCase => .Str(ParserUtil.normalize_for_variable_name(mod_string(value))),
-        .PackageCase => .Str(text_normalize_for_package_name(mod_string(value))),
-        .Plural => .Str(text_pluralize(mod_string(value))),
+        .KebabCase => .Str(TemplateText.normalize_for_folder_name(TemplateModifiers.string(value))),
+        .SplitCamelToKebabCase => .Str(TemplateText.camel_to_kebab(TemplateModifiers.string(value))),
+        .SnakeCase => .Str(TemplateText.camel_to_snake(TemplateModifiers.string(value))),
+        .IdentifierCase => .Str(ParserUtil.normalize_for_variable_name(TemplateModifiers.string(value))),
+        .PackageCase => .Str(TemplateText.normalize_for_package_name(TemplateModifiers.string(value))),
+        .Plural => .Str(TemplateText.pluralize(TemplateModifiers.string(value))),
         .Typename => {
-            if template_type_kind(value, ms) is .Some(type_kind) {
-                if ctx.loaded_symbols.contains("java") { .Str(java_typename_for_kind(type_kind)) } else { .Str(typescript_typename_for_kind(type_kind)) }
+            if value.type_kind(ms) is .Some(type_kind) {
+                if ctx.loaded_symbols.contains("java") { .Str(JavaTypes.typename(type_kind)) } else { .Str(TypeScriptTypes.typename(type_kind)) }
             } else { .Str("----ERROR----") }
         },
         .DefaultValue => {
-            if template_type_kind(value, ms) is .Some(type_kind) {
-                if ctx.loaded_symbols.contains("java") { .Str(java_default_value_for_kind(type_kind)) } else { .Str(typescript_default_value_for_kind(type_kind)) }
+            if value.type_kind(ms) is .Some(type_kind) {
+                if ctx.loaded_symbols.contains("java") { .Str(JavaTypes.default_value(type_kind)) } else { .Str(TypeScriptTypes.default_value(type_kind)) }
             } else { .Str("----ERROR----") }
         },
         .GraphqlTypename => {
-            if template_type_kind(value, ms) is .Some(type_kind) { .Str(graphql_typename_for_kind(type_kind)) } else { .Str("----ERROR----") }
+            if value.type_kind(ms) is .Some(type_kind) { .Str(GraphqlTypes.typename(type_kind)) } else { .Str("----ERROR----") }
         },
         .FilterString => {
-            if value is .Map(map) { .Str(mod_filter_string(map, ms)) } else { .Null }
+            if value is .Map(map) { .Str(TemplateModifiers.filter_string(map, ms)) } else { .Null }
         },
         .SampleJson => {
-            if value is .EntityRef(id) { .Str(sample_json_for_entity(ms, id)) } else if value is .DtoRef(id) { .Str(sample_json_for_dto(ms, id)) } else { .Null }
+            if value is .EntityRef(id) { .Str(TemplateModifiers.sample_json_for_entity(ms, id)) } else if value is .DtoRef(id) { .Str(TemplateModifiers.sample_json_for_dto(ms, id)) } else { .Null }
         },
-        .SampleValue => sample_value_for_template_value(value, ms),
+        .SampleValue => TemplateModifiers.sample_value(value, ms),
         .SampleQuery => {
             if value is .ApiRef { entity, api_idx } && entity.index() < ms.entities.len() && api_idx < ms.entities[entity.index()].apis.len() {
-                .Str(mod_sample_query_for_api(ms.entities[entity.index()].apis[api_idx], .Some(entity), .None, ms))
+                .Str(TemplateModifiers.sample_query_for_api(ms.entities[entity.index()].apis[api_idx], .Some(entity), .None, ms))
             } else if value is .DtoApiRef { dto, api_idx } && dto.index() < ms.dtos.len() && api_idx < ms.dtos[dto.index()].apis.len() {
-                .Str(mod_sample_query_for_api(ms.dtos[dto.index()].apis[api_idx], .None, .Some(dto), ms))
+                .Str(TemplateModifiers.sample_query_for_api(ms.dtos[dto.index()].apis[api_idx], .None, .Some(dto), ms))
             } else { .Str("") }
         },
-        .GetObject => mod_lookup_object_reporting(ms, mod_string(value), mut ctx),
-        .GetLastRecursiveProp => mod_get_last_recursive_prop(value, args, ms, mut ctx),
-        .Apis => mod_apis_for_value(value, ms),
+        .GetObject => TemplateModifiers.lookup_object_reporting(ms, TemplateModifiers.string(value), mut ctx),
+        .GetLastRecursiveProp => TemplateModifiers.get_last_recursive_prop(value, args, ms, mut ctx),
+        .Apis => TemplateModifiers.apis_for_value(value, ms),
         .BlueprintCustom => value,
         .Unknown => {
             // Blueprint-defined modifiers live in `_modifiers_/<name>.teso`.
@@ -1063,9 +1069,9 @@ pub fn apply_modifier(move value: TemplateValue, name: str, move args: Vec<Templ
             // defaults to `value` when not renamed.
             let custom_path = "_modifiers_/${name}.teso"
             if ctx.blueprint_assets.get_view(custom_path) is .Some(asset) && asset.as_text() is .Some(source) {
-                let (fm, include) = process_front_matter(source, ms, mut ctx)
+                let (fm, include) = FrontMatter.process(source, ms, mut ctx)
                 if !include { return .Null }
-                if fm.get("type") is .Some(expected) && !mod_blueprint_input_type_matches(value, expected) {
+                if fm.get("type") is .Some(expected) && !TemplateModifiers.blueprint_input_type_matches(value, expected) {
                     ctx.diagnostics.push("modifier '${name}' called on wrong type")
                     return .Null
                 }
@@ -1083,24 +1089,18 @@ pub fn apply_modifier(move value: TemplateValue, name: str, move args: Vec<Templ
                 let parser = LineParser.new(custom_path, source)
                 let body = Vec.new<str>()
                 for li in fm.body_start_line..parser.lines.len() { body.push(parser.lines[li].raw.clone()) }
-                let rendered = ts_execute_lines(body, 0, body.len(), ms, mut ctx, true)
+                let rendered = TemplateEngine.execute_lines(body, 0, body.len(), ms, mut ctx, true)
                 .Str(rendered)
             } else {
-                ctx.diagnostics.push(modifier_not_found_message(name, ctx))
+                ctx.diagnostics.push(TemplateModifiers.not_found_message(name, ctx))
                 value
             }
         },
     }
 }
 
-pub fn wr_str_list_pub(move values: Vec<str>) -> TemplateValue {
-    let items = Vec.new<TemplateValue>()
-    for value in values { items.push(.Str(value.clone())) }
-    .List(items)
-}
-
 /// Splits a modifier chain at top-level `+`, respecting strings and parens.
-pub fn split_modifier_chain(text: str) -> Vec<str> {
+pub fn TemplateModifiers.split_chain(text: str) -> Vec<str> {
     let out = Vec.new<str>()
     let bytes = std.bytes.of_str(text)
     let start: u64 = 0
@@ -1114,16 +1114,10 @@ pub fn split_modifier_chain(text: str) -> Vec<str> {
         } else if b == '(' || b == '[' { depth += 1
         } else if b == ')' || b == ']' { if depth > 0 { depth -= 1 }
         } else if b == '+' && depth == 0 {
-            out.push(std.text.trim(slice_mod(text, start, i)))
+            out.push(std.text.trim(TextUtil.slice(text, start, i)))
             start = i + 1
         }
     }
-    out.push(std.text.trim(slice_mod(text, start, text.len())))
+    out.push(std.text.trim(TextUtil.slice(text, start, text.len())))
     out
-}
-
-pub fn slice_mod(s: str, from: u64, to: u64) -> str {
-    let out = std.text.Builder.new()
-    if from < to { out.push_str_range(s, from, to - from) }
-    out.finish()
 }

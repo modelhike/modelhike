@@ -1,5 +1,8 @@
 namespace modelhike
 
+@derive(Copy)
+priv struct ExtendedDslTestSupport {}
+
 test "flow and printable recognize scoped conditional branches" {
     let flow_parser = LineParser.new("flow", """
         Checkout

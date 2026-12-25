@@ -86,15 +86,15 @@ pub fn PrintableObject.new(givenname: str, move span: SourceSpan) -> PrintableOb
     }
 }
 
-priv fn printable_after(text: str, prefix: str) -> str {
+priv fn PrintableObject.after(text: str, prefix: str) -> str {
     if !text.starts_with(prefix) || text.len() < prefix.len() { return text.clone() }
     let out = std.text.Builder.new()
     out.push_str_range(text, prefix.len(), text.len() - prefix.len())
     std.text.trim(out.finish())
 }
 
-priv fn printable_parse_section(text: str, move span: SourceSpan) -> PrintableSection {
-    let body = printable_after(text, "section")
+priv fn PrintableObject.parse_section(text: str, move span: SourceSpan) -> PrintableSection {
+    let body = PrintableObject.after(text, "section")
     let parts = std.text.split(body, ":")
     let name0 = std.text.trim(if parts.len() > 0 { parts[0].clone() } else { body.clone() })
     let layout = ExtendedDsl.extract_between(name0, '(', ')')
@@ -135,7 +135,7 @@ pub fn PrintableParser.parse(mut parser: LineParser) -> Option<PrintableObject> 
         let line_span = parser.current_span(0)
         if line.starts_with("|> IF") {
             item.raw_lines.push(line.clone())
-            item.conditionals.push(PrintableConditional { condition: printable_after(line, "|> IF"), span: line_span })
+            item.conditionals.push(PrintableConditional { condition: PrintableObject.after(line, "|> IF"), span: line_span })
             parser.skip_line()
             continue
         }
@@ -143,7 +143,7 @@ pub fn PrintableParser.parse(mut parser: LineParser) -> Option<PrintableObject> 
         if text.is_empty() { parser.skip_line(); continue }
         item.raw_lines.push(line.clone())
         let recognized = if depth > 0 && text.starts_with("> IF") {
-            item.conditionals.push(PrintableConditional { condition: printable_after(text, "> IF"), span: line_span.clone() })
+            item.conditionals.push(PrintableConditional { condition: PrintableObject.after(text, "> IF"), span: line_span.clone() })
             true
         } else if DslDirective.parse_line(text, move line_span.clone()) is .Some(directive) {
             let lower = std.text.lower(directive.name)
@@ -163,21 +163,21 @@ pub fn PrintableParser.parse(mut parser: LineParser) -> Option<PrintableObject> 
             true
         } else if text.starts_with("section ") && text.contains(":") {
             current_block = "section"
-            item.sections.push(printable_parse_section(text, move line_span.clone()))
+            item.sections.push(PrintableObject.parse_section(text, move line_span.clone()))
             true
         } else if text.starts_with("|> IF") {
-            item.conditionals.push(PrintableConditional { condition: printable_after(text, "|> IF"), span: line_span.clone() })
+            item.conditionals.push(PrintableConditional { condition: PrintableObject.after(text, "|> IF"), span: line_span.clone() })
             true
         } else if text.starts_with("pageBreak:") {
-            item.page_breaks.push(PrintablePageBreak { rule: printable_after(text, "pageBreak:"), span: line_span.clone() })
+            item.page_breaks.push(PrintablePageBreak { rule: PrintableObject.after(text, "pageBreak:"), span: line_span.clone() })
             true
         } else if text.starts_with("table:") {
             if !item.sections.is_empty() {
-                item.sections[item.sections.len() - 1].tables.push(PrintableTable { source: printable_after(text, "table:"), columns: Vec.new<PrintableTableColumn>(), span: line_span.clone() })
+                item.sections[item.sections.len() - 1].tables.push(PrintableTable { source: PrintableObject.after(text, "table:"), columns: Vec.new<PrintableTableColumn>(), span: line_span.clone() })
             }
             true
         } else if text.starts_with("column:") {
-            let parts = std.text.split(printable_after(text, "column:"), "->")
+            let parts = std.text.split(PrintableObject.after(text, "column:"), "->")
             if parts.len() >= 2 && !item.sections.is_empty() && !item.sections[item.sections.len() - 1].tables.is_empty() {
                 let section_index = item.sections.len() - 1
                 let table_index = item.sections[section_index].tables.len() - 1

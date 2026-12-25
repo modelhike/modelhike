@@ -21,14 +21,14 @@ pub enum PublishOutcome {
 @derive(Copy)
 pub struct StrictPublisher {}
 
-priv fn sp_content_digest(content: AssetContent) -> str {
+priv fn StrictPublisher.content_digest(content: AssetContent) -> str {
     match content {
         .Text(text) => Digest.sha256_str(text),
         .Binary(bytes) => Digest.sha256_bytes(bytes),
     }
 }
 
-priv fn sp_bytes_to_vec(bytes: std.bytes.Bytes) -> Vec<u8> {
+priv fn StrictPublisher.bytes_to_vec(bytes: std.bytes.Bytes) -> Vec<u8> {
     let out = Vec.new<u8>()
     for i in 0..bytes.len() {
         out.push(bytes.byte(i))
@@ -36,7 +36,7 @@ priv fn sp_bytes_to_vec(bytes: std.bytes.Bytes) -> Vec<u8> {
     out
 }
 
-priv fn sp_join(root: str, rel: str) -> str {
+priv fn StrictPublisher.join(root: str, rel: str) -> str {
     if root.ends_with("/") { "${root}${rel}" } else { "${root}/${rel}" }
 }
 
@@ -54,8 +54,8 @@ pub fn StrictPublisher.candidate_digest(entries: Vec<(str, str)>) -> str {
     Digest.sha256_str(out.finish())
 }
 
-priv fn sp_write_bytes(target: str, bytes: Vec<u8>) -> bool needs { std.sys.Fs } {
-    let parent = pub_parent(target)
+priv fn StrictPublisher.write_bytes(target: str, bytes: Vec<u8>) -> bool needs { std.sys.Fs } {
+    let parent = Publisher.parent_path(target)
     if !parent.is_empty() {
         let made = try {
             std.sys.Fs.make_dir_all(parent)?
@@ -97,13 +97,13 @@ pub fn StrictPublisher.stage(plan: ArtifactPlan, staging_dir: str) -> StagedPlan
     let entries = Vec.new<(str, str)>()
     let paths = Vec.new<str>()
     for artifact in plan.artifacts {
-        let target = sp_join(staging_dir, artifact.path)
+        let target = StrictPublisher.join(staging_dir, artifact.path)
         let bytes = match artifact.content {
             .Text(text) => std.bytes.of_str(text),
             .Binary(binary) => binary.clone(),
         }
-        if !sp_write_bytes(target, bytes) { fail PublishError.IoFailure(artifact.path.clone()) }
-        entries.push((artifact.path.clone(), sp_content_digest(artifact.content)))
+        if !StrictPublisher.write_bytes(target, bytes) { fail PublishError.IoFailure(artifact.path.clone()) }
+        entries.push((artifact.path.clone(), StrictPublisher.content_digest(artifact.content)))
         paths.push(artifact.path.clone())
     }
     StagedPlan { staging_dir: staging_dir.clone(), candidate_digest: StrictPublisher.candidate_digest(entries), paths }
@@ -114,18 +114,18 @@ pub fn StrictPublisher.stage(plan: ArtifactPlan, staging_dir: str) -> StagedPlan
 pub fn StrictPublisher.rehash(staged: StagedPlan) -> str needs { std.sys.Fs } {
     let entries = Vec.new<(str, str)>()
     for rel in staged.paths {
-        let target = sp_join(staged.staging_dir, rel)
+        let target = StrictPublisher.join(staged.staging_dir, rel)
         let bytes = try {
             std.sys.Fs.read_regular_bounded(target, 100 * 1024 * 1024)?
         } catch {
             std.sys.IoError { .. } => return "",
         }
-        entries.push((rel.clone(), Digest.sha256_bytes(sp_bytes_to_vec(bytes))))
+        entries.push((rel.clone(), Digest.sha256_bytes(StrictPublisher.bytes_to_vec(bytes))))
     }
     StrictPublisher.candidate_digest(entries)
 }
 
-priv fn sp_remove_quiet(path: str) -> bool needs { std.sys.Fs } {
+priv fn StrictPublisher.remove_quiet(path: str) -> bool needs { std.sys.Fs } {
     try {
         std.sys.Fs.remove_tree(path)?
         true
@@ -140,19 +140,19 @@ pub fn StrictPublisher.promote(staged: StagedPlan, dest: str) -> u64 needs { std
     let written = Vec.new<str>()
     let count: u64 = 0
     for rel in staged.paths {
-        if !Publisher.valid_artifact_path(rel) { fail publish_invalid(rel) }
-        let source = sp_join(staged.staging_dir, rel)
-        let target = sp_join(dest, rel)
+        if !Publisher.valid_artifact_path(rel) { fail Publisher.invalid_path(rel) }
+        let source = StrictPublisher.join(staged.staging_dir, rel)
+        let target = StrictPublisher.join(dest, rel)
         let raw = try {
             std.sys.Fs.read_regular_bounded(source, 100 * 1024 * 1024)?
         } catch {
             std.sys.IoError { .. } => {
-                for w in written { if !sp_remove_quiet(w) { } }
+                for w in written { if !StrictPublisher.remove_quiet(w) { } }
                 fail PublishError.IoFailure(rel.clone())
             },
         }
-        if !sp_write_bytes(target, sp_bytes_to_vec(raw)) {
-            for w in written { if !sp_remove_quiet(w) { } }
+        if !StrictPublisher.write_bytes(target, StrictPublisher.bytes_to_vec(raw)) {
+            for w in written { if !StrictPublisher.remove_quiet(w) { } }
             fail PublishError.IoFailure(rel.clone())
         }
         written.push(target.clone())
@@ -171,7 +171,7 @@ pub fn StrictPublisher.publish(plan: ArtifactPlan, staging_dir: str, dest: str, 
         PublishError.InvalidPath(path) => return PublishOutcome.IoFailed { reason: "invalid artifact path: ${path}" },
         PublishError.IoFailure(path) => return PublishOutcome.IoFailed { reason: "staging write failed: ${path}" },
     }
-    let decision = gate_evaluate(policy, identity, bundle, evidence_root)
+    let decision = policy.evaluate(identity, bundle, evidence_root)
     if !decision.is_allowed() {
         return PublishOutcome.GateDenied { reasons: decision.reasons.clone() }
     }

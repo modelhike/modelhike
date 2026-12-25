@@ -18,7 +18,7 @@ pub fn Publisher.new(output_root: str, dry_run: bool) -> Publisher {
     Publisher { output_root: output_root.clone(), dry_run, written_paths: Vec.new<str>() }
 }
 
-priv fn pub_has_nul(path: str) -> bool {
+priv fn Publisher.has_nul(path: str) -> bool {
     for b in std.bytes.of_str(path) { if b == 0u8 { return true } }
     false
 }
@@ -27,18 +27,18 @@ priv fn pub_has_nul(path: str) -> bool {
 /// away before artifacts reach the publisher, so a leading slash here is a
 /// host-absolute path and is rejected.
 pub fn Publisher.valid_artifact_path(path: str) -> bool {
-    if path.is_empty() || path.starts_with("/") || pub_has_nul(path) { return false }
+    if path.is_empty() || path.starts_with("/") || Publisher.has_nul(path) { return false }
     for part in std.text.split(path, "/") {
         if part.is_empty() || part == "." || part == ".." { return false }
     }
     true
 }
 
-priv fn pub_join(root: str, rel: str) -> str {
+priv fn Publisher.join(root: str, rel: str) -> str {
     if root.ends_with("/") { "${root}${rel}" } else { "${root}/${rel}" }
 }
 
-priv fn pub_parent(path: str) -> str {
+pub fn Publisher.parent_path(path: str) -> str {
     let bytes = std.bytes.of_str(path)
     let end = path.len()
     while end > 0 {
@@ -51,7 +51,7 @@ priv fn pub_parent(path: str) -> str {
     out.finish()
 }
 
-priv fn pub_remove_quiet(path: str) -> bool needs { std.sys.Fs } {
+priv fn Publisher.remove_quiet(path: str) -> bool needs { std.sys.Fs } {
     try {
         std.sys.Fs.remove_tree(path)?
         true
@@ -60,8 +60,8 @@ priv fn pub_remove_quiet(path: str) -> bool needs { std.sys.Fs } {
     }
 }
 
-priv fn pub_write_one(target: str, content: AssetContent) -> bool needs { std.sys.Fs } {
-    let parent = pub_parent(target)
+priv fn Publisher.write_one(target: str, content: AssetContent) -> bool needs { std.sys.Fs } {
+    let parent = Publisher.parent_path(target)
     if !parent.is_empty() {
         let made = try {
             std.sys.Fs.make_dir_all(parent)?
@@ -104,8 +104,8 @@ priv fn pub_write_one(target: str, content: AssetContent) -> bool needs { std.sy
 pub fn Publisher.resolve_target(publisher: Publisher, rel: str) -> Option<str> needs { std.sys.Fs } {
     if !Publisher.valid_artifact_path(rel) { return .None }
     let root = std.text.trim(publisher.output_root)
-    if root.is_empty() || pub_has_nul(root) { return .None }
-    let unresolved = pub_join(root, rel)
+    if root.is_empty() || Publisher.has_nul(root) { return .None }
+    let unresolved = Publisher.join(root, rel)
     let resolved_root = try {
         Option<str>.Some(std.sys.Fs.resolve(root)?)
     } catch {
@@ -123,7 +123,7 @@ pub fn Publisher.resolve_target(publisher: Publisher, rel: str) -> Option<str> n
     .None
 }
 
-priv fn publish_invalid(rel: str) -> PublishError {
+pub fn Publisher.invalid_path(rel: str) -> PublishError {
     .InvalidPath(rel.clone())
 }
 
@@ -132,22 +132,22 @@ priv fn publish_invalid(rel: str) -> PublishError {
 /// only and is a strict zero-write operation.
 pub fn Publisher.publish(mut publisher: Publisher, plan: ArtifactPlan) -> u64 needs { std.sys.Fs } fails { PublishError } {
     for artifact in plan.artifacts {
-        if !Publisher.valid_artifact_path(artifact.path) { fail publish_invalid(artifact.path) }
+        if !Publisher.valid_artifact_path(artifact.path) { fail Publisher.invalid_path(artifact.path) }
     }
     if publisher.dry_run { return 0 }
     let count: u64 = 0
     for artifact in plan.sorted_artifacts() {
-        if Publisher.resolve_target(publisher, artifact.path) is .Some(target) {
-            if pub_write_one(target, artifact.content) {
+        if publisher.resolve_target(artifact.path) is .Some(target) {
+            if Publisher.write_one(target, artifact.content) {
                 publisher.written_paths.push(target)
                 count += 1
             } else {
-                for written in publisher.written_paths { let _ = pub_remove_quiet(written) }
+                for written in publisher.written_paths { let _ = Publisher.remove_quiet(written) }
                 fail .IoFailure(artifact.path.clone())
             }
         } else {
-            for written in publisher.written_paths { let _ = pub_remove_quiet(written) }
-            fail publish_invalid(artifact.path)
+            for written in publisher.written_paths { let _ = Publisher.remove_quiet(written) }
+            fail Publisher.invalid_path(artifact.path)
         }
     }
     count
@@ -171,7 +171,7 @@ pub struct PersistArtifactsPass {}
 pub fn PersistArtifactsPass.run_shell_commands(plan: ArtifactPlan, output_root: str) -> Vec<ShellCommandResult> needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
     let results = Vec.new<ShellCommandResult>()
     for pending in plan.shell_commands {
-        let dir = if pending.working_dir.is_empty() || pending.working_dir == "." { normalize_artifact_path(output_root) } else { normalize_artifact_path("${output_root}/${pending.working_dir}") }
+        let dir = if pending.working_dir.is_empty() || pending.working_dir == "." { GeneratedArtifact.normalize_path(output_root) } else { GeneratedArtifact.normalize_path("${output_root}/${pending.working_dir}") }
         std.sys.Fs.make_dir_all(dir)?
         let cmd = std.sys.command("/bin/sh")
         cmd.args.push("-c")

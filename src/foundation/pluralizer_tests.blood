@@ -1,5 +1,8 @@
 namespace modelhike
 
+@derive(Copy)
+priv struct PluralizerTestSupport {}
+
 // Golden expectations covering all 45 rules, uncountables, unchanging
 // words, mixed case inputs, and edge cases.
 test "pluralizer corpus part 1" {
@@ -204,5 +207,5 @@ test "pluralizer empty word" {
 }
 
 test "pluralizer rule count" {
-    assert plural_rules().len() == 45
+    assert Pluralizer.rules().len() == 45
 }

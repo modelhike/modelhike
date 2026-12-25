@@ -1,5 +1,8 @@
 namespace modelhike
 
+@derive(Copy)
+priv struct LoaderTestSupport {}
+
 test "inline loader preserves source identifiers and optional support content" {
     let loader = InlineModelLoader.single("stdin.modelhike", """
         Customer

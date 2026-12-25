@@ -1,5 +1,8 @@
 namespace modelhike
 
+@derive(Copy)
+priv struct ApiAnnotationsTestSupport {}
+
 test "annotation parser reads key value and comma values" {
     let a = Annotation.parse_line("@ apis:: create, list, get-by-id", test_span()) ?? return assert false
     assert a.name == "apis"
@@ -83,16 +86,16 @@ test "attached section parser captures route annotations custom apis and termina
     assert parser.current_line() == "* next: String"
 }
 
-priv fn aa_hydrated(content: str) -> ModelSpace {
+priv fn ApiAnnotationsTestSupport.hydrated(content: str) -> ModelSpace {
     PassDownAndProcessAnnotationsPass.run(move HydrateModelsPass.hydrate(move ModelFileParser.parse("fixture.modelhike", content)))
 }
 
-priv fn aa_entity_model(apis_line: str) -> str {
+priv fn ApiAnnotationsTestSupport.entity_model(apis_line: str) -> str {
     "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n\n# APIs\n${apis_line}\n#\n"
 }
 
 test "apis crud annotation expands to all five crud apis" {
-    let ms = aa_hydrated(aa_entity_model("@ apis:: crud"))
+    let ms = ApiAnnotationsTestSupport.hydrated(ApiAnnotationsTestSupport.entity_model("@ apis:: crud"))
     assert ms.entities[0].apis.len() == 5
     assert ms.entities[0].apis[0].api_type == .Create
     assert ms.entities[0].apis[1].api_type == .Update
@@ -102,12 +105,12 @@ test "apis crud annotation expands to all five crud apis" {
 }
 
 test "apis none annotation suppresses default crud apis" {
-    let ms = aa_hydrated(aa_entity_model("@ apis:: none"))
+    let ms = ApiAnnotationsTestSupport.hydrated(ApiAnnotationsTestSupport.entity_model("@ apis:: none"))
     assert ms.entities[0].apis.is_empty()
 }
 
 test "apis bogus value emits E615 in validation" {
-    let loaded = InlineModelLoader.single("fixture.modelhike", aa_entity_model("@ apis:: bogus")).load()
+    let loaded = InlineModelLoader.single("fixture.modelhike", ApiAnnotationsTestSupport.entity_model("@ apis:: bogus")).load()
     let parsed = ModelFileParser.parse_loaded(loaded.clone())
     let ms = PassDownAndProcessAnnotationsPass.run(move HydrateModelsPass.hydrate(move parsed))
     let diagnostics = ValidateModelsPass.validate(ms, move loaded)
@@ -120,7 +123,7 @@ test "apis bogus value emits E615 in validation" {
 }
 
 test "apis section route prefix propagates to custom and standard apis" {
-    let ms = aa_hydrated("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n\n# APIs [ \"/customer\" ]\n## list by name\n@ apis:: create\n#\n")
+    let ms = ApiAnnotationsTestSupport.hydrated("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n\n# APIs [ \"/customer\" ]\n## list by name\n@ apis:: create\n#\n")
     assert ms.entities[0].apis.len() >= 2
     for api in ms.entities[0].apis {
         assert api.route_prefix == .Some("/customer")
@@ -128,7 +131,7 @@ test "apis section route prefix propagates to custom and standard apis" {
 }
 
 test "module level apis section populates module apis" {
-    let ms = aa_hydrated("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\n# apis\n@ apis:: create, list\n#\n\nCustomer\n========\n** id: ID\n")
+    let ms = ApiAnnotationsTestSupport.hydrated("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\n# apis\n@ apis:: create, list\n#\n\nCustomer\n========\n** id: ID\n")
     let found = false
     for module in ms.modules {
         if module.name == "Billing" && module.apis.len() == 2 { found = true }
@@ -166,7 +169,7 @@ test "unrecognized entity annotations emit E615" {
     let ms = ModelSpace.new("bogus-annotations")
     ModelFileParser.parse_into_space(mut ms, "annotations.modelhike", ms_text)
     let out = Vec.new<Diagnostic>()
-    validate_api_annotation_values_pub(mut out, ms)
+    ValidateModelsPass.api_annotation_values(mut out, ms)
     assert out.len() == 1
     assert out[0].code == .Some("E615")
     assert out[0].message == "invalid annotation: @bogus:: whatever"
@@ -177,14 +180,14 @@ test "recognized entity annotations stay silent" {
     let ms = ModelSpace.new("valid-annotations")
     ModelFileParser.parse_into_space(mut ms, "annotations.modelhike", ms_text)
     let out = Vec.new<Diagnostic>()
-    validate_api_annotation_values_pub(mut out, ms)
+    ValidateModelsPass.api_annotation_values(mut out, ms)
     assert out.is_empty()
 }
 
 test "custom list api with unknown property emits E603" {
-    let ms = aa_hydrated("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n* name: String\n\n# APIs\n## list by bogusprop\n#\n")
+    let ms = ApiAnnotationsTestSupport.hydrated("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n* name: String\n\n# APIs\n## list by bogusprop\n#\n")
     let out = Vec.new<Diagnostic>()
-    validate_custom_api_properties_pub(mut out, ms)
+    ValidateModelsPass.custom_api_properties(mut out, ms)
     assert out.len() == 1
     assert out[0].code == .Some("E603")
     assert out[0].message == "Invalid property 'bogusprop' used in '## list by bogusprop'.. available properties: id, name"
@@ -192,41 +195,41 @@ test "custom list api with unknown property emits E603" {
 }
 
 test "custom list api with valid property stays silent" {
-    let ms = aa_hydrated("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n* name: String\n\n# APIs\n## list by name\n#\n")
+    let ms = ApiAnnotationsTestSupport.hydrated("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n* name: String\n\n# APIs\n## list by name\n#\n")
     let out = Vec.new<Diagnostic>()
-    validate_custom_api_properties_pub(mut out, ms)
+    ValidateModelsPass.custom_api_properties(mut out, ms)
     assert out.is_empty()
 }
 
 test "custom list api matches case insensitively" {
-    let ms = aa_hydrated("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n* display Name: String\n\n# APIs\n## list by Display name\n#\n")
+    let ms = ApiAnnotationsTestSupport.hydrated("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n* display Name: String\n\n# APIs\n## list by Display name\n#\n")
     let out = Vec.new<Diagnostic>()
-    validate_custom_api_properties_pub(mut out, ms)
+    ValidateModelsPass.custom_api_properties(mut out, ms)
     assert out.is_empty()
 }
 
 test "invalid list-api mapping emits E604" {
-    let ms = aa_hydrated(aa_entity_model("@ list-api:: name\n@ apis:: list"))
+    let ms = ApiAnnotationsTestSupport.hydrated(ApiAnnotationsTestSupport.entity_model("@ list-api:: name\n@ apis:: list"))
     let out = Vec.new<Diagnostic>()
-    validate_invalid_annotation_lines_pub(mut out, ms)
+    ValidateModelsPass.invalid_annotation_lines(mut out, ms)
     assert out.len() == 1
     assert out[0].code == .Some("E604")
     assert out[0].message == "invalid mapping:  name"
 }
 
 test "invalid api line in APIs section emits E617" {
-    let ms = aa_hydrated("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n\n# APIs\n## \n#\n")
+    let ms = ApiAnnotationsTestSupport.hydrated("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n\n# APIs\n## \n#\n")
     let out = Vec.new<Diagnostic>()
-    validate_invalid_annotation_lines_pub(mut out, ms)
+    ValidateModelsPass.invalid_annotation_lines(mut out, ms)
     assert out.len() == 1
     assert out[0].code == .Some("E617")
     assert out[0].message == "invalid api: ##"
 }
 
 test "invalid hierarchy line emits E614" {
-    let ms = aa_hydrated("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n\n# Hierarchy\nancestors:\nnot a hierarchy line\n#\n")
+    let ms = ApiAnnotationsTestSupport.hydrated("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n\n# Hierarchy\nancestors:\nnot a hierarchy line\n#\n")
     let out = Vec.new<Diagnostic>()
-    validate_invalid_annotation_lines_pub(mut out, ms)
+    ValidateModelsPass.invalid_annotation_lines(mut out, ms)
     assert out.len() == 1
     assert out[0].code == .Some("E614")
     assert out[0].message == "invalid hierarchy: not a hierarchy line"

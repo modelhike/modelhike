@@ -1,5 +1,8 @@
 namespace modelhike
 
+@derive(Copy)
+priv struct SourceSpanTestSupport {}
+
 test "foundation SourceSpan empty merge and ordering" {
     let empty = SourceSpan.empty()
     assert empty.is_empty()

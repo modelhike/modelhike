@@ -1,10 +1,13 @@
 namespace modelhike
 
-priv fn persist_plan(move artifacts: Vec<GeneratedArtifact>) -> ArtifactPlan {
+@derive(Copy)
+priv struct PersistTestSupport {}
+
+priv fn PersistTestSupport.plan(move artifacts: Vec<GeneratedArtifact>) -> ArtifactPlan {
     ArtifactPlan { artifacts, diagnostics: Vec.new<Diagnostic>(), shell_commands: Vec.new<PendingShellCommand>(), aborted: false }
 }
 
-priv fn persist_text_artifact(path: str, content: str) -> GeneratedArtifact {
+priv fn PersistTestSupport.text_artifact(path: str, content: str) -> GeneratedArtifact {
     GeneratedArtifact.text(path, content)
 }
 
@@ -16,7 +19,7 @@ test "publisher rejects traversal absolute empty and nul artifact paths" {
     assert !Publisher.valid_artifact_path("a/./b.txt")
     assert Publisher.valid_artifact_path("a/b.txt")
 
-    let plan = persist_plan([persist_text_artifact("../escape.txt", "bad")])
+    let plan = PersistTestSupport.plan([PersistTestSupport.text_artifact("../escape.txt", "bad")])
     provide { std.sys.MemFs } {
         std.sys.Fs.create_dir("/out")?
         let failed = try {
@@ -33,7 +36,7 @@ test "publisher rejects traversal absolute empty and nul artifact paths" {
 }
 
 test "publisher dry run validates paths but writes nothing" {
-    let plan = persist_plan([persist_text_artifact("dir/file.txt", "hello")])
+    let plan = PersistTestSupport.plan([PersistTestSupport.text_artifact("dir/file.txt", "hello")])
     provide { std.sys.MemFs } {
         std.sys.Fs.create_dir("/out")?
         let publisher = Publisher.new("/out", true)
@@ -57,7 +60,7 @@ test "publisher writes exact binary bytes with default non-executable mode" {
         template_name: .None,
         object_name: .None,
     }
-    let plan = persist_plan([artifact])
+    let plan = PersistTestSupport.plan([artifact])
     provide { std.sys.Host } {
         let temp = std.test.TempDir.with_prefix("modelhike-publish")?
         defer std.test.TempDir.close_quiet(move temp)
@@ -78,9 +81,9 @@ test "publisher writes exact binary bytes with default non-executable mode" {
 }
 
 test "publisher rolls back files written before a later write failure" {
-    let plan = persist_plan([
-        persist_text_artifact("a-first.txt", "first"),
-        persist_text_artifact("z-block/child.txt", "second"),
+    let plan = PersistTestSupport.plan([
+        PersistTestSupport.text_artifact("a-first.txt", "first"),
+        PersistTestSupport.text_artifact("z-block/child.txt", "second"),
     ])
     provide { std.sys.MemFs } {
         std.sys.Fs.create_dir("/out")?
@@ -100,7 +103,7 @@ test "publisher rolls back files written before a later write failure" {
 }
 
 test "publisher rejects symlink escapes before writing" {
-    let plan = persist_plan([persist_text_artifact("link/escape.txt", "bad")])
+    let plan = PersistTestSupport.plan([PersistTestSupport.text_artifact("link/escape.txt", "bad")])
     provide { std.sys.Host } {
         let temp = std.test.TempDir.with_prefix("modelhike-symlink")?
         defer std.test.TempDir.close_quiet(move temp)

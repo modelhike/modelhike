@@ -1,5 +1,8 @@
 namespace modelhike
 
+@derive(Copy)
+priv struct TextUtilTestSupport {}
+
 test "foundation TextUtil case conversion matches ModelHike naming behavior" {
     assert TextUtil.to_camel("full Name") == "fullName"
     assert TextUtil.to_camel("user-profile id") == "userProfileId"

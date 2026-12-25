@@ -1,5 +1,8 @@
 namespace modelhike
 
+@derive(Copy)
+priv struct DomainTestSupport {}
+
 fn test_span() -> SourceSpan {
     SourceSpan.new("test.modelhike", 0, 10, 1, 1, "", 0)
 }

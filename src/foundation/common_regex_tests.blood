@@ -1,14 +1,19 @@
 namespace modelhike
 
-test "foundation CommonRegexPatterns core ModelHike patterns compile and match" {
-    assert CommonRegexPatterns.whitespace().compile()?.is_whole_match(" \t")
-    assert CommonRegexPatterns.non_whitespace().compile()?.is_whole_match("abc")
-    assert CommonRegexPatterns.name_with_whitespace().compile()?.is_whole_match("full Name-9")
-    assert CommonRegexPatterns.variable().compile()?.is_whole_match("user_name-9")
-    assert !CommonRegexPatterns.variable().compile()?.is_whole_match("user name")
-    assert CommonRegexPatterns.object_property().compile()?.is_whole_match("@user.name-9")
-    assert CommonRegexPatterns.integer().compile()?.is_whole_match("123")
-    assert CommonRegexPatterns.double().compile()?.is_whole_match("12.34")
-    assert CommonRegexPatterns.string_literal().compile()?.is_whole_match("'hello'")
-    assert CommonRegexPatterns.string_literal().compile()?.is_whole_match("\"hello\"")
+@derive(Copy)
+priv struct CommonRegexTestSupport {}
+
+test "foundation CommonRegex core ModelHike patterns compile and match" {
+    assert CommonRegex.whitespace().compile()?.is_whole_match(" \t")
+    assert CommonRegex.non_whitespace().compile()?.is_whole_match("abc")
+    assert CommonRegex.name_with_whitespace().compile()?.is_whole_match("full Name-9")
+    assert CommonRegex.variable().compile()?.is_whole_match("user_name-9")
+    assert !CommonRegex.variable().compile()?.is_whole_match("user name")
+    assert CommonRegex.object_property().compile()?.is_whole_match("@user.name-9")
+    assert CommonRegex.integer().compile()?.is_whole_match("123")
+    assert CommonRegex.double().compile()?.is_whole_match("12.34")
+    assert CommonRegex.single_quoted_string().compile()?.is_whole_match("'hello'")
+    assert CommonRegex.double_quoted_string().compile()?.is_whole_match("\"hello\"")
+    assert CommonRegex.string_literal().compile()?.is_whole_match("'hello'")
+    assert CommonRegex.string_literal().compile()?.is_whole_match("\"hello\"")
 }

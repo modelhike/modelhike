@@ -1,5 +1,8 @@
 namespace modelhike
 
+@derive(Copy)
+priv struct RegexGoldenTestSupport {}
+
 // Regex golden-corpus regression tests. The normalized behavior of every
 // regex-backed production pattern was captured once per pattern group over
 // the corpus in `src/fixtures/regex_golden/`; these tests recompute the same
@@ -10,7 +13,7 @@ namespace modelhike
 // and the content-line matcher suppresses the trailing empty match at end
 // of input (a no-op for production, which skips empty captures).
 
-priv fn rg_fixture_text(rel: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+priv fn RegexGoldenTestSupport.fixture_text(rel: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let package_relative = "src/fixtures/regex_golden/${rel}"
     if std.sys.Fs.exists(package_relative)? { return std.sys.Fs.read_text(package_relative)? }
     let workspace_relative = "modelhike/src/fixtures/regex_golden/${rel}"
@@ -20,7 +23,7 @@ priv fn rg_fixture_text(rel: str) -> str needs { std.sys.Fs } fails { std.sys.Io
     std.sys.Fs.read_text(package_relative)?
 }
 
-priv fn rg_lines(text: str) -> Vec<str> {
+priv fn RegexGoldenTestSupport.lines(text: str) -> Vec<str> {
     let out = Vec.new<str>()
     for line in std.text.split(text, "\n") {
         if !line.is_empty() { out.push(line.clone()) }
@@ -28,7 +31,7 @@ priv fn rg_lines(text: str) -> Vec<str> {
     out
 }
 
-priv fn rg_push_caps(mut out: std.text.Builder, parts: Vec<str>) {
+priv fn RegexGoldenTestSupport.push_caps(mut out: std.text.Builder, parts: Vec<str>) {
     let first = true
     for part in parts {
         if !first { out.push_byte(31) }
@@ -37,30 +40,30 @@ priv fn rg_push_caps(mut out: std.text.Builder, parts: Vec<str>) {
     }
 }
 
-priv fn rg_opt_group(m: regex_builder.Match, line: str, idx: u64) -> str {
+priv fn RegexGoldenTestSupport.opt_group(m: regex_builder.Match, line: str, idx: u64) -> str {
     if m.group_owned(idx, line) is .Some(v) { v } else { "<nil>" }
 }
 
-priv fn rg_should_trim(idx: u64, trim_groups: [u64]) -> bool {
+priv fn RegexGoldenTestSupport.should_trim(idx: u64, trim_groups: [u64]) -> bool {
     for g in trim_groups {
         if g == idx { return true }
     }
     false
 }
 
-priv fn rg_whole(mut out: std.text.Builder, name: str, pat: regex_builder.Pat, line: str, count: u64, trim_groups: [u64]) {
+priv fn RegexGoldenTestSupport.whole(mut out: std.text.Builder, name: str, pat: regex_builder.Pat, line: str, count: u64, trim_groups: [u64]) {
     out.push_str("${name}\t${line}\t")
-    if regex_whole_match(pat, line) is .Some(m) {
+    if RegexUtil.whole_match(pat, line) is .Some(m) {
         out.push_str("1")
         if count > 0 {
             out.push_str("\t")
             let parts = Vec.new<str>()
             for i in 1..(count + 1) {
-                let raw = rg_opt_group(m, line, i)
-                let trimmed = if rg_should_trim(i, trim_groups) && raw != "<nil>" { std.text.trim(raw) } else { raw }
+                let raw = RegexGoldenTestSupport.opt_group(m, line, i)
+                let trimmed = if RegexGoldenTestSupport.should_trim(i, trim_groups) && raw != "<nil>" { std.text.trim(raw) } else { raw }
                 parts.push(trimmed)
             }
-            rg_push_caps(mut out, parts)
+            RegexGoldenTestSupport.push_caps(mut out, parts)
         }
     } else {
         out.push_str("0")
@@ -71,7 +74,7 @@ priv fn rg_whole(mut out: std.text.Builder, name: str, pat: regex_builder.Pat, l
 /// Compares recomputed output against the golden expectation line-by-line
 /// and prints a locating report before failing, so a regression points at the
 /// exact corpus input and pattern that drifted.
-priv fn rg_assert_equal(actual: str, expected: str, label: str) needs { std.sys.Stdio } {
+priv fn RegexGoldenTestSupport.assert_equal(actual: str, expected: str, label: str) needs { std.sys.Stdio } {
     if actual == expected { return }
     let a_lines = std.text.split(actual, "\n")
     let e_lines = std.text.split(expected, "\n")
@@ -93,13 +96,13 @@ priv fn rg_assert_equal(actual: str, expected: str, label: str) needs { std.sys.
     assert actual == expected
 }
 
-priv fn rg_compute_enumerations(line: str, mut out_a: std.text.Builder, ua_rx: regex_builder.Regex, na_rx: regex_builder.Regex, attr_rx: regex_builder.Regex, ti_rx: regex_builder.Regex) {
+priv fn RegexGoldenTestSupport.compute_enumerations(line: str, mut out_a: std.text.Builder, ua_rx: regex_builder.Regex, na_rx: regex_builder.Regex, attr_rx: regex_builder.Regex, ti_rx: regex_builder.Regex) {
     out_a.push_str("unnamed_args\t${line}\t")
     let parts = Vec.new<str>()
     for m in ua_rx.find_all(line) {
         if m.group_owned(1, line) is .Some(v) { parts.push(v) }
     }
-    rg_push_caps(mut out_a, parts)
+    RegexGoldenTestSupport.push_caps(mut out_a, parts)
     out_a.push_byte(10)
 
     out_a.push_str("named_args\t${line}\t")
@@ -110,7 +113,7 @@ priv fn rg_compute_enumerations(line: str, mut out_a: std.text.Builder, ua_rx: r
             nparts.push("${n}=${v}")
         }
     }
-    rg_push_caps(mut out_a, nparts)
+    RegexGoldenTestSupport.push_caps(mut out_a, nparts)
     out_a.push_byte(10)
 
     out_a.push_str("tags_enum\t${line}\t")
@@ -120,18 +123,18 @@ priv fn rg_compute_enumerations(line: str, mut out_a: std.text.Builder, ua_rx: r
         let arg = if tag.arg is .Some(a) { a } else { "<nil>" }
         tag_parts.push("${tag.name}|${arg}")
     }
-    rg_push_caps(mut out_a, tag_parts)
+    RegexGoldenTestSupport.push_caps(mut out_a, tag_parts)
     out_a.push_byte(10)
 
     out_a.push_str("attributes_enum\t${line}\t")
     let aparts = Vec.new<str>()
     for m in attr_rx.find_all(line) {
         if m.group_owned(1, line) is .Some(n) {
-            let v = rg_opt_group(m, line, 2)
+            let v = RegexGoldenTestSupport.opt_group(m, line, 2)
             aparts.push("${n}=${v}")
         }
     }
-    rg_push_caps(mut out_a, aparts)
+    RegexGoldenTestSupport.push_caps(mut out_a, aparts)
     out_a.push_byte(10)
 
     out_a.push_str("tech_impl_enum\t${line}\t")
@@ -139,13 +142,13 @@ priv fn rg_compute_enumerations(line: str, mut out_a: std.text.Builder, ua_rx: r
     for m in ti_rx.find_all(line) {
         if m.group_owned(1, line) is .Some(v) { tparts.push(std.text.trim(v)) }
     }
-    rg_push_caps(mut out_a, tparts)
+    RegexGoldenTestSupport.push_caps(mut out_a, tparts)
     out_a.push_byte(10)
 
-    if regex_whole_match(mh_string_literal_capturing(), line) is .Some(m) {
-        out_a.push_str("string_lit\t${line}\t1\t${rg_opt_group(m, line, 1)}")
+    if RegexUtil.whole_match(ModelRegex.string_literal_capturing(), line) is .Some(m) {
+        out_a.push_str("string_lit\t${line}\t1\t${RegexGoldenTestSupport.opt_group(m, line, 1)}")
         out_a.push_byte(31)
-        out_a.push_str(rg_opt_group(m, line, 2))
+        out_a.push_str(RegexGoldenTestSupport.opt_group(m, line, 2))
         out_a.push_byte(10)
     } else {
         out_a.push_str("string_lit\t${line}\t0\n")
@@ -154,52 +157,52 @@ priv fn rg_compute_enumerations(line: str, mut out_a: std.text.Builder, ua_rx: r
 
 test "regex golden corpus: enumeration patterns" {
     provide { std.sys.Host } {
-        let corpus = rg_lines(rg_fixture_text("corpus.txt")?)
-        let ua_rx = regex_compile_or_none(mh_unnamed_arguments_capturing()) ?? { assert false; return }
-        let na_rx = regex_compile_or_none(mh_named_arguments_capturing()) ?? { assert false; return }
-        let attr_rx = regex_compile_or_none(mh_attributes_capturing()) ?? { assert false; return }
-        let ti_rx = regex_compile_or_none(mh_technical_implication_bracket_inner_capturing()) ?? { assert false; return }
+        let corpus = RegexGoldenTestSupport.lines(RegexGoldenTestSupport.fixture_text("corpus.txt")?)
+        let ua_rx = RegexUtil.compile_or_none(ModelRegex.unnamed_arguments_capturing()) ?? { assert false; return }
+        let na_rx = RegexUtil.compile_or_none(ModelRegex.named_arguments_capturing()) ?? { assert false; return }
+        let attr_rx = RegexUtil.compile_or_none(ModelRegex.attributes_capturing()) ?? { assert false; return }
+        let ti_rx = RegexUtil.compile_or_none(ModelRegex.technical_implication_bracket_inner_capturing()) ?? { assert false; return }
         let out_a = std.text.Builder.new()
         for line in corpus {
-            rg_compute_enumerations(line, mut out_a, ua_rx, na_rx, attr_rx, ti_rx)
+            RegexGoldenTestSupport.compute_enumerations(line, mut out_a, ua_rx, na_rx, attr_rx, ti_rx)
         }
-        rg_assert_equal(out_a.finish(), rg_fixture_text("expected_a.txt")?, "enumerations")
+        RegexGoldenTestSupport.assert_equal(out_a.finish(), RegexGoldenTestSupport.fixture_text("expected_a.txt")?, "enumerations")
     }
 }
 
 test "regex golden corpus: whole-match modelling patterns" {
     provide { std.sys.Host } {
-        let corpus = rg_lines(rg_fixture_text("corpus.txt")?)
+        let corpus = RegexGoldenTestSupport.lines(RegexGoldenTestSupport.fixture_text("corpus.txt")?)
         let out_b = std.text.Builder.new()
         for line in corpus {
-            rg_whole(mut out_b, "property", mh_property_capturing(), line, 9, [4u64, 5u64])
-            rg_whole(mut out_b, "derived", mh_derived_property_capturing(), line, 4, [])
-            rg_whole(mut out_b, "method", mh_method_capturing(), line, 6, [])
-            rg_whole(mut out_b, "method_paramless", mh_method_paramless_capturing(), line, 5, [])
-            rg_whole(mut out_b, "container_member", mh_container_member_capturing(), line, 4, [])
-            rg_whole(mut out_b, "infra_header", mh_infra_header(), line, 3, [1u64, 2u64])
+            RegexGoldenTestSupport.whole(mut out_b, "property", ModelRegex.property_capturing(), line, 9, [4u64, 5u64])
+            RegexGoldenTestSupport.whole(mut out_b, "derived", ModelRegex.derived_property_capturing(), line, 4, [])
+            RegexGoldenTestSupport.whole(mut out_b, "method", ModelRegex.method_capturing(), line, 6, [])
+            RegexGoldenTestSupport.whole(mut out_b, "method_paramless", ModelRegex.method_paramless_capturing(), line, 5, [])
+            RegexGoldenTestSupport.whole(mut out_b, "container_member", ModelRegex.container_member_capturing(), line, 4, [])
+            RegexGoldenTestSupport.whole(mut out_b, "infra_header", ModelRegex.infra_header(), line, 3, [1u64, 2u64])
         }
-        rg_assert_equal(out_b.finish(), rg_fixture_text("expected_b.txt")?, "whole-match modelling")
+        RegexGoldenTestSupport.assert_equal(out_b.finish(), RegexGoldenTestSupport.fixture_text("expected_b.txt")?, "whole-match modelling")
     }
 }
 
 test "regex golden corpus: scripting and content patterns" {
     provide { std.sys.Host } {
-        let corpus = rg_lines(rg_fixture_text("corpus.txt")?)
+        let corpus = RegexGoldenTestSupport.lines(RegexGoldenTestSupport.fixture_text("corpus.txt")?)
         let out_c = std.text.Builder.new()
         for line in corpus {
-            rg_whole(mut out_c, "customlist_single", mh_custom_list_api_single_property(), line, 1, [])
-            rg_whole(mut out_c, "customlist_cond", mh_custom_list_api_with_condition(), line, 3, [])
+            RegexGoldenTestSupport.whole(mut out_c, "customlist_single", ModelRegex.custom_list_api_single_property(), line, 1, [])
+            RegexGoldenTestSupport.whole(mut out_c, "customlist_cond", ModelRegex.custom_list_api_with_condition(), line, 3, [])
             out_c.push_str("content_line\t${line}\t")
-            if regex_compile_or_none(mh_content_line_regex()) is .Some(rx) {
+            if RegexUtil.compile_or_none(ModelRegex.content_line()) is .Some(rx) {
                 let rows = Vec.new<str>()
                 for m in rx.find_all(line) {
                     let row = std.text.Builder.new()
-                    row.push_str(rg_opt_group(m, line, 1))
+                    row.push_str(RegexGoldenTestSupport.opt_group(m, line, 1))
                     row.push_byte(31)
-                    row.push_str(rg_opt_group(m, line, 2))
+                    row.push_str(RegexGoldenTestSupport.opt_group(m, line, 2))
                     row.push_byte(31)
-                    row.push_str(rg_opt_group(m, line, 3))
+                    row.push_str(RegexGoldenTestSupport.opt_group(m, line, 3))
                     rows.push(row.finish())
                 }
                 out_c.push_str("${rows.len()}\t")
@@ -213,33 +216,33 @@ test "regex golden corpus: scripting and content patterns" {
                 out_c.push_str("0\t")
             }
             out_c.push_byte(10)
-            rg_whole(mut out_c, "print_expr", mh_print_expression_content_regex(), line, 2, [])
-            rg_whole(mut out_c, "copy_file", mh_copy_file_stmt(), line, 2, [])
-            rg_whole(mut out_c, "set_var", mh_set_var_line_stmt(), line, 3, [])
-            rg_whole(mut out_c, "for_stmt", mh_for_stmt(), line, 2, [])
+            RegexGoldenTestSupport.whole(mut out_c, "print_expr", ModelRegex.print_expression_content(), line, 2, [])
+            RegexGoldenTestSupport.whole(mut out_c, "copy_file", TemplateRegex.copy_file_stmt(), line, 2, [])
+            RegexGoldenTestSupport.whole(mut out_c, "set_var", TemplateRegex.set_var_line_stmt(), line, 3, [])
+            RegexGoldenTestSupport.whole(mut out_c, "for_stmt", TemplateRegex.for_stmt(), line, 2, [])
         }
-        rg_assert_equal(out_c.finish(), rg_fixture_text("expected_c.txt")?, "scripting and content")
+        RegexGoldenTestSupport.assert_equal(out_c.finish(), RegexGoldenTestSupport.fixture_text("expected_c.txt")?, "scripting and content")
     }
 }
 
 test "regex golden corpus: statement and tokenizer patterns" {
     provide { std.sys.Host } {
-        let corpus = rg_lines(rg_fixture_text("corpus.txt")?)
+        let corpus = RegexGoldenTestSupport.lines(RegexGoldenTestSupport.fixture_text("corpus.txt")?)
         let out_d = std.text.Builder.new()
         for line in corpus {
-            rg_whole(mut out_d, "import_file", mh_import_file_stmt(), line, 1, [])
-            rg_whole(mut out_d, "fillcopy", mh_fill_and_copy_file_stmt(), line, 2, [])
-            rg_whole(mut out_d, "copy_folder", mh_copy_folder_stmt(), line, 2, [])
-            rg_whole(mut out_d, "shell", mh_run_shell_cmd_stmt(), line, 1, [])
-            rg_whole(mut out_d, "stop", mh_stop_stmt(), line, 0, [])
-            rg_whole(mut out_d, "spaceless", mh_spaceless_stmt(), line, 0, [])
-            rg_whole(mut out_d, "if_stmt", mh_if_stmt(), line, 1, [])
-            rg_whole(mut out_d, "else_if", mh_else_if_stmt(), line, 1, [])
-            rg_whole(mut out_d, "setstr_line", mh_set_str_line_stmt(), line, 3, [])
-            rg_whole(mut out_d, "setstr_block", mh_set_str_block_stmt(), line, 2, [])
-            rg_whole(mut out_d, "func_call", mh_function_call_stmt(), line, 2, [])
+            RegexGoldenTestSupport.whole(mut out_d, "import_file", TemplateRegex.import_file_stmt(), line, 1, [])
+            RegexGoldenTestSupport.whole(mut out_d, "fillcopy", TemplateRegex.fill_and_copy_file_stmt(), line, 2, [])
+            RegexGoldenTestSupport.whole(mut out_d, "copy_folder", TemplateRegex.copy_folder_stmt(), line, 2, [])
+            RegexGoldenTestSupport.whole(mut out_d, "shell", TemplateRegex.run_shell_cmd_stmt(), line, 1, [])
+            RegexGoldenTestSupport.whole(mut out_d, "stop", TemplateRegex.stop_stmt(), line, 0, [])
+            RegexGoldenTestSupport.whole(mut out_d, "spaceless", TemplateRegex.spaceless_stmt(), line, 0, [])
+            RegexGoldenTestSupport.whole(mut out_d, "if_stmt", TemplateRegex.if_stmt(), line, 1, [])
+            RegexGoldenTestSupport.whole(mut out_d, "else_if", TemplateRegex.else_if_stmt(), line, 1, [])
+            RegexGoldenTestSupport.whole(mut out_d, "setstr_line", TemplateRegex.set_str_line_stmt(), line, 3, [])
+            RegexGoldenTestSupport.whole(mut out_d, "setstr_block", TemplateRegex.set_str_block_stmt(), line, 2, [])
+            RegexGoldenTestSupport.whole(mut out_d, "func_call", TemplateRegex.function_call_stmt(), line, 2, [])
             out_d.push_str("wordrun_prefix\t${line}\t")
-            if regex_prefix_match(expression_word_run_pattern(), line) is .Some(pm) {
+            if RegexUtil.prefix_match(TemplateRegex.word_run(), line) is .Some(pm) {
                 let sp = pm.span()
                 out_d.push_str("${sp.hi - sp.lo}")
             } else {
@@ -247,7 +250,7 @@ test "regex golden corpus: statement and tokenizer patterns" {
             }
             out_d.push_byte(10)
             out_d.push_str("strlit_prefix\t${line}\t")
-            if regex_prefix_match(mh_string_literal(), line) is .Some(pm) {
+            if RegexUtil.prefix_match(CommonRegex.string_literal(), line) is .Some(pm) {
                 let sp = pm.span()
                 out_d.push_str("${sp.hi - sp.lo}")
             } else {
@@ -255,45 +258,45 @@ test "regex golden corpus: statement and tokenizer patterns" {
             }
             out_d.push_byte(10)
         }
-        rg_assert_equal(out_d.finish(), rg_fixture_text("expected_d.txt")?, "statements and tokenizer")
+        RegexGoldenTestSupport.assert_equal(out_d.finish(), RegexGoldenTestSupport.fixture_text("expected_d.txt")?, "statements and tokenizer")
     }
 }
 
 test "regex golden corpus: normalization utilities" {
     provide { std.sys.Host } {
-        let corpus = rg_lines(rg_fixture_text("corpus.txt")?)
+        let corpus = RegexGoldenTestSupport.lines(RegexGoldenTestSupport.fixture_text("corpus.txt")?)
         let out_e = std.text.Builder.new()
         for s in corpus {
             out_e.push_str("nvar\t${s}\t")
             out_e.push_str(ParserUtil.normalize_for_variable_name(s))
             out_e.push_byte(10)
             out_e.push_str("npkg\t${s}\t")
-            out_e.push_str(text_normalize_for_package_name(s))
+            out_e.push_str(TemplateText.normalize_for_package_name(s))
             out_e.push_byte(10)
             out_e.push_str("nfolder\t${s}\t")
-            out_e.push_str(text_normalize_for_folder_name(s))
+            out_e.push_str(TemplateText.normalize_for_folder_name(s))
             out_e.push_byte(10)
             out_e.push_str("snake\t${s}\t")
-            out_e.push_str(text_camel_to_snake(s))
+            out_e.push_str(TemplateText.camel_to_snake(s))
             out_e.push_byte(10)
             out_e.push_str("kebab\t${s}\t")
-            out_e.push_str(text_camel_to_kebab(s))
+            out_e.push_str(TemplateText.camel_to_kebab(s))
             out_e.push_byte(10)
         }
-        rg_assert_equal(out_e.finish(), rg_fixture_text("expected_e.txt")?, "normalization utilities")
+        RegexGoldenTestSupport.assert_equal(out_e.finish(), RegexGoldenTestSupport.fixture_text("expected_e.txt")?, "normalization utilities")
     }
 }
 
 test "regex golden corpus: pluralizer" {
     provide { std.sys.Host } {
-        let words = rg_lines(rg_fixture_text("words.txt")?)
+        let words = RegexGoldenTestSupport.lines(RegexGoldenTestSupport.fixture_text("words.txt")?)
         let out_p = std.text.Builder.new()
         for w in words {
             out_p.push_str("plural\t${w}\t")
             out_p.push_str(Pluralizer.apply(w))
             out_p.push_byte(10)
         }
-        rg_assert_equal(out_p.finish(), rg_fixture_text("expected_p.txt")?, "pluralizer")
+        RegexGoldenTestSupport.assert_equal(out_p.finish(), RegexGoldenTestSupport.fixture_text("expected_p.txt")?, "pluralizer")
     }
 }
 
@@ -325,6 +328,6 @@ test "regex golden corpus: matches operator" {
             out_m.push_str(if result { "true" } else { "false" })
             out_m.push_byte(10)
         }
-        rg_assert_equal(out_m.finish(), rg_fixture_text("expected_m.txt")?, "matches operator")
+        RegexGoldenTestSupport.assert_equal(out_m.finish(), RegexGoldenTestSupport.fixture_text("expected_m.txt")?, "matches operator")
     }
 }

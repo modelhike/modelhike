@@ -1,6 +1,9 @@
 namespace modelhike
 
-pub fn verify_fixture_text(rel: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+@derive(Copy)
+pub struct VerifyTestFixtures {}
+
+pub fn VerifyTestFixtures.fixture_text(rel: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let package_relative = "src/fixtures/verify/${rel}"
     if std.sys.Fs.exists(package_relative)? { return std.sys.Fs.read_text(package_relative)? }
     let workspace_relative = "modelhike/src/fixtures/verify/${rel}"
@@ -10,7 +13,7 @@ pub fn verify_fixture_text(rel: str) -> str needs { std.sys.Fs } fails { std.sys
     std.sys.Fs.read_text(package_relative)?
 }
 
-pub fn lower_verify_fixture(name: str, text: str) -> SemanticIr {
+pub fn VerifyTestFixtures.lower_fixture(name: str, text: str) -> SemanticIr {
     let loaded = InlineModelLoader.single(name, text).load()
     let ms = HydrateModelsPass.hydrate(ModelFileParser.parse_loaded(loaded.clone()))
     SemanticLowerer.lower(ms, move loaded)
@@ -18,15 +21,15 @@ pub fn lower_verify_fixture(name: str, text: str) -> SemanticIr {
 
 test "leave fixture lowers into one flow with five role-guarded transitions" {
     provide { std.sys.Host } {
-        let text = verify_fixture_text("leave.modelhike")?
-        let ir = lower_verify_fixture("leave.modelhike", text)
+        let text = VerifyTestFixtures.fixture_text("leave.modelhike")?
+        let ir = VerifyTestFixtures.lower_fixture("leave.modelhike", text)
         assert ir.flows.len() == 1
         assert ir.flows[0].transitions.len() == 5
         assert ir.flows[0].initial_state == "DRAFT"
     }
 }
 
-priv fn leave_profile() -> FiniteProfile {
+priv fn VerifyTestFixtures.leave_profile() -> FiniteProfile {
     FiniteProfile {
         max_states: 100,
         max_depth: 20,
@@ -36,7 +39,7 @@ priv fn leave_profile() -> FiniteProfile {
     }
 }
 
-priv fn inventory_profile() -> FiniteProfile {
+priv fn VerifyTestFixtures.inventory_profile() -> FiniteProfile {
     let bounds = Vec.new<DomainBound>()
     bounds.push(DomainBound { input: "stock", lo: 0 - 1, hi: 1 })
     FiniteProfile {
@@ -50,9 +53,9 @@ priv fn inventory_profile() -> FiniteProfile {
 
 test "pkg verify and independent BFS cross-check the leave lifecycle exhaustively" {
     provide { std.sys.Host } {
-        let text = verify_fixture_text("leave.modelhike")?
-        let ir = lower_verify_fixture("leave.modelhike", text)
-        let profile = leave_profile()
+        let text = VerifyTestFixtures.fixture_text("leave.modelhike")?
+        let ir = VerifyTestFixtures.lower_fixture("leave.modelhike", text)
+        let profile = VerifyTestFixtures.leave_profile()
         let model = IrVerifyModel { ir: ir.clone(), profile: profile.clone() }
         let found = verify.spec<IrVerifyModel, IrExplState, IrExplAction>(model).try_explore(.{ name: "leave-good" })
         assert found.space.is_exhausted()
@@ -70,9 +73,9 @@ test "pkg verify and independent BFS cross-check the leave lifecycle exhaustivel
 
 test "inventory good model is exhaustive and agrees across both explorers" {
     provide { std.sys.Host } {
-        let text = verify_fixture_text("inventory.modelhike")?
-        let ir = lower_verify_fixture("inventory.modelhike", text)
-        let profile = inventory_profile()
+        let text = VerifyTestFixtures.fixture_text("inventory.modelhike")?
+        let ir = VerifyTestFixtures.lower_fixture("inventory.modelhike", text)
+        let profile = VerifyTestFixtures.inventory_profile()
         let model = IrVerifyModel { ir: ir.clone(), profile: profile.clone() }
         let found = verify.spec<IrVerifyModel, IrExplState, IrExplAction>(model).try_explore(.{ name: "inventory-good" })
         assert found.space.is_exhausted()
@@ -90,7 +93,7 @@ test "inventory good model is exhaustive and agrees across both explorers" {
     }
 }
 
-priv fn order_profile() -> FiniteProfile {
+priv fn VerifyTestFixtures.order_profile() -> FiniteProfile {
     let bounds = Vec.new<DomainBound>()
     bounds.push(DomainBound { input: "total", lo: 0 - 1, hi: 1 })
     FiniteProfile {
@@ -104,11 +107,11 @@ priv fn order_profile() -> FiniteProfile {
 
 test "order payment fixture is exhaustive and agrees across both explorers" {
     provide { std.sys.Host } {
-        let text = verify_fixture_text("order_payment.modelhike")?
-        let ir = lower_verify_fixture("order_payment.modelhike", text)
+        let text = VerifyTestFixtures.fixture_text("order_payment.modelhike")?
+        let ir = VerifyTestFixtures.lower_fixture("order_payment.modelhike", text)
         assert ir.flows.len() == 1
         assert ir.flows[0].transitions.len() == 5
-        let profile = order_profile()
+        let profile = VerifyTestFixtures.order_profile()
         let model = IrVerifyModel { ir: ir.clone(), profile: profile.clone() }
         let found = verify.spec<IrVerifyModel, IrExplState, IrExplAction>(model).try_explore(.{ name: "order-good" })
         assert found.space.is_exhausted()
@@ -128,11 +131,11 @@ test "order payment fixture is exhaustive and agrees across both explorers" {
 
 test "inventory mutant with weakened reject constraint violates with a witness" {
     provide { std.sys.Host } {
-        let text0 = verify_fixture_text("inventory.modelhike")?
+        let text0 = VerifyTestFixtures.fixture_text("inventory.modelhike")?
         let text = std.text.replace(text0, "| when stock < 0", "| when stock > 0")
         assert text != text0
-        let ir = lower_verify_fixture("inventory-mutant.modelhike", text)
-        let profile = inventory_profile()
+        let ir = VerifyTestFixtures.lower_fixture("inventory-mutant.modelhike", text)
+        let profile = VerifyTestFixtures.inventory_profile()
         let bfs = BfsExplorer.explore(ir, profile)
         assert !bfs.violation_id.is_empty()
         assert bfs.violation_trace.len() > 0
@@ -153,12 +156,12 @@ test "inventory mutant with weakened reject constraint violates with a witness" 
 
 test "bounded cutoff is reported as bounded and never as exhaustive" {
     provide { std.sys.Host } {
-        let text = verify_fixture_text("inventory.modelhike")?
-        let ir = lower_verify_fixture("inventory.modelhike", text)
+        let text = VerifyTestFixtures.fixture_text("inventory.modelhike")?
+        let ir = VerifyTestFixtures.lower_fixture("inventory.modelhike", text)
         let tight = FiniteProfile {
             max_states: 2,
             max_depth: 30,
-            domain_bounds: inventory_profile().domain_bounds.clone(),
+            domain_bounds: VerifyTestFixtures.inventory_profile().domain_bounds.clone(),
             roles: ["any"].to_vec(),
             profile_id: "inventory-tight-v1",
         }
@@ -168,7 +171,7 @@ test "bounded cutoff is reported as bounded and never as exhaustive" {
         let shallow = FiniteProfile {
             max_states: 200,
             max_depth: 1,
-            domain_bounds: inventory_profile().domain_bounds.clone(),
+            domain_bounds: VerifyTestFixtures.inventory_profile().domain_bounds.clone(),
             roles: ["any"].to_vec(),
             profile_id: "inventory-shallow-v1",
         }
@@ -179,8 +182,8 @@ test "bounded cutoff is reported as bounded and never as exhaustive" {
 
 test "vacuity is flagged honestly when no transition is ever enabled" {
     provide { std.sys.Host } {
-        let text = verify_fixture_text("leave.modelhike")?
-        let ir = lower_verify_fixture("leave.modelhike", text)
+        let text = VerifyTestFixtures.fixture_text("leave.modelhike")?
+        let ir = VerifyTestFixtures.lower_fixture("leave.modelhike", text)
         let nobody = FiniteProfile {
             max_states: 100,
             max_depth: 20,
@@ -197,9 +200,9 @@ test "vacuity is flagged honestly when no transition is ever enabled" {
 
 test "deterministic scenario generation covers states bounds counterexamples and acceptance" {
     provide { std.sys.Host } {
-        let text0 = verify_fixture_text("inventory.modelhike")?
-        let ir = lower_verify_fixture("inventory.modelhike", text0)
-        let profile = inventory_profile()
+        let text0 = VerifyTestFixtures.fixture_text("inventory.modelhike")?
+        let ir = VerifyTestFixtures.lower_fixture("inventory.modelhike", text0)
+        let profile = VerifyTestFixtures.inventory_profile()
         let good = BfsExplorer.explore(ir, profile)
         let scenarios = ScenarioGenerator.generate(ir, profile, good)
         let kinds = std.Map.new<str, u64>()
@@ -211,7 +214,7 @@ test "deterministic scenario generation covers states bounds counterexamples and
         assert (kinds.lookup_str("boundary") ?? 0u64) == 2
         assert (kinds.lookup_str("acceptance") ?? 0u64) == 1
         assert (kinds.lookup_str("counterexample") ?? 0u64) == 0
-        let mutant = lower_verify_fixture("inventory-mutant.modelhike", std.text.replace(text0, "| when stock < 0", "| when stock > 0"))
+        let mutant = VerifyTestFixtures.lower_fixture("inventory-mutant.modelhike", std.text.replace(text0, "| when stock < 0", "| when stock > 0"))
         let bad = BfsExplorer.explore(mutant, profile)
         let scenarios2 = ScenarioGenerator.generate(mutant, profile, bad)
         let counterexamples: u64 = 0
@@ -222,8 +225,8 @@ test "deterministic scenario generation covers states bounds counterexamples and
     }
 }
 
-priv fn inventory_deplete_outcome_violates(ir: SemanticIr, draw: i64) -> bool {
-    let state = explorer_initial_state(ir)
+priv fn VerifyTestFixtures.inventory_deplete_outcome_violates(ir: SemanticIr, draw: i64) -> bool {
+    let state = FiniteExploration.initial_state(ir)
     let cmd = Command.new("deplete")
     cmd.args.insert("stock", .Int(draw))
     match Interpreter.step(ir, state, cmd, StepEnv.new("any")) {
@@ -234,19 +237,19 @@ priv fn inventory_deplete_outcome_violates(ir: SemanticIr, draw: i64) -> bool {
 
 test "seeded property test passes the good inventory model and strict replay reproduces the mutant witness" {
     provide { std.sys.Host } {
-        let text0 = verify_fixture_text("inventory.modelhike")?
-        let good_ir = lower_verify_fixture("inventory.modelhike", text0)
-        let bad_ir = lower_verify_fixture("inventory-mutant.modelhike", std.text.replace(text0, "| when stock < 0", "| when stock > 0"))
+        let text0 = VerifyTestFixtures.fixture_text("inventory.modelhike")?
+        let good_ir = VerifyTestFixtures.lower_fixture("inventory.modelhike", text0)
+        let bad_ir = VerifyTestFixtures.lower_fixture("inventory-mutant.modelhike", std.text.replace(text0, "| when stock < 0", "| when stock > 0"))
 
         let good = verify.check(name: "inventory-deplete-good", seed: 494u64, trials: 200u64, shrink_replays: 512u64) { mut t =>
             let draw = t.uint_span(0u64, 2u64).to_i64() - 1
-            !inventory_deplete_outcome_violates(good_ir, draw)
+            !VerifyTestFixtures.inventory_deplete_outcome_violates(good_ir, draw)
         }
         assert good is verify.Proof.Sampled { .. }
 
         let bad = verify.check(name: "inventory-deplete-bad", seed: 494u64, trials: 200u64, shrink_replays: 512u64) { mut t =>
             let draw = t.uint_span(0u64, 2u64).to_i64() - 1
-            !inventory_deplete_outcome_violates(bad_ir, draw)
+            !VerifyTestFixtures.inventory_deplete_outcome_violates(bad_ir, draw)
         }
         if bad is verify.Proof.Violated { witness, .. } {
             if witness is verify.Witness.Tape { witness: tw } {
@@ -256,7 +259,7 @@ test "seeded property test passes the good inventory model and strict replay rep
                     // strict tape replay of the shrunk draws must reproduce the violation exactly
                     let tape = std.Tape.replaying_strict(draws)
                     let draw = tape.uint_span(0u64, 2u64).to_i64() - 1
-                    assert inventory_deplete_outcome_violates(bad_ir, draw)
+                    assert VerifyTestFixtures.inventory_deplete_outcome_violates(bad_ir, draw)
                     assert std.tape.check_exact(tape) is .None
                 } else {
                     assert false

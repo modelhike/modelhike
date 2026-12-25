@@ -1,6 +1,9 @@
 namespace modelhike
 
-priv fn cache_key(seed: str) -> CacheKey {
+@derive(Copy)
+priv struct CacheTestSupport {}
+
+priv fn CacheTestSupport.cache_key(seed: str) -> CacheKey {
     CacheKey {
         source_digest: Digest.sha256_str("source-${seed}"),
         semantic_digest: Digest.sha256_str("semantic-${seed}"),
@@ -13,7 +16,7 @@ priv fn cache_key(seed: str) -> CacheKey {
 
 test "cache cold and warm results are byte-identical" {
     let cache = IncrementalCache.new()
-    let key = cache_key("a")
+    let key = CacheTestSupport.cache_key("a")
     // cold: compute and store
     assert cache.lookup(key) is .None
     let cold_payload = "verification-result-payload-bytes"
@@ -28,10 +31,10 @@ test "cache cold and warm results are byte-identical" {
 
 test "cache detects corrupted entries and evicts them for safe recomputation" {
     let cache = IncrementalCache.new()
-    let key = cache_key("corrupt")
+    let key = CacheTestSupport.cache_key("corrupt")
     cache.store(key, "original")
     // simulate bit-rot in the stored payload without updating the digest
-    let k = CacheKey.digest(key)
+    let k = key.digest()
     cache.entries.insert(k.clone(), CacheEntry { payload: "tampered", payload_digest: Digest.sha256_str("original") })
     assert cache.lookup(key) is .None
     // evicted: a second lookup is still a miss and caller recomputes fresh
@@ -46,7 +49,7 @@ test "cache detects corrupted entries and evicts them for safe recomputation" {
 
 test "any dependency digest change produces a cache miss" {
     let cache = IncrementalCache.new()
-    let key = cache_key("base")
+    let key = CacheTestSupport.cache_key("base")
     cache.store(key, "payload")
     assert cache.lookup(key) is .Some(_)
     let variants = Vec.new<CacheKey>()
@@ -65,7 +68,7 @@ test "any dependency digest change produces a cache miss" {
 
 test "artifact manifest builder covers all artifact families with schema shaped json" {
     let builder = ArtifactManifestBuilder.new()
-    for family in manifest_families() {
+    for family in ArtifactManifestBuilder.all_families() {
         builder.add(family, "artifacts/${family}/output.json", Digest.sha256_str("content-${family}"))
     }
     assert builder.families_present().len() == 10

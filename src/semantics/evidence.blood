@@ -1,10 +1,13 @@
 namespace modelhike
 
+@derive(Copy)
+pub struct EvidenceSchema {}
+
 // Schema-conformant evidence, policy, artifacts, and trace models matching
 // `contracts/{evidence,artifacts,policy,trace}.schema.json` exactly, plus the
 // fail-closed strict evaluation gate.
 
-pub fn evidence_is_hash(text: str) -> bool {
+pub fn EvidenceSchema.is_hash(text: str) -> bool {
     if text.len() != 64 { return false }
     for b in std.bytes.of_str(text) {
         let digit = b >= '0' && b <= '9'
@@ -14,11 +17,11 @@ pub fn evidence_is_hash(text: str) -> bool {
     true
 }
 
-pub fn evidence_kind_valid(kind: str) -> bool {
+pub fn EvidenceSchema.kind_valid(kind: str) -> bool {
     ["model_check", "reachability", "property_test", "conformance", "integration", "independent_acceptance", "translation", "monitor"].to_vec().contains(kind)
 }
 
-pub fn evidence_status_valid(status: str) -> bool {
+pub fn EvidenceSchema.status_valid(status: str) -> bool {
     ["exhaustive_finite", "bounded", "reachable", "tested", "violated", "unknown", "unsupported", "not_run", "stale"].to_vec().contains(status)
 }
 
@@ -26,7 +29,7 @@ pub fn evidence_status_valid(status: str) -> bool {
 /// exhaustive_finite (bounded is never an implicit pass — it must be explicitly
 /// present in allowedStatuses AND complete=false per the gate contract), reachability
 /// allows reachable, everything else only tested.
-pub fn evidence_good_statuses(kind: str) -> Vec<str> {
+pub fn EvidenceSchema.good_statuses(kind: str) -> Vec<str> {
     if kind == "model_check" { return ["exhaustive_finite", "bounded"].to_vec() }
     if kind == "reachability" { return ["reachable"].to_vec() }
     ["tested"].to_vec()
@@ -49,18 +52,18 @@ pub struct EvidenceIdentity {
 }
 
 pub fn EvidenceIdentity.all_hashed(id: EvidenceIdentity) -> bool {
-    evidence_is_hash(id.source)
-        && evidence_is_hash(id.ir)
-        && evidence_is_hash(id.blueprints)
-        && evidence_is_hash(id.profile)
-        && evidence_is_hash(id.engine)
-        && evidence_is_hash(id.blood)
-        && evidence_is_hash(id.target)
-        && evidence_is_hash(id.adapter)
-        && evidence_is_hash(id.environment)
-        && evidence_is_hash(id.scenarios)
-        && evidence_is_hash(id.independent_fixtures)
-        && evidence_is_hash(id.policy)
+    EvidenceSchema.is_hash(id.source)
+        && EvidenceSchema.is_hash(id.ir)
+        && EvidenceSchema.is_hash(id.blueprints)
+        && EvidenceSchema.is_hash(id.profile)
+        && EvidenceSchema.is_hash(id.engine)
+        && EvidenceSchema.is_hash(id.blood)
+        && EvidenceSchema.is_hash(id.target)
+        && EvidenceSchema.is_hash(id.adapter)
+        && EvidenceSchema.is_hash(id.environment)
+        && EvidenceSchema.is_hash(id.scenarios)
+        && EvidenceSchema.is_hash(id.independent_fixtures)
+        && EvidenceSchema.is_hash(id.policy)
 }
 
 pub fn EvidenceIdentity.to_json_value(id: EvidenceIdentity) -> JsonValue {
@@ -348,14 +351,14 @@ pub fn GateDecision.is_allowed(d: GateDecision) -> bool {
     d.verdict == .Allow
 }
 
-priv fn gate_reason(mut reasons: Vec<str>, mut seen: std.Map<str, bool>, text: str) {
+priv fn GatePolicy.reason(mut reasons: Vec<str>, mut seen: std.Map<str, bool>, text: str) {
     if seen.lookup_str(text) is .None {
         seen.insert(text.clone(), true)
         reasons.push(text.clone())
     }
 }
 
-priv fn gate_path_unsafe(path: str) -> bool {
+priv fn GatePolicy.path_unsafe(path: str) -> bool {
     if path.is_empty() { return true }
     let bytes = std.bytes.of_str(path)
     if bytes[0] == '/' { return true }
@@ -370,9 +373,9 @@ priv fn gate_path_unsafe(path: str) -> bool {
 
 /// Evidence file verification: lexical
 /// confinement, symlink-free resolution within the root, size cap, exact digest.
-pub fn gate_safe_evidence(root: str, f: RawEvidenceFile) -> bool needs { std.sys.Fs } {
-    if gate_path_unsafe(f.path) { return false }
-    if !evidence_is_hash(f.sha256) { return false }
+pub fn RawEvidenceFile.is_safe_within(f: RawEvidenceFile, root: str) -> bool needs { std.sys.Fs } {
+    if GatePolicy.path_unsafe(f.path) { return false }
+    if !EvidenceSchema.is_hash(f.sha256) { return false }
     let joined = if root.ends_with("/") { "${root}${f.path}" } else { "${root}/${f.path}" }
     let root_resolved = try { std.sys.Fs.resolve(root)? } catch { std.sys.IoError { .. } => return false }
     let target_resolved = try { std.sys.Fs.resolve(joined)? } catch { std.sys.IoError { .. } => return false }
@@ -381,43 +384,43 @@ pub fn gate_safe_evidence(root: str, f: RawEvidenceFile) -> bool needs { std.sys
     Digest.sha256_bytes(bytes) == f.sha256
 }
 
-priv fn gate_key(kind: str, id: str) -> str {
+priv fn GatePolicy.key(kind: str, id: str) -> str {
     "${kind}￨${id}"
 }
 
 /// Fail-closed strict gate. Returns `.Allow` only when
 /// every requirement is satisfied exactly; any deviation blocks with reasons.
-pub fn gate_evaluate(policy: GatePolicy, expected: EvidenceIdentity, bundle: EvidenceBundle, root: str) -> GateDecision needs { std.sys.Fs } {
+pub fn GatePolicy.evaluate(policy: GatePolicy, expected: EvidenceIdentity, bundle: EvidenceBundle, root: str) -> GateDecision needs { std.sys.Fs } {
     let reasons = Vec.new<str>()
     let seen = std.Map.new<str, bool>()
 
-    if !expected.all_hashed() { gate_reason(mut reasons, mut seen, "identity") }
-    if !(expected == bundle.identity) { gate_reason(mut reasons, mut seen, "identity") }
-    if expected.policy != GatePolicy.digest(policy) { gate_reason(mut reasons, mut seen, "policy_digest") }
+    if !expected.all_hashed() { GatePolicy.reason(mut reasons, mut seen, "identity") }
+    if !(expected == bundle.identity) { GatePolicy.reason(mut reasons, mut seen, "identity") }
+    if expected.policy != policy.digest() { GatePolicy.reason(mut reasons, mut seen, "policy_digest") }
 
     let wanted = std.Map.new<str, PolicyRequirement>()
     let req_dup = false
     for r in policy.requirements {
-        let key = gate_key(r.kind, r.id)
+        let key = GatePolicy.key(r.kind, r.id)
         if wanted.lookup_str(key) is .Some(_) { req_dup = true }
         wanted.insert(key, r.clone())
     }
     let actual = std.Map.new<str, CheckRecord>()
     let act_dup = false
     for row in bundle.results {
-        let key = gate_key(row.kind, row.id)
+        let key = GatePolicy.key(row.kind, row.id)
         if actual.lookup_str(key) is .Some(_) { act_dup = true }
         actual.insert(key, row.clone())
     }
     if policy.requirements.is_empty() || req_dup || act_dup {
-        gate_reason(mut reasons, mut seen, "empty/duplicate")
+        GatePolicy.reason(mut reasons, mut seen, "empty/duplicate")
     }
     if policy.required_coverage.is_empty() {
-        gate_reason(mut reasons, mut seen, "coverage_policy")
+        GatePolicy.reason(mut reasons, mut seen, "coverage_policy")
     } else {
         let covset = std.Map.new<str, bool>()
         for c in policy.required_coverage {
-            if covset.lookup_str(c) is .Some(_) { gate_reason(mut reasons, mut seen, "coverage_policy") }
+            if covset.lookup_str(c) is .Some(_) { GatePolicy.reason(mut reasons, mut seen, "coverage_policy") }
             covset.insert(c.clone(), true)
         }
     }
@@ -427,52 +430,52 @@ pub fn gate_evaluate(policy: GatePolicy, expected: EvidenceIdentity, bundle: Evi
         if cov.lookup_str(c.id) is .Some(_) { cov_dup = true }
         cov.insert(c.id.clone(), c.clone())
     }
-    if cov_dup { gate_reason(mut reasons, mut seen, "duplicate_coverage") }
+    if cov_dup { GatePolicy.reason(mut reasons, mut seen, "duplicate_coverage") }
     for c in policy.required_coverage {
         match cov.lookup_str(c) {
             .Some(entry) => {
-                if !entry.supported { gate_reason(mut reasons, mut seen, "coverage:${c}") }
+                if !entry.supported { GatePolicy.reason(mut reasons, mut seen, "coverage:${c}") }
             },
-            .None => gate_reason(mut reasons, mut seen, "coverage:${c}"),
+            .None => GatePolicy.reason(mut reasons, mut seen, "coverage:${c}"),
         }
     }
 
     for r in policy.requirements {
-        let key = gate_key(r.kind, r.id)
+        let key = GatePolicy.key(r.kind, r.id)
         let label = "(${r.kind}, ${r.id})"
         match actual.lookup_str(key) {
-            .None => gate_reason(mut reasons, mut seen, "missing:${label}"),
+            .None => GatePolicy.reason(mut reasons, mut seen, "missing:${label}"),
             .Some(a) => {
-                let good = evidence_good_statuses(r.kind)
+                let good = EvidenceSchema.good_statuses(r.kind)
                 let allowed_ok = !r.allowed_statuses.is_empty()
-                if !evidence_kind_valid(r.kind) || !allowed_ok {
-                    gate_reason(mut reasons, mut seen, "status:${label}")
+                if !EvidenceSchema.kind_valid(r.kind) || !allowed_ok {
+                    GatePolicy.reason(mut reasons, mut seen, "status:${label}")
                 } else {
                     for s in r.allowed_statuses {
-                        if !good.contains(s) { gate_reason(mut reasons, mut seen, "status:${label}") }
+                        if !good.contains(s) { GatePolicy.reason(mut reasons, mut seen, "status:${label}") }
                     }
                     if !r.allowed_statuses.contains(a.status) {
-                        gate_reason(mut reasons, mut seen, "status:${label}")
+                        GatePolicy.reason(mut reasons, mut seen, "status:${label}")
                     }
                 }
-                if a.scope != r.scope || !evidence_is_hash(a.scope) {
-                    gate_reason(mut reasons, mut seen, "scope:${label}")
+                if a.scope != r.scope || !EvidenceSchema.is_hash(a.scope) {
+                    GatePolicy.reason(mut reasons, mut seen, "scope:${label}")
                 }
                 if a.status == "exhaustive_finite" && (!a.complete || a.initial_states <= 0) {
-                    gate_reason(mut reasons, mut seen, "incomplete:${label}")
+                    GatePolicy.reason(mut reasons, mut seen, "incomplete:${label}")
                 }
                 if a.status == "bounded" && (a.complete || a.initial_states <= 0) {
-                    gate_reason(mut reasons, mut seen, "bad_bound:${label}")
+                    GatePolicy.reason(mut reasons, mut seen, "bad_bound:${label}")
                 }
                 if (r.kind == "conformance" || r.kind == "integration" || r.kind == "independent_acceptance" || r.kind == "translation") && !a.complete {
-                    gate_reason(mut reasons, mut seen, "observation_incomplete:${label}")
+                    GatePolicy.reason(mut reasons, mut seen, "observation_incomplete:${label}")
                 }
                 if a.evidence.is_empty() {
-                    gate_reason(mut reasons, mut seen, "raw:${label}")
+                    GatePolicy.reason(mut reasons, mut seen, "raw:${label}")
                 } else {
                     for f in a.evidence {
-                        if !gate_safe_evidence(root, f) {
-                            gate_reason(mut reasons, mut seen, "raw:${label}")
+                        if !f.is_safe_within(root) {
+                            GatePolicy.reason(mut reasons, mut seen, "raw:${label}")
                             break
                         }
                     }
@@ -481,10 +484,10 @@ pub fn gate_evaluate(policy: GatePolicy, expected: EvidenceIdentity, bundle: Evi
         }
     }
     for row in bundle.results {
-        let key = gate_key(row.kind, row.id)
+        let key = GatePolicy.key(row.kind, row.id)
         if wanted.lookup_str(key) is .None {
             if row.status == "violated" || row.status == "stale" || row.status == "unknown" || row.status == "unsupported" || row.status == "not_run" {
-                gate_reason(mut reasons, mut seen, "extra_unresolved:(${row.kind}, ${row.id})")
+                GatePolicy.reason(mut reasons, mut seen, "extra_unresolved:(${row.kind}, ${row.id})")
             }
         }
     }

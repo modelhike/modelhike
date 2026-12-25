@@ -1,5 +1,8 @@
 namespace modelhike
 
+@derive(Copy)
+priv struct DiagnosticTestSupport {}
+
 test "foundation diagnostic severity kinds constants and suggestions" {
     assert DiagnosticSeverity.Warning.as_str() == "warning"
     assert SuggestionKind.DidYouMean.as_str() == "didYouMean"

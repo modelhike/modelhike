@@ -44,13 +44,13 @@ pub fn IncrementalCache.new() -> IncrementalCache {
 }
 
 pub fn IncrementalCache.store(mut c: IncrementalCache, key: CacheKey, payload: str) {
-    c.entries.insert(CacheKey.digest(key), CacheEntry { payload: payload.clone(), payload_digest: Digest.sha256_str(payload) })
+    c.entries.insert(key.digest(), CacheEntry { payload: payload.clone(), payload_digest: Digest.sha256_str(payload) })
 }
 
 /// Lookup re-hashes the cached payload before trusting it: corrupted entries
 /// are evicted and reported as a miss so callers safely recompute.
 pub fn IncrementalCache.lookup(mut c: IncrementalCache, key: CacheKey) -> Option<str> {
-    let k = CacheKey.digest(key)
+    let k = key.digest()
     if c.entries.lookup_str(k) is .Some(entry) {
         if Digest.sha256_str(entry.payload) == entry.payload_digest {
             return .Some(entry.payload.clone())
@@ -67,7 +67,7 @@ pub fn IncrementalCache.len(c: IncrementalCache) -> u64 {
 
 // ---------- artifact manifest ----------
 
-pub fn manifest_families() -> Vec<str> {
+pub fn ArtifactManifestBuilder.all_families() -> Vec<str> {
     ["reference", "exploration", "target", "scenarios", "property", "conformance", "monitor", "business-doc", "report", "diff"].to_vec()
 }
 
@@ -85,7 +85,7 @@ pub fn ArtifactManifestBuilder.add(mut b: ArtifactManifestBuilder, family: str, 
 
 pub fn ArtifactManifestBuilder.families_present(b: ArtifactManifestBuilder) -> Vec<str> {
     let out = Vec.new<str>()
-    for family in manifest_families() {
+    for family in ArtifactManifestBuilder.all_families() {
         for f in b.files {
             if f.family == family && !out.contains(family) { out.push(family.clone()) }
         }

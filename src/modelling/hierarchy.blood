@@ -40,7 +40,7 @@ pub fn HierarchyObject.new(owner_name: str, section_name: str, move span: Source
     }
 }
 
-priv fn hierarchy_directive_name(name: str) -> bool {
+priv fn HierarchyObject.directive_name(name: str) -> bool {
     name == "action" || name == "aggregate" || name == "as" || name == "direction" || name == "filter" || name == "format" || name == "group-by" || name == "include-self" || name == "max-depth" || name == "multiply" || name == "order-by" || name == "returns" || name == "validate"
 }
 
@@ -62,7 +62,7 @@ pub fn HierarchyParser.is_valid_body_line(line0: str) -> bool {
     let value_parts = Vec.new<str>()
     for i in 1..parts.len() { value_parts.push(parts[i].clone()) }
     let value = std.text.trim(std.text.join(value_parts, ":"))
-    hierarchy_directive_name(name) && !value.is_empty()
+    HierarchyObject.directive_name(name) && !value.is_empty()
 }
 
 pub fn HierarchyParser.parse_body_line(mut hierarchy: HierarchyObject, line0: str, move span: SourceSpan) -> bool {
@@ -88,7 +88,7 @@ pub fn HierarchyParser.parse_body_line(mut hierarchy: HierarchyObject, line0: st
     if parts.len() < 2 { return false }
     let name = std.text.trim(parts[0])
     let value = std.text.trim(std.text.join(parts[1..].to_vec(), ":"))
-    if !hierarchy_directive_name(name) || value.is_empty() { return false }
+    if !HierarchyObject.directive_name(name) || value.is_empty() { return false }
     if hierarchy.operations.is_empty() { return false }
     hierarchy.operations[hierarchy.operations.len() - 1].directives.push(HierarchyDirective { name, value, depth, span })
     true

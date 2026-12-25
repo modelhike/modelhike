@@ -1,13 +1,16 @@
 namespace modelhike
 
+@derive(Copy)
+priv struct EvidenceTestSupport {}
+
 priv const GATE_H: str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 priv const GATE_RAW_CONTENT: str = "recorded toy fixture"
 
-priv fn gate_raw_digest() -> str {
+priv fn EvidenceTestSupport.raw_digest() -> str {
     Digest.sha256_str(GATE_RAW_CONTENT)
 }
 
-priv fn gate_policy() -> GatePolicy {
+priv fn EvidenceTestSupport.policy() -> GatePolicy {
     GatePolicy {
         requirements: [
             PolicyRequirement { id: "safe", kind: "model_check", allowed_statuses: ["exhaustive_finite"].to_vec(), scope: GATE_H },
@@ -18,7 +21,7 @@ priv fn gate_policy() -> GatePolicy {
     }
 }
 
-priv fn gate_identity(policy: GatePolicy) -> EvidenceIdentity {
+priv fn EvidenceTestSupport.identity(policy: GatePolicy) -> EvidenceIdentity {
     EvidenceIdentity {
         source: GATE_H,
         ir: GATE_H,
@@ -31,13 +34,13 @@ priv fn gate_identity(policy: GatePolicy) -> EvidenceIdentity {
         environment: GATE_H,
         scenarios: GATE_H,
         independent_fixtures: GATE_H,
-        policy: GatePolicy.digest(policy),
+        policy: policy.digest(),
     }
 }
 
-priv fn gate_report(identity: EvidenceIdentity) -> EvidenceBundle {
+priv fn EvidenceTestSupport.report(identity: EvidenceIdentity) -> EvidenceBundle {
     let results = Vec.new<CheckRecord>()
-    for req in gate_policy().requirements {
+    for req in EvidenceTestSupport.policy().requirements {
         results.push(CheckRecord {
             id: req.id.clone(),
             kind: req.kind.clone(),
@@ -45,7 +48,7 @@ priv fn gate_report(identity: EvidenceIdentity) -> EvidenceBundle {
             scope: GATE_H,
             complete: true,
             initial_states: 1,
-            evidence: [RawEvidenceFile { path: "raw.json", sha256: gate_raw_digest() }].to_vec(),
+            evidence: [RawEvidenceFile { path: "raw.json", sha256: EvidenceTestSupport.raw_digest() }].to_vec(),
         })
     }
     EvidenceBundle {
@@ -55,102 +58,102 @@ priv fn gate_report(identity: EvidenceIdentity) -> EvidenceBundle {
     }
 }
 
-priv fn gate_write_raw() needs { std.sys.Fs } fails { std.sys.IoError } {
+priv fn EvidenceTestSupport.write_raw() needs { std.sys.Fs } fails { std.sys.IoError } {
     if !std.sys.Fs.exists("/root")? { std.sys.Fs.create_dir("/root")? }
     std.sys.write_text("/root/raw.json", GATE_RAW_CONTENT)?
 }
 
 test "strict gate allows a fully satisfied evidence bundle" {
     provide { std.sys.MemFs } {
-        gate_write_raw()?
-        let policy = gate_policy()
-        let identity = gate_identity(policy)
-        let report = gate_report(identity)
-        let decision = gate_evaluate(policy, identity, report, "/root")
+        EvidenceTestSupport.write_raw()?
+        let policy = EvidenceTestSupport.policy()
+        let identity = EvidenceTestSupport.identity(policy)
+        let report = EvidenceTestSupport.report(identity)
+        let decision = policy.evaluate(identity, report, "/root")
         assert decision.reasons.len() == 0
         assert decision.is_allowed()
     }
 }
 
-priv fn gate_blocked(report: EvidenceBundle) -> bool needs { std.sys.Fs } {
-    let policy = gate_policy()
-    let identity = gate_identity(policy)
-    gate_evaluate(policy, identity, report, "/root").verdict == .Blocked
+priv fn EvidenceTestSupport.blocked(report: EvidenceBundle) -> bool needs { std.sys.Fs } {
+    let policy = EvidenceTestSupport.policy()
+    let identity = EvidenceTestSupport.identity(policy)
+    policy.evaluate(identity, report, "/root").verdict == .Blocked
 }
 
 test "strict gate blocks a missing required check" {
     provide { std.sys.MemFs } {
-        gate_write_raw()?
-        let policy = gate_policy()
-        let report = gate_report(gate_identity(policy))
+        EvidenceTestSupport.write_raw()?
+        let policy = EvidenceTestSupport.policy()
+        let report = EvidenceTestSupport.report(EvidenceTestSupport.identity(policy))
         let _ = report.results.remove(0)?
-        assert gate_blocked(report)
+        assert EvidenceTestSupport.blocked(report)
     }
 }
 
 test "strict gate blocks a duplicated check id" {
     provide { std.sys.MemFs } {
-        gate_write_raw()?
-        let policy = gate_policy()
-        let report = gate_report(gate_identity(policy))
+        EvidenceTestSupport.write_raw()?
+        let policy = EvidenceTestSupport.policy()
+        let report = EvidenceTestSupport.report(EvidenceTestSupport.identity(policy))
         report.results.push(report.results[0].clone())
-        assert gate_blocked(report)
+        assert EvidenceTestSupport.blocked(report)
     }
 }
 
 test "strict gate blocks a stale identity digest" {
     provide { std.sys.MemFs } {
-        gate_write_raw()?
-        let policy = gate_policy()
-        let identity = gate_identity(policy)
-        let report0 = gate_report(identity)
+        EvidenceTestSupport.write_raw()?
+        let policy = EvidenceTestSupport.policy()
+        let identity = EvidenceTestSupport.identity(policy)
+        let report0 = EvidenceTestSupport.report(identity)
         let tampered = EvidenceBundle {
             identity: EvidenceIdentity { target: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", ..report0.identity.clone() },
             results: report0.results.clone(),
             coverage: report0.coverage.clone(),
         }
-        assert gate_blocked(tampered)
+        assert EvidenceTestSupport.blocked(tampered)
     }
 }
 
 test "strict gate blocks a bounded cutoff treated as exhaustive proof" {
     provide { std.sys.MemFs } {
-        gate_write_raw()?
-        let policy = gate_policy()
-        let report = gate_report(gate_identity(policy))
+        EvidenceTestSupport.write_raw()?
+        let policy = EvidenceTestSupport.policy()
+        let report = EvidenceTestSupport.report(EvidenceTestSupport.identity(policy))
         report.results[0].complete = false
-        assert gate_blocked(report)
+        assert EvidenceTestSupport.blocked(report)
     }
 }
 
 test "strict gate blocks a zero initial state vacuous proof" {
     provide { std.sys.MemFs } {
-        gate_write_raw()?
-        let policy = gate_policy()
-        let report = gate_report(gate_identity(policy))
+        EvidenceTestSupport.write_raw()?
+        let policy = EvidenceTestSupport.policy()
+        let report = EvidenceTestSupport.report(EvidenceTestSupport.identity(policy))
         report.results[0].initial_states = 0
-        assert gate_blocked(report)
+        assert EvidenceTestSupport.blocked(report)
     }
 }
 
 test "strict gate blocks unknown bounded unapproved and scope mismatch statuses" {
     provide { std.sys.MemFs } {
-        gate_write_raw()?
-        let policy = gate_policy()
-        let base = gate_report(gate_identity(policy))
+        EvidenceTestSupport.write_raw()?
+        let policy = EvidenceTestSupport.policy()
+        let base = EvidenceTestSupport.report(EvidenceTestSupport.identity(policy))
 
-        let unknown = gate_report(gate_identity(policy))
+        let unknown = EvidenceTestSupport.report(EvidenceTestSupport.identity(policy))
         unknown.results[0].status = "unknown"
-        assert gate_blocked(unknown)
+        assert EvidenceTestSupport.blocked(unknown)
 
-        let bounded = gate_report(gate_identity(policy))
+        let bounded = EvidenceTestSupport.report(EvidenceTestSupport.identity(policy))
         bounded.results[0].status = "bounded"
         bounded.results[0].complete = false
-        assert gate_blocked(bounded)
+        assert EvidenceTestSupport.blocked(bounded)
 
-        let scoped = gate_report(gate_identity(policy))
+        let scoped = EvidenceTestSupport.report(EvidenceTestSupport.identity(policy))
         scoped.results[0].scope = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-        assert gate_blocked(scoped)
+        assert EvidenceTestSupport.blocked(scoped)
 
         assert base.results.len() == 3
     }
@@ -158,61 +161,61 @@ test "strict gate blocks unknown bounded unapproved and scope mismatch statuses"
 
 test "strict gate blocks unsupported coverage and incomplete conformance observation" {
     provide { std.sys.MemFs } {
-        gate_write_raw()?
-        let policy = gate_policy()
+        EvidenceTestSupport.write_raw()?
+        let policy = EvidenceTestSupport.policy()
 
-        let cov = gate_report(gate_identity(policy))
+        let cov = EvidenceTestSupport.report(EvidenceTestSupport.identity(policy))
         cov.coverage[0].supported = false
-        assert gate_blocked(cov)
+        assert EvidenceTestSupport.blocked(cov)
 
-        let inc = gate_report(gate_identity(policy))
+        let inc = EvidenceTestSupport.report(EvidenceTestSupport.identity(policy))
         inc.results[2].complete = false
-        assert gate_blocked(inc)
+        assert EvidenceTestSupport.blocked(inc)
     }
 }
 
 test "strict gate blocks missing evidence entries and path escape" {
     provide { std.sys.MemFs } {
-        gate_write_raw()?
-        let policy = gate_policy()
+        EvidenceTestSupport.write_raw()?
+        let policy = EvidenceTestSupport.policy()
 
-        let missing = gate_report(gate_identity(policy))
+        let missing = EvidenceTestSupport.report(EvidenceTestSupport.identity(policy))
         missing.results[0].evidence = Vec.new<RawEvidenceFile>()
-        assert gate_blocked(missing)
+        assert EvidenceTestSupport.blocked(missing)
 
-        let escape = gate_report(gate_identity(policy))
+        let escape = EvidenceTestSupport.report(EvidenceTestSupport.identity(policy))
         escape.results[0].evidence[0].path = "../raw.json"
-        assert gate_blocked(escape)
+        assert EvidenceTestSupport.blocked(escape)
     }
 }
 
 test "strict gate blocks an empty required check list" {
     provide { std.sys.MemFs } {
-        gate_write_raw()?
+        EvidenceTestSupport.write_raw()?
         let policy = GatePolicy { requirements: Vec.new<PolicyRequirement>(), required_coverage: ["reserve"].to_vec() }
-        let identity = gate_identity(policy)
+        let identity = EvidenceTestSupport.identity(policy)
         let report = EvidenceBundle { identity, results: Vec.new<CheckRecord>(), coverage: [CoverageRecord { id: "reserve", supported: true, reason: "", source_id: "toy", start_byte: 0, end_byte: 1 }].to_vec() }
-        let decision = gate_evaluate(policy, gate_identity(policy), report, "/root")
+        let decision = policy.evaluate(EvidenceTestSupport.identity(policy), report, "/root")
         assert decision.verdict == .Blocked
     }
 }
 
 test "strict gate blocks a tampered raw log digest" {
     provide { std.sys.MemFs } {
-        gate_write_raw()?
-        let policy = gate_policy()
-        let identity = gate_identity(policy)
-        let report = gate_report(identity)
+        EvidenceTestSupport.write_raw()?
+        let policy = EvidenceTestSupport.policy()
+        let identity = EvidenceTestSupport.identity(policy)
+        let report = EvidenceTestSupport.report(identity)
         std.sys.write_text("/root/raw.json", "tampered bytes")?
-        assert gate_blocked(report)
+        assert EvidenceTestSupport.blocked(report)
     }
 }
 
 test "strict gate blocks violated not_run and stale statuses even when extra" {
     provide { std.sys.MemFs } {
-        gate_write_raw()?
-        let policy = gate_policy()
-        let report = gate_report(gate_identity(policy))
+        EvidenceTestSupport.write_raw()?
+        let policy = EvidenceTestSupport.policy()
+        let report = EvidenceTestSupport.report(EvidenceTestSupport.identity(policy))
         report.results.push(CheckRecord {
             id: "extra",
             kind: "monitor",
@@ -220,16 +223,16 @@ test "strict gate blocks violated not_run and stale statuses even when extra" {
             scope: GATE_H,
             complete: true,
             initial_states: 1,
-            evidence: [RawEvidenceFile { path: "raw.json", sha256: gate_raw_digest() }].to_vec(),
+            evidence: [RawEvidenceFile { path: "raw.json", sha256: EvidenceTestSupport.raw_digest() }].to_vec(),
         })
-        assert gate_blocked(report)
+        assert EvidenceTestSupport.blocked(report)
     }
 }
 
 test "evidence artifact policy and trace encoders emit schema shaped canonical json" {
-    let policy = gate_policy()
-    let identity = gate_identity(policy)
-    let report = gate_report(identity)
+    let policy = EvidenceTestSupport.policy()
+    let identity = EvidenceTestSupport.identity(policy)
+    let report = EvidenceTestSupport.report(identity)
     let json = report.canonical_json()
     assert json.contains("\"kind\":\"strict-evidence\"")
     assert json.contains("\"schemaVersion\":1")
@@ -239,7 +242,7 @@ test "evidence artifact policy and trace encoders emit schema shaped canonical j
     assert policy_json.contains("\"allowedStatuses\"")
     let artifacts = ArtifactsBundle {
         identity: identity.clone(),
-        files: [ArtifactFileRecord { family: "exploration", path: "out/ir.json", sha256: gate_raw_digest(), origin_ids: ["reserve"].to_vec(), status: "actual" }].to_vec(),
+        files: [ArtifactFileRecord { family: "exploration", path: "out/ir.json", sha256: EvidenceTestSupport.raw_digest(), origin_ids: ["reserve"].to_vec(), status: "actual" }].to_vec(),
     }
     let artifacts_json = artifacts.canonical_json()
     assert artifacts_json.contains("\"originIds\"")
@@ -270,7 +273,7 @@ test "evidence artifact policy and trace encoders emit schema shaped canonical j
     assert trace_json.contains("\"startByte\":0")
 }
 
-priv fn schema_trace_sample() -> TraceWitness {
+priv fn EvidenceTestSupport.trace_sample() -> TraceWitness {
     TraceWitness {
         model_digest: GATE_H,
         scope_digest: GATE_H,
@@ -293,20 +296,20 @@ priv fn schema_trace_sample() -> TraceWitness {
     }
 }
 
-priv fn schema_artifacts_sample(identity: EvidenceIdentity) -> ArtifactsBundle {
+priv fn EvidenceTestSupport.artifacts_sample(identity: EvidenceIdentity) -> ArtifactsBundle {
     ArtifactsBundle {
         identity: identity.clone(),
-        files: [ArtifactFileRecord { family: "exploration", path: "out/ir.json", sha256: gate_raw_digest(), origin_ids: ["reserve"].to_vec(), status: "actual" }].to_vec(),
+        files: [ArtifactFileRecord { family: "exploration", path: "out/ir.json", sha256: EvidenceTestSupport.raw_digest(), origin_ids: ["reserve"].to_vec(), status: "actual" }].to_vec(),
     }
 }
 
 test "schema artifact emission writes evidence policy artifacts and trace json when MH_SCHEMA_OUT is set" {
     provide { std.sys.Host } {
-        let policy = gate_policy()
-        let identity = gate_identity(policy)
-        let report = gate_report(identity)
-        let artifacts = schema_artifacts_sample(identity)
-        let trace = schema_trace_sample()
+        let policy = EvidenceTestSupport.policy()
+        let identity = EvidenceTestSupport.identity(policy)
+        let report = EvidenceTestSupport.report(identity)
+        let artifacts = EvidenceTestSupport.artifacts_sample(identity)
+        let trace = EvidenceTestSupport.trace_sample()
         assert report.canonical_json().contains("\"kind\":\"strict-evidence\"")
         assert policy.canonical_json().contains("\"kind\":\"strict-policy\"")
         assert artifacts.canonical_json().contains("\"family\":\"exploration\"")

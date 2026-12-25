@@ -82,7 +82,7 @@ pub enum ConstraintExpr {
     Grouped(ConstraintExpr),
 }
 
-priv fn cx_quote(value: str) -> str {
+priv fn ConstraintExpr.quote(value: str) -> str {
     let out = std.text.Builder.new()
     out.push_str("\"")
     for b in std.bytes.of_str(value) {
@@ -94,26 +94,26 @@ priv fn cx_quote(value: str) -> str {
     out.finish()
 }
 
-priv fn cx_render_unary_operand(expr: ConstraintExpr) -> str {
+priv fn ConstraintExpr.render_unary_operand(expr: ConstraintExpr) -> str {
     match expr {
-        .Binary { .. } | .Between { .. } => "(${ConstraintExpr.render(expr)})",
-        _ => ConstraintExpr.render(expr),
+        .Binary { .. } | .Between { .. } => "(${expr.render()})",
+        _ => expr.render(),
     }
 }
 
-priv fn cx_render_binary_operand(expr: ConstraintExpr, parent: ConstraintBinaryOp, is_right: bool) -> str {
+priv fn ConstraintExpr.render_binary_operand(expr: ConstraintExpr, parent: ConstraintBinaryOp, is_right: bool) -> str {
     match expr {
         .Binary { lhs: _, op: child, rhs: _ } => {
-            if ConstraintBinaryOp.precedence(child) < ConstraintBinaryOp.precedence(parent) {
-                return "(${ConstraintExpr.render(expr)})"
+            if child.precedence() < parent.precedence() {
+                return "(${expr.render()})"
             }
-            if is_right && ConstraintBinaryOp.precedence(child) == ConstraintBinaryOp.precedence(parent) && (parent == .Subtract || parent == .Divide) {
-                return "(${ConstraintExpr.render(expr)})"
+            if is_right && child.precedence() == parent.precedence() && (parent == .Subtract || parent == .Divide) {
+                return "(${expr.render()})"
             }
-            ConstraintExpr.render(expr)
+            expr.render()
         },
-        .Between { .. } => "(${ConstraintExpr.render(expr)})",
-        _ => ConstraintExpr.render(expr),
+        .Between { .. } => "(${expr.render()})",
+        _ => expr.render(),
     }
 }
 
@@ -122,28 +122,28 @@ pub fn ConstraintExpr.render(expr: ConstraintExpr) -> str {
     match expr {
         .Identifier(name) => name.clone(),
         .Integer(value) => "${value}",
-        .Double(value) => cx_render_double(value),
-        .Str(value) => cx_quote(value),
+        .Double(value) => ConstraintExpr.render_double(value),
+        .Str(value) => ConstraintExpr.quote(value),
         .Bool(value) => if value { "true" } else { "false" },
         .Null => "nil",
         .Function { name, arguments } => {
             let parts = Vec.new<str>()
-            for i in 0..arguments.len() { parts.push(ConstraintExpr.render(arguments[i])) }
+            for i in 0..arguments.len() { parts.push(arguments[i].render()) }
             "${name}(${std.text.join(parts, ", ")})"
         },
         .List(items) => {
             let parts = Vec.new<str>()
-            for i in 0..items.len() { parts.push(ConstraintExpr.render(items[i])) }
+            for i in 0..items.len() { parts.push(items[i].render()) }
             "[${std.text.join(parts, ", ")}]"
         },
-        .Unary { op, expr: inner } => "${ConstraintUnaryOp.as_str(op)}${cx_render_unary_operand(inner)}",
-        .Binary { lhs, op, rhs } => "${cx_render_binary_operand(lhs, op, false)} ${ConstraintBinaryOp.as_str(op)} ${cx_render_binary_operand(rhs, op, true)}",
-        .Between { value, lower, upper } => "${ConstraintExpr.render(value)} between ${ConstraintExpr.render(lower)} and ${ConstraintExpr.render(upper)}",
-        .Grouped(inner) => "(${ConstraintExpr.render(inner)})",
+        .Unary { op, expr: inner } => "${op.as_str()}${inner.render_unary_operand()}",
+        .Binary { lhs, op, rhs } => "${lhs.render_binary_operand(op, false)} ${op.as_str()} ${rhs.render_binary_operand(op, true)}",
+        .Between { value, lower, upper } => "${value.render()} between ${lower.render()} and ${upper.render()}",
+        .Grouped(inner) => "(${inner.render()})",
     }
 }
 
-priv fn cx_render_double(value: f64) -> str {
+priv fn ConstraintExpr.render_double(value: f64) -> str {
     let text = "${value}"
     if text.ends_with(".0") {
         let b = std.text.Builder.new()
@@ -201,29 +201,23 @@ priv struct CxToken {
     op: CxOp,
 }
 
-priv fn cx_token(kind: CxTokenKind, text: str, op: CxOp) -> CxToken {
+priv fn CxParser.token(kind: CxTokenKind, text: str, op: CxOp) -> CxToken {
     CxToken { kind, text: text.clone(), op }
 }
 
-priv fn cx_is_ident_start(b: u8) -> bool {
+priv fn CxParser.is_ident_start(b: u8) -> bool {
     b == '_' || b == '@' || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z')
 }
 
-priv fn cx_is_ident_part(b: u8) -> bool {
-    cx_is_ident_start(b) || b == '.' || b == '-' || (b >= '0' && b <= '9')
+priv fn CxParser.is_ident_part(b: u8) -> bool {
+    CxParser.is_ident_start(b) || b == '.' || b == '-' || (b >= '0' && b <= '9')
 }
 
-priv fn cx_is_digit(b: u8) -> bool {
+priv fn CxParser.is_digit(b: u8) -> bool {
     b >= '0' && b <= '9'
 }
 
-priv fn cx_slice(s: str, from: u64, to: u64) -> str {
-    let out = std.text.Builder.new()
-    out.push_str_range(s, from, to - from)
-    out.finish()
-}
-
-priv fn cx_lex(source: str) -> Option<Vec<CxToken>> {
+priv fn CxParser.lex(source: str) -> Option<Vec<CxToken>> {
     let tokens = Vec.new<CxToken>()
     let bytes = std.bytes.of_str(source)
     let i: u64 = 0
@@ -231,65 +225,65 @@ priv fn cx_lex(source: str) -> Option<Vec<CxToken>> {
     while i < n {
         let b = bytes[i]
         if b == ' ' || b == '\t' || b == '\n' || b == '\r' { i += 1; continue }
-        if b == '(' { tokens.push(cx_token(.LeftParen, "(", .Plus)); i += 1; continue }
-        if b == ')' { tokens.push(cx_token(.RightParen, ")", .Plus)); i += 1; continue }
-        if b == '[' { tokens.push(cx_token(.LeftBracket, "[", .Plus)); i += 1; continue }
-        if b == ']' { tokens.push(cx_token(.RightBracket, "]", .Plus)); i += 1; continue }
-        if b == ',' { tokens.push(cx_token(.Comma, ",", .Plus)); i += 1; continue }
+        if b == '(' { tokens.push(CxParser.token(.LeftParen, "(", .Plus)); i += 1; continue }
+        if b == ')' { tokens.push(CxParser.token(.RightParen, ")", .Plus)); i += 1; continue }
+        if b == '[' { tokens.push(CxParser.token(.LeftBracket, "[", .Plus)); i += 1; continue }
+        if b == ']' { tokens.push(CxParser.token(.RightBracket, "]", .Plus)); i += 1; continue }
+        if b == ',' { tokens.push(CxParser.token(.Comma, ",", .Plus)); i += 1; continue }
         if b == '=' {
             if i + 1 < n && bytes[i + 1] == '=' {
-                tokens.push(cx_token(.Op, "==", .Equals)); i += 2
+                tokens.push(CxParser.token(.Op, "==", .Equals)); i += 2
             } else {
-                tokens.push(cx_token(.Assignment, "=", .Plus)); i += 1
+                tokens.push(CxParser.token(.Assignment, "=", .Plus)); i += 1
             }
             continue
         }
         if b == '!' {
             if i + 1 < n && bytes[i + 1] == '=' {
-                tokens.push(cx_token(.Op, "!=", .NotEquals)); i += 2
+                tokens.push(CxParser.token(.Op, "!=", .NotEquals)); i += 2
             } else {
-                tokens.push(cx_token(.Op, "!", .Not)); i += 1
+                tokens.push(CxParser.token(.Op, "!", .Not)); i += 1
             }
             continue
         }
         if b == '>' {
             if i + 1 < n && bytes[i + 1] == '=' {
-                tokens.push(cx_token(.Op, ">=", .GreaterThanOrEqual)); i += 2
+                tokens.push(CxParser.token(.Op, ">=", .GreaterThanOrEqual)); i += 2
             } else {
-                tokens.push(cx_token(.Op, ">", .GreaterThan)); i += 1
+                tokens.push(CxParser.token(.Op, ">", .GreaterThan)); i += 1
             }
             continue
         }
         if b == '<' {
             if i + 1 < n && bytes[i + 1] == '=' {
-                tokens.push(cx_token(.Op, "<=", .LessThanOrEqual)); i += 2
+                tokens.push(CxParser.token(.Op, "<=", .LessThanOrEqual)); i += 2
             } else if i + 1 < n && bytes[i + 1] == '>' {
-                tokens.push(cx_token(.Op, "!=", .NotEquals)); i += 2
+                tokens.push(CxParser.token(.Op, "!=", .NotEquals)); i += 2
             } else {
-                tokens.push(cx_token(.Op, "<", .LessThan)); i += 1
+                tokens.push(CxParser.token(.Op, "<", .LessThan)); i += 1
             }
             continue
         }
         if b == '&' {
             if i + 1 < n && bytes[i + 1] == '&' {
-                tokens.push(cx_token(.Op, "&&", .And)); i += 2
+                tokens.push(CxParser.token(.Op, "&&", .And)); i += 2
                 continue
             }
             return .None
         }
         if b == '|' {
             if i + 1 < n && bytes[i + 1] == '|' {
-                tokens.push(cx_token(.Op, "||", .Or)); i += 2
+                tokens.push(CxParser.token(.Op, "||", .Or)); i += 2
                 continue
             }
             return .None
         }
-        if b == '+' { tokens.push(cx_token(.Op, "+", .Plus)); i += 1; continue }
-        if b == '-' { tokens.push(cx_token(.Op, "-", .Minus)); i += 1; continue }
-        if b == '*' { tokens.push(cx_token(.Op, "*", .Multiply)); i += 1; continue }
-        if b == '/' { tokens.push(cx_token(.Op, "/", .Divide)); i += 1; continue }
-        if b == '%' { tokens.push(cx_token(.Op, "%", .Modulo)); i += 1; continue }
-        if b == '~' { tokens.push(cx_token(.Op, "~", .BitwiseNot)); i += 1; continue }
+        if b == '+' { tokens.push(CxParser.token(.Op, "+", .Plus)); i += 1; continue }
+        if b == '-' { tokens.push(CxParser.token(.Op, "-", .Minus)); i += 1; continue }
+        if b == '*' { tokens.push(CxParser.token(.Op, "*", .Multiply)); i += 1; continue }
+        if b == '/' { tokens.push(CxParser.token(.Op, "/", .Divide)); i += 1; continue }
+        if b == '%' { tokens.push(CxParser.token(.Op, "%", .Modulo)); i += 1; continue }
+        if b == '~' { tokens.push(CxParser.token(.Op, "~", .BitwiseNot)); i += 1; continue }
         if b == '"' || b == '\'' {
             let quote = b
             i += 1
@@ -311,44 +305,44 @@ priv fn cx_lex(source: str) -> Option<Vec<CxToken>> {
                 i += 1
             }
             if !closed { return .None }
-            tokens.push(cx_token(.StrLit, value.finish(), .Plus))
+            tokens.push(CxParser.token(.StrLit, value.finish(), .Plus))
             continue
         }
-        if cx_is_digit(b) {
+        if CxParser.is_digit(b) {
             let start = i
             i += 1
-            while i < n && cx_is_digit(bytes[i]) { i += 1 }
-            if i < n && bytes[i] == '.' && i + 1 < n && cx_is_digit(bytes[i + 1]) {
+            while i < n && CxParser.is_digit(bytes[i]) { i += 1 }
+            if i < n && bytes[i] == '.' && i + 1 < n && CxParser.is_digit(bytes[i + 1]) {
                 i += 1
-                while i < n && cx_is_digit(bytes[i]) { i += 1 }
-                tokens.push(cx_token(.Double, cx_slice(source, start, i), .Plus))
+                while i < n && CxParser.is_digit(bytes[i]) { i += 1 }
+                tokens.push(CxParser.token(.Double, TextUtil.slice(source, start, i), .Plus))
             } else {
-                tokens.push(cx_token(.Integer, cx_slice(source, start, i), .Plus))
+                tokens.push(CxParser.token(.Integer, TextUtil.slice(source, start, i), .Plus))
             }
             continue
         }
-        if cx_is_ident_start(b) {
+        if CxParser.is_ident_start(b) {
             let start = i
             i += 1
-            while i < n && cx_is_ident_part(bytes[i]) { i += 1 }
-            let raw = cx_slice(source, start, i)
+            while i < n && CxParser.is_ident_part(bytes[i]) { i += 1 }
+            let raw = TextUtil.slice(source, start, i)
             let lower = std.text.lower(raw)
-            if lower == "and" { tokens.push(cx_token(.Op, "and", .And))
-            } else if lower == "or" { tokens.push(cx_token(.Op, "or", .Or))
-            } else if lower == "not" { tokens.push(cx_token(.Op, "not", .Not))
-            } else if lower == "like" { tokens.push(cx_token(.Op, "like", .Like))
-            } else if lower == "in" { tokens.push(cx_token(.Op, "in", .InList))
-            } else if lower == "between" { tokens.push(cx_token(.Op, "between", .Between))
-            } else if lower == "is" { tokens.push(cx_token(.Op, "is", .IsValue))
-            } else if lower == "true" { tokens.push(cx_token(.BoolLit, "true", .Plus))
-            } else if lower == "false" { tokens.push(cx_token(.BoolLit, "false", .Plus))
-            } else if lower == "null" || lower == "nil" { tokens.push(cx_token(.NullLit, "nil", .Plus))
-            } else { tokens.push(cx_token(.Identifier, raw, .Plus)) }
+            if lower == "and" { tokens.push(CxParser.token(.Op, "and", .And))
+            } else if lower == "or" { tokens.push(CxParser.token(.Op, "or", .Or))
+            } else if lower == "not" { tokens.push(CxParser.token(.Op, "not", .Not))
+            } else if lower == "like" { tokens.push(CxParser.token(.Op, "like", .Like))
+            } else if lower == "in" { tokens.push(CxParser.token(.Op, "in", .InList))
+            } else if lower == "between" { tokens.push(CxParser.token(.Op, "between", .Between))
+            } else if lower == "is" { tokens.push(CxParser.token(.Op, "is", .IsValue))
+            } else if lower == "true" { tokens.push(CxParser.token(.BoolLit, "true", .Plus))
+            } else if lower == "false" { tokens.push(CxParser.token(.BoolLit, "false", .Plus))
+            } else if lower == "null" || lower == "nil" { tokens.push(CxParser.token(.NullLit, "nil", .Plus))
+            } else { tokens.push(CxParser.token(.Identifier, raw, .Plus)) }
             continue
         }
         return .None
     }
-    tokens.push(cx_token(.Eof, "", .Plus))
+    tokens.push(CxParser.token(.Eof, "", .Plus))
     .Some(tokens)
 }
 
@@ -362,7 +356,7 @@ priv fn CxParser.new(move tokens: Vec<CxToken>) -> CxParser {
 }
 
 priv fn CxParser.peek(p: CxParser) -> CxToken {
-    if p.pos < p.tokens.len() { p.tokens[p.pos].clone() } else { cx_token(.Eof, "", .Plus) }
+    if p.pos < p.tokens.len() { p.tokens[p.pos].clone() } else { CxParser.token(.Eof, "", .Plus) }
 }
 
 priv fn CxParser.advance(mut p: CxParser) {
@@ -370,41 +364,41 @@ priv fn CxParser.advance(mut p: CxParser) {
 }
 
 priv fn CxParser.match_op(mut p: CxParser, op: CxOp) -> bool {
-    let t = CxParser.peek(p)
+    let t = p.peek()
     if t.kind == .Op && t.op == op {
-        CxParser.advance(mut p)
+        p.advance()
         return true
     }
     false
 }
 
 priv fn CxParser.check(p: CxParser, kind: CxTokenKind) -> bool {
-    CxParser.peek(p).kind == kind
+    p.peek().kind == kind
 }
 
 priv fn CxParser.parse_expression(mut p: CxParser) -> Option<ConstraintExpr> {
-    CxParser.parse_or(mut p)
+    p.parse_or()
 }
 
 priv fn CxParser.parse_or(mut p: CxParser) -> Option<ConstraintExpr> {
-    let expr = CxParser.parse_and(mut p) ?? return .None
-    while CxParser.match_op(mut p, .Or) {
-        let rhs = CxParser.parse_and(mut p) ?? return .None
+    let expr = p.parse_and() ?? return .None
+    while p.match_op(.Or) {
+        let rhs = p.parse_and() ?? return .None
         expr = ConstraintExpr.Binary { lhs: move expr, op: .Or, rhs: move rhs }
     }
     .Some(move expr)
 }
 
 priv fn CxParser.parse_and(mut p: CxParser) -> Option<ConstraintExpr> {
-    let expr = CxParser.parse_comparison(mut p) ?? return .None
-    while CxParser.match_op(mut p, .And) {
-        let rhs = CxParser.parse_comparison(mut p) ?? return .None
+    let expr = p.parse_comparison() ?? return .None
+    while p.match_op(.And) {
+        let rhs = p.parse_comparison() ?? return .None
         expr = ConstraintExpr.Binary { lhs: move expr, op: .And, rhs: move rhs }
     }
     .Some(move expr)
 }
 
-priv fn cx_binary_op_for(op: CxOp) -> ConstraintBinaryOp {
+priv fn CxParser.binary_op_for(op: CxOp) -> ConstraintBinaryOp {
     match op {
         .Equals => .Equals,
         .NotEquals => .NotEquals,
@@ -419,25 +413,25 @@ priv fn cx_binary_op_for(op: CxOp) -> ConstraintBinaryOp {
 }
 
 priv fn CxParser.parse_comparison(mut p: CxParser) -> Option<ConstraintExpr> {
-    let expr = CxParser.parse_additive(mut p) ?? return .None
+    let expr = p.parse_additive() ?? return .None
     while true {
-        let t = CxParser.peek(p)
+        let t = p.peek()
         if t.kind == .Op && (t.op == .Equals || t.op == .NotEquals || t.op == .GreaterThan || t.op == .GreaterThanOrEqual || t.op == .LessThan || t.op == .LessThanOrEqual || t.op == .Like || t.op == .InList) {
             let op = t.op
-            CxParser.advance(mut p)
-            let rhs = CxParser.parse_additive(mut p) ?? return .None
-            expr = ConstraintExpr.Binary { lhs: move expr, op: cx_binary_op_for(op), rhs: move rhs }
+            p.advance()
+            let rhs = p.parse_additive() ?? return .None
+            expr = ConstraintExpr.Binary { lhs: move expr, op: CxParser.binary_op_for(op), rhs: move rhs }
         } else if t.kind == .Op && t.op == .Between {
-            CxParser.advance(mut p)
-            let lower = CxParser.parse_additive(mut p) ?? return .None
-            if !CxParser.match_op(mut p, .And) { return .None }
-            let upper = CxParser.parse_additive(mut p) ?? return .None
+            p.advance()
+            let lower = p.parse_additive() ?? return .None
+            if !p.match_op(.And) { return .None }
+            let upper = p.parse_additive() ?? return .None
             expr = ConstraintExpr.Between { value: move expr, lower: move lower, upper: move upper }
         } else if t.kind == .Op && t.op == .IsValue {
-            CxParser.advance(mut p)
-            let negated = CxParser.match_op(mut p, .Not)
-            if !(CxParser.peek(p).kind == .NullLit) { return .None }
-            CxParser.advance(mut p)
+            p.advance()
+            let negated = p.match_op(.Not)
+            if !(p.peek().kind == .NullLit) { return .None }
+            p.advance()
             expr = ConstraintExpr.Binary { lhs: move expr, op: if negated { .NotEquals } else { .Equals }, rhs: .Null }
         } else {
             break
@@ -447,13 +441,13 @@ priv fn CxParser.parse_comparison(mut p: CxParser) -> Option<ConstraintExpr> {
 }
 
 priv fn CxParser.parse_additive(mut p: CxParser) -> Option<ConstraintExpr> {
-    let expr = CxParser.parse_multiplicative(mut p) ?? return .None
+    let expr = p.parse_multiplicative() ?? return .None
     while true {
-        if CxParser.match_op(mut p, .Plus) {
-            let rhs = CxParser.parse_multiplicative(mut p) ?? return .None
+        if p.match_op(.Plus) {
+            let rhs = p.parse_multiplicative() ?? return .None
             expr = ConstraintExpr.Binary { lhs: move expr, op: .Add, rhs: move rhs }
-        } else if CxParser.match_op(mut p, .Minus) {
-            let rhs = CxParser.parse_multiplicative(mut p) ?? return .None
+        } else if p.match_op(.Minus) {
+            let rhs = p.parse_multiplicative() ?? return .None
             expr = ConstraintExpr.Binary { lhs: move expr, op: .Subtract, rhs: move rhs }
         } else {
             break
@@ -463,16 +457,16 @@ priv fn CxParser.parse_additive(mut p: CxParser) -> Option<ConstraintExpr> {
 }
 
 priv fn CxParser.parse_multiplicative(mut p: CxParser) -> Option<ConstraintExpr> {
-    let expr = CxParser.parse_unary(mut p) ?? return .None
+    let expr = p.parse_unary() ?? return .None
     while true {
-        if CxParser.match_op(mut p, .Multiply) {
-            let rhs = CxParser.parse_unary(mut p) ?? return .None
+        if p.match_op(.Multiply) {
+            let rhs = p.parse_unary() ?? return .None
             expr = ConstraintExpr.Binary { lhs: move expr, op: .Multiply, rhs: move rhs }
-        } else if CxParser.match_op(mut p, .Divide) {
-            let rhs = CxParser.parse_unary(mut p) ?? return .None
+        } else if p.match_op(.Divide) {
+            let rhs = p.parse_unary() ?? return .None
             expr = ConstraintExpr.Binary { lhs: move expr, op: .Divide, rhs: move rhs }
-        } else if CxParser.match_op(mut p, .Modulo) {
-            let rhs = CxParser.parse_unary(mut p) ?? return .None
+        } else if p.match_op(.Modulo) {
+            let rhs = p.parse_unary() ?? return .None
             expr = ConstraintExpr.Binary { lhs: move expr, op: .Modulo, rhs: move rhs }
         } else {
             break
@@ -482,85 +476,85 @@ priv fn CxParser.parse_multiplicative(mut p: CxParser) -> Option<ConstraintExpr>
 }
 
 priv fn CxParser.parse_unary(mut p: CxParser) -> Option<ConstraintExpr> {
-    if CxParser.match_op(mut p, .Not) {
-        let inner = CxParser.parse_unary(mut p) ?? return .None
+    if p.match_op(.Not) {
+        let inner = p.parse_unary() ?? return .None
         return .Some(ConstraintExpr.Unary { op: .Not, expr: move inner })
     }
-    if CxParser.match_op(mut p, .Minus) {
-        let inner = CxParser.parse_unary(mut p) ?? return .None
+    if p.match_op(.Minus) {
+        let inner = p.parse_unary() ?? return .None
         return .Some(ConstraintExpr.Unary { op: .Negative, expr: move inner })
     }
-    if CxParser.match_op(mut p, .Plus) {
-        let inner = CxParser.parse_unary(mut p) ?? return .None
+    if p.match_op(.Plus) {
+        let inner = p.parse_unary() ?? return .None
         return .Some(ConstraintExpr.Unary { op: .Positive, expr: move inner })
     }
-    if CxParser.match_op(mut p, .BitwiseNot) {
-        let inner = CxParser.parse_unary(mut p) ?? return .None
+    if p.match_op(.BitwiseNot) {
+        let inner = p.parse_unary() ?? return .None
         return .Some(ConstraintExpr.Unary { op: .BitwiseNot, expr: move inner })
     }
-    CxParser.parse_primary(mut p)
+    p.parse_primary()
 }
 
 priv fn CxParser.parse_primary(mut p: CxParser) -> Option<ConstraintExpr> {
-    let t = CxParser.peek(p)
+    let t = p.peek()
     match t.kind {
         .Identifier => {
-            CxParser.advance(mut p)
-            if CxParser.match_op_brace(mut p, .LeftParen) {
+            p.advance()
+            if p.match_op_brace(.LeftParen) {
                 let arguments = Vec.new<ConstraintExpr>()
-                if !CxParser.check(p, .RightParen) {
-                    let first = CxParser.parse_expression(mut p) ?? return .None
+                if !p.check(.RightParen) {
+                    let first = p.parse_expression() ?? return .None
                     arguments.push(move first)
-                    while CxParser.peek(p).kind == .Comma {
-                        CxParser.advance(mut p)
-                        let next = CxParser.parse_expression(mut p) ?? return .None
+                    while p.peek().kind == .Comma {
+                        p.advance()
+                        let next = p.parse_expression() ?? return .None
                         arguments.push(move next)
                     }
                 }
-                if !CxParser.match_op_brace(mut p, .RightParen) { return .None }
+                if !p.match_op_brace(.RightParen) { return .None }
                 return .Some(ConstraintExpr.Function { name: t.text.clone(), arguments })
             }
             .Some(ConstraintExpr.Identifier(t.text.clone()))
         },
         .Integer => {
-            CxParser.advance(mut p)
+            p.advance()
             .Some(ConstraintExpr.Integer((try std.text.parse_i64(t.text)).ok() ?? 0))
         },
         .Double => {
-            CxParser.advance(mut p)
+            p.advance()
             .Some(ConstraintExpr.Double((try std.num.parse_f64(t.text)).ok() ?? 0.0))
         },
         .StrLit => {
-            CxParser.advance(mut p)
+            p.advance()
             .Some(ConstraintExpr.Str(t.text.clone()))
         },
         .BoolLit => {
-            CxParser.advance(mut p)
+            p.advance()
             .Some(ConstraintExpr.Bool(t.text == "true"))
         },
         .NullLit => {
-            CxParser.advance(mut p)
+            p.advance()
             .Some(.Null)
         },
         .LeftBracket => {
-            CxParser.advance(mut p)
+            p.advance()
             let items = Vec.new<ConstraintExpr>()
-            if !CxParser.check(p, .RightBracket) {
-                let first = CxParser.parse_expression(mut p) ?? return .None
+            if !p.check(.RightBracket) {
+                let first = p.parse_expression() ?? return .None
                 items.push(move first)
-                while CxParser.peek(p).kind == .Comma {
-                    CxParser.advance(mut p)
-                    let next = CxParser.parse_expression(mut p) ?? return .None
+                while p.peek().kind == .Comma {
+                    p.advance()
+                    let next = p.parse_expression() ?? return .None
                     items.push(move next)
                 }
             }
-            if !CxParser.match_op_brace(mut p, .RightBracket) { return .None }
+            if !p.match_op_brace(.RightBracket) { return .None }
             .Some(ConstraintExpr.List(items))
         },
         .LeftParen => {
-            CxParser.advance(mut p)
-            let inner = CxParser.parse_expression(mut p) ?? return .None
-            if !CxParser.match_op_brace(mut p, .RightParen) { return .None }
+            p.advance()
+            let inner = p.parse_expression() ?? return .None
+            if !p.match_op_brace(.RightParen) { return .None }
             .Some(ConstraintExpr.Grouped(move inner))
         },
         _ => .None,
@@ -568,8 +562,8 @@ priv fn CxParser.parse_primary(mut p: CxParser) -> Option<ConstraintExpr> {
 }
 
 priv fn CxParser.match_op_brace(mut p: CxParser, kind: CxTokenKind) -> bool {
-    if CxParser.peek(p).kind == kind {
-        CxParser.advance(mut p)
+    if p.peek().kind == kind {
+        p.advance()
         return true
     }
     false
@@ -580,9 +574,9 @@ priv fn CxParser.match_op_brace(mut p: CxParser, kind: CxTokenKind) -> bool {
 pub fn ConstraintExpr.parse(source0: str) -> Option<ConstraintExpr> {
     let source = std.text.trim(source0)
     if source.is_empty() { return .None }
-    let tokens = cx_lex(source) ?? return .None
+    let tokens = CxParser.lex(source) ?? return .None
     let parser = CxParser.new(move tokens)
-    let expr = CxParser.parse_expression(mut parser) ?? return .None
-    if CxParser.peek(parser).kind != .Eof { return .None }
+    let expr = parser.parse_expression() ?? return .None
+    if parser.peek().kind != .Eof { return .None }
     .Some(move expr)
 }

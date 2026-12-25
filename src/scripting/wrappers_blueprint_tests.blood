@@ -1,21 +1,24 @@
 namespace modelhike
 
-priv fn wb_ms() -> ModelSpace {
+@derive(Copy)
+priv struct WrappersBlueprintTestSupport {}
+
+priv fn WrappersBlueprintTestSupport.ms() -> ModelSpace {
     let parsed = ModelFileParser.parse("fixture.modelhike", "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n* name: String\n~ rename(name: String): Void\n")
     PassDownAndProcessAnnotationsPass.run(move HydrateModelsPass.hydrate(move parsed))
 }
 
 
-priv fn wb_member(move value: TemplateValue, member: str, ms: ModelSpace, ctx: GenerationContext) -> TemplateValue {
+priv fn WrappersBlueprintTestSupport.member(move value: TemplateValue, member: str, ms: ModelSpace, ctx: GenerationContext) -> TemplateValue {
     value.resolve_member(member, ms, ctx) ?? .Null
 }
 
-priv fn wb_str(move value: TemplateValue, member: str, ms: ModelSpace, ctx: GenerationContext) -> str {
-    wb_member(move value, member, ms, ctx).as_str() ?? ""
+priv fn WrappersBlueprintTestSupport.str(move value: TemplateValue, member: str, ms: ModelSpace, ctx: GenerationContext) -> str {
+    WrappersBlueprintTestSupport.member(move value, member, ms, ctx).as_str() ?? ""
 }
 
-priv fn wb_bool(move value: TemplateValue, member: str, ms: ModelSpace, ctx: GenerationContext) -> bool {
-    wb_member(move value, member, ms, ctx).as_bool() ?? false
+priv fn WrappersBlueprintTestSupport.bool(move value: TemplateValue, member: str, ms: ModelSpace, ctx: GenerationContext) -> bool {
+    WrappersBlueprintTestSupport.member(move value, member, ms, ctx).as_bool() ?? false
 }
 
 
@@ -37,17 +40,17 @@ test "module type filters separate entities embedded services and dtos" {
     let module_id = ms.add_module(move module)
     let ctx = GenerationContext.new()
     let ref = TemplateValue.ModuleRef(module_id)
-    if wb_member(ref.clone(), "entities", ms, ctx) is .List(items) {
+    if WrappersBlueprintTestSupport.member(ref.clone(), "entities", ms, ctx) is .List(items) {
         assert items.len() == 1
         assert items[0] is .EntityRef(_)
     } else { assert false }
-    if wb_member(ref.clone(), "embedded-types", ms, ctx) is .List(items) { assert items.len() == 1 } else { assert false }
-    if wb_member(ref.clone(), "services", ms, ctx) is .List(items) { assert items.len() == 1 } else { assert false }
-    if wb_member(ref.clone(), "dtos", ms, ctx) is .List(items) {
+    if WrappersBlueprintTestSupport.member(ref.clone(), "embedded-types", ms, ctx) is .List(items) { assert items.len() == 1 } else { assert false }
+    if WrappersBlueprintTestSupport.member(ref.clone(), "services", ms, ctx) is .List(items) { assert items.len() == 1 } else { assert false }
+    if WrappersBlueprintTestSupport.member(ref.clone(), "dtos", ms, ctx) is .List(items) {
         assert items.len() == 1
         assert items[0] is .DtoRef(_)
     } else { assert false }
-    if wb_member(ref, "entities-and-dtos", ms, ctx) is .List(items) {
+    if WrappersBlueprintTestSupport.member(ref, "entities-and-dtos", ms, ctx) is .List(items) {
         assert items.len() == 2
         assert items[0] is .EntityRef(id) && id == entity
         assert items[1] is .DtoRef(id) && id == dto
@@ -70,19 +73,19 @@ test "entity and dto object wrappers expose kind property and push api behavior"
     let dto_id = ms.add_dto(move dto)
     let ctx = GenerationContext.new()
     let embedded_ref = TemplateValue.EntityRef(embedded_id)
-    assert wb_bool(embedded_ref.clone(), "has-prop-city", ms, ctx)
-    assert wb_bool(embedded_ref.clone(), "has-prop_city", ms, ctx)
-    assert !wb_bool(embedded_ref.clone(), "common", ms, ctx)
-    assert wb_str(embedded_ref.clone(), "owner", ms, ctx) == "core"
-    assert wb_bool(TemplateValue.EntityRef(value_type), "common", ms, ctx)
-    assert wb_bool(TemplateValue.EntityRef(workflow), "workflow", ms, ctx)
-    assert !wb_bool(embedded_ref.clone(), "dto", ms, ctx)
+    assert WrappersBlueprintTestSupport.bool(embedded_ref.clone(), "has-prop-city", ms, ctx)
+    assert WrappersBlueprintTestSupport.bool(embedded_ref.clone(), "has-prop_city", ms, ctx)
+    assert !WrappersBlueprintTestSupport.bool(embedded_ref.clone(), "common", ms, ctx)
+    assert WrappersBlueprintTestSupport.str(embedded_ref.clone(), "owner", ms, ctx) == "core"
+    assert WrappersBlueprintTestSupport.bool(TemplateValue.EntityRef(value_type), "common", ms, ctx)
+    assert WrappersBlueprintTestSupport.bool(TemplateValue.EntityRef(workflow), "workflow", ms, ctx)
+    assert !WrappersBlueprintTestSupport.bool(embedded_ref.clone(), "dto", ms, ctx)
     assert embedded_ref.member_candidates(ms).contains("has-prop-city")
     assert embedded_ref.member_candidates(ms).contains("owner")
-    if wb_member(TemplateValue.DtoRef(dto_id), "push-data-apis", ms, ctx) is .List(items) {
+    if WrappersBlueprintTestSupport.member(TemplateValue.DtoRef(dto_id), "push-data-apis", ms, ctx) is .List(items) {
         assert items.len() == 2
-        assert wb_bool(items[0].clone(), "is-push-data", ms, ctx)
-        assert wb_bool(items[1].clone(), "is-push-datalist", ms, ctx)
+        assert WrappersBlueprintTestSupport.bool(items[0].clone(), "is-push-data", ms, ctx)
+        assert WrappersBlueprintTestSupport.bool(items[1].clone(), "is-push-datalist", ms, ctx)
     } else { assert false }
 }
 
@@ -110,8 +113,8 @@ test "property object predicates and object type strings match reference shapes"
     let expected = ["Address", "Ref@Target", "Ref@Target.field", "Reference", "Reference@One,Two.id", "ExtendedReference@Target", "ExtendedReference@One", "CodedValue", ""]
     for i in 0..expected.len() {
         let prop = TemplateValue.PropertyRef { entity: entity_id, prop_idx: i }
-        assert wb_str(prop.clone(), "obj-type", ms, ctx) == expected[i]
-        assert wb_bool(prop, "is-object", ms, ctx) == (i < 8)
+        assert WrappersBlueprintTestSupport.str(prop.clone(), "obj-type", ms, ctx) == expected[i]
+        assert WrappersBlueprintTestSupport.bool(prop, "is-object", ms, ctx) == (i < 8)
     }
 }
 
@@ -146,10 +149,10 @@ test "query samples use property names ranges paths and dto owners" {
     let dto_id = ms.add_dto(move dto)
     let ctx = GenerationContext.new()
     let value: TemplateValue = .ApiRef { entity: id, api_idx: 0 }
-    assert apply_modifier(value, "sample-query", Vec.new<TemplateValue>(), ms, mut ctx).as_str() == .Some("q=name&low=25&high=75&from=\"2026-01-01T00:00:00Z\"&to=\"2026-01-08T00:00:00Z\"&city=city&extra=--UnKnown--tail=name")
+    assert value.apply_modifier("sample-query", Vec.new<TemplateValue>(), ms, mut ctx).as_str() == .Some("q=name&low=25&high=75&from=\"2026-01-01T00:00:00Z\"&to=\"2026-01-08T00:00:00Z\"&city=city&extra=--UnKnown--tail=name")
     let dto_value: TemplateValue = .DtoApiRef { dto: dto_id, api_idx: 0 }
-    assert apply_modifier(dto_value, "sample-query", Vec.new<TemplateValue>(), ms, mut ctx).as_str() == .Some("q=name")
-    assert apply_modifier(.Null, "sample-query", Vec.new<TemplateValue>(), ms, mut ctx).as_str() == .Some("")
+    assert dto_value.apply_modifier("sample-query", Vec.new<TemplateValue>(), ms, mut ctx).as_str() == .Some("q=name")
+    assert TemplateValue.Null.apply_modifier("sample-query", Vec.new<TemplateValue>(), ms, mut ctx).as_str() == .Some("")
 }
 
 test "method and api wrappers expose metadata and attributes" {
@@ -177,53 +180,53 @@ test "method and api wrappers expose metadata and attributes" {
     let module_id = ms.add_module(move module)
     let ctx = GenerationContext.new()
     let method_ref: TemplateValue = .MethodRef { entity: entity_id, method_idx: 0 }
-    assert wb_str(method_ref, "scope", ms, ctx) == "private"
+    assert WrappersBlueprintTestSupport.str(method_ref, "scope", ms, ctx) == "private"
     let out_ref: TemplateValue = .ParamRef { entity: entity_id, method_idx: 0, param_idx: 0 }
     let both_ref: TemplateValue = .ParamRef { entity: entity_id, method_idx: 0, param_idx: 1 }
-    assert wb_bool(out_ref.clone(), "is-output", ms, ctx)
-    assert !wb_bool(out_ref.clone(), "is-inout", ms, ctx)
-    assert wb_bool(both_ref, "is-inout", ms, ctx)
-    assert wb_member(out_ref.clone(), "default-value", ms, ctx).as_str() == .Some("")
-    assert wb_str(out_ref.clone(), "description", ms, ctx) == "result"
-    assert wb_bool(out_ref, "has-description", ms, ctx)
+    assert WrappersBlueprintTestSupport.bool(out_ref.clone(), "is-output", ms, ctx)
+    assert !WrappersBlueprintTestSupport.bool(out_ref.clone(), "is-inout", ms, ctx)
+    assert WrappersBlueprintTestSupport.bool(both_ref, "is-inout", ms, ctx)
+    assert WrappersBlueprintTestSupport.member(out_ref.clone(), "default-value", ms, ctx).as_str() == .Some("")
+    assert WrappersBlueprintTestSupport.str(out_ref.clone(), "description", ms, ctx) == "result"
+    assert WrappersBlueprintTestSupport.bool(out_ref, "has-description", ms, ctx)
     let module_api: TemplateValue = .ModuleApiRef { module: module_id, api_idx: 0 }
-    assert wb_str(module_api.clone(), "input-type", ms, ctx) == "Orders"
-    assert wb_str(module_api.clone(), "role", ms, ctx) == "admin"
-    if wb_member(module_api, "query-params", ms, ctx) is .List(params) {
-        assert wb_str(params[0].clone(), "prop-mapping-first", ms, ctx) == "name"
+    assert WrappersBlueprintTestSupport.str(module_api.clone(), "input-type", ms, ctx) == "Orders"
+    assert WrappersBlueprintTestSupport.str(module_api.clone(), "role", ms, ctx) == "admin"
+    if WrappersBlueprintTestSupport.member(module_api, "query-params", ms, ctx) is .List(params) {
+        assert WrappersBlueprintTestSupport.str(params[0].clone(), "prop-mapping-first", ms, ctx) == "name"
     } else { assert false }
 }
 
 test "arena backed wrappers expose container module entity property method and api members" {
-    let ms = wb_ms()
+    let ms = WrappersBlueprintTestSupport.ms()
     let ctx = GenerationContext.new()
     let container: TemplateValue = .ContainerRef(ContainerId.new(0))
-    assert wb_str(container.clone(), "name", ms, ctx) == "APIs"
-    if wb_member(container.clone(), "modules", ms, ctx) is .List(mods) {
+    assert WrappersBlueprintTestSupport.str(container.clone(), "name", ms, ctx) == "APIs"
+    if WrappersBlueprintTestSupport.member(container.clone(), "modules", ms, ctx) is .List(mods) {
         assert mods.len() == 1
-        assert wb_str(mods[0].clone(), "name", ms, ctx) == "Billing"
-        if wb_member(mods[0].clone(), "entities", ms, ctx) is .List(entities) {
-            assert wb_str(entities[0].clone(), "name", ms, ctx) == "Customer"
-            assert wb_str(entities[0].clone(), "given-name", ms, ctx) == "Customer"
-            assert wb_bool(entities[0].clone(), "has-methods", ms, ctx)
-            if wb_member(entities[0].clone(), "properties", ms, ctx) is .List(props) {
-                assert wb_str(props[1].clone(), "name", ms, ctx) == "name"
-                assert wb_str(props[1].clone(), "typename", ms, ctx) == "String"
+        assert WrappersBlueprintTestSupport.str(mods[0].clone(), "name", ms, ctx) == "Billing"
+        if WrappersBlueprintTestSupport.member(mods[0].clone(), "entities", ms, ctx) is .List(entities) {
+            assert WrappersBlueprintTestSupport.str(entities[0].clone(), "name", ms, ctx) == "Customer"
+            assert WrappersBlueprintTestSupport.str(entities[0].clone(), "given-name", ms, ctx) == "Customer"
+            assert WrappersBlueprintTestSupport.bool(entities[0].clone(), "has-methods", ms, ctx)
+            if WrappersBlueprintTestSupport.member(entities[0].clone(), "properties", ms, ctx) is .List(props) {
+                assert WrappersBlueprintTestSupport.str(props[1].clone(), "name", ms, ctx) == "name"
+                assert WrappersBlueprintTestSupport.str(props[1].clone(), "typename", ms, ctx) == "String"
             } else { assert false }
-            if wb_member(entities[0].clone(), "apis", ms, ctx) is .List(apis) {
+            if WrappersBlueprintTestSupport.member(entities[0].clone(), "apis", ms, ctx) is .List(apis) {
                 assert apis.len() == 5
-                assert wb_bool(apis[0].clone(), "is-create", ms, ctx)
+                assert WrappersBlueprintTestSupport.bool(apis[0].clone(), "is-create", ms, ctx)
             } else { assert false }
         } else { assert false }
     } else { assert false }
 }
 
 test "inline blueprint parses shorthand json and produces exact inline fixture files" {
-    let ms = wb_ms()
+    let ms = WrappersBlueprintTestSupport.ms()
     let ctx = GenerationContext.new()
     let json = "{\"name\":\"inline-capture\",\"scripts\":{\"main\":\"copy-file \\\"EntitySummary\\\" as \\\"EntitySummary\\\"\\nrender-file \\\"readme\\\" as \\\"Readme\\\"\\n\"},\"templates\":{\"readme\":\"Hello from inline capture blueprint\\n\"},\"folders\":{\"_root_\":{\"EntitySummary\":\"Static inline blueprint summary\\n\"}}}"
     let parsed = InlineBlueprint.parse(json) ?? return assert false
-    assert execute_inline_blueprint(parsed.snapshot, ms, mut ctx)
+    assert parsed.snapshot.execute(ms, mut ctx)
     assert ctx.artifacts.len() == 2
     assert ctx.artifacts[0].path == "EntitySummary"
     assert ctx.artifacts[0].content == AssetContent.text("Static inline blueprint summary\n")
@@ -259,31 +262,31 @@ test "inline blueprint parses canonical files json shape" {
 }
 
 test "blueprint modifier files in modifiers folder are invoked as custom modifiers" {
-    let ms = wb_ms()
+    let ms = WrappersBlueprintTestSupport.ms()
     let ctx = GenerationContext.new()
     let snap = InlineBlueprintSnapshot.new("mods")
     snap.add_file("_modifiers_", "shout.teso", "{{value | uppercase}}!")
     snap.add_file("_modifiers_", "surround.teso", "-----\ninput : value\ntype : String\nparams : left, right\n-----\n{{left}}{{value}}{{right}}")
-    prepare_blueprint_context(mut ctx, snap.to_asset_bundle())
-    assert apply_modifier(.Str("hello"), "shout", Vec.new<TemplateValue>(), ms, mut ctx).as_str() == .Some("HELLO!\n")
-    assert apply_modifier(.Str("x"), "surround", [.Str("["), .Str("]")], ms, mut ctx).as_str() == .Some("[x]\n")
+    ctx.prepare_for_blueprint(snap.to_asset_bundle())
+    assert TemplateValue.Str("hello").apply_modifier("shout", Vec.new<TemplateValue>(), ms, mut ctx).as_str() == .Some("HELLO!\n")
+    assert TemplateValue.Str("x").apply_modifier("surround", [.Str("["), .Str("]")], ms, mut ctx).as_str() == .Some("[x]\n")
     let wrong_count = ctx.diagnostics.len()
-    assert apply_modifier(.Int(1), "surround", Vec.new<TemplateValue>(), ms, mut ctx) is .Null
+    assert TemplateValue.Int(1).apply_modifier("surround", Vec.new<TemplateValue>(), ms, mut ctx) is .Null
     assert ctx.diagnostics.len() == wrong_count + 1
 }
 
 test "dynamic assignments on arena wrapper objects do not overwrite the loop variable" {
-    let ms = wb_ms()
+    let ms = WrappersBlueprintTestSupport.ms()
     let ctx = GenerationContext.new()
     if TemplateValue.ContainerRef(ContainerId.new(0)).resolve_member("modules", ms, ctx) is .Some(mods_value) && mods_value is .List(mods) {
-        if wb_member(mods[0].clone(), "entities", ms, ctx) is .List(entities) {
-            if wb_member(entities[0].clone(), "apis", ms, ctx) is .List(apis) {
+        if WrappersBlueprintTestSupport.member(mods[0].clone(), "entities", ms, ctx) is .List(entities) {
+            if WrappersBlueprintTestSupport.member(entities[0].clone(), "apis", ms, ctx) is .List(apis) {
                 ctx.set("api", apis[0].clone())
                 ctx.set("api.cqrs-classname", .Str("CreateCustomerCommand"))
-                assert wb_str(apis[0].clone(), "cqrs-classname", ms, ctx) == "CreateCustomerCommand"
-                assert wb_bool(apis[0].clone(), "is-create", ms, ctx)
-                assert evaluate_expression("api.cqrs-classname", ms, mut ctx).as_str() == .Some("CreateCustomerCommand")
-                assert evaluate_condition("api.is-create", ms, mut ctx)
+                assert WrappersBlueprintTestSupport.str(apis[0].clone(), "cqrs-classname", ms, ctx) == "CreateCustomerCommand"
+                assert WrappersBlueprintTestSupport.bool(apis[0].clone(), "is-create", ms, ctx)
+                assert TemplateExpressions.evaluate("api.cqrs-classname", ms, mut ctx).as_str() == .Some("CreateCustomerCommand")
+                assert TemplateExpressions.evaluate_condition("api.is-create", ms, mut ctx)
             } else { assert false }
         } else { assert false }
     } else { assert false }
@@ -291,17 +294,17 @@ test "dynamic assignments on arena wrapper objects do not overwrite the loop var
 
 
 test "render folder applies include-for include-if file-name and strips teso extension" {
-    let ms = wb_ms()
+    let ms = WrappersBlueprintTestSupport.ms()
     let ctx = GenerationContext.new()
     let snap = InlineBlueprintSnapshot.new("folderfm")
     snap.add_file("", "main.ss", "render-folder \"entity-files\" to \"/\"\n")
     snap.add_file("entity-files", "Create{{entity.name}}.teso", "-----\n/include-for : api in apis\n/include-if : api.is-create\n/file-name : {{api.name}}.out\n-----\n{{api.name}} for {{entity.name}}\n")
     snap.add_file("entity-files", "static.txt", "static\n")
-    prepare_blueprint_context(mut ctx, snap.to_asset_bundle())
+    ctx.prepare_for_blueprint(snap.to_asset_bundle())
     ctx.set("entity", .EntityRef(EntityId.new(0)))
     if TemplateValue.EntityRef(EntityId.new(0)).resolve_member("apis", ms, ctx) is .Some(apis_value) { ctx.set("apis", move apis_value) }
     if ctx.blueprint_assets.get_cloned("main.ss") is .Some(main) && main.as_text() is .Some(script) {
-        assert execute_script_source(script, ms, mut ctx) == ""
+        assert TemplateEngine.execute_script(script, ms, mut ctx) == ""
     } else { assert false }
     assert ctx.artifacts.len() == 2
     assert ctx.artifacts[0].path == "addCustomer.out"
@@ -311,11 +314,11 @@ test "render folder applies include-for include-if file-name and strips teso ext
 
 
 test "inline blueprint shorthand shape renders root before empty main matching the capture fixture" {
-    let ms = wb_ms()
+    let ms = WrappersBlueprintTestSupport.ms()
     let ctx = GenerationContext.new()
     let json = "{\"folders\":{\"_root_\":{\"EntitySummary\":\"Static inline blueprint summary\\n\",\"Readme\":\"Hello from inline capture blueprint\\n\"}},\"name\":\"inline-capture\",\"scripts\":{\"main\":\" \"}}"
     let snap = InlineBlueprintSnapshot.from_json(json) ?? return assert false
-    assert execute_inline_blueprint(snap, ms, mut ctx)
+    assert snap.execute(ms, mut ctx)
     assert ctx.diagnostics.len() == 0
     assert ctx.artifacts.len() == 2
     assert ctx.artifacts[0].path == "EntitySummary"
@@ -332,41 +335,41 @@ test "extended dsl wrappers expose member names and nested values" {
     let flow = FlowParser.parse(mut flow_parser) ?? return assert false
     ms.add_flow(move flow)
     let flow_value = TemplateValue.FlowRef(FlowId.new(0))
-    assert wb_str(flow_value.clone(), "kind", ms, ctx) == "lifecycle"
-    assert wb_str(flow_value.clone(), "flow-mode", ms, ctx) == "lifecycle"
-    if wb_member(flow_value.clone(), "states", ms, ctx) is .List(states) {
+    assert WrappersBlueprintTestSupport.str(flow_value.clone(), "kind", ms, ctx) == "lifecycle"
+    assert WrappersBlueprintTestSupport.str(flow_value.clone(), "flow-mode", ms, ctx) == "lifecycle"
+    if WrappersBlueprintTestSupport.member(flow_value.clone(), "states", ms, ctx) is .List(states) {
         assert states.len() == 1
-        assert wb_str(states[0].clone(), "name", ms, ctx) == "DRAFT"
-        assert wb_bool(states[0].clone(), "is-terminal", ms, ctx) == false
+        assert WrappersBlueprintTestSupport.str(states[0].clone(), "name", ms, ctx) == "DRAFT"
+        assert WrappersBlueprintTestSupport.bool(states[0].clone(), "is-terminal", ms, ctx) == false
     } else { assert false }
-    if wb_member(flow_value.clone(), "transitions", ms, ctx) is .List(transitions) {
-        assert wb_str(transitions[0].clone(), "guard-expression", ms, ctx) == "items.count > 0"
+    if WrappersBlueprintTestSupport.member(flow_value.clone(), "transitions", ms, ctx) is .List(transitions) {
+        assert WrappersBlueprintTestSupport.str(transitions[0].clone(), "guard-expression", ms, ctx) == "items.count > 0"
     } else { assert false }
 
     let rules_parser = LineParser.new("rules.modelhike", "Eligibility Rules\n?????????????????\n@ input:: order: Order\nrule eligible\n| when order.total > 0\n| then approve\nconstraint positive total\n| when order.total <= 0\n| reject total must be positive\n")
     let rules = RulesParser.parse(mut rules_parser) ?? return assert false
     ms.add_rules(move rules)
     let rules_value = TemplateValue.RulesRef(RulesId.new(0))
-    assert wb_str(rules_value.clone(), "rule-type", ms, ctx) == "mixed"
-    if wb_member(rules_value.clone(), "inputs", ms, ctx) is .List(inputs) {
-        assert wb_str(inputs[0].clone(), "name", ms, ctx) == "order"
-        assert wb_str(inputs[0].clone(), "type-name", ms, ctx) == "Order"
+    assert WrappersBlueprintTestSupport.str(rules_value.clone(), "rule-type", ms, ctx) == "mixed"
+    if WrappersBlueprintTestSupport.member(rules_value.clone(), "inputs", ms, ctx) is .List(inputs) {
+        assert WrappersBlueprintTestSupport.str(inputs[0].clone(), "name", ms, ctx) == "order"
+        assert WrappersBlueprintTestSupport.str(inputs[0].clone(), "type-name", ms, ctx) == "Order"
     } else { assert false }
-    if wb_member(rules_value.clone(), "constraint-rules", ms, ctx) is .List(constraints) {
-        assert wb_str(constraints[0].clone(), "name", ms, ctx) == "positive total"
+    if WrappersBlueprintTestSupport.member(rules_value.clone(), "constraint-rules", ms, ctx) is .List(constraints) {
+        assert WrappersBlueprintTestSupport.str(constraints[0].clone(), "name", ms, ctx) == "positive total"
     } else { assert false }
 
     let ui_parser = LineParser.new("ui.modelhike", "Order Screen\n/;;;;;/\n* title: String\nCustomer:\n* name: String\n## tap save\n| run @\"Save Flow\"\n#\n")
     let view = UiViewParser.parse(mut ui_parser) ?? return assert false
     ms.add_ui_view(move view)
     let ui_value = TemplateValue.UiViewRef(UiViewId.new(0))
-    assert wb_bool(ui_value.clone(), "has-bindings", ms, ctx)
-    assert wb_bool(ui_value.clone(), "has-sections", ms, ctx)
-    if wb_member(ui_value.clone(), "sections", ms, ctx) is .List(sections) {
-        assert wb_str(sections[0].clone(), "name", ms, ctx) == "Customer"
-        if wb_member(sections[0].clone(), "controls", ms, ctx) is .List(controls) {
-            assert wb_str(controls[0].clone(), "type-name", ms, ctx) == "String"
-            assert wb_bool(controls[0].clone(), "is-required", ms, ctx)
+    assert WrappersBlueprintTestSupport.bool(ui_value.clone(), "has-bindings", ms, ctx)
+    assert WrappersBlueprintTestSupport.bool(ui_value.clone(), "has-sections", ms, ctx)
+    if WrappersBlueprintTestSupport.member(ui_value.clone(), "sections", ms, ctx) is .List(sections) {
+        assert WrappersBlueprintTestSupport.str(sections[0].clone(), "name", ms, ctx) == "Customer"
+        if WrappersBlueprintTestSupport.member(sections[0].clone(), "controls", ms, ctx) is .List(controls) {
+            assert WrappersBlueprintTestSupport.str(controls[0].clone(), "type-name", ms, ctx) == "String"
+            assert WrappersBlueprintTestSupport.bool(controls[0].clone(), "is-required", ms, ctx)
         } else { assert false }
     } else { assert false }
 
@@ -374,15 +377,15 @@ test "extended dsl wrappers expose member names and nested values" {
     let config = ConfigObjectParser.parse(mut config_parser) ?? return assert false
     ms.add_config_object(move config)
     let config_value = TemplateValue.ConfigRef(ConfigId.new(0))
-    assert wb_str(config_value.clone(), "config-kind", ms, ctx) == "calendar"
-    if wb_member(config_value.clone(), "groups", ms, ctx) is .List(groups) {
-        assert wb_str(groups[0].clone(), "name", ms, ctx) == "working days"
+    assert WrappersBlueprintTestSupport.str(config_value.clone(), "config-kind", ms, ctx) == "calendar"
+    if WrappersBlueprintTestSupport.member(config_value.clone(), "groups", ms, ctx) is .List(groups) {
+        assert WrappersBlueprintTestSupport.str(groups[0].clone(), "name", ms, ctx) == "working days"
     } else { assert false }
 
     let hierarchy = HierarchyObject.new("Order", "Hierarchy", SourceSpan.empty())
     assert HierarchyParser.parse_body_line(mut hierarchy, "ancestors:", SourceSpan.empty())
     ms.add_hierarchy(move hierarchy)
-    assert wb_bool(TemplateValue.HierarchyRef(HierarchyId.new(0)), "has-operations", ms, ctx)
+    assert WrappersBlueprintTestSupport.bool(TemplateValue.HierarchyRef(HierarchyId.new(0)), "has-operations", ms, ctx)
 }
 
 
@@ -424,28 +427,28 @@ test "module wrappers expose module expressions functions and owned extended art
     assert ms.modules[0].printable_ids.len() == 1
     assert ms.modules[0].config_ids.len() == 1
     let module = TemplateValue.ModuleRef(ModuleId.new(0))
-    assert wb_bool(module.clone(), "has-expressions", ms, ctx)
-    assert wb_bool(module.clone(), "has-functions", ms, ctx)
-    assert wb_bool(module.clone(), "has-flows", ms, ctx)
-    assert wb_bool(module.clone(), "has-rules", ms, ctx)
-    assert wb_bool(module.clone(), "has-ui-views", ms, ctx)
-    assert wb_bool(module.clone(), "has-printables", ms, ctx)
-    assert wb_bool(module.clone(), "has-configs", ms, ctx)
-    if wb_member(module.clone(), "expressions", ms, ctx) is .List(expressions) {
+    assert WrappersBlueprintTestSupport.bool(module.clone(), "has-expressions", ms, ctx)
+    assert WrappersBlueprintTestSupport.bool(module.clone(), "has-functions", ms, ctx)
+    assert WrappersBlueprintTestSupport.bool(module.clone(), "has-flows", ms, ctx)
+    assert WrappersBlueprintTestSupport.bool(module.clone(), "has-rules", ms, ctx)
+    assert WrappersBlueprintTestSupport.bool(module.clone(), "has-ui-views", ms, ctx)
+    assert WrappersBlueprintTestSupport.bool(module.clone(), "has-printables", ms, ctx)
+    assert WrappersBlueprintTestSupport.bool(module.clone(), "has-configs", ms, ctx)
+    if WrappersBlueprintTestSupport.member(module.clone(), "expressions", ms, ctx) is .List(expressions) {
         assert expressions.len() == 1
-        assert wb_str(expressions[0].clone(), "name", ms, ctx) == "answer"
+        assert WrappersBlueprintTestSupport.str(expressions[0].clone(), "name", ms, ctx) == "answer"
     } else { assert false }
-    if wb_member(module.clone(), "functions", ms, ctx) is .List(functions) {
+    if WrappersBlueprintTestSupport.member(module.clone(), "functions", ms, ctx) is .List(functions) {
         assert functions.len() == 1
-        assert wb_str(functions[0].clone(), "name", ms, ctx) == "help"
-        if wb_member(functions[0].clone(), "parameters", ms, ctx) is .List(params) {
+        assert WrappersBlueprintTestSupport.str(functions[0].clone(), "name", ms, ctx) == "help"
+        if WrappersBlueprintTestSupport.member(functions[0].clone(), "parameters", ms, ctx) is .List(params) {
             assert params.len() == 1
-            assert wb_str(params[0].clone(), "name", ms, ctx) == "x"
+            assert WrappersBlueprintTestSupport.str(params[0].clone(), "name", ms, ctx) == "x"
         } else { assert false }
     } else { assert false }
-    if wb_member(module.clone(), "flows", ms, ctx) is .List(flows) {
+    if WrappersBlueprintTestSupport.member(module.clone(), "flows", ms, ctx) is .List(flows) {
         assert flows.len() == 1
-        assert wb_str(flows[0].clone(), "name", ms, ctx) == "OrderFlow"
+        assert WrappersBlueprintTestSupport.str(flows[0].clone(), "name", ms, ctx) == "OrderFlow"
     } else { assert false }
 }
 
@@ -468,30 +471,30 @@ test "entity wrapper exposes attached hierarchy operations" {
     let ctx = GenerationContext.new()
     assert ms.hierarchies.len() == 1
     let entity = TemplateValue.EntityRef(EntityId.new(0))
-    assert wb_bool(entity.clone(), "has-hierarchy", ms, ctx)
-    if wb_member(entity.clone(), "hierarchy", ms, ctx) is .Null { assert false }
-    if wb_member(entity.clone(), "hierarchies", ms, ctx) is .List(hierarchies) {
+    assert WrappersBlueprintTestSupport.bool(entity.clone(), "has-hierarchy", ms, ctx)
+    if WrappersBlueprintTestSupport.member(entity.clone(), "hierarchy", ms, ctx) is .Null { assert false }
+    if WrappersBlueprintTestSupport.member(entity.clone(), "hierarchies", ms, ctx) is .List(hierarchies) {
         assert hierarchies.len() == 1
-        if wb_member(hierarchies[0].clone(), "operations", ms, ctx) is .List(operations) {
+        if WrappersBlueprintTestSupport.member(hierarchies[0].clone(), "operations", ms, ctx) is .List(operations) {
             assert operations.len() == 1
-            assert wb_str(operations[0].clone(), "name", ms, ctx) == "descendants"
+            assert WrappersBlueprintTestSupport.str(operations[0].clone(), "name", ms, ctx) == "descendants"
         } else { assert false }
     } else { assert false }
 }
 
-priv fn wb_module_ms() -> ModelSpace {
+priv fn WrappersBlueprintTestSupport.module_ms() -> ModelSpace {
     let parsed = ModelFileParser.parse("fixture.modelhike", "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\n# apis\n@ apis:: custom-logic\n#\n\nCustomer\n========\n** id: ID\n")
     PassDownAndProcessAnnotationsPass.run(move HydrateModelsPass.hydrate(move parsed))
 }
 
 test "module apis member merges module level and entity apis" {
-    let ms = wb_module_ms()
+    let ms = WrappersBlueprintTestSupport.module_ms()
     let ctx = GenerationContext.new()
     let module_idx: u64 = 0
     for i in 0..ms.modules.len() {
         if ms.modules[i].name == "Billing" { module_idx = i }
     }
-    let apis = wb_member(.ModuleRef(ModuleId.new(module_idx)), "apis", ms, ctx)
+    let apis = WrappersBlueprintTestSupport.member(.ModuleRef(ModuleId.new(module_idx)), "apis", ms, ctx)
     if apis is .List(items) {
         assert items.len() == 6
         assert items[0] is .ModuleApiRef { .. }
@@ -499,47 +502,47 @@ test "module apis member merges module level and entity apis" {
 }
 
 test "module has-apis and mutation or query filters include module level apis" {
-    let ms = wb_module_ms()
+    let ms = WrappersBlueprintTestSupport.module_ms()
     let ctx = GenerationContext.new()
     let module_idx: u64 = 0
     for i in 0..ms.modules.len() {
         if ms.modules[i].name == "Billing" { module_idx = i }
     }
     let module: TemplateValue = .ModuleRef(ModuleId.new(module_idx))
-    assert wb_member(module.clone(), "has-apis", ms, ctx).as_bool() == .Some(true)
-    let mutations = wb_member(module.clone(), "mutation-apis", ms, ctx)
+    assert WrappersBlueprintTestSupport.member(module.clone(), "has-apis", ms, ctx).as_bool() == .Some(true)
+    let mutations = WrappersBlueprintTestSupport.member(module.clone(), "mutation-apis", ms, ctx)
     assert mutations is .List(_)
-    let queries = wb_member(module.clone(), "query-apis", ms, ctx)
+    let queries = WrappersBlueprintTestSupport.member(module.clone(), "query-apis", ms, ctx)
     assert queries is .List(_)
 }
 
 test "module api wrapper exposes the same members as entity apis" {
-    let ms = wb_module_ms()
+    let ms = WrappersBlueprintTestSupport.module_ms()
     let ctx = GenerationContext.new()
     let module_idx: u64 = 0
     for i in 0..ms.modules.len() {
         if ms.modules[i].name == "Billing" { module_idx = i }
     }
     let api: TemplateValue = .ModuleApiRef { module: ModuleId.new(module_idx), api_idx: 0 }
-    assert wb_member(api.clone(), "type", ms, ctx).as_str() == .Some("mutationUsingCustomLogic")
-    assert wb_member(api.clone(), "name", ms, ctx).as_str() is .Some(_)
-    assert wb_member(api.clone(), "path", ms, ctx).as_str() == .Some("")
-    assert wb_member(api.clone(), "route-prefix", ms, ctx).as_str() == .Some("")
+    assert WrappersBlueprintTestSupport.member(api.clone(), "type", ms, ctx).as_str() == .Some("mutationUsingCustomLogic")
+    assert WrappersBlueprintTestSupport.member(api.clone(), "name", ms, ctx).as_str() is .Some(_)
+    assert WrappersBlueprintTestSupport.member(api.clone(), "path", ms, ctx).as_str() == .Some("")
+    assert WrappersBlueprintTestSupport.member(api.clone(), "route-prefix", ms, ctx).as_str() == .Some("")
 }
 
-priv fn wb_flat(logic_text: str) -> Vec<TemplateValue> {
-    flatten_logic_lines(CodeLogic.parse_text(logic_text))
+priv fn WrappersBlueprintTestSupport.flat(logic_text: str) -> Vec<TemplateValue> {
+    CodeLogic.parse_text(logic_text).flatten_template_lines()
 }
 
 test "flat logic preserves assignment expressions and lambda shapes" {
-    let lines = wb_flat("assign ok = a == b\nfilter x -> x > 0")
-    assert wb_line_str(lines[0].clone(), "assign-lhs") == "ok"
-    assert wb_line_str(lines[0].clone(), "assign-rhs") == "a == b"
-    assert wb_line_str(lines[1].clone(), "lambda-param") == "x"
-    assert wb_line_str(lines[1].clone(), "lambda-body") == "x > 0"
-    let solo = wb_flat("filter solo")
-    assert wb_line_str(solo[0].clone(), "lambda-param") == "solo"
-    assert wb_line_str(solo[0].clone(), "lambda-body") == ""
+    let lines = WrappersBlueprintTestSupport.flat("assign ok = a == b\nfilter x -> x > 0")
+    assert WrappersBlueprintTestSupport.line_str(lines[0].clone(), "assign-lhs") == "ok"
+    assert WrappersBlueprintTestSupport.line_str(lines[0].clone(), "assign-rhs") == "a == b"
+    assert WrappersBlueprintTestSupport.line_str(lines[1].clone(), "lambda-param") == "x"
+    assert WrappersBlueprintTestSupport.line_str(lines[1].clone(), "lambda-body") == "x > 0"
+    let solo = WrappersBlueprintTestSupport.flat("filter solo")
+    assert WrappersBlueprintTestSupport.line_str(solo[0].clone(), "lambda-param") == "solo"
+    assert WrappersBlueprintTestSupport.line_str(solo[0].clone(), "lambda-body") == ""
 }
 
 test "dto wrappers expose properties apis attributes and transaction flags" {
@@ -557,31 +560,31 @@ test "dto wrappers expose properties apis attributes and transaction flags" {
     ms.add_dto(move dto)
     let ctx = GenerationContext.new()
     let ref = TemplateValue.DtoRef(DtoId.new(0))
-    assert wb_bool(ref.clone(), "dto", ms, ctx)
-    assert wb_bool(ref.clone(), "has-prop-name", ms, ctx)
-    assert wb_bool(ref.clone(), "HAS-PROP-NAME", ms, ctx)
-    assert wb_bool(ref.clone(), "has-any-apis", ms, ctx)
-    assert !wb_bool(ref.clone(), "has-db-logic", ms, ctx)
-    assert wb_bool(ref.clone(), "has-db-txn-logic", ms, ctx)
-    assert wb_str(ref.clone(), "custom", ms, ctx) == "yes"
-    let props = wb_member(ref.clone(), "properties", ms, ctx)
+    assert WrappersBlueprintTestSupport.bool(ref.clone(), "dto", ms, ctx)
+    assert WrappersBlueprintTestSupport.bool(ref.clone(), "has-prop-name", ms, ctx)
+    assert WrappersBlueprintTestSupport.bool(ref.clone(), "HAS-PROP-NAME", ms, ctx)
+    assert WrappersBlueprintTestSupport.bool(ref.clone(), "has-any-apis", ms, ctx)
+    assert !WrappersBlueprintTestSupport.bool(ref.clone(), "has-db-logic", ms, ctx)
+    assert WrappersBlueprintTestSupport.bool(ref.clone(), "has-db-txn-logic", ms, ctx)
+    assert WrappersBlueprintTestSupport.str(ref.clone(), "custom", ms, ctx) == "yes"
+    let props = WrappersBlueprintTestSupport.member(ref.clone(), "properties", ms, ctx)
     if props is .List(items) {
-        assert wb_str(items[0].clone(), "name", ms, ctx) == "name"
-        assert template_type_kind(items[0], ms) == .Some(TypeKind.String)
-        assert sample_value_for_template_value(items[0], ms).as_str() == .Some(" \"name 42\"")
+        assert WrappersBlueprintTestSupport.str(items[0].clone(), "name", ms, ctx) == "name"
+        assert items[0].type_kind(ms) == .Some(TypeKind.String)
+        assert TemplateModifiers.sample_value(items[0], ms).as_str() == .Some(" \"name 42\"")
     } else { assert false }
-    let apis = wb_member(ref.clone(), "apis", ms, ctx)
+    let apis = WrappersBlueprintTestSupport.member(ref.clone(), "apis", ms, ctx)
     if apis is .List(items) {
-        assert wb_bool(items[0].clone(), "is-list", ms, ctx)
-        assert apply_modifier(items[0].clone(), "sample-query", Vec.new<TemplateValue>(), ms, mut ctx).as_str() is .Some(_)
-        if wb_member(items[0].clone(), "query-params", ms, ctx) is .List(params) {
-            let filter = apply_modifier(params[0].clone(), "filter-string", Vec.new<TemplateValue>(), ms, mut ctx).as_str() ?? ""
+        assert WrappersBlueprintTestSupport.bool(items[0].clone(), "is-list", ms, ctx)
+        assert items[0].clone().apply_modifier("sample-query", Vec.new<TemplateValue>(), ms, mut ctx).as_str() is .Some(_)
+        if WrappersBlueprintTestSupport.member(items[0].clone(), "query-params", ms, ctx) is .List(params) {
+            let filter = params[0].clone().apply_modifier("filter-string", Vec.new<TemplateValue>(), ms, mut ctx).as_str() ?? ""
             assert filter.contains("query.set('name'")
         } else { assert false }
     } else { assert false }
     assert ref.member_candidates(ms).contains("custom")
-    let found = apply_modifier(.Str("name"), "get-last-recursive-prop", [TemplateValue.Str("OrderDto")].to_vec(), ms, mut ctx)
-    assert wb_str(move found, "name", ms, ctx) == "name"
+    let found = TemplateValue.Str("name").apply_modifier("get-last-recursive-prop", [TemplateValue.Str("OrderDto")].to_vec(), ms, mut ctx)
+    assert WrappersBlueprintTestSupport.str(move found, "name", ms, ctx) == "name"
 }
 
 test "module api lists include dto apis" {
@@ -594,10 +597,10 @@ test "module api lists include dto apis" {
     let module_id = ms.add_module(move module)
     let ctx = GenerationContext.new()
     let ref = TemplateValue.ModuleRef(module_id)
-    assert wb_bool(ref.clone(), "has-any-apis", ms, ctx)
-    if wb_member(ref, "query-apis", ms, ctx) is .List(apis) {
+    assert WrappersBlueprintTestSupport.bool(ref.clone(), "has-any-apis", ms, ctx)
+    if WrappersBlueprintTestSupport.member(ref, "query-apis", ms, ctx) is .List(apis) {
         assert apis.len() == 1
-        assert wb_bool(apis[0].clone(), "is-list", ms, ctx)
+        assert WrappersBlueprintTestSupport.bool(apis[0].clone(), "is-list", ms, ctx)
     } else { assert false }
 }
 
@@ -624,161 +627,161 @@ test "container api presence is scoped to its own modules" {
     let ms = PassDownAndProcessAnnotationsPass.run(move HydrateModelsPass.hydrate(move ModelFileParser.parse("containers", text)))
     let ctx = GenerationContext.new()
     assert ms.containers.len() == 2
-    assert !wb_bool(.ContainerRef(ContainerId.new(0)), "has-any-apis", ms, ctx)
-    assert wb_bool(.ContainerRef(ContainerId.new(1)), "has-any-apis", ms, ctx)
+    assert !WrappersBlueprintTestSupport.bool(.ContainerRef(ContainerId.new(0)), "has-any-apis", ms, ctx)
+    assert WrappersBlueprintTestSupport.bool(.ContainerRef(ContainerId.new(1)), "has-any-apis", ms, ctx)
 }
 
-priv fn wb_line_str(move line: TemplateValue, member: str) -> str {
+priv fn WrappersBlueprintTestSupport.line_str(move line: TemplateValue, member: str) -> str {
     let ms = ModelSpace.new("empty")
     let ctx = GenerationContext.new()
     (line.resolve_member(member, ms, ctx) ?? .Null).as_str() ?? "<none>"
 }
 
-priv fn wb_line_kind(move line: TemplateValue) -> str {
-    wb_line_str(move line, "kind")
+priv fn WrappersBlueprintTestSupport.line_kind(move line: TemplateValue) -> str {
+    WrappersBlueprintTestSupport.line_str(move line, "kind")
 }
 
 test "flat logic lines expose return-expression and throw-expression only on matching rows" {
-    let lines = wb_flat("return total\nthrow NotFound\nassign x = 1\n")
+    let lines = WrappersBlueprintTestSupport.flat("return total\nthrow NotFound\nassign x = 1\n")
     assert lines.len() == 3
-    assert wb_line_str(lines[0].clone(), "return-expression") == "total"
-    assert wb_line_str(lines[0].clone(), "throw-expression") == ""
-    assert wb_line_str(lines[1].clone(), "throw-expression") == "NotFound"
-    assert wb_line_str(lines[1].clone(), "return-expression") == ""
-    assert wb_line_str(lines[2].clone(), "return-expression") == ""
+    assert WrappersBlueprintTestSupport.line_str(lines[0].clone(), "return-expression") == "total"
+    assert WrappersBlueprintTestSupport.line_str(lines[0].clone(), "throw-expression") == ""
+    assert WrappersBlueprintTestSupport.line_str(lines[1].clone(), "throw-expression") == "NotFound"
+    assert WrappersBlueprintTestSupport.line_str(lines[1].clone(), "return-expression") == ""
+    assert WrappersBlueprintTestSupport.line_str(lines[2].clone(), "return-expression") == ""
 }
 
 test "flat logic chain indent is two levels deeper than depth" {
-    let lines = wb_flat("assign x = 1\n")
+    let lines = WrappersBlueprintTestSupport.flat("assign x = 1\n")
     assert lines.len() == 1
-    let indent = wb_line_str(lines[0].clone(), "chain-indent")
+    let indent = WrappersBlueprintTestSupport.line_str(lines[0].clone(), "chain-indent")
     assert indent.len() == 12
-    assert wb_line_str(lines[0].clone(), "indent").len() == 4
+    assert WrappersBlueprintTestSupport.line_str(lines[0].clone(), "indent").len() == 4
 }
 
 test "flat logic reduce splits collection pair expression and initial" {
-    let lines = wb_flat("reduce items -> (total, item) -> total + item.price -> 0\n")
-    assert wb_line_kind(lines[0].clone()) == "reduce"
-    assert wb_line_str(lines[0].clone(), "reduce-accumulator") == "total"
-    assert wb_line_str(lines[0].clone(), "reduce-item") == "item"
-    assert wb_line_str(lines[0].clone(), "reduce-expression") == "total + item.price"
-    assert wb_line_str(lines[0].clone(), "reduce-initial") == "0"
+    let lines = WrappersBlueprintTestSupport.flat("reduce items -> (total, item) -> total + item.price -> 0\n")
+    assert WrappersBlueprintTestSupport.line_kind(lines[0].clone()) == "reduce"
+    assert WrappersBlueprintTestSupport.line_str(lines[0].clone(), "reduce-accumulator") == "total"
+    assert WrappersBlueprintTestSupport.line_str(lines[0].clone(), "reduce-item") == "item"
+    assert WrappersBlueprintTestSupport.line_str(lines[0].clone(), "reduce-expression") == "total + item.price"
+    assert WrappersBlueprintTestSupport.line_str(lines[0].clone(), "reduce-initial") == "0"
 }
 
 test "flat logic reduce without full shape keeps the raw expression" {
-    let lines = wb_flat("reduce items\n")
-    assert wb_line_str(lines[0].clone(), "reduce-expression") == "items"
-    assert wb_line_str(lines[0].clone(), "reduce-accumulator") == ""
-    assert wb_line_str(lines[0].clone(), "reduce-initial") == ""
+    let lines = WrappersBlueprintTestSupport.flat("reduce items\n")
+    assert WrappersBlueprintTestSupport.line_str(lines[0].clone(), "reduce-expression") == "items"
+    assert WrappersBlueprintTestSupport.line_str(lines[0].clone(), "reduce-accumulator") == ""
+    assert WrappersBlueprintTestSupport.line_str(lines[0].clone(), "reduce-initial") == ""
 }
 
 test "flat logic db-raw absorbs let child and propagates the merged result let" {
-    let lines = wb_flat("|> DB-RAW\n|let rows = _\n|> SQL\n|select * from t\n")
+    let lines = WrappersBlueprintTestSupport.flat("|> DB-RAW\n|let rows = _\n|> SQL\n|select * from t\n")
     let kinds = Vec.new<str>()
-    for line in lines { kinds.push(wb_line_kind(line.clone())) }
+    for line in lines { kinds.push(WrappersBlueprintTestSupport.line_kind(line.clone())) }
     assert !kinds.contains("let")
     assert kinds.contains("db-raw")
     assert kinds.contains("sql")
     for line in lines {
-        let kind = wb_line_kind(line.clone())
+        let kind = WrappersBlueprintTestSupport.line_kind(line.clone())
         if kind == "db-raw" || kind == "sql" {
-            assert wb_line_str(line.clone(), "merged-db-raw-result-let") == "rows"
+            assert WrappersBlueprintTestSupport.line_str(line.clone(), "merged-db-raw-result-let") == "rows"
         }
-        if kind == "close" && wb_line_str(line.clone(), "closing-kind") == "db-raw" {
-            assert wb_line_str(line.clone(), "merged-db-raw-result-let") == "rows"
+        if kind == "close" && WrappersBlueprintTestSupport.line_str(line.clone(), "closing-kind") == "db-raw" {
+            assert WrappersBlueprintTestSupport.line_str(line.clone(), "merged-db-raw-result-let") == "rows"
         }
     }
     let db_raw_closes: u64 = 0
     for line in lines {
-        if wb_line_kind(line.clone()) == "close" && wb_line_str(line.clone(), "closing-kind") == "db-raw" { db_raw_closes += 1 }
+        if WrappersBlueprintTestSupport.line_kind(line.clone()) == "close" && WrappersBlueprintTestSupport.line_str(line.clone(), "closing-kind") == "db-raw" { db_raw_closes += 1 }
     }
     assert db_raw_closes == 1
 }
 
-priv fn wb_close_count(lines: Vec<TemplateValue>, closing: str) -> u64 {
+priv fn WrappersBlueprintTestSupport.close_count(lines: Vec<TemplateValue>, closing: str) -> u64 {
     let n: u64 = 0
     for line in lines {
-        if wb_line_kind(line.clone()) == "close" && (closing.is_empty() || wb_line_str(line.clone(), "closing-kind") == closing) { n += 1 }
+        if WrappersBlueprintTestSupport.line_kind(line.clone()) == "close" && (closing.is_empty() || WrappersBlueprintTestSupport.line_str(line.clone(), "closing-kind") == closing) { n += 1 }
     }
     n
 }
 
 test "flat logic if elseif else branches suppress close on branch clauses" {
-    let lines = wb_flat("|> IF a\n|assign x = 1\n|> ELSEIF b\n|assign x = 2\n|> ELSE\n|assign x = 3\n")
+    let lines = WrappersBlueprintTestSupport.flat("|> IF a\n|assign x = 1\n|> ELSEIF b\n|assign x = 2\n|> ELSE\n|assign x = 3\n")
     let kinds = Vec.new<str>()
-    for line in lines { kinds.push(wb_line_kind(line.clone())) }
+    for line in lines { kinds.push(WrappersBlueprintTestSupport.line_kind(line.clone())) }
     assert kinds.contains("elseif")
     assert kinds.contains("else")
-    assert wb_close_count(lines, "elseif") == 0
-    assert wb_close_count(lines, "else") == 0
-    assert wb_close_count(lines, "if") == 1
+    assert WrappersBlueprintTestSupport.close_count(lines, "elseif") == 0
+    assert WrappersBlueprintTestSupport.close_count(lines, "else") == 0
+    assert WrappersBlueprintTestSupport.close_count(lines, "if") == 1
     let total: u64 = 0
     for line in lines {
-        if wb_line_kind(line.clone()) == "close" { total += 1 }
+        if WrappersBlueprintTestSupport.line_kind(line.clone()) == "close" { total += 1 }
     }
     assert total == 1
 }
 
 test "flat logic try catch finally branches suppress close on branch clauses" {
-    let lines = wb_flat("|> TRY\n|call work()\n|> CATCH e\n|call log(e)\n|> FINALLY\n|call cleanup()\n")
-    assert wb_close_count(lines, "catch") == 0
-    assert wb_close_count(lines, "finally") == 0
-    assert wb_close_count(lines, "try") == 1
+    let lines = WrappersBlueprintTestSupport.flat("|> TRY\n|call work()\n|> CATCH e\n|call log(e)\n|> FINALLY\n|call cleanup()\n")
+    assert WrappersBlueprintTestSupport.close_count(lines, "catch") == 0
+    assert WrappersBlueprintTestSupport.close_count(lines, "finally") == 0
+    assert WrappersBlueprintTestSupport.close_count(lines, "try") == 1
 }
 
 test "flat logic switch case default branches suppress close on branch clauses" {
-    let lines = wb_flat("|> SWITCH status\n|> CASE active\n|call a()\n|> DEFAULT\n|call d()\n")
-    assert wb_close_count(lines, "case") == 0
-    assert wb_close_count(lines, "default") == 0
-    assert wb_close_count(lines, "switch") == 1
+    let lines = WrappersBlueprintTestSupport.flat("|> SWITCH status\n|> CASE active\n|call a()\n|> DEFAULT\n|call d()\n")
+    assert WrappersBlueprintTestSupport.close_count(lines, "case") == 0
+    assert WrappersBlueprintTestSupport.close_count(lines, "default") == 0
+    assert WrappersBlueprintTestSupport.close_count(lines, "switch") == 1
 }
 
 test "flat logic blank line before else makes it a separate closing block" {
-    let lines = wb_flat("|> IF a\n|assign x = 1\n\n|> ELSE\n|assign x = 3\n")
-    assert wb_close_count(lines, "if") == 1
-    assert wb_close_count(lines, "else") == 1
+    let lines = WrappersBlueprintTestSupport.flat("|> IF a\n|assign x = 1\n\n|> ELSE\n|assign x = 3\n")
+    assert WrappersBlueprintTestSupport.close_count(lines, "if") == 1
+    assert WrappersBlueprintTestSupport.close_count(lines, "else") == 1
 }
 
 test "flat logic let splits name and expression around the first equals" {
-    let lines = wb_flat("let rows = db.query()\n")
-    assert wb_line_str(lines[0].clone(), "let-name") == "rows"
-    assert wb_line_str(lines[0].clone(), "expression") == "db.query()"
+    let lines = WrappersBlueprintTestSupport.flat("let rows = db.query()\n")
+    assert WrappersBlueprintTestSupport.line_str(lines[0].clone(), "let-name") == "rows"
+    assert WrappersBlueprintTestSupport.line_str(lines[0].clone(), "expression") == "db.query()"
 }
 
 test "render-folder file-name preserves the template parent subfolder" {
-    let ms = wb_ms()
+    let ms = WrappersBlueprintTestSupport.ms()
     let ctx = GenerationContext.new()
     let snap = InlineBlueprintSnapshot.new("folderfm")
     snap.add_file("", "main.ss", "render-folder \"entity-files\" to \"/\"\n")
     snap.add_file("entity-files/crud", "Create{{entity.name}}.teso", "-----\n/include-for : api in apis\n/include-if : api.is-create\n/file-name : {{api.name}}.out\n-----\n{{api.name}}\n")
     snap.add_file("entity-files", "Top.teso", "-----\n/file-name : renamed.out\n-----\ntop\n")
-    prepare_blueprint_context(mut ctx, snap.to_asset_bundle())
+    ctx.prepare_for_blueprint(snap.to_asset_bundle())
     ctx.set("entity", .EntityRef(EntityId.new(0)))
     if TemplateValue.EntityRef(EntityId.new(0)).resolve_member("apis", ms, ctx) is .Some(apis_value) { ctx.set("apis", move apis_value) }
     if ctx.blueprint_assets.get_cloned("main.ss") is .Some(main) && main.as_text() is .Some(script) {
-        assert execute_script_source(script, ms, mut ctx) == ""
+        assert TemplateEngine.execute_script(script, ms, mut ctx) == ""
     } else { assert false }
     assert ctx.artifacts.len() == 2
     assert ctx.artifacts[0].path == "crud/addCustomer.out"
     assert ctx.artifacts[1].path == "renamed.out"
 }
 
-priv fn custom_logic_ms() -> ModelSpace {
+priv fn WrappersBlueprintTestSupport.custom_logic_model_space() -> ModelSpace {
     let text = "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n* name: String\n\n# APIs\n## search(query: String): Customer[]\n## fetch(id: ID): Customer\n## perform(code: String): Int\n## list by name\n"
     let parsed = ModelFileParser.parse("custom-logic.modelhike", text)
     PassDownAndProcessAnnotationsPass.run(move HydrateModelsPass.hydrate(move parsed))
 }
 
-priv fn custom_logic_api_kind(api: Api) -> str {
-    wr_custom_logic_kind(api)
+priv fn WrappersBlueprintTestSupport.api_kind(api: Api) -> str {
+    api.custom_logic_kind()
 }
 
 test "custom logic kind derives from method return shape" {
-    let ms = custom_logic_ms()
+    let ms = WrappersBlueprintTestSupport.custom_logic_model_space()
     let kinds = Vec.new<str>()
     for entity in ms.entities {
         for api in entity.apis {
-            if api.api_type == .CustomLogic { kinds.push(wr_custom_logic_kind(api)) }
+            if api.api_type == .CustomLogic { kinds.push(api.custom_logic_kind()) }
         }
     }
     assert kinds.len() == 3
@@ -788,7 +791,7 @@ test "custom logic kind derives from method return shape" {
 }
 
 test "api type predicates distinguish custom props and custom logic" {
-    let ms = custom_logic_ms()
+    let ms = WrappersBlueprintTestSupport.custom_logic_model_space()
     let ctx = GenerationContext.new()
     let eid = EntityId.new(0)
     let entity = ms.entities[0]
@@ -809,14 +812,14 @@ test "api type predicates distinguish custom props and custom logic" {
     let search = TemplateValue.ApiRef { entity: eid, api_idx: search_idx }
     let fetch = TemplateValue.ApiRef { entity: eid, api_idx: fetch_idx }
     let perform = TemplateValue.ApiRef { entity: eid, api_idx: perform_idx }
-    assert wb_bool(move clist, "is-list-by-custom-props", ms, ctx)
-    assert wb_bool(move search, "is-list-by-custom-logic", ms, ctx)
-    assert wb_bool(move fetch, "is-get-by-custom-logic", ms, ctx)
-    assert wb_bool(move perform, "is-mutation-by-custom-logic", ms, ctx)
+    assert WrappersBlueprintTestSupport.bool(move clist, "is-list-by-custom-props", ms, ctx)
+    assert WrappersBlueprintTestSupport.bool(move search, "is-list-by-custom-logic", ms, ctx)
+    assert WrappersBlueprintTestSupport.bool(move fetch, "is-get-by-custom-logic", ms, ctx)
+    assert WrappersBlueprintTestSupport.bool(move perform, "is-mutation-by-custom-logic", ms, ctx)
 
-    assert !wb_bool(TemplateValue.ApiRef { entity: eid, api_idx: search_idx }, "is-mutation-by-custom-logic", ms, ctx)
-    assert !wb_bool(TemplateValue.ApiRef { entity: eid, api_idx: search_idx }, "is-get-by-custom-logic", ms, ctx)
-    assert !wb_bool(TemplateValue.ApiRef { entity: eid, api_idx: clist_idx }, "is-get-by-custom-props", ms, ctx)
+    assert !WrappersBlueprintTestSupport.bool(TemplateValue.ApiRef { entity: eid, api_idx: search_idx }, "is-mutation-by-custom-logic", ms, ctx)
+    assert !WrappersBlueprintTestSupport.bool(TemplateValue.ApiRef { entity: eid, api_idx: search_idx }, "is-get-by-custom-logic", ms, ctx)
+    assert !WrappersBlueprintTestSupport.bool(TemplateValue.ApiRef { entity: eid, api_idx: clist_idx }, "is-get-by-custom-props", ms, ctx)
 }
 
 test "constraint wrapper exposes structured expr schema" {
@@ -831,7 +834,7 @@ test "constraint wrapper exposes structured expr schema" {
     let prop = entity.properties[amount_idx]
     assert prop.constraints.len() == 1
 
-    let cv = wr_constraint_item_value(prop.constraints[0].clone())
+    let cv = TemplateWrappers.constraint_item_value(prop.constraints[0].clone())
     assert cv.resolve_member("name", ms, GenerationContext.new()).is_some()
     if cv.resolve_member("expression", ms, GenerationContext.new()) is .Some(v) {
         assert v.as_str() == .Some("positive = amount > 0")
@@ -865,24 +868,24 @@ test "property constraint member access by name" {
     for i in 0..entity.properties.len() { if entity.properties[i].name == "amount" { amount_idx = i } }
     assert amount_idx != 99
     let pv = TemplateValue.PropertyRef { entity: EntityId.new(0), prop_idx: amount_idx }
-    assert wb_bool(move pv, "has-constraint-positive", ms, ctx)
+    assert WrappersBlueprintTestSupport.bool(move pv, "has-constraint-positive", ms, ctx)
     let pv2 = TemplateValue.PropertyRef { entity: EntityId.new(0), prop_idx: amount_idx }
-    assert wb_str(move pv2, "constraint-positive", ms, ctx) == "amount > 0"
+    assert WrappersBlueprintTestSupport.str(move pv2, "constraint-positive", ms, ctx) == "amount > 0"
     let pv3 = TemplateValue.PropertyRef { entity: EntityId.new(0), prop_idx: amount_idx }
-    assert !wb_bool(move pv3, "has-constraint-missing", ms, ctx)
+    assert !WrappersBlueprintTestSupport.bool(move pv3, "has-constraint-missing", ms, ctx)
     let pv4 = TemplateValue.PropertyRef { entity: EntityId.new(0), prop_idx: amount_idx }
-    assert wb_member(move pv4, "constraint-missing", ms, ctx) is .Null
+    assert WrappersBlueprintTestSupport.member(move pv4, "constraint-missing", ms, ctx) is .Null
 }
 
 test "api base-url stays kebab case" {
-    let ms = wb_ms()
+    let ms = WrappersBlueprintTestSupport.ms()
     let ctx = GenerationContext.new()
     let entity = ms.entities[0]
     let api_idx: u64 = 99
     for i in 0..entity.apis.len() { if entity.apis[i].api_type == .Create { api_idx = i } }
     assert api_idx != 99
     let v = TemplateValue.ApiRef { entity: EntityId.new(0), api_idx }
-    assert wb_str(move v, "base-url", ms, ctx) == "customer"
+    assert WrappersBlueprintTestSupport.str(move v, "base-url", ms, ctx) == "customer"
 }
 
 test "inline blueprint JSON rejects non-string file entries" {
@@ -899,12 +902,12 @@ test "api wrapper exposes type and initial givenname" {
     let apis = ms.entities[0].apis
     assert apis.len() == 2
     let list_api = TemplateValue.ApiRef { entity: EntityId.new(0), api_idx: 0 }
-    assert wb_str(list_api.clone(), "name", ms, ctx) == "listCustomers"
-    assert wb_str(list_api.clone(), "givenname", ms, ctx) == "listCustomers"
-    assert wb_str(list_api.clone(), "type", ms, ctx) == "list"
+    assert WrappersBlueprintTestSupport.str(list_api.clone(), "name", ms, ctx) == "listCustomers"
+    assert WrappersBlueprintTestSupport.str(list_api.clone(), "givenname", ms, ctx) == "listCustomers"
+    assert WrappersBlueprintTestSupport.str(list_api.clone(), "type", ms, ctx) == "list"
     let get_api = TemplateValue.ApiRef { entity: EntityId.new(0), api_idx: 1 }
-    assert wb_str(get_api.clone(), "type", ms, ctx) == "getById"
-    assert wb_str(get_api.clone(), "givenname", ms, ctx) == "getCustomerById"
+    assert WrappersBlueprintTestSupport.str(get_api.clone(), "type", ms, ctx) == "getById"
+    assert WrappersBlueprintTestSupport.str(get_api.clone(), "givenname", ms, ctx) == "getCustomerById"
 }
 
 test "printable and ui view unrecognized lines emit W620" {

@@ -6,18 +6,12 @@ priv struct ExprCursor {
     prefer_input: bool,
 }
 
-priv fn ep_slice(s: str, from: u64, to: u64) -> str {
-    let out = std.text.Builder.new()
-    out.push_str_range(s, from, to - from)
-    out.finish()
-}
-
-priv fn ep_skip_ws(mut c: ExprCursor) {
+priv fn ExprCursor.skip_ws(mut c: ExprCursor) {
     let bytes = std.bytes.of_str(c.text)
     while c.pos < c.text.len() && (bytes[c.pos] == ' ' || bytes[c.pos] == '\t' || bytes[c.pos] == '\r' || bytes[c.pos] == '\n') { c.pos += 1 }
 }
 
-priv fn ep_starts(c: ExprCursor, token: str) -> bool {
+priv fn ExprCursor.starts(c: ExprCursor, token: str) -> bool {
     let bytes = std.bytes.of_str(c.text)
     let tb = std.bytes.of_str(token)
     if c.pos + token.len() > c.text.len() { return false }
@@ -27,31 +21,31 @@ priv fn ep_starts(c: ExprCursor, token: str) -> bool {
     true
 }
 
-priv fn ep_starts_word(c: ExprCursor, word: str) -> bool {
-    if !ep_starts(c, word) { return false }
+priv fn ExprCursor.starts_word(c: ExprCursor, word: str) -> bool {
+    if !c.starts(word) { return false }
     let end = c.pos + word.len()
-    if end < c.text.len() && ep_is_ident(std.bytes.of_str(c.text)[end]) { return false }
+    if end < c.text.len() && ExprCursor.is_ident(std.bytes.of_str(c.text)[end]) { return false }
     true
 }
 
-priv fn ep_match(mut c: ExprCursor, token: str) -> bool {
-    ep_skip_ws(mut c)
-    if ep_starts(c, token) {
+priv fn ExprCursor.match(mut c: ExprCursor, token: str) -> bool {
+    c.skip_ws()
+    if c.starts(token) {
         c.pos += token.len()
         return true
     }
     false
 }
 
-priv fn ep_is_ident_start(b: u8) -> bool {
+priv fn ExprCursor.is_ident_start(b: u8) -> bool {
     (b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z') || b == '_' || b >= 128u8
 }
 
-priv fn ep_is_ident(b: u8) -> bool {
-    ep_is_ident_start(b) || (b >= '0' && b <= '9') || b == '.'
+priv fn ExprCursor.is_ident(b: u8) -> bool {
+    ExprCursor.is_ident_start(b) || (b >= '0' && b <= '9') || b == '.'
 }
 
-priv fn ep_parse_string(mut c: ExprCursor) -> Option<Expr> {
+priv fn ExprCursor.parse_string(mut c: ExprCursor) -> Option<Expr> {
     let bytes = std.bytes.of_str(c.text)
     if c.pos >= c.text.len() || (bytes[c.pos] != '"' && bytes[c.pos] != '\'') { return .None }
     let quote = bytes[c.pos]
@@ -59,12 +53,12 @@ priv fn ep_parse_string(mut c: ExprCursor) -> Option<Expr> {
     let start = c.pos
     while c.pos < c.text.len() && bytes[c.pos] != quote { c.pos += 1 }
     if c.pos >= c.text.len() { return .None }
-    let value = ep_slice(c.text, start, c.pos)
+    let value = TextUtil.slice(c.text, start, c.pos)
     c.pos += 1
     .Some(Expr.LitStr(value))
 }
 
-priv fn ep_digits_to_i64(text: str) -> i64 {
+priv fn ExprCursor.digits_to_i64(text: str) -> i64 {
     let value: i64 = 0
     for b in std.bytes.of_str(text) {
         value = value * 10 + (b - '0').to_i64()
@@ -72,52 +66,52 @@ priv fn ep_digits_to_i64(text: str) -> i64 {
     value
 }
 
-priv fn ep_parse_number(mut c: ExprCursor) -> Option<Expr> {
+priv fn ExprCursor.parse_number(mut c: ExprCursor) -> Option<Expr> {
     let bytes = std.bytes.of_str(c.text)
     if c.pos >= c.text.len() || bytes[c.pos] < '0' || bytes[c.pos] > '9' { return .None }
     let start = c.pos
     while c.pos < c.text.len() && bytes[c.pos] >= '0' && bytes[c.pos] <= '9' { c.pos += 1 }
-    let text = ep_slice(c.text, start, c.pos)
-    .Some(Expr.LitInt(ep_digits_to_i64(text)))
+    let text = TextUtil.slice(c.text, start, c.pos)
+    .Some(Expr.LitInt(ExprCursor.digits_to_i64(text)))
 }
 
-priv fn ep_parse_primary(mut c: ExprCursor) -> Option<Expr> {
-    ep_skip_ws(mut c)
+priv fn ExprCursor.parse_primary(mut c: ExprCursor) -> Option<Expr> {
+    c.skip_ws()
     if c.pos >= c.text.len() { return .None }
-    if ep_match(mut c, "(") {
-        let inner = ep_parse_expr(mut c, 1) ?? return .None
-        if !ep_match(mut c, ")") { return .None }
+    if c.match("(") {
+        let inner = c.parse_expr(1) ?? return .None
+        if !c.match(")") { return .None }
         return .Some(inner)
     }
-    if ep_match(mut c, "!") {
-        let inner = ep_parse_primary(mut c) ?? return .None
+    if c.match("!") {
+        let inner = c.parse_primary() ?? return .None
         let operands = Vec.new<Expr>()
         operands.push(move inner)
         return .Some(Expr.Not(operands))
     }
-    if ep_parse_string(mut c) is .Some(value) { return .Some(move value) }
-    if ep_parse_number(mut c) is .Some(value) { return .Some(move value) }
+    if c.parse_string() is .Some(value) { return .Some(move value) }
+    if c.parse_number() is .Some(value) { return .Some(move value) }
     let bytes = std.bytes.of_str(c.text)
-    if !ep_is_ident_start(bytes[c.pos]) { return .None }
+    if !ExprCursor.is_ident_start(bytes[c.pos]) { return .None }
     let start = c.pos
-    while c.pos < c.text.len() && ep_is_ident(bytes[c.pos]) { c.pos += 1 }
-    let word = ep_slice(c.text, start, c.pos)
+    while c.pos < c.text.len() && ExprCursor.is_ident(bytes[c.pos]) { c.pos += 1 }
+    let word = TextUtil.slice(c.text, start, c.pos)
     let lower = std.text.lower(word)
     if lower == "true" { return .Some(Expr.LitBool(true)) }
     if lower == "false" { return .Some(Expr.LitBool(false)) }
     if lower == "null" || lower == "nil" { return .Some(Expr.LitNull) }
     if lower.starts_with("input.") {
-        let rest = ep_slice(word, 6, word.len())
+        let rest = TextUtil.slice(word, 6, word.len())
         return .Some(Expr.Input(rest))
     }
     if c.prefer_input { .Some(Expr.Input(word)) } else { .Some(Expr.Field(word)) }
 }
 
-priv fn ep_binary_operator(c: ExprCursor) -> Option<(BinOpKind, u64, u64)> {
+priv fn ExprCursor.binary_operator(c: ExprCursor) -> Option<(BinOpKind, u64, u64)> {
     let bytes = std.bytes.of_str(c.text)
     let pos = c.pos
     if pos + 1 < c.text.len() {
-        let pair = ep_slice(c.text, pos, if pos + 2 <= c.text.len() { pos + 2 } else { c.text.len() })
+        let pair = TextUtil.slice(c.text, pos, if pos + 2 <= c.text.len() { pos + 2 } else { c.text.len() })
         if pair == "==" { return .Some((.Eq, 4, 2)) }
         if pair == "!=" { return .Some((.Ne, 4, 2)) }
         if pair == "<=" { return .Some((.Le, 5, 2)) }
@@ -134,20 +128,20 @@ priv fn ep_binary_operator(c: ExprCursor) -> Option<(BinOpKind, u64, u64)> {
         if b == '*' { return .Some((.Mul, 7, 1)) }
         if b == '/' { return .Some((.Div, 7, 1)) }
     }
-    if ep_starts_word(c, "and") { return .Some((.And, 2, 3)) }
-    if ep_starts_word(c, "or") { return .Some((.Or, 1, 2)) }
+    if c.starts_word("and") { return .Some((.And, 2, 3)) }
+    if c.starts_word("or") { return .Some((.Or, 1, 2)) }
     .None
 }
 
-priv fn ep_parse_expr(mut c: ExprCursor, min_precedence: u64) -> Option<Expr> {
-    let lhs0 = ep_parse_primary(mut c) ?? return .None
+priv fn ExprCursor.parse_expr(mut c: ExprCursor, min_precedence: u64) -> Option<Expr> {
+    let lhs0 = c.parse_primary() ?? return .None
     while true {
         let save = c.pos
-        ep_skip_ws(mut c)
-        if ep_starts_word(c, "is") {
+        c.skip_ws()
+        if c.starts_word("is") {
             c.pos += 2
-            ep_skip_ws(mut c)
-            if ep_starts_word(c, "present") {
+            c.skip_ws()
+            if c.starts_word("present") {
                 c.pos += 7
                 let operands = Vec.new<Expr>()
                 operands.push(move lhs0)
@@ -157,37 +151,37 @@ priv fn ep_parse_expr(mut c: ExprCursor, min_precedence: u64) -> Option<Expr> {
             c.pos = save
             break
         }
-        if ep_starts_word(c, "in") && 3 >= min_precedence {
+        if c.starts_word("in") && 3 >= min_precedence {
             c.pos += 2
-            ep_skip_ws(mut c)
-            let close_token = if ep_match(mut c, "[") { "]" } else if ep_match(mut c, "(") { ")" } else { "" }
+            c.skip_ws()
+            let close_token = if c.match("[") { "]" } else if c.match("(") { ")" } else { "" }
             let operands = Vec.new<Expr>()
             operands.push(move lhs0)
             if close_token.is_empty() {
-                let rhs = ep_parse_expr(mut c, 4) ?? return .None
+                let rhs = c.parse_expr(4) ?? return .None
                 operands.push(move rhs)
             } else {
                 while true {
-                    ep_skip_ws(mut c)
-                    if ep_match(mut c, close_token) { break }
-                    let item = ep_parse_expr(mut c, 1) ?? return .None
+                    c.skip_ws()
+                    if c.match(close_token) { break }
+                    let item = c.parse_expr(1) ?? return .None
                     operands.push(move item)
-                    ep_skip_ws(mut c)
-                    if ep_match(mut c, close_token) { break }
-                    if !ep_match(mut c, ",") { return .None }
+                    c.skip_ws()
+                    if c.match(close_token) { break }
+                    if !c.match(",") { return .None }
                 }
             }
             lhs0 = Expr.InSet(operands)
             continue
         }
-        if ep_binary_operator(c) is .Some(operator_info) {
+        if c.binary_operator() is .Some(operator_info) {
             let (op, precedence, width) = operator_info
             if precedence < min_precedence {
                 c.pos = save
                 break
             }
             c.pos += width
-            let rhs = ep_parse_expr(mut c, precedence + 1) ?? return .None
+            let rhs = c.parse_expr(precedence + 1) ?? return .None
             let operands = Vec.new<Expr>()
             operands.push(move lhs0)
             operands.push(move rhs)
@@ -202,8 +196,8 @@ priv fn ep_parse_expr(mut c: ExprCursor, min_precedence: u64) -> Option<Expr> {
 
 pub fn SemanticExpression.parse(text: str, prefer_input: bool) -> Option<Expr> {
     let cursor = ExprCursor { text: std.text.trim(text), pos: 0, prefer_input }
-    let parsed = ep_parse_expr(mut cursor, 1) ?? return .None
-    ep_skip_ws(mut cursor)
+    let parsed = cursor.parse_expr(1) ?? return .None
+    cursor.skip_ws()
     if cursor.pos != cursor.text.len() { return .None }
     .Some(move parsed)
 }
@@ -211,11 +205,11 @@ pub fn SemanticExpression.parse(text: str, prefer_input: bool) -> Option<Expr> {
 @derive(Copy)
 pub struct SemanticExpression {}
 
-priv fn lower_opaque(mut ir: SemanticIr, id: str, status: IrCoverageStatus, reason: str, move span: SourceSpan) {
+priv fn SemanticLowerer.opaque(mut ir: SemanticIr, id: str, status: IrCoverageStatus, reason: str, move span: SourceSpan) {
     ir.coverage.push(IrCoverageItem { id: id.clone(), status, reason: reason.clone(), source: IrSource.from_span(move span) })
 }
 
-priv fn lower_type_tag_and_id(type_info: TypeInfo) -> (str, str) {
+priv fn SemanticLowerer.type_tag_and_id(type_info: TypeInfo) -> (str, str) {
     match type_info.kind {
         .Int => ("integer", "type:integer"),
         .Decimal => ("decimal", "type:decimal"),
@@ -235,8 +229,8 @@ priv fn lower_type_tag_and_id(type_info: TypeInfo) -> (str, str) {
     }
 }
 
-priv fn lower_register_type(mut ir: SemanticIr, type_info: TypeInfo, move span: SourceSpan) -> str {
-    let (tag, id0) = lower_type_tag_and_id(type_info)
+priv fn SemanticLowerer.register_type(mut ir: SemanticIr, type_info: TypeInfo, move span: SourceSpan) -> str {
+    let (tag, id0) = SemanticLowerer.type_tag_and_id(type_info)
     let id = if type_info.is_array { "collection:${id0}" } else { id0.clone() }
     for existing in ir.types {
         if existing.id == id { return id.clone() }
@@ -251,7 +245,7 @@ priv fn lower_register_type(mut ir: SemanticIr, type_info: TypeInfo, move span: 
     id
 }
 
-priv fn lower_literal_text(text0: str) -> Expr {
+priv fn SemanticLowerer.literal_text(text0: str) -> Expr {
     let text = std.text.trim(text0)
     if text == "null" || text == "nil" { return Expr.LitNull }
     if std.text.lower(text) == "true" { return Expr.LitBool(true) }
@@ -259,34 +253,34 @@ priv fn lower_literal_text(text0: str) -> Expr {
     if !text.is_empty() {
         let numeric = true
         for b in std.bytes.of_str(text) { if b < '0' || b > '9' { numeric = false } }
-        if numeric { return Expr.LitInt(ep_digits_to_i64(text)) }
+        if numeric { return Expr.LitInt(ExprCursor.digits_to_i64(text)) }
     }
     let unquoted = std.text.replace(std.text.replace(text, "\"", ""), "'", "")
     Expr.LitStr(unquoted)
 }
 
-priv fn lower_expression_or_opaque(mut ir: SemanticIr, text: str, prefer_input: bool, owner_id: str, move span: SourceSpan) -> Expr {
+priv fn SemanticLowerer.expression_or_opaque(mut ir: SemanticIr, text: str, prefer_input: bool, owner_id: str, move span: SourceSpan) -> Expr {
     if SemanticExpression.parse(text, prefer_input) is .Some(expr) {
         return move expr
     }
-    lower_opaque(mut ir, "${owner_id}:unparsed-expression", .Opaque, "expression could not be lowered: ${std.text.trim(text)}", move span)
+    SemanticLowerer.opaque(mut ir, "${owner_id}:unparsed-expression", .Opaque, "expression could not be lowered: ${std.text.trim(text)}", move span)
     Expr.Opaque(std.text.trim(text))
 }
 
-priv fn lower_entity(mut ir: SemanticIr, entity: DomainObject) {
+priv fn SemanticLowerer.entity(mut ir: SemanticIr, entity: DomainObject) {
     let entity_id = "entity:${entity.name}"
     let fields = Vec.new<IrField>()
     let invariants = Vec.new<Expr>()
     for prop in entity.properties {
-        let type_id = lower_register_type(mut ir, prop.type_info, prop.span.clone())
+        let type_id = SemanticLowerer.register_type(mut ir, prop.type_info, prop.span.clone())
         let valid_values = Vec.new<Expr>()
-        for value in prop.valid_value_set { valid_values.push(lower_literal_text(value)) }
+        for value in prop.valid_value_set { valid_values.push(SemanticLowerer.literal_text(value)) }
         let constraints = Vec.new<Expr>()
         for constraint in prop.constraints {
             if SemanticExpression.parse(constraint.value, false) is .Some(expr) {
                 constraints.push(move expr)
             } else {
-                lower_opaque(mut ir, "${entity_id}.${prop.name}:constraint", .Opaque, "field invariant could not be lowered: ${constraint.value}", prop.span.clone())
+                SemanticLowerer.opaque(mut ir, "${entity_id}.${prop.name}:constraint", .Opaque, "field invariant could not be lowered: ${constraint.value}", prop.span.clone())
                 constraints.push(Expr.Opaque(constraint.value.clone()))
             }
         }
@@ -301,7 +295,7 @@ priv fn lower_entity(mut ir: SemanticIr, entity: DomainObject) {
                 }
             }
             if !resolved {
-                lower_opaque(mut ir, "${entity_id}.${prop.name}:applied-constraint", .Opaque, "applied constraint reference is not lowered: @${applied}", prop.span.clone())
+                SemanticLowerer.opaque(mut ir, "${entity_id}.${prop.name}:applied-constraint", .Opaque, "applied constraint reference is not lowered: @${applied}", prop.span.clone())
             }
         }
         fields.push(IrField {
@@ -318,14 +312,14 @@ priv fn lower_entity(mut ir: SemanticIr, entity: DomainObject) {
     ir.coverage.push(IrCoverageItem { id: entity_id.clone(), status: .Lowered, reason: "entity fields and parseable invariants lowered", source: IrSource.from_span(entity.span.clone()) })
     for method in entity.methods {
         if method.logic is .Some(_) {
-            lower_opaque(mut ir, "${entity_id}.${method.name}:codelogic", .Opaque, "CodeLogic implementation body is intentionally uninterpreted", method.span.clone())
+            SemanticLowerer.opaque(mut ir, "${entity_id}.${method.name}:codelogic", .Opaque, "CodeLogic implementation body is intentionally uninterpreted", method.span.clone())
         } else {
-            lower_opaque(mut ir, "${entity_id}.${method.name}:method-signature", .Unsupported, "method signature has no executable body in the model and is not treated as an invariant-preserving action", method.span.clone())
+            SemanticLowerer.opaque(mut ir, "${entity_id}.${method.name}:method-signature", .Unsupported, "method signature has no executable body in the model and is not treated as an invariant-preserving action", method.span.clone())
         }
     }
 }
 
-priv fn lower_flow(mut ir: SemanticIr, flow: FlowObject) {
+priv fn SemanticLowerer.flow(mut ir: SemanticIr, flow: FlowObject) {
     let flow_id = "flow:${flow.name}"
     let states = Vec.new<str>()
     for state in flow.states {
@@ -340,7 +334,7 @@ priv fn lower_flow(mut ir: SemanticIr, flow: FlowObject) {
         let trigger = if item.event is .Some(event) { event.clone() } else { "transition${transitions.len()}" }
         let id = "${flow_id}:${trigger}:${transitions.len()}"
         let guard = if item.guard_expression is .Some(text) {
-            Option<Expr>.Some(lower_expression_or_opaque(mut ir, text, false, "${id}:guard", item.span.clone()))
+            Option<Expr>.Some(SemanticLowerer.expression_or_opaque(mut ir, text, false, "${id}:guard", item.span.clone()))
         } else { Option<Expr>.None }
         transitions.push(IrTransition {
             id,
@@ -361,37 +355,37 @@ priv fn lower_flow(mut ir: SemanticIr, flow: FlowObject) {
         if !transition.actions.is_empty() { has_transition_actions = true }
     }
     if has_transition_actions {
-        lower_opaque(mut ir, "${flow_id}:transition-actions", .Opaque, "transition action bodies are preserved structurally but their effects are not executable IR yet", flow.span.clone())
+        SemanticLowerer.opaque(mut ir, "${flow_id}:transition-actions", .Opaque, "transition action bodies are preserved structurally but their effects are not executable IR yet", flow.span.clone())
     }
     if !flow.waits.is_empty() || !flow.calls.is_empty() || !flow.messages.is_empty() {
-        lower_opaque(mut ir, "${flow_id}:workflow-effects", .Opaque, "workflow participants waits calls and messages are structural but not executable transition semantics", flow.span.clone())
+        SemanticLowerer.opaque(mut ir, "${flow_id}:workflow-effects", .Opaque, "workflow participants waits calls and messages are structural but not executable transition semantics", flow.span.clone())
     }
 }
 
-priv fn lower_assignment(mut ir: SemanticIr, text0: str, owner_id: str, move span: SourceSpan, default_output: Option<str>) -> Option<IrRuleAssignment> {
+priv fn SemanticLowerer.assignment(mut ir: SemanticIr, text0: str, owner_id: str, move span: SourceSpan, default_output: Option<str>) -> Option<IrRuleAssignment> {
     let text = std.text.trim(text0)
     if text.contains("=") {
         let pos = text.find("=") ?? 0
-        let target = std.text.trim(ep_slice(text, 0, pos))
-        let rhs_text = std.text.trim(ep_slice(text, pos + 1, text.len()))
-        let expression = lower_expression_or_opaque(mut ir, rhs_text, true, "${owner_id}:then", move span)
+        let target = std.text.trim(TextUtil.slice(text, 0, pos))
+        let rhs_text = std.text.trim(TextUtil.slice(text, pos + 1, text.len()))
+        let expression = SemanticLowerer.expression_or_opaque(mut ir, rhs_text, true, "${owner_id}:then", move span)
         return .Some(IrRuleAssignment { target, expression })
     }
     if default_output is .Some(output) {
         return .Some(IrRuleAssignment { target: output.clone(), expression: Expr.LitStr(text) })
     }
-    lower_opaque(mut ir, "${owner_id}:then", .Opaque, "then clause is not an assignment and no output target is known: ${text}", move span)
+    SemanticLowerer.opaque(mut ir, "${owner_id}:then", .Opaque, "then clause is not an assignment and no output target is known: ${text}", move span)
     .None
 }
 
-priv fn lower_decision_table(mut ir: SemanticIr, table: DecisionTable, owner_id: str, move span: SourceSpan) -> Option<IrDecisionTable> {
+priv fn SemanticLowerer.decision_table(mut ir: SemanticIr, table: DecisionTable, owner_id: str, move span: SourceSpan) -> Option<IrDecisionTable> {
     if table.input_columns.is_empty() && table.output_columns.is_empty() { return .None }
     let rows = Vec.new<IrDecisionRow>()
     let input_count = table.input_columns.len()
     let output_count = table.output_columns.len()
     for row in table.rows {
         if row.cells.len() != input_count + output_count {
-            lower_opaque(mut ir, "${owner_id}:decision-table-row", .Opaque, "decision table row cell count does not match declared input/output columns", row.span.clone())
+            SemanticLowerer.opaque(mut ir, "${owner_id}:decision-table-row", .Opaque, "decision table row cell count does not match declared input/output columns", row.span.clone())
             continue
         }
         let inputs = Vec.new<str>()
@@ -403,19 +397,19 @@ priv fn lower_decision_table(mut ir: SemanticIr, table: DecisionTable, owner_id:
     .Some(IrDecisionTable { input_columns: table.input_columns.clone(), output_columns: table.output_columns.clone(), rows })
 }
 
-priv fn lower_rules_object(mut ir: SemanticIr, rules: RulesObject) {
+priv fn SemanticLowerer.rules_object(mut ir: SemanticIr, rules: RulesObject) {
     let rules_id = "rules:${rules.name}"
     let default_output = if rules.outputs.len() == 1 { Option<str>.Some(rules.outputs[0].name.clone()) } else { Option<str>.None }
-    let shared_table = lower_decision_table(mut ir, rules.decision_table, rules_id, rules.span.clone())
+    let shared_table = SemanticLowerer.decision_table(mut ir, rules.decision_table, rules_id, rules.span.clone())
     for conditional in rules.rules {
         let id = "${rules_id}.${ParserUtil.normalize_for_variable_name(conditional.name)}"
         let whens = Vec.new<Expr>()
         for text in conditional.when_clauses {
-            whens.push(lower_expression_or_opaque(mut ir, text, true, "${id}:when", conditional.span.clone()))
+            whens.push(SemanticLowerer.expression_or_opaque(mut ir, text, true, "${id}:when", conditional.span.clone()))
         }
         let assignments = Vec.new<IrRuleAssignment>()
         for text in conditional.then_clauses {
-            if lower_assignment(mut ir, text, "${id}:then", conditional.span.clone(), default_output) is .Some(assignment) {
+            if SemanticLowerer.assignment(mut ir, text, "${id}:then", conditional.span.clone(), default_output) is .Some(assignment) {
                 assignments.push(move assignment)
             }
         }
@@ -425,7 +419,7 @@ priv fn lower_rules_object(mut ir: SemanticIr, rules: RulesObject) {
         let id = "${rules_id}.${ParserUtil.normalize_for_variable_name(constraint.name)}"
         let whens = Vec.new<Expr>()
         for text in constraint.when_clauses {
-            whens.push(lower_expression_or_opaque(mut ir, text, true, "${id}:when", constraint.span.clone()))
+            whens.push(SemanticLowerer.expression_or_opaque(mut ir, text, true, "${id}:when", constraint.span.clone()))
         }
         let reject_messages = Vec.new<str>()
         for text in constraint.reject_clauses {
@@ -439,10 +433,10 @@ priv fn lower_rules_object(mut ir: SemanticIr, rules: RulesObject) {
     for formula in rules.formulas {
         if !formula.clauses.is_empty() {
             if formula.clauses.len() > 1 {
-                lower_opaque(mut ir, "${rules_id}.${formula.name}:formula-clauses", .Opaque, "multi-clause formula bodies are not executable IR yet; only the first expression clause was lowered", formula.span.clone())
+                SemanticLowerer.opaque(mut ir, "${rules_id}.${formula.name}:formula-clauses", .Opaque, "multi-clause formula bodies are not executable IR yet; only the first expression clause was lowered", formula.span.clone())
             }
             let first = formula.clauses[0].text.clone()
-            let expression = lower_expression_or_opaque(mut ir, first, true, "${rules_id}.${formula.name}:formula", formula.span.clone())
+            let expression = SemanticLowerer.expression_or_opaque(mut ir, first, true, "${rules_id}.${formula.name}:formula", formula.span.clone())
             ir.rules.push(IrRule { id: "${rules_id}.${ParserUtil.normalize_for_variable_name(formula.name)}", name: formula.name.clone(), when_clauses: Vec.new<Expr>(), then_assignments: [IrRuleAssignment { target: formula.name.clone(), expression }].to_vec(), reject_clauses: Vec.new<Expr>(), reject_messages: Vec.new<str>(), decision_table: .None, source: IrSource.from_span(formula.span.clone()) })
         }
     }
@@ -453,9 +447,9 @@ priv fn lower_rules_object(mut ir: SemanticIr, rules: RulesObject) {
             if parts.len() == 2 && (parts[0].starts_with("+") || parts[0].starts_with("-")) {
                 let magnitude_text = std.text.trim(std.text.replace(std.text.replace(parts[0], "+", ""), "-", ""))
                 let sign: i64 = if parts[0].starts_with("-") { -1 } else { 1 }
-                let magnitude = ep_digits_to_i64(magnitude_text)
+                let magnitude = ExprCursor.digits_to_i64(magnitude_text)
                 let condition_text = parts[1]
-                let when_expr = lower_expression_or_opaque(mut ir, condition_text, true, "${rules_id}.${score_rule.name}:score-when", clause.span.clone())
+                let when_expr = SemanticLowerer.expression_or_opaque(mut ir, condition_text, true, "${rules_id}.${score_rule.name}:score-when", clause.span.clone())
                 let base = Expr.Field("score")
                 let increment = Expr.LitInt(sign * magnitude)
                 let add_operands = Vec.new<Expr>()
@@ -478,7 +472,7 @@ priv fn lower_rules_object(mut ir: SemanticIr, rules: RulesObject) {
                     source: IrSource.from_span(clause.span.clone()),
                 })
             } else {
-                lower_opaque(mut ir, "${rules_id}.${score_rule.name}:score-clause", .Opaque, "scoring clause is not in the executable '+N when condition' form: ${text}", clause.span.clone())
+                SemanticLowerer.opaque(mut ir, "${rules_id}.${score_rule.name}:score-clause", .Opaque, "scoring clause is not in the executable '+N when condition' form: ${text}", clause.span.clone())
             }
         }
     }
@@ -486,7 +480,7 @@ priv fn lower_rules_object(mut ir: SemanticIr, rules: RulesObject) {
         for clause in classification.clauses {
             let parts = std.text.split(clause.text, " when ")
             if parts.len() == 2 {
-                let when_expr = lower_expression_or_opaque(mut ir, parts[1], true, "${rules_id}.${classification.output_name}:classify-when", clause.span.clone())
+                let when_expr = SemanticLowerer.expression_or_opaque(mut ir, parts[1], true, "${rules_id}.${classification.output_name}:classify-when", clause.span.clone())
                 ir.rules.push(IrRule {
                     id: "${rules_id}.${ParserUtil.normalize_for_variable_name(classification.output_name)}:classify${ir.rules.len()}",
                     name: classification.output_name.clone(),
@@ -498,7 +492,7 @@ priv fn lower_rules_object(mut ir: SemanticIr, rules: RulesObject) {
                     source: IrSource.from_span(clause.span.clone()),
                 })
             } else {
-                lower_opaque(mut ir, "${rules_id}.${classification.output_name}:classify-clause", .Opaque, "classification clause is not in the executable 'label when condition' form", clause.span.clone())
+                SemanticLowerer.opaque(mut ir, "${rules_id}.${classification.output_name}:classify-clause", .Opaque, "classification clause is not in the executable 'label when condition' form", clause.span.clone())
             }
         }
     }
@@ -506,23 +500,23 @@ priv fn lower_rules_object(mut ir: SemanticIr, rules: RulesObject) {
     for directive in rules.directives {
         let directive_name = std.text.lower(directive.name)
         if directive_name == "hit" && std.text.lower(directive.value) != "first" {
-            lower_opaque(mut ir, "${rules_id}:hit-policy", .Unsupported, "decision-table hit policy '${directive.value}' is represented but only first-hit execution is implemented", directive.span.clone())
+            SemanticLowerer.opaque(mut ir, "${rules_id}:hit-policy", .Unsupported, "decision-table hit policy '${directive.value}' is represented but only first-hit execution is implemented", directive.span.clone())
         } else if directive_name == "source" {
-            lower_opaque(mut ir, "${rules_id}:source-directive", .Opaque, "rules source selection is structural matching semantics and is not executable IR yet", directive.span.clone())
+            SemanticLowerer.opaque(mut ir, "${rules_id}:source-directive", .Opaque, "rules source selection is structural matching semantics and is not executable IR yet", directive.span.clone())
         } else if directive_name == "score" {
-            lower_opaque(mut ir, "${rules_id}:score-range", .Opaque, "score range directive is metadata and is not enforced as an executable invariant yet", directive.span.clone())
+            SemanticLowerer.opaque(mut ir, "${rules_id}:score-range", .Opaque, "score range directive is metadata and is not enforced as an executable invariant yet", directive.span.clone())
         }
     }
     if !rules.composition_calls.is_empty() {
-        lower_opaque(mut ir, "${rules_id}:composition", .Opaque, "rules composition calls are represented but remote rule invocation is not executable IR yet", rules.span.clone())
+        SemanticLowerer.opaque(mut ir, "${rules_id}:composition", .Opaque, "rules composition calls are represented but remote rule invocation is not executable IR yet", rules.span.clone())
     }
     if !rules.assignments.is_empty() {
-        lower_opaque(mut ir, "${rules_id}:free-assignments", .Opaque, "free-standing rules assignments are preserved but not lowered as executable effect semantics yet", rules.span.clone())
+        SemanticLowerer.opaque(mut ir, "${rules_id}:free-assignments", .Opaque, "free-standing rules assignments are preserved but not lowered as executable effect semantics yet", rules.span.clone())
     }
 
     ir.coverage.push(IrCoverageItem { id: rules_id.clone(), status: .Lowered, reason: "conditional rules reject constraints formulas and decision tables lowered where expressible", source: IrSource.from_span(rules.span.clone()) })
     if !rules.matching.filter_clauses.is_empty() || !rules.matching.rank_clauses.is_empty() || rules.matching.limit is .Some(_) || !rules.decision_tree.is_empty() {
-        lower_opaque(mut ir, "${rules_id}:extended-rule-forms", .Opaque, "matching and decision-tree forms are preserved as opaque coverage items", rules.span.clone())
+        SemanticLowerer.opaque(mut ir, "${rules_id}:extended-rule-forms", .Opaque, "matching and decision-tree forms are preserved as opaque coverage items", rules.span.clone())
     }
 }
 
@@ -555,15 +549,15 @@ pub fn SemanticLowerer.lower(ms: ModelSpace, move input: LoadedInput) -> Semanti
     }
     ir.stored_source_digest = Digest.sha256_bytes(snapshot)
 
-    for entity in ms.entities { lower_entity(mut ir, entity) }
-    for flow in ms.flows { lower_flow(mut ir, flow) }
-    for rules in ms.rules { lower_rules_object(mut ir, rules) }
-    for dto in ms.dtos { lower_opaque(mut ir, "dto:${dto.name}", .Opaque, "DTO projection semantics are structural type information but not executable entity/flow/rule IR", dto.span.clone()) }
-    for view in ms.ui_views { lower_opaque(mut ir, "uiview:${view.name}", .Opaque, "UIView structural semantics are not part of the executable entity/flow/rule IR", view.span.clone()) }
-    for printable in ms.printables { lower_opaque(mut ir, "printable:${printable.name}", .Opaque, "Printable structural semantics are not part of the executable entity/flow/rule IR", printable.span.clone()) }
-    for config in ms.configs { lower_opaque(mut ir, "config:${config.name}", .Opaque, "configuration objects are structural input, not executable transition semantics", config.span.clone()) }
-    for hierarchy in ms.hierarchies { lower_opaque(mut ir, "hierarchy:${hierarchy.name}", .Opaque, "hierarchy operations are structural relational semantics and not executable transition IR yet", hierarchy.span.clone()) }
-    for agent in ms.agents { lower_opaque(mut ir, "agent:${agent.name}", .Opaque, "agent orchestration is structural and not interpreted as domain semantics", agent.span.clone()) }
+    for entity in ms.entities { SemanticLowerer.entity(mut ir, entity) }
+    for flow in ms.flows { SemanticLowerer.flow(mut ir, flow) }
+    for rules in ms.rules { SemanticLowerer.rules_object(mut ir, rules) }
+    for dto in ms.dtos { SemanticLowerer.opaque(mut ir, "dto:${dto.name}", .Opaque, "DTO projection semantics are structural type information but not executable entity/flow/rule IR", dto.span.clone()) }
+    for view in ms.ui_views { SemanticLowerer.opaque(mut ir, "uiview:${view.name}", .Opaque, "UIView structural semantics are not part of the executable entity/flow/rule IR", view.span.clone()) }
+    for printable in ms.printables { SemanticLowerer.opaque(mut ir, "printable:${printable.name}", .Opaque, "Printable structural semantics are not part of the executable entity/flow/rule IR", printable.span.clone()) }
+    for config in ms.configs { SemanticLowerer.opaque(mut ir, "config:${config.name}", .Opaque, "configuration objects are structural input, not executable transition semantics", config.span.clone()) }
+    for hierarchy in ms.hierarchies { SemanticLowerer.opaque(mut ir, "hierarchy:${hierarchy.name}", .Opaque, "hierarchy operations are structural relational semantics and not executable transition IR yet", hierarchy.span.clone()) }
+    for agent in ms.agents { SemanticLowerer.opaque(mut ir, "agent:${agent.name}", .Opaque, "agent orchestration is structural and not interpreted as domain semantics", agent.span.clone()) }
     ir.stored_semantic_digest = ir.compute_semantic_digest()
     ir
 }
