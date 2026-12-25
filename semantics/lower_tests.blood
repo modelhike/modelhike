@@ -1,0 +1,156 @@
+namespace modelhike
+
+priv fn lower_test_model(text: str) -> SemanticIr {
+    let loaded = InlineModelLoader.single("lower.modelhike", text).load()
+    let ms = HydrateModelsPass.hydrate(ModelFileParser.parse_loaded(loaded.clone()))
+    SemanticLowerer.lower(ms, move loaded)
+}
+
+test "lowering covers entities flows rules and explicitly opaque codelogic" {
+    let text = """
+        ===
+        App
+        ====
+        + Billing
+
+        === Billing ===
+
+        Order
+        =====
+        ** id: ID
+        * total: Int { total > 0 }
+        - status: String <"draft", "submitted">
+        ~ calculate(total: Int) : Int
+        ```
+        |> IF total > 0
+        |return total
+        ```
+
+        Order Flow
+        >>>>>>>>>>
+        state DRAFT
+        state SUBMITTED
+        [*] --> DRAFT
+        \\__ DRAFT -> SUBMITTED : submit {total > 0} [clerk]
+
+        Eligibility Rules
+        ?????????????????
+        @ input:: total: Int
+        @ output:: decision: String
+        rule eligible
+        | when total > 0
+        | then approved
+        constraint positive total
+        | when total < 0
+        | reject total < 0
+
+        """
+    let ir = lower_test_model(text)
+    assert ir.entities.len() == 1
+    assert ir.entities[0].fields.len() == 3
+    assert ir.entities[0].fields[1].constraints.len() == 1
+    assert ir.flows.len() == 1
+    assert ir.flows[0].transitions.len() == 1
+    assert ir.flows[0].transitions[0].guard is .Some(_)
+    assert ir.rules.len() == 2
+    assert ir.opaque_items().len() == 1
+    assert ir.opaque_items()[0].reason.contains("CodeLogic")
+    assert ir.opaque_items()[0].source.source_id == "lower.modelhike"
+    assert ir.opaque_items()[0].source.end_byte > ir.opaque_items()[0].source.start_byte
+    assert !ir.is_fully_lowered()
+
+    let json = ir.to_json_value()
+    assert json.encode_canonical().contains("\"coverage\"")
+    assert json.encode_canonical().contains("\"entities\"")
+}
+
+test "unparseable expressions are explicit opaque coverage rather than silently dropped" {
+    let text = """
+        ===
+        App
+        ====
+        + Billing
+
+        === Billing ===
+
+        Order
+        =====
+        ** id: ID
+        * total: Int { total >>> }
+
+        """
+    let ir = lower_test_model(text)
+    assert ir.opaque_items().len() >= 1
+    assert ir.entities[0].fields[1].constraints[0] is .Opaque(_)
+}
+
+
+test "decision tables lower into typed coverage-aware rule semantics" {
+    let text = """
+        ===
+        App
+        ====
+        + Ops
+
+        === Ops ===
+
+        Shipping Rules
+        ??????????????
+        @ input:: weight: Int, destination: String
+        @ output:: rate: Int, carrier: String
+        || weight | destination || rate | carrier ||
+        || ------ | ----------- || ---- | ------- ||
+        || 11 | EU || 20 | DHL ||
+        || 1 | US || 5 | USPS ||
+
+        """
+    let ir = lower_test_model(text)
+    assert ir.rules.len() == 1
+    assert ir.rules[0].decision_table is .Some(_)
+    if ir.rules[0].decision_table is .Some(table) {
+        assert table.input_columns == ["weight", "destination"]
+        assert table.output_columns == ["rate", "carrier"]
+        assert table.rows.len() == 2
+        assert table.rows[0].input_cells == ["11", "EU"]
+    } else { assert false }
+}
+
+test "scoring classification and natural-language reject constraints lower into executable rules" {
+    let text = """
+        ===
+        App
+        ====
+        + Pricing
+
+        === Pricing ===
+
+        Pricing Rules
+        ?????????????
+        @ input:: purchases: Int
+        @ output:: discount: String
+        score loyalty
+        | +100 when purchases > 5
+        classify riskLevel
+        | high when score > 80
+        constraint positive total
+        | when purchases < 0
+        | reject negative total
+
+        """
+    let ir = lower_test_model(text)
+    assert ir.rules.len() == 3
+    assert ir.opaque_items().is_empty()
+
+    let cmd = Command.new("price").with_arg("purchases", .Int(6))
+    let outcome = Interpreter.step(ir, DomainState.new(), cmd, StepEnv.new("tester"))
+    match outcome {
+        .Accepted { rule_outputs, .. } => {
+            assert rule_outputs.lookup_str("score") == .Some(.Int(100))
+            assert rule_outputs.lookup_str("riskLevel") == .Some(.Str("high"))
+        },
+        _ => assert false,
+    }
+
+    let rejected = Interpreter.step(ir, DomainState.new(), Command.new("price").with_arg("purchases", .Int(-1)), StepEnv.new("tester"))
+    assert rejected is .Rejected { .. }
+}

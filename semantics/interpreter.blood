@@ -1,0 +1,470 @@
+namespace modelhike
+
+@derive(Eq, Show)
+pub enum RuntimeVal {
+    Absent,
+    Null,
+    Bool(bool),
+    Int(i64),
+    Str(str),
+}
+
+pub fn RuntimeVal.display(v: RuntimeVal) -> str {
+    match v {
+        .Absent => "<absent>",
+        .Null => "null",
+        .Bool(b) => if b { "true" } else { "false" },
+        .Int(i) => "${i}",
+        .Str(s) => s.clone(),
+    }
+}
+
+pub fn RuntimeVal.is_truthy(v: RuntimeVal) -> bool {
+    v == .Bool(true)
+}
+
+pub enum EvalOutcome {
+    Value(RuntimeVal),
+    Unsupported(str),
+}
+
+pub fn EvalOutcome.value_or_absent(o: EvalOutcome) -> RuntimeVal {
+    match o {
+        .Value(v) => v.clone(),
+        .Unsupported(_) => RuntimeVal.Absent,
+    }
+}
+
+pub struct DomainState {
+    pub values: std.Map<str, RuntimeVal>,
+    pub lifecycles: std.Map<str, str>,
+}
+
+pub fn DomainState.new() -> DomainState {
+    DomainState { values: std.Map.new<str, RuntimeVal>(), lifecycles: std.Map.new<str, str>() }
+}
+
+pub fn DomainState.initial(ir: SemanticIr) -> DomainState {
+    let state = DomainState.new()
+    for flow in ir.flows {
+        if !flow.initial_state.is_empty() { state.lifecycles.insert(flow.name.clone(), flow.initial_state.clone()) }
+    }
+    state
+}
+
+pub struct Command {
+    pub action_id: str,
+    pub args: std.Map<str, RuntimeVal>,
+}
+
+pub fn Command.new(action_id: str) -> Command {
+    Command { action_id: action_id.clone(), args: std.Map.new<str, RuntimeVal>() }
+}
+
+pub fn Command.with_arg(move c: Command, name: str, value: RuntimeVal) -> Command {
+    c.args.insert(name.clone(), value.clone())
+    c
+}
+
+pub struct StepEnv {
+    pub actor_role: str,
+    pub inputs: std.Map<str, RuntimeVal>,
+    pub clock: str,
+}
+
+pub fn StepEnv.new(actor_role: str) -> StepEnv {
+    StepEnv { actor_role: actor_role.clone(), inputs: std.Map.new<str, RuntimeVal>(), clock: "1970-01-01T00:00:00Z" }
+}
+
+pub fn StepEnv.with_input(move e: StepEnv, name: str, value: RuntimeVal) -> StepEnv {
+    e.inputs.insert(name.clone(), value.clone())
+    e
+}
+
+pub enum StepOutcome {
+    Accepted { next_state: DomainState, rule_outputs: std.Map<str, RuntimeVal>, fired_rules: Vec<str> },
+    Rejected { code: str, reason: str },
+    InvariantViolated { invariant_id: str, message: str, next_state: DomainState },
+    Unsupported { item_id: str, reason: str },
+}
+
+@derive(Copy)
+pub struct Interpreter {}
+
+priv fn lookup_runtime(map: std.Map<str, RuntimeVal>, key: str) -> RuntimeVal {
+    if map.lookup_str(key) is .Some(value) { return value.clone() }
+    RuntimeVal.Absent
+}
+
+priv fn runtime_eq(left: RuntimeVal, right: RuntimeVal) -> bool {
+    left == right
+}
+
+priv fn runtime_compare(op: BinOpKind, left: RuntimeVal, right: RuntimeVal) -> EvalOutcome {
+    match op {
+        .Eq => .Value(.Bool(runtime_eq(left, right))),
+        .Ne => .Value(.Bool(!runtime_eq(left, right))),
+        .Lt => {
+            if left is .Int(a) && right is .Int(b) { return .Value(.Bool(a < b)) }
+            if left is .Str(a) && right is .Str(b) { return .Value(.Bool(a < b)) }
+            .Unsupported("lt requires operands of matching ordered runtime types")
+        },
+        .Le => {
+            if left is .Int(a) && right is .Int(b) { return .Value(.Bool(a <= b)) }
+            if left is .Str(a) && right is .Str(b) { return .Value(.Bool(a <= b)) }
+            .Unsupported("le requires operands of matching ordered runtime types")
+        },
+        .Gt => {
+            if left is .Int(a) && right is .Int(b) { return .Value(.Bool(a > b)) }
+            if left is .Str(a) && right is .Str(b) { return .Value(.Bool(a > b)) }
+            .Unsupported("gt requires operands of matching ordered runtime types")
+        },
+        .Ge => {
+            if left is .Int(a) && right is .Int(b) { return .Value(.Bool(a >= b)) }
+            if left is .Str(a) && right is .Str(b) { return .Value(.Bool(a >= b)) }
+            .Unsupported("ge requires operands of matching ordered runtime types")
+        },
+        .Add => {
+            if left is .Int(a) && right is .Int(b) { return .Value(.Int(a + b)) }
+            if left is .Str(a) && right is .Str(b) { return .Value(.Str("${a}${b}")) }
+            .Unsupported("add requires integer or string operands")
+        },
+        .Sub => {
+            if left is .Int(a) && right is .Int(b) { return .Value(.Int(a - b)) }
+            .Unsupported("sub requires integer operands")
+        },
+        .Mul => {
+            if left is .Int(a) && right is .Int(b) { return .Value(.Int(a * b)) }
+            .Unsupported("mul requires integer operands")
+        },
+        .Div => {
+            if left is .Int(a) && right is .Int(b) {
+                if b == 0 { return .Unsupported("integer division by zero") }
+                return .Value(.Int(a / b))
+            }
+            .Unsupported("div requires integer operands")
+        },
+        .And => .Unsupported("and is evaluated with short-circuit control flow"),
+        .Or => .Unsupported("or is evaluated with short-circuit control flow"),
+    }
+}
+
+pub fn Interpreter.eval_expr(expr: Expr, state: DomainState, cmd: Command, env: StepEnv) -> EvalOutcome {
+    match expr {
+        .LitInt(v) => .Value(.Int(v)),
+        .LitBool(v) => .Value(.Bool(v)),
+        .LitStr(v) => .Value(.Str(v.clone())),
+        .LitNull => .Value(.Null),
+        .Field(name) => .Value(lookup_runtime(state.values, name)),
+        .Input(name) => {
+            let direct = lookup_runtime(cmd.args, name)
+            if direct != .Absent { return .Value(move direct) }
+            let supplied = lookup_runtime(env.inputs, name)
+            if supplied != .Absent { return .Value(move supplied) }
+            .Value(lookup_runtime(state.values, name))
+        },
+        .Not(operands) => {
+            if operands.len() != 1 { return .Unsupported("not expects exactly one operand") }
+            match Interpreter.eval_expr(operands[0].clone(), state, cmd, env) {
+                .Value(.Bool(b)) => .Value(.Bool(!b)),
+                .Value(_) => .Unsupported("not expects a boolean operand"),
+                .Unsupported(reason) => .Unsupported(reason.clone()),
+            }
+        },
+        .IsPresent(operands) => {
+            if operands.len() != 1 { return .Unsupported("isPresent expects exactly one operand") }
+            match Interpreter.eval_expr(operands[0].clone(), state, cmd, env) {
+                .Value(v) => .Value(.Bool(v != .Absent)),
+                .Unsupported(reason) => .Unsupported(reason.clone()),
+            }
+        },
+        .InSet(operands) => {
+            if operands.len() < 2 { return .Unsupported("inSet expects a value and at least one candidate") }
+            let probe_eval = Interpreter.eval_expr(operands[0].clone(), state, cmd, env)
+            if probe_eval is .Unsupported(reason) { return .Unsupported(reason.clone()) }
+            let probe = probe_eval.value_or_absent()
+            for i in 1..operands.len() {
+                let candidate_eval = Interpreter.eval_expr(operands[i].clone(), state, cmd, env)
+                if candidate_eval is .Unsupported(reason) { return .Unsupported(reason.clone()) }
+                if candidate_eval.value_or_absent() == probe { return .Value(.Bool(true)) }
+            }
+            .Value(.Bool(false))
+        },
+        .RoleIn(roles) => {
+            for role in roles {
+                if role == env.actor_role || role == "any" { return .Value(.Bool(true)) }
+            }
+            .Value(.Bool(false))
+        },
+        .Conditional(operands) => {
+            if operands.len() != 3 { return .Unsupported("conditional expects condition then-value else-value") }
+            let cond_eval = Interpreter.eval_expr(operands[0].clone(), state, cmd, env)
+            if cond_eval is .Unsupported(reason) { return .Unsupported(reason.clone()) }
+            if cond_eval.value_or_absent() == .Bool(true) {
+                Interpreter.eval_expr(operands[1].clone(), state, cmd, env)
+            } else {
+                Interpreter.eval_expr(operands[2].clone(), state, cmd, env)
+            }
+        },
+        .BinOp(op, operands) => {
+            if operands.len() != 2 { return .Unsupported("binary operation expects exactly two operands") }
+            if op == .And {
+                let left_eval = Interpreter.eval_expr(operands[0].clone(), state, cmd, env)
+                if left_eval is .Unsupported(reason) { return .Unsupported(reason.clone()) }
+                let left = left_eval.value_or_absent()
+                if left != .Bool(true) { return .Value(.Bool(false)) }
+                let right_eval = Interpreter.eval_expr(operands[1].clone(), state, cmd, env)
+                if right_eval is .Unsupported(reason) { return .Unsupported(reason.clone()) }
+                return .Value(.Bool(right_eval.value_or_absent() == .Bool(true)))
+            }
+            if op == .Or {
+                let left_eval = Interpreter.eval_expr(operands[0].clone(), state, cmd, env)
+                if left_eval is .Unsupported(reason) { return .Unsupported(reason.clone()) }
+                if left_eval.value_or_absent() == .Bool(true) { return .Value(.Bool(true)) }
+                let right_eval = Interpreter.eval_expr(operands[1].clone(), state, cmd, env)
+                if right_eval is .Unsupported(reason) { return .Unsupported(reason.clone()) }
+                return .Value(.Bool(right_eval.value_or_absent() == .Bool(true)))
+            }
+            let left_eval = Interpreter.eval_expr(operands[0].clone(), state, cmd, env)
+            if left_eval is .Unsupported(reason) { return .Unsupported(reason.clone()) }
+            let right_eval = Interpreter.eval_expr(operands[1].clone(), state, cmd, env)
+            if right_eval is .Unsupported(reason) { return .Unsupported(reason.clone()) }
+            runtime_compare(op, left_eval.value_or_absent(), right_eval.value_or_absent())
+        },
+        .Opaque(reason) => .Unsupported("opaque expression cannot be interpreted: ${reason}"),
+    }
+}
+
+priv struct BoolEval {
+    is_error: bool,
+    value: bool,
+    error: str,
+}
+
+priv fn bool_eval_value(value: bool) -> BoolEval {
+    BoolEval { is_error: false, value, error: "" }
+}
+
+priv fn bool_eval_error(error: str) -> BoolEval {
+    BoolEval { is_error: true, value: false, error: error.clone() }
+}
+
+priv fn eval_bool_parts(expr: Expr, state: DomainState, cmd: Command, env: StepEnv) -> BoolEval {
+    match Interpreter.eval_expr(expr, state, cmd, env) {
+        .Value(.Bool(b)) => bool_eval_value(b),
+        .Value(v) => bool_eval_error("expected boolean expression, got ${v.display()}"),
+        .Unsupported(reason) => bool_eval_error(reason),
+    }
+}
+
+priv fn eval_bool_or_unsupported(expr: Expr, state: DomainState, cmd: Command, env: StepEnv) -> EvalOutcome {
+    match Interpreter.eval_expr(expr, state, cmd, env) {
+        .Value(.Bool(b)) => .Value(.Bool(b)),
+        .Value(v) => .Unsupported("expected boolean expression, got ${v.display()}"),
+        .Unsupported(reason) => .Unsupported(reason.clone()),
+    }
+}
+
+pub struct InvariantIssue {
+    pub invariant_id: str,
+    pub message: str,
+    pub unsupported: bool,
+}
+
+pub fn Interpreter.check_invariants(ir: SemanticIr, state: DomainState) -> Option<InvariantIssue> {
+    let empty_cmd = Command.new("")
+    let env = StepEnv.new("")
+    for entity in ir.entities {
+        for field in entity.fields {
+            let current = lookup_runtime(state.values, field.name)
+            if field.required && current == .Absent {
+                return .Some(InvariantIssue { invariant_id: "${entity.id}.${field.name}:required", message: "required field '${field.name}' is absent", unsupported: false })
+            }
+            if current != .Absent && !field.valid_values.is_empty() {
+                let valid = false
+                for candidate in field.valid_values {
+                    let candidate_value = Interpreter.eval_expr(candidate, state, empty_cmd, env).value_or_absent()
+                    if candidate_value == current { valid = true }
+                }
+                if !valid { return .Some(InvariantIssue { invariant_id: "${entity.id}.${field.name}:valid-values", message: "field '${field.name}' is outside its valid value set", unsupported: false }) }
+            }
+            for i in 0..field.constraints.len() {
+                let evaluation = eval_bool_parts(field.constraints[i].clone(), state, empty_cmd, env)
+                if evaluation.is_error { return .Some(InvariantIssue { invariant_id: "${entity.id}.${field.name}:constraint${i}", message: "invariant is unsupported: ${evaluation.error}", unsupported: true }) }
+                if !evaluation.value { return .Some(InvariantIssue { invariant_id: "${entity.id}.${field.name}:constraint${i}", message: "field invariant evaluates to false", unsupported: false }) }
+            }
+        }
+    }
+    .None
+}
+
+priv fn input_has(cmd: Command, key: str) -> bool {
+    cmd.args.lookup_str(key) is .Some(_)
+}
+
+priv fn copy_inputs_into_state(mut state: DomainState, cmd: Command) {
+    for key in cmd.args.keys() {
+        if cmd.args.lookup_str(key) is .Some(value) { state.values.insert(key.clone(), value.clone()) }
+    }
+}
+
+priv fn transition_role_allowed(transition: IrTransition, env: StepEnv) -> bool {
+    if transition.roles.is_empty() { return true }
+    for role in transition.roles {
+        if role == "any" || role == env.actor_role { return true }
+    }
+    false
+}
+
+priv fn decision_substring(s: str, from: u64) -> str {
+    let out = std.text.Builder.new()
+    out.push_str_range(s, from, s.len() - from)
+    std.text.trim(out.finish())
+}
+
+priv fn decision_literal(text0: str) -> RuntimeVal {
+    let text = std.text.trim(text0)
+    if text == "null" || text == "nil" { return .Null }
+    if std.text.lower(text) == "true" { return .Bool(true) }
+    if std.text.lower(text) == "false" { return .Bool(false) }
+    let numeric = !text.is_empty()
+    for b in std.bytes.of_str(text) {
+        if b < '0' || b > '9' { numeric = false }
+    }
+    if numeric {
+        let value: i64 = 0
+        for b in std.bytes.of_str(text) { value = value * 10 + (b - '0').to_i64() }
+        return .Int(value)
+    }
+    .Str(std.text.replace(std.text.replace(text, "\"", ""), "'", ""))
+}
+
+priv fn decision_compare(cell: str, op: BinOpKind, width: u64, value: RuntimeVal) -> bool {
+    let rhs = decision_literal(decision_substring(cell, width))
+    runtime_compare(op, value, rhs).value_or_absent() == .Bool(true)
+}
+
+priv fn decision_cell_matches(cell0: str, value: RuntimeVal) -> bool {
+    let cell = std.text.trim(cell0)
+    if cell == "-" || cell == "_" || cell == "*" { return true }
+    if cell.starts_with(">=") { return decision_compare(cell, .Ge, 2, value) }
+    if cell.starts_with("<=") { return decision_compare(cell, .Le, 2, value) }
+    if cell.starts_with("==") { return decision_compare(cell, .Eq, 2, value) }
+    if cell.starts_with("!=") { return decision_compare(cell, .Ne, 2, value) }
+    if cell.starts_with(">") { return decision_compare(cell, .Gt, 1, value) }
+    if cell.starts_with("<") { return decision_compare(cell, .Lt, 1, value) }
+    cell == value.display()
+}
+
+priv struct RuleApplyEval {
+    fired: bool,
+    is_error: bool,
+    error: str,
+}
+
+priv fn rule_apply(fired: bool) -> RuleApplyEval {
+    RuleApplyEval { fired, is_error: false, error: "" }
+}
+
+priv fn rule_apply_error(error: str) -> RuleApplyEval {
+    RuleApplyEval { fired: false, is_error: true, error: error.clone() }
+}
+
+priv fn apply_rule(rule: IrRule, mut state: DomainState, cmd: Command, env: StepEnv, mut outputs: std.Map<str, RuntimeVal>) -> RuleApplyEval {
+    let when_true = true
+    for clause in rule.when_clauses {
+        let evaluation = eval_bool_parts(clause, state, cmd, env)
+        if evaluation.is_error { return rule_apply_error(evaluation.error) }
+        if !evaluation.value { when_true = false }
+    }
+    if !when_true { return rule_apply(false) }
+    if !rule.reject_messages.is_empty() { return rule_apply_error("reject:${rule.id}") }
+    for reject in rule.reject_clauses {
+        let evaluation = eval_bool_parts(reject, state, cmd, env)
+        if evaluation.is_error { return rule_apply_error(evaluation.error) }
+        if evaluation.value { return rule_apply_error("reject:${rule.id}") }
+    }
+    for assignment in rule.then_assignments {
+        match Interpreter.eval_expr(assignment.expression, state, cmd, env) {
+            .Value(value) => {
+                outputs.insert(assignment.target.clone(), value.clone())
+                state.values.insert(assignment.target.clone(), value.clone())
+            },
+            .Unsupported(reason) => return rule_apply_error(reason),
+        }
+    }
+    if rule.decision_table is .Some(table) {
+        for row in table.rows {
+            let matches = true
+            for i in 0..table.input_columns.len() {
+                if i < row.input_cells.len() {
+                    let value = lookup_runtime(cmd.args, table.input_columns[i])
+                    if value == .Absent { value = lookup_runtime(env.inputs, table.input_columns[i]) }
+                    if value == .Absent { value = lookup_runtime(state.values, table.input_columns[i]) }
+                    if !decision_cell_matches(row.input_cells[i], value) { matches = false }
+                }
+            }
+            if matches {
+                for i in 0..table.output_columns.len() {
+                    if i < row.output_cells.len() {
+                        let raw = row.output_cells[i]
+                        let is_expression = raw.contains("+") || raw.contains(" - ") || raw.contains("*") || raw.contains("/") || raw.starts_with("input.")
+                        let parsed = if is_expression && SemanticExpression.parse(raw, true) is .Some(expr) {
+                            Interpreter.eval_expr(expr, state, cmd, env).value_or_absent()
+                        } else { decision_literal(raw) }
+                        outputs.insert(table.output_columns[i].clone(), parsed.clone())
+                        state.values.insert(table.output_columns[i].clone(), move parsed)
+                    }
+                }
+                break
+            }
+        }
+    }
+    rule_apply(true)
+}
+
+pub fn Interpreter.step(ir: SemanticIr, state: DomainState, cmd: Command, env: StepEnv) -> StepOutcome {
+    let next = state.clone()
+    copy_inputs_into_state(mut next, cmd)
+    for flow in ir.flows {
+        for transition in flow.transitions {
+            if transition.id == cmd.action_id || transition.trigger == cmd.action_id {
+                if next.lifecycles.lookup_str(flow.name) is .Some(existing) {
+                    if existing != transition.from_state {
+                        return .Rejected { code: "invalid-state", reason: "transition '${transition.trigger}' requires state '${transition.from_state}', current state is '${existing}'" }
+                    }
+                } else if !flow.initial_state.is_empty() && flow.initial_state != transition.from_state {
+                    return .Rejected { code: "invalid-state", reason: "transition '${transition.trigger}' requires state '${transition.from_state}', current state is '${flow.initial_state}'" }
+                }
+                if !transition_role_allowed(transition, env) {
+                    return .Rejected { code: "role-not-allowed", reason: "actor role '${env.actor_role}' is not permitted for transition '${transition.trigger}'" }
+                }
+                if transition.guard is .Some(guard) {
+                    let evaluation = eval_bool_parts(guard, next, cmd, env)
+                    if evaluation.is_error { return .Unsupported { item_id: transition.id.clone(), reason: evaluation.error.clone() } }
+                    if !evaluation.value { return .Rejected { code: "guard-failed", reason: "guard for transition '${transition.trigger}' evaluated to false" } }
+                }
+                next.lifecycles.insert(flow.name.clone(), transition.to_state.clone())
+            }
+        }
+    }
+    let outputs = std.Map.new<str, RuntimeVal>()
+    let fired = Vec.new<str>()
+    for rule in ir.rules {
+        let applied = apply_rule(rule, mut next, cmd, env, mut outputs)
+        if applied.is_error {
+            if applied.error.starts_with("reject:") {
+                return .Rejected { code: "reject-constraint", reason: "reject constraint fired in rule '${rule.id}'" }
+            }
+            return .Unsupported { item_id: rule.id.clone(), reason: applied.error.clone() }
+        }
+        if applied.fired { fired.push(rule.id.clone()) }
+    }
+    if Interpreter.check_invariants(ir, next) is .Some(violation) {
+        if violation.unsupported {
+            return .Unsupported { item_id: violation.invariant_id.clone(), reason: violation.message.clone() }
+        }
+        return .InvariantViolated { invariant_id: violation.invariant_id.clone(), message: violation.message.clone(), next_state: move next }
+    }
+    .Accepted { next_state: move next, rule_outputs: outputs, fired_rules: fired }
+}

@@ -1,0 +1,1494 @@
+unnamed_args	amount: Decimal	amountDecimal
+named_args	amount: Decimal	amount=Decimal
+tags_enum	amount: Decimal	
+attributes_enum	amount: Decimal	amount=Decimal
+tech_impl_enum	amount: Decimal	
+string_lit	amount: Decimal	0
+unnamed_args	* amount: Decimal = 0.0	amountDecimal0.0
+named_args	* amount: Decimal = 0.0	amount=Decimal
+tags_enum	* amount: Decimal = 0.0	
+attributes_enum	* amount: Decimal = 0.0	amount=Decimal
+tech_impl_enum	* amount: Decimal = 0.0	
+string_lit	* amount: Decimal = 0.0	0
+unnamed_args	name: String // trailing	nameStringtrailing
+named_args	name: String // trailing	name=String
+tags_enum	name: String // trailing	
+attributes_enum	name: String // trailing	name=Stringtrailing=<nil>
+tech_impl_enum	name: String // trailing	
+string_lit	name: String // trailing	0
+unnamed_args	items: Int[]	itemsInt
+named_args	items: Int[]	items=Int
+tags_enum	items: Int[]	
+attributes_enum	items: Int[]	items=Int
+tech_impl_enum	items: Int[]	
+string_lit	items: Int[]	0
+unnamed_args	order-id: Id { unique = true } (backend) [indexed] #required	order-idIduniquetruebackendindexedrequired
+named_args	order-id: Id { unique = true } (backend) [indexed] #required	order-id=Id
+tags_enum	order-id: Id { unique = true } (backend) [indexed] #required	required|<nil>
+attributes_enum	order-id: Id { unique = true } (backend) [indexed] #required	order-id=Idunique =truebackend=<nil>indexed=<nil>required=<nil>
+tech_impl_enum	order-id: Id { unique = true } (backend) [indexed] #required	indexed
+string_lit	order-id: Id { unique = true } (backend) [indexed] #required	0
+unnamed_args	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	priceFloat'high'lowhighmin1backendnotet1t2
+named_args	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	price=Float
+tags_enum	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	t1|<nil>t2|<nil>
+attributes_enum	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	price=Floathigh=<nil>low=<nil>high=<nil>min =1backend=<nil>note=<nil>t1 =<nil>t2=<nil>
+tech_impl_enum	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	note
+string_lit	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	0
+unnamed_args	title: String = "a // b"	titleString"a // b"
+named_args	title: String = "a // b"	title=String
+tags_enum	title: String = "a // b"	
+attributes_enum	title: String = "a // b"	title=Stringa =<nil>b=<nil>
+tech_impl_enum	title: String = "a // b"	
+string_lit	title: String = "a // b"	0
+unnamed_args	x: Int = 5 // comment	xInt5comment
+named_args	x: Int = 5 // comment	x=Int
+tags_enum	x: Int = 5 // comment	
+attributes_enum	x: Int = 5 // comment	x=Intcomment=<nil>
+tech_impl_enum	x: Int = 5 // comment	
+string_lit	x: Int = 5 // comment	0
+unnamed_args	bad line without colon	badlinewithoutcolon
+named_args	bad line without colon	
+tags_enum	bad line without colon	
+attributes_enum	bad line without colon	bad line without colon=<nil>
+tech_impl_enum	bad line without colon	
+string_lit	bad line without colon	0
+unnamed_args	process()	process
+named_args	process()	
+tags_enum	process()	
+attributes_enum	process()	process=<nil>
+tech_impl_enum	process()	
+string_lit	process()	0
+unnamed_args	process(x: Int, y: String) : Bool	processxIntyStringBool
+named_args	process(x: Int, y: String) : Bool	x=Inty=String
+tags_enum	process(x: Int, y: String) : Bool	
+attributes_enum	process(x: Int, y: String) : Bool	process=<nil>x=Inty=StringBool=<nil>
+tech_impl_enum	process(x: Int, y: String) : Bool	
+string_lit	process(x: Int, y: String) : Bool	0
+unnamed_args	compute total() : Float [] (backend) [db] #fast	computetotalFloatbackenddbfast
+named_args	compute total() : Float [] (backend) [db] #fast	
+tags_enum	compute total() : Float [] (backend) [db] #fast	fast|<nil>
+attributes_enum	compute total() : Float [] (backend) [db] #fast	compute total=<nil>Float =<nil>backend=<nil>db=<nil>fast=<nil>
+tech_impl_enum	compute total() : Float [] (backend) [db] #fast	db
+string_lit	compute total() : Float [] (backend) [db] #fast	0
+unnamed_args	~ tick	tick
+named_args	~ tick	
+tags_enum	~ tick	
+attributes_enum	~ tick	tick=<nil>
+tech_impl_enum	~ tick	
+string_lit	~ tick	0
+unnamed_args	 Orders Module (microservices) [/api] #blueprint(main)	OrdersModulemicroservicesapiblueprintmain
+named_args	 Orders Module (microservices) [/api] #blueprint(main)	
+tags_enum	 Orders Module (microservices) [/api] #blueprint(main)	blueprint|main
+attributes_enum	 Orders Module (microservices) [/api] #blueprint(main)	Orders Module =<nil>microservices=<nil>api=<nil>blueprint=<nil>main=<nil>
+tech_impl_enum	 Orders Module (microservices) [/api] #blueprint(main)	/api
+string_lit	 Orders Module (microservices) [/api] #blueprint(main)	0
+unnamed_args	Kafka Events [message-broker] #async	KafkaEventsmessage-brokerasync
+named_args	Kafka Events [message-broker] #async	
+tags_enum	Kafka Events [message-broker] #async	async|<nil>
+attributes_enum	Kafka Events [message-broker] #async	Kafka Events =<nil>message-broker=<nil>async=<nil>
+tech_impl_enum	Kafka Events [message-broker] #async	message-broker
+string_lit	Kafka Events [message-broker] #async	0
+unnamed_args	PostgreSQL [database]	PostgreSQLdatabase
+named_args	PostgreSQL [database]	
+tags_enum	PostgreSQL [database]	
+attributes_enum	PostgreSQL [database]	PostgreSQL =<nil>database=<nil>
+tech_impl_enum	PostgreSQL [database]	database
+string_lit	PostgreSQL [database]	0
+unnamed_args	list by name and created[]	listbynameandcreated
+named_args	list by name and created[]	
+tags_enum	list by name and created[]	
+attributes_enum	list by name and created[]	list by name and created=<nil>
+tech_impl_enum	list by name and created[]	
+string_lit	list by name and created[]	0
+unnamed_args	list by status or priority	listbystatusorpriority
+named_args	list by status or priority	
+tags_enum	list by status or priority	
+attributes_enum	list by status or priority	list by status or priority=<nil>
+tech_impl_enum	list by status or priority	
+string_lit	list by status or priority	0
+unnamed_args	list by title	listbytitle
+named_args	list by title	
+tags_enum	list by title	
+attributes_enum	list by title	list by title=<nil>
+tech_impl_enum	list by title	
+string_lit	list by title	0
+unnamed_args	LIST BY Name AND Created	LISTBYNameANDCreated
+named_args	LIST BY Name AND Created	
+tags_enum	LIST BY Name AND Created	
+attributes_enum	LIST BY Name AND Created	LIST BY Name AND Created=<nil>
+tech_impl_enum	LIST BY Name AND Created	
+string_lit	LIST BY Name AND Created	0
+unnamed_args	copy-file "a.txt" as "b.txt" // copy it	copy-file"a.txt"as"b.txt"copyit
+named_args	copy-file "a.txt" as "b.txt" // copy it	
+tags_enum	copy-file "a.txt" as "b.txt" // copy it	
+attributes_enum	copy-file "a.txt" as "b.txt" // copy it	copy-file =<nil>a=<nil>txt=<nil>as =<nil>b=<nil>txt=<nil>copy it=<nil>
+tech_impl_enum	copy-file "a.txt" as "b.txt" // copy it	
+string_lit	copy-file "a.txt" as "b.txt" // copy it	0
+unnamed_args	render-file "x.teso"	render-file"x.teso"
+named_args	render-file "x.teso"	
+tags_enum	render-file "x.teso"	
+attributes_enum	render-file "x.teso"	render-file =<nil>x=<nil>teso=<nil>
+tech_impl_enum	render-file "x.teso"	
+string_lit	render-file "x.teso"	0
+unnamed_args	import-file "a" junk	import-file"a"junk
+named_args	import-file "a" junk	
+tags_enum	import-file "a" junk	
+attributes_enum	import-file "a" junk	import-file =<nil>a=<nil>junk=<nil>
+tech_impl_enum	import-file "a" junk	
+string_lit	import-file "a" junk	0
+unnamed_args	run-shell-cmd echo hi // trailing	run-shell-cmdechohitrailing
+named_args	run-shell-cmd echo hi // trailing	
+tags_enum	run-shell-cmd echo hi // trailing	
+attributes_enum	run-shell-cmd echo hi // trailing	run-shell-cmd echo hi =<nil>trailing=<nil>
+tech_impl_enum	run-shell-cmd echo hi // trailing	
+string_lit	run-shell-cmd echo hi // trailing	0
+unnamed_args	for x in items	forxinitems
+named_args	for x in items	
+tags_enum	for x in items	
+attributes_enum	for x in items	for x in items=<nil>
+tech_impl_enum	for x in items	
+string_lit	for x in items	0
+unnamed_args	for x in [1, 2]	forxin12
+named_args	for x in [1, 2]	
+tags_enum	for x in [1, 2]	
+attributes_enum	for x in [1, 2]	for x in =<nil>
+tech_impl_enum	for x in [1, 2]	1, 2
+string_lit	for x in [1, 2]	0
+unnamed_args	if n == 1	ifn1
+named_args	if n == 1	
+tags_enum	if n == 1	
+attributes_enum	if n == 1	if n =<nil>
+tech_impl_enum	if n == 1	
+string_lit	if n == 1	0
+unnamed_args	set x = 'y' | trim	setx'y'trim
+named_args	set x = 'y' | trim	
+tags_enum	set x = 'y' | trim	
+attributes_enum	set x = 'y' | trim	set x ='y'trim=<nil>
+tech_impl_enum	set x = 'y' | trim	
+string_lit	set x = 'y' | trim	0
+unnamed_args	set-str x = {{ y }} | trim	set-strxytrim
+named_args	set-str x = {{ y }} | trim	
+tags_enum	set-str x = {{ y }} | trim	
+attributes_enum	set-str x = {{ y }} | trim	set-str x =<nil>y =<nil>trim=<nil>
+tech_impl_enum	set-str x = {{ y }} | trim	
+string_lit	set-str x = {{ y }} | trim	0
+unnamed_args	call f(x: 'y')	callfx'y'
+named_args	call f(x: 'y')	x='y'
+tags_enum	call f(x: 'y')	
+attributes_enum	call f(x: 'y')	call f=<nil>x='y'
+tech_impl_enum	call f(x: 'y')	
+string_lit	call f(x: 'y')	0
+unnamed_args	stop-render	stop-render
+named_args	stop-render	
+tags_enum	stop-render	
+attributes_enum	stop-render	stop-render=<nil>
+tech_impl_enum	stop-render	
+string_lit	stop-render	0
+unnamed_args	spaceless	spaceless
+named_args	spaceless	
+tags_enum	spaceless	
+attributes_enum	spaceless	spaceless=<nil>
+tech_impl_enum	spaceless	
+string_lit	spaceless	0
+unnamed_args	spaceless junk	spacelessjunk
+named_args	spaceless junk	
+tags_enum	spaceless junk	
+attributes_enum	spaceless junk	spaceless junk=<nil>
+tech_impl_enum	spaceless junk	
+string_lit	spaceless junk	0
+unnamed_args	A={{ call concat() }}=B {{name}} C	AcallconcatBnameC
+named_args	A={{ call concat() }}=B {{name}} C	
+tags_enum	A={{ call concat() }}=B {{name}} C	
+attributes_enum	A={{ call concat() }}=B {{name}} C	A=<nil>call concat=<nil>B =<nil>name=<nil>C=<nil>
+tech_impl_enum	A={{ call concat() }}=B {{name}} C	
+string_lit	A={{ call concat() }}=B {{name}} C	0
+unnamed_args	{{ expr | filter }}	exprfilter
+named_args	{{ expr | filter }}	
+tags_enum	{{ expr | filter }}	
+attributes_enum	{{ expr | filter }}	expr =<nil>filter =<nil>
+tech_impl_enum	{{ expr | filter }}	
+string_lit	{{ expr | filter }}	0
+unnamed_args	{{name}}only	nameonly
+named_args	{{name}}only	
+tags_enum	{{name}}only	
+attributes_enum	{{name}}only	name=<nil>only=<nil>
+tech_impl_enum	{{name}}only	
+string_lit	{{name}}only	0
+unnamed_args	hello world	helloworld
+named_args	hello world	
+tags_enum	hello world	
+attributes_enum	hello world	hello world=<nil>
+tech_impl_enum	hello world	
+string_lit	hello world	0
+unnamed_args	={{ call f() }}=	callf
+named_args	={{ call f() }}=	
+tags_enum	={{ call f() }}=	
+attributes_enum	={{ call f() }}=	call f=<nil>
+tech_impl_enum	={{ call f() }}=	
+string_lit	={{ call f() }}=	0
+unnamed_args	'abc'	'abc'
+named_args	'abc'	
+tags_enum	'abc'	
+attributes_enum	'abc'	abc=<nil>
+tech_impl_enum	'abc'	
+string_lit	'abc'	1	abc<nil>
+unnamed_args	"def"	"def"
+named_args	"def"	
+tags_enum	"def"	
+attributes_enum	"def"	def=<nil>
+tech_impl_enum	"def"	
+string_lit	"def"	1	<nil>def
+unnamed_args	123	123
+named_args	123	
+tags_enum	123	
+attributes_enum	123	
+tech_impl_enum	123	
+string_lit	123	0
+unnamed_args	12.34	12.34
+named_args	12.34	
+tags_enum	12.34	
+attributes_enum	12.34	
+tech_impl_enum	12.34	
+string_lit	12.34	0
+unnamed_args	@user.name-9	@user.name-9
+named_args	@user.name-9	
+tags_enum	@user.name-9	
+attributes_enum	@user.name-9	user=<nil>name-9=<nil>
+tech_impl_enum	@user.name-9	
+string_lit	@user.name-9	0
+unnamed_args	user_name	user_name
+named_args	user_name	
+tags_enum	user_name	
+attributes_enum	user_name	user_name=<nil>
+tech_impl_enum	user_name	
+string_lit	user_name	0
+unnamed_args	first, 'two words', obj.prop	first'two words'obj.prop
+named_args	first, 'two words', obj.prop	
+tags_enum	first, 'two words', obj.prop	
+attributes_enum	first, 'two words', obj.prop	first=<nil>two words=<nil>obj=<nil>prop=<nil>
+tech_impl_enum	first, 'two words', obj.prop	
+string_lit	first, 'two words', obj.prop	0
+unnamed_args	left : 'L', right: obj.prop	left'L'rightobj.prop
+named_args	left : 'L', right: obj.prop	left='L'right=obj.prop
+tags_enum	left : 'L', right: obj.prop	
+attributes_enum	left : 'L', right: obj.prop	left ='L'right=obj.prop
+tech_impl_enum	left : 'L', right: obj.prop	
+string_lit	left : 'L', right: obj.prop	0
+unnamed_args	fn(a, 'b c')	fna'b c'
+named_args	fn(a, 'b c')	
+tags_enum	fn(a, 'b c')	
+attributes_enum	fn(a, 'b c')	fn=<nil>a=<nil>b c=<nil>
+tech_impl_enum	fn(a, 'b c')	
+string_lit	fn(a, 'b c')	0
+unnamed_args	fn2(left: 1)	fn2left1
+named_args	fn2(left: 1)	left=1
+tags_enum	fn2(left: 1)	
+attributes_enum	fn2(left: 1)	fn2=<nil>left=1
+tech_impl_enum	fn2(left: 1)	
+string_lit	fn2(left: 1)	0
+unnamed_args	amount: Decimal 	amountDecimal
+named_args	amount: Decimal 	amount=Decimal
+tags_enum	amount: Decimal 	
+attributes_enum	amount: Decimal 	amount=Decimal
+tech_impl_enum	amount: Decimal 	
+string_lit	amount: Decimal 	0
+unnamed_args	 amount: Decimal	amountDecimal
+named_args	 amount: Decimal	amount=Decimal
+tags_enum	 amount: Decimal	
+attributes_enum	 amount: Decimal	amount=Decimal
+tech_impl_enum	 amount: Decimal	
+string_lit	 amount: Decimal	0
+unnamed_args	amount: Decimal		amountDecimal
+named_args	amount: Decimal		amount=Decimal
+tags_enum	amount: Decimal		
+attributes_enum	amount: Decimal		amount=Decimal
+tech_impl_enum	amount: Decimal		
+string_lit	amount: Decimal		0
+unnamed_args	  amount: Decimal	amountDecimal
+named_args	  amount: Decimal	amount=Decimal
+tags_enum	  amount: Decimal	
+attributes_enum	  amount: Decimal	amount=Decimal
+tech_impl_enum	  amount: Decimal	
+string_lit	  amount: Decimal	0
+unnamed_args	amount:  Decimal	amountDecimal
+named_args	amount:  Decimal	amount=Decimal
+tags_enum	amount:  Decimal	
+attributes_enum	amount:  Decimal	amount=Decimal
+tech_impl_enum	amount:  Decimal	
+string_lit	amount:  Decimal	0
+unnamed_args	process(x: Int, y: String) : Bool 	processxIntyStringBool
+named_args	process(x: Int, y: String) : Bool 	x=Inty=String
+tags_enum	process(x: Int, y: String) : Bool 	
+attributes_enum	process(x: Int, y: String) : Bool 	process=<nil>x=Inty=StringBool =<nil>
+tech_impl_enum	process(x: Int, y: String) : Bool 	
+string_lit	process(x: Int, y: String) : Bool 	0
+unnamed_args	 process(x: Int, y: String) : Bool	processxIntyStringBool
+named_args	 process(x: Int, y: String) : Bool	x=Inty=String
+tags_enum	 process(x: Int, y: String) : Bool	
+attributes_enum	 process(x: Int, y: String) : Bool	process=<nil>x=Inty=StringBool=<nil>
+tech_impl_enum	 process(x: Int, y: String) : Bool	
+string_lit	 process(x: Int, y: String) : Bool	0
+unnamed_args	process(x: Int, y: String) : Bool		processxIntyStringBool
+named_args	process(x: Int, y: String) : Bool		x=Inty=String
+tags_enum	process(x: Int, y: String) : Bool		
+attributes_enum	process(x: Int, y: String) : Bool		process=<nil>x=Inty=StringBool=<nil>
+tech_impl_enum	process(x: Int, y: String) : Bool		
+string_lit	process(x: Int, y: String) : Bool		0
+unnamed_args	  process(x: Int, y: String) : Bool	processxIntyStringBool
+named_args	  process(x: Int, y: String) : Bool	x=Inty=String
+tags_enum	  process(x: Int, y: String) : Bool	
+attributes_enum	  process(x: Int, y: String) : Bool	process=<nil>x=Inty=StringBool=<nil>
+tech_impl_enum	  process(x: Int, y: String) : Bool	
+string_lit	  process(x: Int, y: String) : Bool	0
+unnamed_args	process(x:  Int, y: String) : Bool	processxIntyStringBool
+named_args	process(x:  Int, y: String) : Bool	x=Inty=String
+tags_enum	process(x:  Int, y: String) : Bool	
+attributes_enum	process(x:  Int, y: String) : Bool	process=<nil>x=Inty=StringBool=<nil>
+tech_impl_enum	process(x:  Int, y: String) : Bool	
+string_lit	process(x:  Int, y: String) : Bool	0
+unnamed_args	list by name and created[] 	listbynameandcreated
+named_args	list by name and created[] 	
+tags_enum	list by name and created[] 	
+attributes_enum	list by name and created[] 	list by name and created=<nil>
+tech_impl_enum	list by name and created[] 	
+string_lit	list by name and created[] 	0
+unnamed_args	 list by name and created[]	listbynameandcreated
+named_args	 list by name and created[]	
+tags_enum	 list by name and created[]	
+attributes_enum	 list by name and created[]	list by name and created=<nil>
+tech_impl_enum	 list by name and created[]	
+string_lit	 list by name and created[]	0
+unnamed_args	list by name and created[]		listbynameandcreated
+named_args	list by name and created[]		
+tags_enum	list by name and created[]		
+attributes_enum	list by name and created[]		list by name and created=<nil>
+tech_impl_enum	list by name and created[]		
+string_lit	list by name and created[]		0
+unnamed_args	  list by name and created[]	listbynameandcreated
+named_args	  list by name and created[]	
+tags_enum	  list by name and created[]	
+attributes_enum	  list by name and created[]	list by name and created=<nil>
+tech_impl_enum	  list by name and created[]	
+string_lit	  list by name and created[]	0
+unnamed_args	list  by name and created[]	listbynameandcreated
+named_args	list  by name and created[]	
+tags_enum	list  by name and created[]	
+attributes_enum	list  by name and created[]	list  by name and created=<nil>
+tech_impl_enum	list  by name and created[]	
+string_lit	list  by name and created[]	0
+unnamed_args	copy-file "a.txt" as "b.txt" 	copy-file"a.txt"as"b.txt"
+named_args	copy-file "a.txt" as "b.txt" 	
+tags_enum	copy-file "a.txt" as "b.txt" 	
+attributes_enum	copy-file "a.txt" as "b.txt" 	copy-file =<nil>a=<nil>txt=<nil>as =<nil>b=<nil>txt=<nil>
+tech_impl_enum	copy-file "a.txt" as "b.txt" 	
+string_lit	copy-file "a.txt" as "b.txt" 	0
+unnamed_args	 copy-file "a.txt" as "b.txt"	copy-file"a.txt"as"b.txt"
+named_args	 copy-file "a.txt" as "b.txt"	
+tags_enum	 copy-file "a.txt" as "b.txt"	
+attributes_enum	 copy-file "a.txt" as "b.txt"	copy-file =<nil>a=<nil>txt=<nil>as =<nil>b=<nil>txt=<nil>
+tech_impl_enum	 copy-file "a.txt" as "b.txt"	
+string_lit	 copy-file "a.txt" as "b.txt"	0
+unnamed_args	copy-file "a.txt" as "b.txt"		copy-file"a.txt"as"b.txt"
+named_args	copy-file "a.txt" as "b.txt"		
+tags_enum	copy-file "a.txt" as "b.txt"		
+attributes_enum	copy-file "a.txt" as "b.txt"		copy-file =<nil>a=<nil>txt=<nil>as =<nil>b=<nil>txt=<nil>
+tech_impl_enum	copy-file "a.txt" as "b.txt"		
+string_lit	copy-file "a.txt" as "b.txt"		0
+unnamed_args	  copy-file "a.txt" as "b.txt"	copy-file"a.txt"as"b.txt"
+named_args	  copy-file "a.txt" as "b.txt"	
+tags_enum	  copy-file "a.txt" as "b.txt"	
+attributes_enum	  copy-file "a.txt" as "b.txt"	copy-file =<nil>a=<nil>txt=<nil>as =<nil>b=<nil>txt=<nil>
+tech_impl_enum	  copy-file "a.txt" as "b.txt"	
+string_lit	  copy-file "a.txt" as "b.txt"	0
+unnamed_args	copy-file  "a.txt" as "b.txt"	copy-file"a.txt"as"b.txt"
+named_args	copy-file  "a.txt" as "b.txt"	
+tags_enum	copy-file  "a.txt" as "b.txt"	
+attributes_enum	copy-file  "a.txt" as "b.txt"	copy-file  =<nil>a=<nil>txt=<nil>as =<nil>b=<nil>txt=<nil>
+tech_impl_enum	copy-file  "a.txt" as "b.txt"	
+string_lit	copy-file  "a.txt" as "b.txt"	0
+unnamed_args	for x in items 	forxinitems
+named_args	for x in items 	
+tags_enum	for x in items 	
+attributes_enum	for x in items 	for x in items =<nil>
+tech_impl_enum	for x in items 	
+string_lit	for x in items 	0
+unnamed_args	 for x in items	forxinitems
+named_args	 for x in items	
+tags_enum	 for x in items	
+attributes_enum	 for x in items	for x in items=<nil>
+tech_impl_enum	 for x in items	
+string_lit	 for x in items	0
+unnamed_args	for x in items		forxinitems
+named_args	for x in items		
+tags_enum	for x in items		
+attributes_enum	for x in items		for x in items=<nil>
+tech_impl_enum	for x in items		
+string_lit	for x in items		0
+unnamed_args	  for x in items	forxinitems
+named_args	  for x in items	
+tags_enum	  for x in items	
+attributes_enum	  for x in items	for x in items=<nil>
+tech_impl_enum	  for x in items	
+string_lit	  for x in items	0
+unnamed_args	for  x in items	forxinitems
+named_args	for  x in items	
+tags_enum	for  x in items	
+attributes_enum	for  x in items	for  x in items=<nil>
+tech_impl_enum	for  x in items	
+string_lit	for  x in items	0
+unnamed_args	set x = 'y' | trim 	setx'y'trim
+named_args	set x = 'y' | trim 	
+tags_enum	set x = 'y' | trim 	
+attributes_enum	set x = 'y' | trim 	set x ='y'trim =<nil>
+tech_impl_enum	set x = 'y' | trim 	
+string_lit	set x = 'y' | trim 	0
+unnamed_args	 set x = 'y' | trim	setx'y'trim
+named_args	 set x = 'y' | trim	
+tags_enum	 set x = 'y' | trim	
+attributes_enum	 set x = 'y' | trim	set x ='y'trim=<nil>
+tech_impl_enum	 set x = 'y' | trim	
+string_lit	 set x = 'y' | trim	0
+unnamed_args	set x = 'y' | trim		setx'y'trim
+named_args	set x = 'y' | trim		
+tags_enum	set x = 'y' | trim		
+attributes_enum	set x = 'y' | trim		set x ='y'trim=<nil>
+tech_impl_enum	set x = 'y' | trim		
+string_lit	set x = 'y' | trim		0
+unnamed_args	  set x = 'y' | trim	setx'y'trim
+named_args	  set x = 'y' | trim	
+tags_enum	  set x = 'y' | trim	
+attributes_enum	  set x = 'y' | trim	set x ='y'trim=<nil>
+tech_impl_enum	  set x = 'y' | trim	
+string_lit	  set x = 'y' | trim	0
+unnamed_args	set  x = 'y' | trim	setx'y'trim
+named_args	set  x = 'y' | trim	
+tags_enum	set  x = 'y' | trim	
+attributes_enum	set  x = 'y' | trim	set  x ='y'trim=<nil>
+tech_impl_enum	set  x = 'y' | trim	
+string_lit	set  x = 'y' | trim	0
+unnamed_args	(	
+named_args	(	
+tags_enum	(	
+attributes_enum	(	
+tech_impl_enum	(	
+string_lit	(	0
+unnamed_args	)	
+named_args	)	
+tags_enum	)	
+attributes_enum	)	
+tech_impl_enum	)	
+string_lit	)	0
+unnamed_args	'	
+named_args	'	
+tags_enum	'	
+attributes_enum	'	
+tech_impl_enum	'	
+string_lit	'	0
+unnamed_args	"	
+named_args	"	
+tags_enum	"	
+attributes_enum	"	
+tech_impl_enum	"	
+string_lit	"	0
+unnamed_args	#	
+named_args	#	
+tags_enum	#	
+attributes_enum	#	
+tech_impl_enum	#	
+string_lit	#	0
+unnamed_args	{{	
+named_args	{{	
+tags_enum	{{	
+attributes_enum	{{	
+tech_impl_enum	{{	
+string_lit	{{	0
+unnamed_args	}}	
+named_args	}}	
+tags_enum	}}	
+attributes_enum	}}	
+tech_impl_enum	}}	
+string_lit	}}	0
+unnamed_args	={{	
+named_args	={{	
+tags_enum	={{	
+attributes_enum	={{	
+tech_impl_enum	={{	
+string_lit	={{	0
+unnamed_args	}}=	
+named_args	}}=	
+tags_enum	}}=	
+attributes_enum	}}=	
+tech_impl_enum	}}=	
+string_lit	}}=	0
+unnamed_args	x{{	x
+named_args	x{{	
+tags_enum	x{{	
+attributes_enum	x{{	x=<nil>
+tech_impl_enum	x{{	
+string_lit	x{{	0
+unnamed_args	{{x	x
+named_args	{{x	
+tags_enum	{{x	
+attributes_enum	{{x	x=<nil>
+tech_impl_enum	{{x	
+string_lit	{{x	0
+unnamed_args	a}}b	ab
+named_args	a}}b	
+tags_enum	a}}b	
+attributes_enum	a}}b	a=<nil>b=<nil>
+tech_impl_enum	a}}b	
+string_lit	a}}b	0
+unnamed_args	{{}}	
+named_args	{{}}	
+tags_enum	{{}}	
+attributes_enum	{{}}	
+tech_impl_enum	{{}}	
+string_lit	{{}}	0
+unnamed_args	{{ }}	
+named_args	{{ }}	
+tags_enum	{{ }}	
+attributes_enum	{{ }}	
+tech_impl_enum	{{ }}	
+string_lit	{{ }}	0
+unnamed_args	{{x}}{{y}}	xy
+named_args	{{x}}{{y}}	
+tags_enum	{{x}}{{y}}	
+attributes_enum	{{x}}{{y}}	x=<nil>y=<nil>
+tech_impl_enum	{{x}}{{y}}	
+string_lit	{{x}}{{y}}	0
+unnamed_args	={{ }}=	
+named_args	={{ }}=	
+tags_enum	={{ }}=	
+attributes_enum	={{ }}=	
+tech_impl_enum	={{ }}=	
+string_lit	={{ }}=	0
+unnamed_args	a{{b}}c{{d}}e	abcde
+named_args	a{{b}}c{{d}}e	
+tags_enum	a{{b}}c{{d}}e	
+attributes_enum	a{{b}}c{{d}}e	a=<nil>b=<nil>c=<nil>d=<nil>e=<nil>
+tech_impl_enum	a{{b}}c{{d}}e	
+string_lit	a{{b}}c{{d}}e	0
+unnamed_args	x}}	x
+named_args	x}}	
+tags_enum	x}}	
+attributes_enum	x}}	x=<nil>
+tech_impl_enum	x}}	
+string_lit	x}}	0
+unnamed_args	={{ call f() }}=tail	callftail
+named_args	={{ call f() }}=tail	
+tags_enum	={{ call f() }}=tail	
+attributes_enum	={{ call f() }}=tail	call f=<nil>tail=<nil>
+tech_impl_enum	={{ call f() }}=tail	
+string_lit	={{ call f() }}=tail	0
+unnamed_args	pre={{ call f() }}=	precallf
+named_args	pre={{ call f() }}=	
+tags_enum	pre={{ call f() }}=	
+attributes_enum	pre={{ call f() }}=	pre=<nil>call f=<nil>
+tech_impl_enum	pre={{ call f() }}=	
+string_lit	pre={{ call f() }}=	0
+unnamed_args	{{a|b}}c	abc
+named_args	{{a|b}}c	
+tags_enum	{{a|b}}c	
+attributes_enum	{{a|b}}c	a=<nil>b=<nil>c=<nil>
+tech_impl_enum	{{a|b}}c	
+string_lit	{{a|b}}c	0
+unnamed_args	naïve: String	naveString
+named_args	naïve: String	ve=String
+tags_enum	naïve: String	
+attributes_enum	naïve: String	na=<nil>ve=String
+tech_impl_enum	naïve: String	
+string_lit	naïve: String	0
+unnamed_args	café: Int	cafInt
+named_args	café: Int	
+tags_enum	café: Int	
+attributes_enum	café: Int	caf=<nil>Int=<nil>
+tech_impl_enum	café: Int	
+string_lit	café: Int	0
+unnamed_args	: String	String
+named_args	: String	
+tags_enum	: String	
+attributes_enum	: String	String=<nil>
+tech_impl_enum	: String	
+string_lit	: String	0
+unnamed_args	x١٢٣	x١٢٣
+named_args	x١٢٣	
+tags_enum	x١٢٣	
+attributes_enum	x١٢٣	x=<nil>
+tech_impl_enum	x١٢٣	
+string_lit	x١٢٣	0
+unnamed_args	#café	caf
+named_args	#café	
+tags_enum	#café	caf|<nil>
+attributes_enum	#café	caf=<nil>
+tech_impl_enum	#café	
+string_lit	#café	0
+unnamed_args	for x in cafés	forxincafs
+named_args	for x in cafés	
+tags_enum	for x in cafés	
+attributes_enum	for x in cafés	for x in caf=<nil>s=<nil>
+tech_impl_enum	for x in cafés	
+string_lit	for x in cafés	0
+unnamed_args	#a #b	ab
+named_args	#a #b	
+tags_enum	#a #b	a|<nil>b|<nil>
+attributes_enum	#a #b	a =<nil>b=<nil>
+tech_impl_enum	#a #b	
+string_lit	#a #b	0
+unnamed_args	#a()	a
+named_args	#a()	
+tags_enum	#a()	a|
+attributes_enum	#a()	a=<nil>
+tech_impl_enum	#a()	
+string_lit	#a()	0
+unnamed_args	#a( )	a
+named_args	#a( )	
+tags_enum	#a( )	a|
+attributes_enum	#a( )	a=<nil>
+tech_impl_enum	#a( )	
+string_lit	#a( )	0
+unnamed_args	#a(1) #b(2)	a1b2
+named_args	#a(1) #b(2)	
+tags_enum	#a(1) #b(2)	a|1b|2
+attributes_enum	#a(1) #b(2)	a=<nil>b=<nil>
+tech_impl_enum	#a(1) #b(2)	
+string_lit	#a(1) #b(2)	0
+unnamed_args	#tier=data #critical	tierdatacritical
+named_args	#tier=data #critical	
+tags_enum	#tier=data #critical	tier|<nil>critical|<nil>
+attributes_enum	#tier=data #critical	tier=datacritical=<nil>
+tech_impl_enum	#tier=data #critical	
+string_lit	#tier=data #critical	0
+unnamed_args	#a(1,2)	a12
+named_args	#a(1,2)	
+tags_enum	#a(1,2)	a|1,2
+attributes_enum	#a(1,2)	a=<nil>
+tech_impl_enum	#a(1,2)	
+string_lit	#a(1,2)	0
+unnamed_args	#a(1, 2) #b	a12b
+named_args	#a(1, 2) #b	
+tags_enum	#a(1, 2) #b	a|1, 2b|<nil>
+attributes_enum	#a(1, 2) #b	a=<nil>b=<nil>
+tech_impl_enum	#a(1, 2) #b	
+string_lit	#a(1, 2) #b	0
+unnamed_args	#single	single
+named_args	#single	
+tags_enum	#single	single|<nil>
+attributes_enum	#single	single=<nil>
+tech_impl_enum	#single	
+string_lit	#single	0
+unnamed_args	#a #b #c #d	abcd
+named_args	#a #b #c #d	
+tags_enum	#a #b #c #d	a|<nil>b|<nil>c|<nil>d|<nil>
+attributes_enum	#a #b #c #d	a =<nil>b =<nil>c =<nil>d=<nil>
+tech_impl_enum	#a #b #c #d	
+string_lit	#a #b #c #d	0
+unnamed_args	a,,b	ab
+named_args	a,,b	
+tags_enum	a,,b	
+attributes_enum	a,,b	a=<nil>b=<nil>
+tech_impl_enum	a,,b	
+string_lit	a,,b	0
+unnamed_args	,	
+named_args	,	
+tags_enum	,	
+attributes_enum	,	
+tech_impl_enum	,	
+string_lit	,	0
+unnamed_args	a,	a
+named_args	a,	
+tags_enum	a,	
+attributes_enum	a,	a=<nil>
+tech_impl_enum	a,	
+string_lit	a,	0
+unnamed_args	 x : 1 	x1
+named_args	 x : 1 	x=1
+tags_enum	 x : 1 	
+attributes_enum	 x : 1 	x =1
+tech_impl_enum	 x : 1 	
+string_lit	 x : 1 	0
+unnamed_args	'it''s'	'it''s'
+named_args	'it''s'	
+tags_enum	'it''s'	
+attributes_enum	'it''s'	it=<nil>s=<nil>
+tech_impl_enum	'it''s'	
+string_lit	'it''s'	0
+unnamed_args	fn(a)	fna
+named_args	fn(a)	
+tags_enum	fn(a)	
+attributes_enum	fn(a)	fn=<nil>a=<nil>
+tech_impl_enum	fn(a)	
+string_lit	fn(a)	0
+unnamed_args	fn(  a  ,  b  )	fnab
+named_args	fn(  a  ,  b  )	
+tags_enum	fn(  a  ,  b  )	
+attributes_enum	fn(  a  ,  b  )	fn=<nil>a  =<nil>b  =<nil>
+tech_impl_enum	fn(  a  ,  b  )	
+string_lit	fn(  a  ,  b  )	0
+unnamed_args	fn('x')	fn'x'
+named_args	fn('x')	
+tags_enum	fn('x')	
+attributes_enum	fn('x')	fn=<nil>x=<nil>
+tech_impl_enum	fn('x')	
+string_lit	fn('x')	0
+unnamed_args	fn()	fn
+named_args	fn()	
+tags_enum	fn()	
+attributes_enum	fn()	fn=<nil>
+tech_impl_enum	fn()	
+string_lit	fn()	0
+unnamed_args	fn( )	fn
+named_args	fn( )	
+tags_enum	fn( )	
+attributes_enum	fn( )	fn=<nil>
+tech_impl_enum	fn( )	
+string_lit	fn( )	0
+unnamed_args	a: 1, b: 2	a1b2
+named_args	a: 1, b: 2	a=1b=2
+tags_enum	a: 1, b: 2	
+attributes_enum	a: 1, b: 2	a=1b=2
+tech_impl_enum	a: 1, b: 2	
+string_lit	a: 1, b: 2	0
+unnamed_args	a:1,b:2	a1b2
+named_args	a:1,b:2	a=1b=2
+tags_enum	a:1,b:2	
+attributes_enum	a:1,b:2	a=1b=2
+tech_impl_enum	a:1,b:2	
+string_lit	a:1,b:2	0
+unnamed_args	_x: Int	_xInt
+named_args	_x: Int	_x=Int
+tags_enum	_x: Int	
+attributes_enum	_x: Int	_x=Int
+tech_impl_enum	_x: Int	
+string_lit	_x: Int	0
+unnamed_args	x:	x
+named_args	x:	
+tags_enum	x:	
+attributes_enum	x:	x=<nil>
+tech_impl_enum	x:	
+string_lit	x:	0
+unnamed_args	: Int	Int
+named_args	: Int	
+tags_enum	: Int	
+attributes_enum	: Int	Int=<nil>
+tech_impl_enum	: Int	
+string_lit	: Int	0
+unnamed_args	x : Int	xInt
+named_args	x : Int	x=Int
+tags_enum	x : Int	
+attributes_enum	x : Int	x =Int
+tech_impl_enum	x : Int	
+string_lit	x : Int	0
+unnamed_args	x:  Int	xInt
+named_args	x:  Int	x=Int
+tags_enum	x:  Int	
+attributes_enum	x:  Int	x=Int
+tech_impl_enum	x:  Int	
+string_lit	x:  Int	0
+unnamed_args	x:Int	xInt
+named_args	x:Int	x=Int
+tags_enum	x:Int	
+attributes_enum	x:Int	x=Int
+tech_impl_enum	x:Int	
+string_lit	x:Int	0
+unnamed_args	0x: Int	0xInt
+named_args	0x: Int	x=Int
+tags_enum	0x: Int	
+attributes_enum	0x: Int	x=Int
+tech_impl_enum	0x: Int	
+string_lit	0x: Int	0
+unnamed_args	x-y z: Int	x-yzInt
+named_args	x-y z: Int	z=Int
+tags_enum	x-y z: Int	
+attributes_enum	x-y z: Int	x-y z=Int
+tech_impl_enum	x-y z: Int	
+string_lit	x-y z: Int	0
+unnamed_args	x: Int []	xInt
+named_args	x: Int []	x=Int
+tags_enum	x: Int []	
+attributes_enum	x: Int []	x=Int
+tech_impl_enum	x: Int []	
+string_lit	x: Int []	0
+unnamed_args	x: Int[*]	xInt
+named_args	x: Int[*]	x=Int
+tags_enum	x: Int[*]	
+attributes_enum	x: Int[*]	x=Int
+tech_impl_enum	x: Int[*]	*
+string_lit	x: Int[*]	0
+unnamed_args	x: Int[1..*]	xInt1
+named_args	x: Int[1..*]	x=Int
+tags_enum	x: Int[1..*]	
+attributes_enum	x: Int[1..*]	x=Int
+tech_impl_enum	x: Int[1..*]	1..*
+string_lit	x: Int[1..*]	0
+unnamed_args	x: Int = 	xInt
+named_args	x: Int = 	x=Int
+tags_enum	x: Int = 	
+attributes_enum	x: Int = 	x=Int
+tech_impl_enum	x: Int = 	
+string_lit	x: Int = 	0
+unnamed_args	x: Int =<1>	xInt1
+named_args	x: Int =<1>	x=Int
+tags_enum	x: Int =<1>	
+attributes_enum	x: Int =<1>	x=Int
+tech_impl_enum	x: Int =<1>	
+string_lit	x: Int =<1>	0
+unnamed_args	x: Int = a b c	xIntabc
+named_args	x: Int = a b c	x=Int
+tags_enum	x: Int = a b c	
+attributes_enum	x: Int = a b c	x=Inta b c=<nil>
+tech_impl_enum	x: Int = a b c	
+string_lit	x: Int = a b c	0
+unnamed_args	x: Int { a = 1, b = 2 }	xInta1b2
+named_args	x: Int { a = 1, b = 2 }	x=Int
+tags_enum	x: Int { a = 1, b = 2 }	
+attributes_enum	x: Int { a = 1, b = 2 }	x=Inta =1b =2
+tech_impl_enum	x: Int { a = 1, b = 2 }	
+string_lit	x: Int { a = 1, b = 2 }	0
+unnamed_args	x: Int (a: 1, b)	xInta1b
+named_args	x: Int (a: 1, b)	x=Inta=1
+tags_enum	x: Int (a: 1, b)	
+attributes_enum	x: Int (a: 1, b)	x=Inta=1b=<nil>
+tech_impl_enum	x: Int (a: 1, b)	
+string_lit	x: Int (a: 1, b)	0
+unnamed_args	x: Int [n1] [n2] #t	xIntn1n2t
+named_args	x: Int [n1] [n2] #t	x=Int
+tags_enum	x: Int [n1] [n2] #t	t|<nil>
+attributes_enum	x: Int [n1] [n2] #t	x=Intn1=<nil>n2=<nil>t=<nil>
+tech_impl_enum	x: Int [n1] [n2] #t	n1n2
+string_lit	x: Int [n1] [n2] #t	0
+unnamed_args	x: Int #	xInt
+named_args	x: Int #	x=Int
+tags_enum	x: Int #	
+attributes_enum	x: Int #	x=Int
+tech_impl_enum	x: Int #	
+string_lit	x: Int #	0
+unnamed_args	x: Int (	xInt
+named_args	x: Int (	x=Int
+tags_enum	x: Int (	
+attributes_enum	x: Int (	x=Int
+tech_impl_enum	x: Int (	
+string_lit	x: Int (	0
+unnamed_args	x: Int <1,2,3>	xInt123
+named_args	x: Int <1,2,3>	x=Int
+tags_enum	x: Int <1,2,3>	
+attributes_enum	x: Int <1,2,3>	x=Int
+tech_impl_enum	x: Int <1,2,3>	
+string_lit	x: Int <1,2,3>	0
+unnamed_args	x: Int < 'a b', c >	xInt'a b'c
+named_args	x: Int < 'a b', c >	x=Int
+tags_enum	x: Int < 'a b', c >	
+attributes_enum	x: Int < 'a b', c >	x=Inta b=<nil>c =<nil>
+tech_impl_enum	x: Int < 'a b', c >	
+string_lit	x: Int < 'a b', c >	0
+unnamed_args	m()	m
+named_args	m()	
+tags_enum	m()	
+attributes_enum	m()	m=<nil>
+tech_impl_enum	m()	
+string_lit	m()	0
+unnamed_args	m( )	m
+named_args	m( )	
+tags_enum	m( )	
+attributes_enum	m( )	m=<nil>
+tech_impl_enum	m( )	
+string_lit	m( )	0
+unnamed_args	m() : T	mT
+named_args	m() : T	
+tags_enum	m() : T	
+attributes_enum	m() : T	m=<nil>T=<nil>
+tech_impl_enum	m() : T	
+string_lit	m() : T	0
+unnamed_args	m(): T	mT
+named_args	m(): T	
+tags_enum	m(): T	
+attributes_enum	m(): T	m=<nil>T=<nil>
+tech_impl_enum	m(): T	
+string_lit	m(): T	0
+unnamed_args	m(a: Int)	maInt
+named_args	m(a: Int)	a=Int
+tags_enum	m(a: Int)	
+attributes_enum	m(a: Int)	m=<nil>a=Int
+tech_impl_enum	m(a: Int)	
+string_lit	m(a: Int)	0
+unnamed_args	m(a: Int,)	maInt
+named_args	m(a: Int,)	a=Int
+tags_enum	m(a: Int,)	
+attributes_enum	m(a: Int,)	m=<nil>a=Int
+tech_impl_enum	m(a: Int,)	
+string_lit	m(a: Int,)	0
+unnamed_args	m(a: Int , b: T[])	maIntbT
+named_args	m(a: Int , b: T[])	a=Intb=T
+tags_enum	m(a: Int , b: T[])	
+attributes_enum	m(a: Int , b: T[])	m=<nil>a=Intb=T
+tech_impl_enum	m(a: Int , b: T[])	
+string_lit	m(a: Int , b: T[])	0
+unnamed_args	m : T	mT
+named_args	m : T	m=T
+tags_enum	m : T	
+attributes_enum	m : T	m =T
+tech_impl_enum	m : T	
+string_lit	m : T	0
+unnamed_args	m(a: Int) junk	maIntjunk
+named_args	m(a: Int) junk	a=Int
+tags_enum	m(a: Int) junk	
+attributes_enum	m(a: Int) junk	m=<nil>a=Intjunk=<nil>
+tech_impl_enum	m(a: Int) junk	
+string_lit	m(a: Int) junk	0
+unnamed_args	m(a: Int) // c	maIntc
+named_args	m(a: Int) // c	a=Int
+tags_enum	m(a: Int) // c	
+attributes_enum	m(a: Int) // c	m=<nil>a=Intc=<nil>
+tech_impl_enum	m(a: Int) // c	
+string_lit	m(a: Int) // c	0
+unnamed_args	my method() : R	mymethodR
+named_args	my method() : R	
+tags_enum	my method() : R	
+attributes_enum	my method() : R	my method=<nil>R=<nil>
+tech_impl_enum	my method() : R	
+string_lit	my method() : R	0
+unnamed_args	list by a and b or c	listbyaandborc
+named_args	list by a and b or c	
+tags_enum	list by a and b or c	
+attributes_enum	list by a and b or c	list by a and b or c=<nil>
+tech_impl_enum	list by a and b or c	
+string_lit	list by a and b or c	0
+unnamed_args	list by and or	listbyandor
+named_args	list by and or	
+tags_enum	list by and or	
+attributes_enum	list by and or	list by and or=<nil>
+tech_impl_enum	list by and or	
+string_lit	list by and or	0
+unnamed_args	list by  a  and  b	listbyaandb
+named_args	list by  a  and  b	
+tags_enum	list by  a  and  b	
+attributes_enum	list by  a  and  b	list by  a  and  b=<nil>
+tech_impl_enum	list by  a  and  b	
+string_lit	list by  a  and  b	0
+unnamed_args	list by a AND b	listbyaANDb
+named_args	list by a AND b	
+tags_enum	list by a AND b	
+attributes_enum	list by a AND b	list by a AND b=<nil>
+tech_impl_enum	list by a AND b	
+string_lit	list by a AND b	0
+unnamed_args	list by a and b[]	listbyaandb
+named_args	list by a and b[]	
+tags_enum	list by a and b[]	
+attributes_enum	list by a and b[]	list by a and b=<nil>
+tech_impl_enum	list by a and b[]	
+string_lit	list by a and b[]	0
+unnamed_args	list by a or b[]	listbyaorb
+named_args	list by a or b[]	
+tags_enum	list by a or b[]	
+attributes_enum	list by a or b[]	list by a or b=<nil>
+tech_impl_enum	list by a or b[]	
+string_lit	list by a or b[]	0
+unnamed_args	list by	listby
+named_args	list by	
+tags_enum	list by	
+attributes_enum	list by	list by=<nil>
+tech_impl_enum	list by	
+string_lit	list by	0
+unnamed_args	list by 	listby
+named_args	list by 	
+tags_enum	list by 	
+attributes_enum	list by 	list by =<nil>
+tech_impl_enum	list by 	
+string_lit	list by 	0
+unnamed_args	copy-file "a"	copy-file"a"
+named_args	copy-file "a"	
+tags_enum	copy-file "a"	
+attributes_enum	copy-file "a"	copy-file =<nil>a=<nil>
+tech_impl_enum	copy-file "a"	
+string_lit	copy-file "a"	0
+unnamed_args	copy-file x	copy-filex
+named_args	copy-file x	
+tags_enum	copy-file x	
+attributes_enum	copy-file x	copy-file x=<nil>
+tech_impl_enum	copy-file x	
+string_lit	copy-file x	0
+unnamed_args	copy-file "a" as	copy-file"a"as
+named_args	copy-file "a" as	
+tags_enum	copy-file "a" as	
+attributes_enum	copy-file "a" as	copy-file =<nil>a=<nil>as=<nil>
+tech_impl_enum	copy-file "a" as	
+string_lit	copy-file "a" as	0
+unnamed_args	copy-file "a" as "b" extra	copy-file"a"as"b"extra
+named_args	copy-file "a" as "b" extra	
+tags_enum	copy-file "a" as "b" extra	
+attributes_enum	copy-file "a" as "b" extra	copy-file =<nil>a=<nil>as =<nil>b=<nil>extra=<nil>
+tech_impl_enum	copy-file "a" as "b" extra	
+string_lit	copy-file "a" as "b" extra	0
+unnamed_args	render-file "a" to "b"	render-file"a"to"b"
+named_args	render-file "a" to "b"	
+tags_enum	render-file "a" to "b"	
+attributes_enum	render-file "a" to "b"	render-file =<nil>a=<nil>to =<nil>b=<nil>
+tech_impl_enum	render-file "a" to "b"	
+string_lit	render-file "a" to "b"	0
+unnamed_args	import-file "a"	import-file"a"
+named_args	import-file "a"	
+tags_enum	import-file "a"	
+attributes_enum	import-file "a"	import-file =<nil>a=<nil>
+tech_impl_enum	import-file "a"	
+string_lit	import-file "a"	0
+unnamed_args	run-shell-cmd	run-shell-cmd
+named_args	run-shell-cmd	
+tags_enum	run-shell-cmd	
+attributes_enum	run-shell-cmd	run-shell-cmd=<nil>
+tech_impl_enum	run-shell-cmd	
+string_lit	run-shell-cmd	0
+unnamed_args	run-shell-cmd 	run-shell-cmd
+named_args	run-shell-cmd 	
+tags_enum	run-shell-cmd 	
+attributes_enum	run-shell-cmd 	run-shell-cmd =<nil>
+tech_impl_enum	run-shell-cmd 	
+string_lit	run-shell-cmd 	0
+unnamed_args	run-shell-cmd echo // x	run-shell-cmdechox
+named_args	run-shell-cmd echo // x	
+tags_enum	run-shell-cmd echo // x	
+attributes_enum	run-shell-cmd echo // x	run-shell-cmd echo =<nil>x=<nil>
+tech_impl_enum	run-shell-cmd echo // x	
+string_lit	run-shell-cmd echo // x	0
+unnamed_args	if	if
+named_args	if	
+tags_enum	if	
+attributes_enum	if	if=<nil>
+tech_impl_enum	if	
+string_lit	if	0
+unnamed_args	if 	if
+named_args	if 	
+tags_enum	if 	
+attributes_enum	if 	if =<nil>
+tech_impl_enum	if 	
+string_lit	if 	0
+unnamed_args	if x	ifx
+named_args	if x	
+tags_enum	if x	
+attributes_enum	if x	if x=<nil>
+tech_impl_enum	if x	
+string_lit	if x	0
+unnamed_args	if x // c	ifxc
+named_args	if x // c	
+tags_enum	if x // c	
+attributes_enum	if x // c	if x =<nil>c=<nil>
+tech_impl_enum	if x // c	
+string_lit	if x // c	0
+unnamed_args	set x = 	setx
+named_args	set x = 	
+tags_enum	set x = 	
+attributes_enum	set x = 	set x =<nil>
+tech_impl_enum	set x = 	
+string_lit	set x = 	0
+unnamed_args	set x = y	setxy
+named_args	set x = y	
+tags_enum	set x = y	
+attributes_enum	set x = y	set x =y
+tech_impl_enum	set x = y	
+string_lit	set x = y	0
+unnamed_args	set x = y // c	setxyc
+named_args	set x = y // c	
+tags_enum	set x = y // c	
+attributes_enum	set x = y // c	set x =yc=<nil>
+tech_impl_enum	set x = y // c	
+string_lit	set x = y // c	0
+unnamed_args	set x = y | f | g	setxyfg
+named_args	set x = y | f | g	
+tags_enum	set x = y | f | g	
+attributes_enum	set x = y | f | g	set x =yf =<nil>g=<nil>
+tech_impl_enum	set x = y | f | g	
+string_lit	set x = y | f | g	0
+unnamed_args	set-str x	set-strx
+named_args	set-str x	
+tags_enum	set-str x	
+attributes_enum	set-str x	set-str x=<nil>
+tech_impl_enum	set-str x	
+string_lit	set-str x	0
+unnamed_args	set-str x = y	set-strxy
+named_args	set-str x = y	
+tags_enum	set-str x = y	
+attributes_enum	set-str x = y	set-str x =y
+tech_impl_enum	set-str x = y	
+string_lit	set-str x = y	0
+unnamed_args	set-str x = a | b	set-strxab
+named_args	set-str x = a | b	
+tags_enum	set-str x = a | b	
+attributes_enum	set-str x = a | b	set-str x =ab=<nil>
+tech_impl_enum	set-str x = a | b	
+string_lit	set-str x = a | b	0
+unnamed_args	for x in	forxin
+named_args	for x in	
+tags_enum	for x in	
+attributes_enum	for x in	for x in=<nil>
+tech_impl_enum	for x in	
+string_lit	for x in	0
+unnamed_args	for in y	foriny
+named_args	for in y	
+tags_enum	for in y	
+attributes_enum	for in y	for in y=<nil>
+tech_impl_enum	for in y	
+string_lit	for in y	0
+unnamed_args	for x in y z	forxinyz
+named_args	for x in y z	
+tags_enum	for x in y z	
+attributes_enum	for x in y z	for x in y z=<nil>
+tech_impl_enum	for x in y z	
+string_lit	for x in y z	0
+unnamed_args	for obj.prop in items	forobj.propinitems
+named_args	for obj.prop in items	
+tags_enum	for obj.prop in items	
+attributes_enum	for obj.prop in items	for obj=<nil>prop in items=<nil>
+tech_impl_enum	for obj.prop in items	
+string_lit	for obj.prop in items	0
+unnamed_args	stop-render x	stop-renderx
+named_args	stop-render x	
+tags_enum	stop-render x	
+attributes_enum	stop-render x	stop-render x=<nil>
+tech_impl_enum	stop-render x	
+string_lit	stop-render x	0
+unnamed_args	spaceless // c	spacelessc
+named_args	spaceless // c	
+tags_enum	spaceless // c	
+attributes_enum	spaceless // c	spaceless =<nil>c=<nil>
+tech_impl_enum	spaceless // c	
+string_lit	spaceless // c	0
+unnamed_args	spacelessx	spacelessx
+named_args	spacelessx	
+tags_enum	spacelessx	
+attributes_enum	spacelessx	spacelessx=<nil>
+tech_impl_enum	spacelessx	
+string_lit	spacelessx	0
+unnamed_args	call f(x: 1)	callfx1
+named_args	call f(x: 1)	x=1
+tags_enum	call f(x: 1)	
+attributes_enum	call f(x: 1)	call f=<nil>x=1
+tech_impl_enum	call f(x: 1)	
+string_lit	call f(x: 1)	0
+unnamed_args	call f()	callf
+named_args	call f()	
+tags_enum	call f()	
+attributes_enum	call f()	call f=<nil>
+tech_impl_enum	call f()	
+string_lit	call f()	0
+unnamed_args	call f	callf
+named_args	call f	
+tags_enum	call f	
+attributes_enum	call f	call f=<nil>
+tech_impl_enum	call f	
+string_lit	call f	0
+unnamed_args	fatal-error boom	fatal-errorboom
+named_args	fatal-error boom	
+tags_enum	fatal-error boom	
+attributes_enum	fatal-error boom	fatal-error boom=<nil>
+tech_impl_enum	fatal-error boom	
+string_lit	fatal-error boom	0
+unnamed_args	console-log hi	console-loghi
+named_args	console-log hi	
+tags_enum	console-log hi	
+attributes_enum	console-log hi	console-log hi=<nil>
+tech_impl_enum	console-log hi	
+string_lit	console-log hi	0
+unnamed_args	announce hi	announcehi
+named_args	announce hi	
+tags_enum	announce hi	
+attributes_enum	announce hi	announce hi=<nil>
+tech_impl_enum	announce hi	
+string_lit	announce hi	0
+unnamed_args	Kafka [type] #tag -- desc	Kafkatypetagdesc
+named_args	Kafka [type] #tag -- desc	
+tags_enum	Kafka [type] #tag -- desc	tag|<nil>
+attributes_enum	Kafka [type] #tag -- desc	Kafka =<nil>type=<nil>tag -- desc=<nil>
+tech_impl_enum	Kafka [type] #tag -- desc	type
+string_lit	Kafka [type] #tag -- desc	0
+unnamed_args	Name #a #b	Nameab
+named_args	Name #a #b	
+tags_enum	Name #a #b	a|<nil>b|<nil>
+attributes_enum	Name #a #b	Name =<nil>a =<nil>b=<nil>
+tech_impl_enum	Name #a #b	
+string_lit	Name #a #b	0
+unnamed_args	Name [type]	Nametype
+named_args	Name [type]	
+tags_enum	Name [type]	
+attributes_enum	Name [type]	Name =<nil>type=<nil>
+tech_impl_enum	Name [type]	type
+string_lit	Name [type]	0
+unnamed_args	Name (attr) #t	Nameattrt
+named_args	Name (attr) #t	
+tags_enum	Name (attr) #t	t|<nil>
+attributes_enum	Name (attr) #t	Name =<nil>attr=<nil>t=<nil>
+tech_impl_enum	Name (attr) #t	
+string_lit	Name (attr) #t	0
+unnamed_args	Name // comment	Namecomment
+named_args	Name // comment	
+tags_enum	Name // comment	
+attributes_enum	Name // comment	Name =<nil>comment=<nil>
+tech_impl_enum	Name // comment	
+string_lit	Name // comment	0
+unnamed_args	Name -- desc	Namedesc
+named_args	Name -- desc	
+tags_enum	Name -- desc	
+attributes_enum	Name -- desc	Name -- desc=<nil>
+tech_impl_enum	Name -- desc	
+string_lit	Name -- desc	0
+unnamed_args	Name [type] extra	Nametypeextra
+named_args	Name [type] extra	
+tags_enum	Name [type] extra	
+attributes_enum	Name [type] extra	Name =<nil>type=<nil>extra=<nil>
+tech_impl_enum	Name [type] extra	type
+string_lit	Name [type] extra	0
+unnamed_args	x: Int	xInt
+named_args	x: Int	x=Int
+tags_enum	x: Int	
+attributes_enum	x: Int	x=Int
+tech_impl_enum	x: Int	
+string_lit	x: Int	0
+unnamed_args	x:	Int	xInt
+named_args	x:	Int	x=Int
+tags_enum	x:	Int	
+attributes_enum	x:	Int	x=Int
+tech_impl_enum	x:	Int	
+string_lit	x:	Int	0
+unnamed_args	١٢٣	١٢٣
+named_args	١٢٣	
+tags_enum	١٢٣	
+attributes_enum	١٢٣	
+tech_impl_enum	١٢٣	
+string_lit	١٢٣	0
+unnamed_args	x: Int = ١٢٣	xInt١٢٣
+named_args	x: Int = ١٢٣	x=Int
+tags_enum	x: Int = ١٢٣	
+attributes_enum	x: Int = ١٢٣	x=Int
+tech_impl_enum	x: Int = ١٢٣	
+string_lit	x: Int = ١٢٣	0
+unnamed_args	#café #naïve	cafnave
+named_args	#café #naïve	
+tags_enum	#café #naïve	caf|<nil>na|<nil>
+attributes_enum	#café #naïve	caf=<nil>na=<nil>ve=<nil>
+tech_impl_enum	#café #naïve	
+string_lit	#café #naïve	0
+unnamed_args	a b: Int	abInt
+named_args	a b: Int	b=Int
+tags_enum	a b: Int	
+attributes_enum	a b: Int	a=<nil>b=Int
+tech_impl_enum	a b: Int	
+string_lit	a b: Int	0
+unnamed_args	SalesOrder	SalesOrder
+named_args	SalesOrder	
+tags_enum	SalesOrder	
+attributes_enum	SalesOrder	SalesOrder=<nil>
+tech_impl_enum	SalesOrder	
+string_lit	SalesOrder	0
+unnamed_args	sales order	salesorder
+named_args	sales order	
+tags_enum	sales order	
+attributes_enum	sales order	sales order=<nil>
+tech_impl_enum	sales order	
+string_lit	sales order	0
+unnamed_args	sales-order	sales-order
+named_args	sales-order	
+tags_enum	sales-order	
+attributes_enum	sales-order	sales-order=<nil>
+tech_impl_enum	sales-order	
+string_lit	sales-order	0
+unnamed_args	sales_order	sales_order
+named_args	sales_order	
+tags_enum	sales_order	
+attributes_enum	sales_order	sales_order=<nil>
+tech_impl_enum	sales_order	
+string_lit	sales_order	0
+unnamed_args	Order2Go	Order2Go
+named_args	Order2Go	
+tags_enum	Order2Go	
+attributes_enum	Order2Go	Order2Go=<nil>
+tech_impl_enum	Order2Go	
+string_lit	Order2Go	0
+unnamed_args	ABCDef	ABCDef
+named_args	ABCDef	
+tags_enum	ABCDef	
+attributes_enum	ABCDef	ABCDef=<nil>
+tech_impl_enum	ABCDef	
+string_lit	ABCDef	0
+unnamed_args	ABC	ABC
+named_args	ABC	
+tags_enum	ABC	
+attributes_enum	ABC	ABC=<nil>
+tech_impl_enum	ABC	
+string_lit	ABC	0
+unnamed_args	abcDEF	abcDEF
+named_args	abcDEF	
+tags_enum	abcDEF	
+attributes_enum	abcDEF	abcDEF=<nil>
+tech_impl_enum	abcDEF	
+string_lit	abcDEF	0
+unnamed_args	a1B2	a1B2
+named_args	a1B2	
+tags_enum	a1B2	
+attributes_enum	a1B2	a1B2=<nil>
+tech_impl_enum	a1B2	
+string_lit	a1B2	0
+unnamed_args	1stItem	1stItem
+named_args	1stItem	
+tags_enum	1stItem	
+attributes_enum	1stItem	stItem=<nil>
+tech_impl_enum	1stItem	
+string_lit	1stItem	0
+unnamed_args	9lives	9lives
+named_args	9lives	
+tags_enum	9lives	
+attributes_enum	9lives	lives=<nil>
+tech_impl_enum	9lives	
+string_lit	9lives	0
+unnamed_args	snake_case_already	snake_case_already
+named_args	snake_case_already	
+tags_enum	snake_case_already	
+attributes_enum	snake_case_already	snake_case_already=<nil>
+tech_impl_enum	snake_case_already	
+string_lit	snake_case_already	0
+unnamed_args	kebab-case-already	kebab-case-already
+named_args	kebab-case-already	
+tags_enum	kebab-case-already	
+attributes_enum	kebab-case-already	kebab-case-already=<nil>
+tech_impl_enum	kebab-case-already	
+string_lit	kebab-case-already	0
+unnamed_args	with space	withspace
+named_args	with space	
+tags_enum	with space	
+attributes_enum	with space	with space=<nil>
+tech_impl_enum	with space	
+string_lit	with space	0
+unnamed_args	  lead trail  	leadtrail
+named_args	  lead trail  	
+tags_enum	  lead trail  	
+attributes_enum	  lead trail  	lead trail  =<nil>
+tech_impl_enum	  lead trail  	
+string_lit	  lead trail  	0
+unnamed_args	under_score	under_score
+named_args	under_score	
+tags_enum	under_score	
+attributes_enum	under_score	under_score=<nil>
+tech_impl_enum	under_score	
+string_lit	under_score	0
+unnamed_args	dot.name	dot.name
+named_args	dot.name	
+tags_enum	dot.name	
+attributes_enum	dot.name	dot=<nil>name=<nil>
+tech_impl_enum	dot.name	
+string_lit	dot.name	0
+unnamed_args	com.example app	com.exampleapp
+named_args	com.example app	
+tags_enum	com.example app	
+attributes_enum	com.example app	com=<nil>example app=<nil>
+tech_impl_enum	com.example app	
+string_lit	com.example app	0
+unnamed_args	my/package	mypackage
+named_args	my/package	
+tags_enum	my/package	
+attributes_enum	my/package	my=<nil>package=<nil>
+tech_impl_enum	my/package	
+string_lit	my/package	0
+unnamed_args	a--b	a--b
+named_args	a--b	
+tags_enum	a--b	
+attributes_enum	a--b	a--b=<nil>
+tech_impl_enum	a--b	
+string_lit	a--b	0
+unnamed_args	x!!y	xy
+named_args	x!!y	
+tags_enum	x!!y	
+attributes_enum	x!!y	x=<nil>y=<nil>
+tech_impl_enum	x!!y	
+string_lit	x!!y	0
+unnamed_args	XMLHttpRequest	XMLHttpRequest
+named_args	XMLHttpRequest	
+tags_enum	XMLHttpRequest	
+attributes_enum	XMLHttpRequest	XMLHttpRequest=<nil>
+tech_impl_enum	XMLHttpRequest	
+string_lit	XMLHttpRequest	0
+unnamed_args	version2Final	version2Final
+named_args	version2Final	
+tags_enum	version2Final	
+attributes_enum	version2Final	version2Final=<nil>
+tech_impl_enum	version2Final	
+string_lit	version2Final	0
+unnamed_args	getHTTP2Response	getHTTP2Response
+named_args	getHTTP2Response	
+tags_enum	getHTTP2Response	
+attributes_enum	getHTTP2Response	getHTTP2Response=<nil>
+tech_impl_enum	getHTTP2Response	
+string_lit	getHTTP2Response	0
+unnamed_args	simple	simple
+named_args	simple	
+tags_enum	simple	
+attributes_enum	simple	simple=<nil>
+tech_impl_enum	simple	
+string_lit	simple	0
+unnamed_args	A	A
+named_args	A	
+tags_enum	A	
+attributes_enum	A	A=<nil>
+tech_impl_enum	A	
+string_lit	A	0
+unnamed_args	z9	z9
+named_args	z9	
+tags_enum	z9	
+attributes_enum	z9	z9=<nil>
+tech_impl_enum	z9	
+string_lit	z9	0
+unnamed_args	0	0
+named_args	0	
+tags_enum	0	
+attributes_enum	0	
+tech_impl_enum	0	
+string_lit	0	0
+unnamed_args	99 bottles	99bottles
+named_args	99 bottles	
+tags_enum	99 bottles	
+attributes_enum	99 bottles	bottles=<nil>
+tech_impl_enum	99 bottles	
+string_lit	99 bottles	0
+unnamed_args	café au lait	cafaulait
+named_args	café au lait	
+tags_enum	café au lait	
+attributes_enum	café au lait	caf=<nil>au lait=<nil>
+tech_impl_enum	café au lait	
+string_lit	café au lait	0
+unnamed_args	naïve	nave
+named_args	naïve	
+tags_enum	naïve	
+attributes_enum	naïve	na=<nil>ve=<nil>
+tech_impl_enum	naïve	
+string_lit	naïve	0
+unnamed_args	order-id-2	order-id-2
+named_args	order-id-2	
+tags_enum	order-id-2	
+attributes_enum	order-id-2	order-id-2=<nil>
+tech_impl_enum	order-id-2	
+string_lit	order-id-2	0
+unnamed_args	Sales Order Item	SalesOrderItem
+named_args	Sales Order Item	
+tags_enum	Sales Order Item	
+attributes_enum	Sales Order Item	Sales Order Item=<nil>
+tech_impl_enum	Sales Order Item	
+string_lit	Sales Order Item	0
+unnamed_args	sales  double space	salesdoublespace
+named_args	sales  double space	
+tags_enum	sales  double space	
+attributes_enum	sales  double space	sales  double space=<nil>
+tech_impl_enum	sales  double space	
+string_lit	sales  double space	0
+unnamed_args	tab	here	tabhere
+named_args	tab	here	
+tags_enum	tab	here	
+attributes_enum	tab	here	tab=<nil>here=<nil>
+tech_impl_enum	tab	here	
+string_lit	tab	here	0
+unnamed_args	under_score_mix ed	under_score_mixed
+named_args	under_score_mix ed	
+tags_enum	under_score_mix ed	
+attributes_enum	under_score_mix ed	under_score_mix ed=<nil>
+tech_impl_enum	under_score_mix ed	
+string_lit	under_score_mix ed	0
+unnamed_args	hyphen-and_underscore mix	hyphen-and_underscoremix
+named_args	hyphen-and_underscore mix	
+tags_enum	hyphen-and_underscore mix	
+attributes_enum	hyphen-and_underscore mix	hyphen-and_underscore mix=<nil>
+tech_impl_enum	hyphen-and_underscore mix	
+string_lit	hyphen-and_underscore mix	0

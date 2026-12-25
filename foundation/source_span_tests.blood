@@ -1,0 +1,14 @@
+namespace modelhike
+
+test "foundation SourceSpan empty merge and ordering" {
+    let empty = SourceSpan.empty()
+    assert empty.is_empty()
+    let a = SourceSpan.new("main.modelhike", 10, 20, 3, 5, "* id: ID", 0)
+    let b = SourceSpan.new("main.modelhike", 18, 40, 4, 1, "* name: String", 0)
+    let merged = a.merge(b)
+    assert merged.start_byte == 10
+    assert merged.end_byte == 40
+    assert merged.line == 3
+    assert merged.col == 5
+    assert empty.merge(a) == a
+}

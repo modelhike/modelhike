@@ -1,0 +1,180 @@
+namespace modelhike
+
+@derive(Copy)
+pub struct TextUtil {}
+
+priv fn text_is_upper(b: u8) -> bool {
+    b >= 'A' && b <= 'Z'
+}
+
+priv fn text_is_lower(b: u8) -> bool {
+    b >= 'a' && b <= 'z'
+}
+
+priv fn text_is_digit(b: u8) -> bool {
+    b >= '0' && b <= '9'
+}
+
+priv fn text_is_alnum(b: u8) -> bool {
+    text_is_upper(b) || text_is_lower(b) || text_is_digit(b) || b >= 128u8
+}
+
+priv fn text_lower_byte(b: u8) -> u8 {
+    if text_is_upper(b) { b + 32u8 } else { b }
+}
+
+priv fn text_upper_byte(b: u8) -> u8 {
+    if text_is_lower(b) { b - 32u8 } else { b }
+}
+
+priv fn text_words(s: str) -> Vec<str> {
+    let bytes = std.bytes.of_str(s)
+    let words = Vec.new<str>()
+    let cur = std.bytes.Bytes.new()
+    for i in 0..bytes.len() {
+        let b = bytes[i]
+        if !text_is_alnum(b) {
+            if cur.len() > 0 {
+                words.push(cur.to_str() ?? "")
+                cur.clear()
+            }
+        } else {
+            let boundary = cur.len() > 0 && (
+                (text_is_upper(b) && (
+                    text_is_lower(bytes[i - 1]) || text_is_digit(bytes[i - 1]) ||
+                    (i + 1 < bytes.len() && text_is_lower(bytes[i + 1]) && text_is_upper(bytes[i - 1]))
+                )) ||
+                (text_is_digit(b) && (text_is_lower(bytes[i - 1]) || text_is_upper(bytes[i - 1]))) ||
+                (text_is_upper(b) && text_is_digit(bytes[i - 1]))
+            )
+            if boundary {
+                words.push(cur.to_str() ?? "")
+                cur.clear()
+            }
+            cur.push_byte(b)
+        }
+    }
+    if cur.len() > 0 {
+        words.push(cur.to_str() ?? "")
+    }
+    words
+}
+
+priv fn text_push_lower_word(mut out: std.bytes.Bytes, word: str) {
+    out.push_str(std.text.lower(word))
+}
+
+priv fn text_push_upper_word(mut out: std.bytes.Bytes, word: str) {
+    out.push_str(std.text.upper(word))
+}
+
+priv fn text_push_capitalized_word(mut out: std.bytes.Bytes, word: str) {
+    let bytes = std.bytes.of_str(word)
+    for i in 0..bytes.len() {
+        out.push_byte(if i == 0 { text_upper_byte(bytes[i]) } else { text_lower_byte(bytes[i]) })
+    }
+}
+
+pub fn TextUtil.to_camel(s: str) -> str {
+    let words = text_words(s)
+    let out = std.bytes.Bytes.new()
+    for i in 0..words.len() {
+        if i == 0 {
+            text_push_lower_word(mut out, words[i])
+        } else {
+            text_push_capitalized_word(mut out, words[i])
+        }
+    }
+    out.to_str() ?? ""
+}
+
+pub fn TextUtil.to_pascal(s: str) -> str {
+    let words = text_words(s)
+    let out = std.bytes.Bytes.new()
+    for word in words {
+        text_push_capitalized_word(mut out, word)
+    }
+    out.to_str() ?? ""
+}
+
+priv fn text_join_words(s: str, sep: u8, upper: bool) -> str {
+    let words = text_words(s)
+    let out = std.bytes.Bytes.new()
+    for i in 0..words.len() {
+        if i > 0 { out.push_byte(sep) }
+        if upper {
+            text_push_upper_word(mut out, words[i])
+        } else {
+            text_push_lower_word(mut out, words[i])
+        }
+    }
+    out.to_str() ?? ""
+}
+
+pub fn TextUtil.to_snake(s: str) -> str {
+    text_join_words(s, '_', false)
+}
+
+pub fn TextUtil.to_kebab(s: str) -> str {
+    text_join_words(s, '-', false)
+}
+
+pub fn TextUtil.to_upper_snake(s: str) -> str {
+    text_join_words(s, '_', true)
+}
+
+priv fn text_first_char_len(bytes: [u8]) -> u64 {
+    if bytes.is_empty() { return 0 }
+    let b = bytes[0]
+    if b < 0x80u8 { return 1 }
+    if b < 0xe0u8 { return 2 }
+    if b < 0xf0u8 { return 3 }
+    4
+}
+
+pub fn TextUtil.capitalize_first(s: str) -> str {
+    let bytes = std.bytes.of_str(s)
+    if bytes.is_empty() { return "" }
+    let n = text_first_char_len(bytes)
+    let out = std.bytes.Bytes.with_capacity(bytes.len())
+    out.push_str(std.text.upper(s[0..n]))
+    for i in n..bytes.len() {
+        out.push_byte(bytes[i])
+    }
+    out.to_str() ?? ""
+}
+
+pub fn TextUtil.lowercase_first(s: str) -> str {
+    let bytes = std.bytes.of_str(s)
+    if bytes.is_empty() { return "" }
+    let n = text_first_char_len(bytes)
+    let out = std.bytes.Bytes.with_capacity(bytes.len())
+    out.push_str(std.text.lower(s[0..n]))
+    for i in n..bytes.len() {
+        out.push_byte(bytes[i])
+    }
+    out.to_str() ?? ""
+}
+
+pub fn TextUtil.pluralize(s: str) -> str {
+    Pluralizer.apply(s)
+}
+
+pub fn TextUtil.singularize(s: str) -> str {
+    let lower = std.text.ascii_lower_str(s)
+    if lower == "people" { return "person" }
+    if lower == "children" { return "child" }
+    if lower.ends_with("ies") && s.len() > 3 {
+        return "${s[0..s.len() - 3]}y"
+    }
+    if lower.ends_with("ches") || lower.ends_with("shes") {
+        return s[0..s.len() - 2].clone()
+    }
+    if (lower.ends_with("ses") || lower.ends_with("xes") || lower.ends_with("zes")) && s.len() > 2 {
+        return s[0..s.len() - 2].clone()
+    }
+    if lower.ends_with("s") && !lower.ends_with("ss") && s.len() > 1 {
+        return s[0..s.len() - 1].clone()
+    }
+    s.clone()
+}

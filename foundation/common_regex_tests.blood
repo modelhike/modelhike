@@ -1,0 +1,14 @@
+namespace modelhike
+
+test "foundation CommonRegexPatterns core ModelHike patterns compile and match" {
+    assert CommonRegexPatterns.whitespace().compile()?.is_whole_match(" \t")
+    assert CommonRegexPatterns.non_whitespace().compile()?.is_whole_match("abc")
+    assert CommonRegexPatterns.name_with_whitespace().compile()?.is_whole_match("full Name-9")
+    assert CommonRegexPatterns.variable().compile()?.is_whole_match("user_name-9")
+    assert !CommonRegexPatterns.variable().compile()?.is_whole_match("user name")
+    assert CommonRegexPatterns.object_property().compile()?.is_whole_match("@user.name-9")
+    assert CommonRegexPatterns.integer().compile()?.is_whole_match("123")
+    assert CommonRegexPatterns.double().compile()?.is_whole_match("12.34")
+    assert CommonRegexPatterns.string_literal().compile()?.is_whole_match("'hello'")
+    assert CommonRegexPatterns.string_literal().compile()?.is_whole_match("\"hello\"")
+}

@@ -1,0 +1,36 @@
+namespace modelhike
+
+test "business docs are deterministic and traceable to source spans" {
+    provide { std.sys.Host } {
+        let text = verify_fixture_text("inventory.modelhike")?
+        let ir = lower_verify_fixture("inventory.modelhike", text)
+        let bundle = BusinessDocGenerator.generate(ir)
+        let bundle2 = BusinessDocGenerator.generate(ir)
+        assert bundle.markdown == bundle2.markdown
+        assert bundle.traceability_json == bundle2.traceability_json
+        assert bundle.markdown.contains("# Business Specification")
+        assert bundle.markdown.contains("InventoryItem")
+        assert bundle.markdown.contains("Inventory Flow")
+        assert bundle.markdown.contains("deplete")
+        assert bundle.markdown.contains("bytes ")
+        // traceability index links entity, flow, transitions, rules back to source
+        assert bundle.traceability_json.contains("\"kind\":\"entity\"")
+        assert bundle.traceability_json.contains("\"kind\":\"flow\"")
+        assert bundle.traceability_json.contains("\"kind\":\"transition\"")
+        assert bundle.traceability_json.contains("\"kind\":\"rule\"")
+        assert bundle.traceability_json.contains("inventory.modelhike")
+        assert bundle.traceability_json.contains("\"span\":[")
+        assert bundle.traceability_json.contains("\"line\":")
+    }
+}
+
+test "business docs surface invariant text and rule rejects" {
+    provide { std.sys.Host } {
+        let text = verify_fixture_text("inventory.modelhike")?
+        let ir = lower_verify_fixture("inventory.modelhike", text)
+        let bundle = BusinessDocGenerator.generate(ir)
+        assert bundle.markdown.contains("invariants:")
+        assert bundle.markdown.contains("reject: negative stock")
+        assert bundle.markdown.contains("`stock`")
+    }
+}

@@ -1,0 +1,181 @@
+namespace modelhike
+
+test "inline loader preserves source identifiers and optional support content" {
+    let loader = InlineModelLoader.single("stdin.modelhike", """
+        Customer
+        ========
+
+        """)
+        .with_common("common.modelhike", """
+            Audit
+            =====
+
+            """)
+        .with_config("main.tconfig", """
+            -----
+            name : value
+            -----
+
+            """)
+    let input = loader.load()
+    assert input.domain_files.len() == 1
+    assert input.domain_files[0].identifier == "stdin.modelhike"
+    assert input.common_model is .Some(_)
+    assert input.generation_config is .Some(_)
+    assert input.config_file().get("name") == .Some("value")
+}
+
+test "local file loader reads single file adjacent common model and main config using MemFs" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.create_dir("/model")?
+        std.sys.write_text("/model/app.modelhike", """
+            Customer
+            ========
+
+            """)?
+        std.sys.write_text("/model/common.modelhike", """
+            Audit
+            =====
+
+            """)?
+        std.sys.write_text("/model/main.tconfig", """
+            -----
+            name : value
+            -----
+
+            """)?
+        let input = InputResolver.load_file_or_directory("/model/app.modelhike")?
+        assert input.domain_files.len() == 1
+        assert input.domain_files[0].identifier == "/model/app.modelhike"
+        assert input.common_model is .Some(_)
+        assert input.generation_config is .Some(_)
+    }
+}
+
+test "local file loader reads sorted directory model files using MemFs" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.create_dir("/model")?
+        std.sys.write_text("/model/z.modelhike", """
+            Z
+            =
+
+            """)?
+        std.sys.write_text("/model/a.modelhike", """
+            A
+            =
+
+            """)?
+        std.sys.write_text("/model/common.modelhike", """
+            Audit
+            =====
+
+            """)?
+        std.sys.write_text("/model/main.tconfig", """
+            -----
+            name : value
+            -----
+
+            """)?
+        std.sys.write_text("/model/ignore.txt", "no")?
+        let input = InputResolver.load_file_or_directory("/model")?
+        assert input.domain_files.len() == 2
+        assert input.domain_files[0].identifier == "/model/a.modelhike"
+        assert input.domain_files[1].identifier == "/model/z.modelhike"
+        assert input.common_model is .Some(_)
+        assert input.generation_config is .Some(_)
+    }
+}
+
+test "local file loader missing path reports filesystem error" {
+    provide { std.sys.MemFs } {
+        let failed: bool = try {
+            let _ = InputResolver.load_file_or_directory("/missing.modelhike")?
+            false
+        } catch {
+            std.sys.IoError { .. } => true,
+            _ => ?,
+        }
+        assert failed
+    }
+}
+
+test "local directory loader ignores nested non-model and uppercase-extension entries" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/model/nested")?
+        std.sys.write_text("/model/root.modelhike", "Root\n====\n")?
+        std.sys.write_text("/model/nested/inner.modelhike", "Inner\n=====\n")?
+        std.sys.write_text("/model/upper.MODELHIKE", "Upper\n=====\n")?
+        std.sys.write_text("/model/notes.txt", "not a model")?
+        let input = InputResolver.load_file_or_directory("/model")?
+        assert input.domain_files.len() == 1
+        assert input.domain_files[0].identifier == "/model/root.modelhike"
+    }
+}
+
+test "local directory loader accepts an empty directory and an empty model file distinctly" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.create_dir("/empty")?
+        let empty = InputResolver.load_file_or_directory("/empty")?
+        assert empty.domain_files.is_empty()
+        assert !empty.has_domain_files()
+
+        std.sys.Fs.create_dir("/blank")?
+        std.sys.write_text("/blank/app.modelhike", "")?
+        let blank = InputResolver.load_file_or_directory("/blank")?
+        assert blank.domain_files.len() == 1
+        assert blank.domain_files[0].content == ""
+        assert blank.has_domain_files()
+    }
+}
+
+test "local file loader reads a direct file even without the model extension" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.create_dir("/model")?
+        std.sys.write_text("/model/input.txt", "Customer\n========\n")?
+        let input = InputResolver.load_file_or_directory("/model/input.txt")?
+        assert input.domain_files.len() == 1
+        assert input.domain_files[0].identifier == "/model/input.txt"
+        assert input.domain_files[0].content == "Customer\n========\n"
+    }
+}
+
+test "local loader propagates malformed utf8 from domain common and config files" {
+    provide { std.sys.MemFs } {
+        std.sys.Fs.create_dir("/domain")?
+        std.sys.Fs.write("/domain/app.modelhike", [0xFFu8, 0xFEu8].to_vec())?
+        let failed: bool = try {
+            let _ = InputResolver.load_file_or_directory("/domain")?
+            false
+        } catch {
+            std.Malformed { .. } => true,
+            _ => ?,
+        }
+        assert failed
+    }
+    provide { std.sys.MemFs } {
+        std.sys.Fs.create_dir("/common")?
+        std.sys.write_text("/common/app.modelhike", "Customer\n========\n")?
+        std.sys.Fs.write("/common/common.modelhike", [0xFFu8, 0xFEu8].to_vec())?
+        let failed: bool = try {
+            let _ = InputResolver.load_file_or_directory("/common")?
+            false
+        } catch {
+            std.Malformed { .. } => true,
+            _ => ?,
+        }
+        assert failed
+    }
+    provide { std.sys.MemFs } {
+        std.sys.Fs.create_dir("/config")?
+        std.sys.write_text("/config/app.modelhike", "Customer\n========\n")?
+        std.sys.Fs.write("/config/main.tconfig", [0xFFu8, 0xFEu8].to_vec())?
+        let failed: bool = try {
+            let _ = InputResolver.load_file_or_directory("/config")?
+            false
+        } catch {
+            std.Malformed { .. } => true,
+            _ => ?,
+        }
+        assert failed
+    }
+}

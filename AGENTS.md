@@ -1,0 +1,93 @@
+# modelhike agent notes
+
+Package-local working notes for agents. Keep this file current when package structure, commands, public contracts, generated artifacts, or verification workflows change.
+
+## Scope
+
+`modelhike` is the core deterministic ModelHike compiler package: `.modelhike` parsing, arena-backed model representation, TemplateSoup/SoupyScript rendering, pipeline orchestration, Canonical Semantic IR, behavioral verification, reference emission, and the offline WASM playground bridge. It depends on `regex_builder`, Blood `verify`, and Blood `decimal`; downstream packages are `modelhike_blueprints` and `modelhike_cli`.
+
+## Commands
+
+Run normal Blood commands from this package directory:
+
+```sh
+# inner loop
+blood test
+blood test modelling/loader_tests.blood
+blood test -k '<test-name-substring>' semantics/verifier_tests.blood
+
+# finish gate
+blood check
+blood lint modelhike
+BLOOD_NO_VERDICT_CACHE=1 blood test
+```
+
+`BLOOD_NO_VERDICT_CACHE=1` is important here because proof-backed verification tests must execute against current inputs rather than cached verdicts.
+
+When this checkout is a member of the ModelHike monorepo workspace, run commands through `../../scripts/workspace` (for example `../../scripts/workspace test modelhike`) so sibling dependencies resolve locally during development. For workflows that must execute with this package as the working directory, use `../../scripts/workspace --in modelhike ...` from the monorepo root-equivalent invocation or `scripts/workspace --in modelhike ...` at the monorepo root.
+
+Package-directory workflows:
+
+```sh
+# regenerate embedded DSL resources after editing dsl/*.dsl.md
+blood run modelhike.embedding.main
+
+# build and run the core devtester smoke executable
+blood build modelhike.main -o /tmp/modelhike-devtester
+/tmp/modelhike-devtester
+/tmp/modelhike-devtester --input path/to/input.modelhike
+```
+
+In the monorepo, run package-directory workflows through the overlay, for example `scripts/workspace --in modelhike run modelhike.embedding.main` from the monorepo root.
+
+## Source map
+
+| Path | Responsibility |
+|---|---|
+| `foundation/` | source spans, diagnostics, canonical JSON, digests, assets, regex helpers, pluralization, text utilities |
+| `modelling/` | input loading, parsing, `ModelSpace` arenas and typed IDs, architecture/domain objects, APIs, annotations, CodeLogic, extended DSL objects |
+| `scripting/` | TemplateSoup/SoupyScript values, contexts, expressions, statements, modifiers, operators, wrappers, blueprint loading and aggregation |
+| `pipeline/` | hydration, annotation processing, validation, rendering, artifact plans, lenient and strict persistence |
+| `semantics/` | Canonical IR, lowering, interpreter, finite verification, reference emission, diffing, conformance, monitoring, docs/evidence/cache/orchestration |
+| `wasm/` | pure playground request handler, WASM export shim, browser worker assets |
+| `dsl/` | canonical DSL specifications; these are the grammar source of truth |
+| `fixtures/` | checked-in react, verification, and regex golden-corpus fixtures |
+| `devtester/` | executable smoke harness for parse → hydrate → annotations → validate plus leave-workflow verification |
+| `embedding/`, `tools/` | committed generated DSL embedding and its generator |
+
+The detailed subsystem documentation is in `docs/`; read the relevant guide before editing a subsystem.
+
+## Architectural invariants
+
+1. **Determinism.** Preserve sorted paths, canonical JSON, fixed registration order, explicit verification profiles, stable digests, and byte-identical output for identical inputs.
+2. **Pure core, explicit effects.** Parser, hydration, rendering, lowering, interpretation, exploration, diffing, and monitoring stay pure. Filesystem, process, environment, and libc effects belong only at public boundary functions with explicit `needs` declarations.
+3. **Arena model.** `ModelSpace` owns typed arena tables and relationships use typed IDs. Do not introduce recursive ownership, deep-copied template object graphs, or unstable ordering.
+4. **Source traceability.** Parsed objects retain `SourceSpan`, IR nodes retain source identity, emitted reference code carries source-map entries, and diagnostics/evidence should point back to authored model text whenever possible.
+5. **Artifact-plan separation.** Rendering produces an in-memory `ArtifactPlan`; persistence is a separate explicit host decision. Dry-run must remain zero-write.
+6. **Fail-closed trust boundaries.** Strict publication evaluates evidence before destination writes and rehashes staged bytes before promotion. Do not weaken these checks to make tests pass.
+7. **Single semantics owner.** The IR interpreter is the reference execution semantics. Reference emission, conformance, monitoring, and verification cross-check it rather than redefining behavior.
+8. **Compatibility.** `.modelhike` grammar, blueprint template language/files, and generated non-Blood target output are external compatibility surfaces. Do not break them silently.
+
+## Generated artifacts and fixtures
+
+- `embedding/dsl_embedded.blood` and `embedding/dsl_embedded_tests.blood` are generated from `dsl/*.dsl.md` by `tools/embed_dsl.blood`. Never hand-edit them; run `blood run modelhike.embedding.main` from this package directory after DSL edits.
+- `semantics/leave_ref.blood` is generated by `RefEmitter` and pinned byte-for-byte by tests. Do not hand-edit it. There is no separate regeneration command; when intentional emitter or fixture changes alter the output, refresh it from the same `RefEmitter.emit(ir, "leaveref")` computation used by `ref_emitter_tests.blood` in the same change.
+- `fixtures/regex_golden/` pins normalized regex behavior byte-for-byte. Its expected files encode two deliberate contracts: contiguous tag runs enumerate every tag individually, and the content-line matcher suppresses the trailing empty end-of-input match.
+- Blood has no compile-time file access, so committed generated embeddings are intentional and their generated tests pin digests/lengths.
+
+## Extending the regex golden corpus
+
+`fixtures/regex_golden/` holds `corpus.txt` (inputs), `words.txt`, and the expected output files for the pattern groups exercised by `scripting/regex_golden_tests.blood`. To extend coverage:
+
+1. Add the new inputs to `corpus.txt` (and words to `words.txt` when pluralizer coverage is intended).
+2. Recompute every affected expected file with the same computation functions used by `regex_golden_tests.blood`; do not edit only the tail of an expected file by hand, because ordering and normalization are contractual.
+3. Review the diff carefully for unintended regex-engine drift, then run `BLOOD_NO_VERDICT_CACHE=1 blood test scripting/regex_golden_tests.blood`.
+
+The expected files encode two deliberate behavior contracts: contiguous tag runs enumerate every tag individually, and the content-line matcher suppresses the trailing empty match at end of input.
+
+## DSL and semantics notes
+
+- The canonical grammar documents live in `dsl/`; update them in the same change as any syntax behavior change.
+- `IrVerifyModel` and `BfsExplorer` are independent finite-exploration paths and must agree exactly on exhaustive state/edge counts and counterexample traces.
+- `RefEmitter` support boundaries are explicit and recorded as coverage notes. Do not claim broader verification/emission coverage in docs than the implementation actually provides.
+- The WASM playground request handler is pure and zero-`needs`; keep native and WASM canonical JSON behavior identical.

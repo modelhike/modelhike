@@ -1,0 +1,117 @@
+namespace modelhike
+
+@derive(Eq, Show)
+pub struct DslDirective {
+    pub name: str,
+    pub value: str,
+    pub span: SourceSpan,
+}
+
+pub fn DslDirective.parse_line(line0: str, move span: SourceSpan) -> Option<DslDirective> {
+    let line = std.text.trim(line0)
+    if !line.starts_with("@") { return .None }
+    let body = std.text.Builder.new()
+    body.push_str_range(line, 1, line.len() - 1)
+    let text = std.text.trim(body.finish())
+    let bytes = std.bytes.of_str(text)
+    for i in 0..text.len() {
+        if bytes[i] == ':' && i + 1 < text.len() && bytes[i + 1] == ':' {
+            let left = std.text.Builder.new()
+            left.push_str_range(text, 0, i)
+            let right = std.text.Builder.new()
+            right.push_str_range(text, i + 2, text.len() - i - 2)
+            return .Some(DslDirective { name: std.text.trim(left.finish()), value: std.text.trim(right.finish()), span })
+        }
+    }
+    .None
+}
+
+@derive(Eq, Show)
+pub struct DslBodyLine {
+    pub text: str,
+    pub depth: u64,
+    pub span: SourceSpan,
+}
+
+pub fn DslBodyLine.new(text: str, depth: u64, move span: SourceSpan) -> DslBodyLine {
+    DslBodyLine { text: std.text.trim(text), depth, span }
+}
+
+pub fn ExtendedDsl.scope_depth_and_text(line0: str) -> (u64, str) {
+    let text = std.text.trim(line0)
+    let depth: u64 = 0
+    while text.starts_with("|") {
+        depth += 1
+        let rest = std.text.Builder.new()
+        rest.push_str_range(text, 1, text.len() - 1)
+        text = std.text.trim(rest.finish())
+    }
+    (depth, text)
+}
+
+pub fn ExtendedDsl.split_comma_list(value: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    for part in std.text.split(value, ",") {
+        let item = std.text.trim(part)
+        if !item.is_empty() { out.push(item) }
+    }
+    out
+}
+
+pub fn ExtendedDsl.is_known_top_level_start(parser: LineParser) -> bool {
+    parser.current_line().starts_with(">>>") ||
+    ContainerParser.can_parse(parser) ||
+    ModuleParser.can_parse(parser) ||
+    SubModuleParser.can_parse(parser) ||
+    DomainObjectParser.can_parse(parser) ||
+    DtoObjectParser.can_parse(parser) ||
+    SystemParser.can_parse(parser) ||
+    FlowParser.can_parse(parser) ||
+    RulesParser.can_parse(parser) ||
+    UiViewParser.can_parse(parser) ||
+    PrintableParser.can_parse(parser) ||
+    ConfigObjectParser.can_parse(parser)
+}
+
+pub fn ExtendedDsl.drop_first_and_last_words(line0: str) -> str {
+    let line = std.text.trim(line0)
+    let bytes = std.bytes.of_str(line)
+    let first_end: u64 = 0
+    while first_end < line.len() && bytes[first_end] != ' ' && bytes[first_end] != '\t' { first_end += 1 }
+    let last_start = line.len()
+    while last_start > 0 && bytes[last_start - 1] != ' ' && bytes[last_start - 1] != '\t' { last_start -= 1 }
+    if first_end >= last_start { return "" }
+    let out = std.text.Builder.new()
+    out.push_str_range(line, first_end, last_start - first_end)
+    std.text.trim(out.finish())
+}
+
+pub fn ExtendedDsl.fence_has_prefix_filler_suffix(line0: str, fence: u8, filler: u8) -> bool {
+    let line = std.text.trim(line0)
+    if line.len() < 3 { return false }
+    let bytes = std.bytes.of_str(line)
+    if bytes[0] != fence || bytes[line.len() - 1] != fence { return false }
+    for i in 1..(line.len() - 1) {
+        if bytes[i] != filler { return false }
+    }
+    true
+}
+
+pub fn ExtendedDsl.extract_between(text: str, open: u8, close: u8) -> Option<str> {
+    let bytes = std.bytes.of_str(text)
+    let start: Option<u64> = .None
+    for i in 0..text.len() {
+        if bytes[i] == open { start = .Some(i); break }
+    }
+    if start is .None { return .None }
+    if start is .Some(s) {
+        for j in (s + 1)..text.len() {
+            if bytes[j] == close {
+                let out = std.text.Builder.new()
+                out.push_str_range(text, s + 1, j - s - 1)
+                return .Some(std.text.trim(out.finish()))
+            }
+        }
+    }
+    .None
+}

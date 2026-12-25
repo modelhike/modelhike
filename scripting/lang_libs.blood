@@ -1,0 +1,201 @@
+namespace modelhike
+
+priv fn ll_slice(s: str, from: u64, to: u64) -> str {
+    let out = std.text.Builder.new()
+    out.push_str_range(s, from, to - from)
+    out.finish()
+}
+
+priv fn ll_is_upper(b: u8) -> bool { b >= 'A' && b <= 'Z' }
+priv fn ll_is_lower(b: u8) -> bool { b >= 'a' && b <= 'z' }
+priv fn ll_is_digit(b: u8) -> bool { b >= '0' && b <= '9' }
+priv fn ll_is_alpha(b: u8) -> bool { ll_is_upper(b) || ll_is_lower(b) }
+priv fn ll_lower_byte(b: u8) -> u8 { if ll_is_upper(b) { b + 32u8 } else { b } }
+
+pub fn text_upper_first(s: str) -> str {
+    if s.is_empty() { return "" }
+    let bytes = std.bytes.of_str(s)
+    let out = std.bytes.Bytes.new()
+    let first = bytes[0]
+    if ll_is_lower(first) { out.push_byte(first - 32u8) } else { out.push_byte(first) }
+    for i in 1..s.len() { out.push_byte(bytes[i]) }
+    out.to_str() ?? s.clone()
+}
+
+pub fn text_lower_first(s: str) -> str {
+    if s.is_empty() { return "" }
+    let bytes = std.bytes.of_str(s)
+    let out = std.bytes.Bytes.new()
+    out.push_byte(ll_lower_byte(bytes[0]))
+    for i in 1..s.len() { out.push_byte(bytes[i]) }
+    out.to_str() ?? s.clone()
+}
+
+pub fn text_capitalise_words(s: str) -> str {
+    let bytes = std.bytes.of_str(s)
+    let out = std.bytes.Bytes.new()
+    let boundary = true
+    for b in bytes {
+        if ll_is_alpha(b) {
+            if boundary { out.push_byte(if ll_is_lower(b) { b - 32u8 } else { b }) } else { out.push_byte(ll_lower_byte(b)) }
+            boundary = false
+        } else {
+            out.push_byte(b)
+            boundary = true
+        }
+    }
+    out.to_str() ?? s.clone()
+}
+
+/// Every maximal run of characters outside `[A-Za-z0-9]` collapses into one
+/// `-` through regex replacement.
+pub fn text_normalize_for_folder_name(s: str) -> str {
+    if (try regex_builder.raw("[^A-Za-z0-9]+").compile()).ok() is .Some(rx) {
+        rx.replace_all(s, "-")
+    } else { s.clone() }
+}
+
+/// Spaces become `.` first, then every maximal run of characters outside
+/// `[A-Za-z_.0-9]` collapses into one `_` through regex replacement.
+pub fn text_normalize_for_package_name(s: str) -> str {
+    let spaced = std.text.replace(s, " ", ".")
+    let normalized = if (try regex_builder.raw("[^A-Za-z_.0-9]+").compile()).ok() is .Some(rx) {
+        rx.replace_all(spaced, "_")
+    } else { spaced }
+    if !normalized.is_empty() && ll_is_digit(std.bytes.of_str(normalized)[0]) { "value${normalized}" } else { normalized }
+}
+
+priv fn ll_replace_camel_boundaries(s: str, pattern: str, template: str) -> str {
+    if (try regex_builder.raw(pattern).compile()).ok() is .Some(rx) {
+        rx.replace_all_template(s, template)
+    } else { s.clone() }
+}
+
+/// Camel-case splitting through the three ordered capture-template regex
+/// replacements: acronym runs, lowercase-to-upper/digit, and digit-to-upper.
+pub fn text_split_camel(s: str, separator: str) -> str {
+    let template = "$$1${separator}$$2"
+    let step1 = ll_replace_camel_boundaries(s, "([A-Z]+)([A-Z][a-z]|[0-9])", template)
+    let step2 = ll_replace_camel_boundaries(step1, "([a-z])([A-Z]|[0-9])", template)
+    let step3 = ll_replace_camel_boundaries(step2, "([0-9])([A-Z])", template)
+    std.text.lower(step3)
+}
+
+pub fn text_camel_to_kebab(s: str) -> str {
+    text_split_camel(s, "-")
+}
+
+pub fn text_camel_to_snake(s: str) -> str {
+    text_split_camel(s, "_")
+}
+
+/// English pluralization, delegating to the rules engine in
+/// `foundation/pluralizer.blood`.
+pub fn text_pluralize(word: str) -> str {
+    Pluralizer.apply(word)
+}
+
+pub fn typescript_typename_for_kind(kind: TypeKind) -> str {
+    match kind {
+        .Unknown => "UnKnown",
+        .Int => "number",
+        .Decimal => "number",
+        .Double => "number",
+        .Float => "number",
+        .Bool => "boolean",
+        .String => "string",
+        .Date => "Date",
+        .DateTime => "Date",
+        .Buffer => "Buffer",
+        .Id => "string",
+        .Any => "any",
+        .Reference(_) => "Reference",
+        .MultiReference(_) => "Reference",
+        .ExtendedReference(_) => "ExtendedReference",
+        .MultiExtendedReference(_) => "ExtendedReference",
+        .CodedValue(_) => "CodedValue",
+        .CustomType(name) => name.clone(),
+    }
+}
+
+pub fn typescript_default_value_for_kind(kind: TypeKind) -> str {
+    match kind {
+        .Unknown => "UnKnown",
+        .Int => "0",
+        .Decimal => "0",
+        .Double => "0",
+        .Float => "0",
+        .Bool => "false",
+        .String => "null",
+        .Date => "Date",
+        .DateTime => "Date",
+        .Buffer => "null",
+        .Id => "\"\"",
+        .Any => "null",
+        .CustomType(_) => "null",
+        _ => "null",
+    }
+}
+
+pub fn java_typename_for_kind(kind: TypeKind) -> str {
+    match kind {
+        .Unknown => "UnKnown",
+        .Int => "Integer",
+        .Decimal => "BigDecimal",
+        .Double => "Double",
+        .Float => "Float",
+        .Bool => "Boolean",
+        .String => "String",
+        .Date => "Date",
+        .DateTime => "Date",
+        .Buffer => "Byte[]",
+        .Id => "String",
+        .Any => "Object",
+        .Reference(_) => "Reference",
+        .MultiReference(_) => "Reference",
+        .ExtendedReference(_) => "ExtendedReference",
+        .MultiExtendedReference(_) => "ExtendedReference",
+        .CodedValue(_) => "CodedValue",
+        .CustomType(name) => name.clone(),
+    }
+}
+
+pub fn java_default_value_for_kind(kind: TypeKind) -> str {
+    match kind {
+        .Unknown => "UnKnown",
+        .Int => "0",
+        .Decimal => "0",
+        .Double => "0",
+        .Float => "0",
+        .Bool => "false",
+        .String => "null",
+        .Date => "new Date()",
+        .DateTime => "new Date()",
+        .Id => "\"\"",
+        .Any => "null",
+        _ => "null",
+    }
+}
+
+pub fn graphql_typename_for_kind(kind: TypeKind) -> str {
+    match kind {
+        .Unknown => "UnKnown",
+        .Int => "Int",
+        .Decimal => "Float",
+        .Double => "Float",
+        .Float => "Float",
+        .Bool => "Boolean",
+        .String => "String",
+        .Date => "Date",
+        .DateTime => "DateTime",
+        .Buffer => "Byte[]",
+        .Id => "ID",
+        .Any => "Object",
+        .Reference(_) => "Reference",
+        .MultiReference(_) => "Reference",
+        .ExtendedReference(_) => "ExtendedReference",
+        .MultiExtendedReference(_) => "ExtendedReference",
+        .CodedValue(_) => "CodedValue",
+        .CustomType(name) => name.clone(),
+    }
+}

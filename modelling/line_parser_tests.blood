@@ -1,0 +1,40 @@
+namespace modelhike
+
+test "line parser strips UTF-8 BOM and preserves original byte spans across CRLF" {
+    let parser = LineParser.new("fixture.modelhike", "\u{feff}first\r\n  second  \n// comment\nlast")
+    assert parser.line_count() == 4
+    assert parser.current_line() == "first"
+    let first = parser.current_span(0)
+    assert first.start_byte == 3
+    assert first.end_byte == 8
+    assert first.line == 1
+    parser.skip_line()
+    assert parser.current_raw() == "  second  "
+    assert parser.current_line() == "second"
+    assert parser.current_line_trim_trailing() == "  second"
+    let second = parser.current_span(2)
+    assert second.start_byte == 10
+    assert second.end_byte == 20
+    assert second.line == 2
+    assert second.col == 3
+    assert second.level == 2
+    parser.skip_line()
+    assert parser.is_current_line_empty_or_commented()
+    assert parser.lookahead_non_empty() == "last"
+    parser.skip_lines(2)
+    assert parser.is_eof()
+    assert parser.current_line() == ""
+}
+
+test "line parser trailing empty line lookahead and reset match split semantics" {
+    let parser = LineParser.new("x", "a\n")
+    assert parser.line_count() == 2
+    assert parser.peek_line() == ""
+    parser.skip_line()
+    assert parser.current_raw() == ""
+    assert parser.lines_remaining()
+    parser.skip_line()
+    assert parser.is_eof()
+    parser.reset()
+    assert parser.current_line() == "a"
+}

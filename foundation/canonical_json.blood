@@ -1,0 +1,209 @@
+namespace modelhike
+
+@derive(Eq, Show)
+pub enum JsonValue {
+    Null,
+    Bool(bool),
+    Int(i64),
+    Float(f64),
+    Str(str),
+    Array(Vec<JsonValue>),
+    Object(Vec<JsonField>),
+}
+
+@derive(Eq, Show)
+pub struct JsonField {
+    pub key: str,
+    pub value: JsonValue,
+}
+
+pub fn JsonField.new(key: str, move value: JsonValue) -> JsonField {
+    JsonField { key: key.clone(), value }
+}
+
+priv fn json_push_indent(mut out: std.bytes.Bytes, depth: u64) {
+    for _ in 0..depth {
+        out.push_str("  ")
+    }
+}
+
+priv fn json_push_hex4(mut out: std.bytes.Bytes, b: u8) {
+    let digits = "0123456789abcdef"
+    out.push_str("\\u00")
+    out.push_byte(std.bytes.of_str(digits)[(b >> 4)])
+    out.push_byte(std.bytes.of_str(digits)[(b & 0x0f)])
+}
+
+priv fn json_push_escaped(mut out: std.bytes.Bytes, s: str, escape_slash: bool) {
+    out.push_byte('"')
+    for b in std.bytes.of_str(s) {
+        if b == '"' {
+            out.push_str("\\\"")
+        } else if b == '\\' {
+            out.push_str("\\\\")
+        } else if b == '/' && escape_slash {
+            out.push_str("\\/")
+        } else if b == 0x08u8 {
+            out.push_str("\\b")
+        } else if b == 0x09u8 {
+            out.push_str("\\t")
+        } else if b == 0x0au8 {
+            out.push_str("\\n")
+        } else if b == 0x0cu8 {
+            out.push_str("\\f")
+        } else if b == 0x0du8 {
+            out.push_str("\\r")
+        } else if b < 0x20u8 {
+            json_push_hex4(mut out, b)
+        } else {
+            out.push_byte(b)
+        }
+    }
+    out.push_byte('"')
+}
+
+priv fn json_sorted_fields(fields: [JsonField]) -> Vec<JsonField> {
+    let sorted = fields.to_vec()
+    sorted.sort_by(|a: JsonField, b: JsonField| -> std.Ordering { a.key.cmp(b.key) })
+    sorted
+}
+
+priv fn json_encode_compact_into(v: JsonValue, mut out: std.bytes.Bytes) {
+    match v {
+        .Null => out.push_str("null"),
+        .Bool(b) => out.push_str(if b { "true" } else { "false" }),
+        .Int(i) => out.push_str("${i}"),
+        .Float(f) => out.push_str("${f}"),
+        .Str(s) => json_push_escaped(mut out, s, false),
+        .Array(items) => {
+            out.push_byte('[')
+            for i in 0..items.len() {
+                if i > 0 { out.push_byte(',') }
+                json_encode_compact_into(items[i], mut out)
+            }
+            out.push_byte(']')
+        },
+        .Object(fields) => {
+            out.push_byte('{')
+            let sorted = json_sorted_fields(fields)
+            for i in 0..sorted.len() {
+                if i > 0 { out.push_byte(',') }
+                json_push_escaped(mut out, sorted[i].key, false)
+                out.push_byte(':')
+                json_encode_compact_into(sorted[i].value, mut out)
+            }
+            out.push_byte('}')
+        },
+    }
+}
+
+priv fn json_encode_pretty_into(v: JsonValue, mut out: std.bytes.Bytes, depth: u64) {
+    match v {
+        .Null => out.push_str("null"),
+        .Bool(b) => out.push_str(if b { "true" } else { "false" }),
+        .Int(i) => out.push_str("${i}"),
+        .Float(f) => out.push_str("${f}"),
+        .Str(s) => json_push_escaped(mut out, s, true),
+        .Array(items) => {
+            out.push_str("[\n")
+            if items.is_empty() {
+                out.push_byte('\n')
+            } else {
+                for i in 0..items.len() {
+                    json_push_indent(mut out, depth + 1)
+                    json_encode_pretty_into(items[i], mut out, depth + 1)
+                    if i + 1 < items.len() { out.push_byte(',') }
+                    out.push_byte('\n')
+                }
+            }
+            json_push_indent(mut out, depth)
+            out.push_byte(']')
+        },
+        .Object(fields) => {
+            out.push_str("{\n")
+            let sorted = json_sorted_fields(fields)
+            if sorted.is_empty() {
+                out.push_byte('\n')
+            } else {
+                for i in 0..sorted.len() {
+                    json_push_indent(mut out, depth + 1)
+                    json_push_escaped(mut out, sorted[i].key, true)
+                    out.push_str(" : ")
+                    json_encode_pretty_into(sorted[i].value, mut out, depth + 1)
+                    if i + 1 < sorted.len() { out.push_byte(',') }
+                    out.push_byte('\n')
+                }
+            }
+            json_push_indent(mut out, depth)
+            out.push_byte('}')
+        },
+    }
+}
+
+pub fn JsonValue.encode_canonical(v: JsonValue) -> str {
+    let out = std.bytes.Bytes.new()
+    json_encode_compact_into(v, mut out)
+    out.to_str() ?? ""
+}
+
+pub fn JsonValue.encode_pretty(v: JsonValue) -> str {
+    let out = std.bytes.Bytes.new()
+    json_encode_pretty_into(v, mut out, 0)
+    out.to_str() ?? ""
+}
+
+pub fn JsonValue.object(move fields: Vec<JsonField>) -> JsonValue {
+    .Object(fields)
+}
+
+pub fn JsonValue.array(move items: Vec<JsonValue>) -> JsonValue {
+    .Array(items)
+}
+
+pub fn JsonValue.str(s: str) -> JsonValue {
+    .Str(s.clone())
+}
+
+pub fn JsonValue.int(i: i64) -> JsonValue {
+    .Int(i)
+}
+
+pub fn JsonValue.bool(b: bool) -> JsonValue {
+    .Bool(b)
+}
+
+pub struct JsonObject {
+    priv fields: Vec<JsonField>,
+}
+
+pub fn JsonObject.new() -> JsonObject {
+    JsonObject { fields: Vec.new<JsonField>() }
+}
+
+pub fn JsonObject.field(move o: JsonObject, key: str, move value: JsonValue) -> JsonObject {
+    o.fields.push(JsonField.new(key, move value))
+    o
+}
+
+pub fn JsonObject.field_str(move o: JsonObject, key: str, value: str) -> JsonObject {
+    o.field(key, .Str(value.clone()))
+}
+
+pub fn JsonObject.field_int(move o: JsonObject, key: str, value: i64) -> JsonObject {
+    o.field(key, .Int(value))
+}
+
+pub fn JsonObject.field_bool(move o: JsonObject, key: str, value: bool) -> JsonObject {
+    o.field(key, .Bool(value))
+}
+
+pub fn JsonObject.field_opt_str(move o: JsonObject, key: str, value: Option<str>) -> JsonObject {
+    match value {
+        .Some(s) => o.field(key, .Str(s.clone())),
+        .None => o.field(key, .Null),
+    }
+}
+
+pub fn JsonObject.build(move o: JsonObject) -> JsonValue {
+    .Object(o.fields)
+}

@@ -1,0 +1,16 @@
+mop	hello world	wor	true
+mop	hello world	^hello	true
+mop	hello world	^world	false
+mop	abc123	\d+	true
+mop	abc	^[a-z]+$	true
+mop	abc1	^[a-z]+$	false
+mop	foo	foo|bar	true
+mop	baz	foo|bar	false
+mop	aaaa	a{2,}	true
+mop	x	a{2,}	false
+mop	test123test	[0-9]+	true
+mop	UPPER	[a-z]	false
+mop	123	.	true
+mop		x	false
+mop		.*	true
+mop	hello	(	false

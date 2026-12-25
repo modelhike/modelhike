@@ -1,0 +1,1121 @@
+namespace modelhike
+
+@derive(Copy)
+pub struct ValidateModelsPass {}
+
+priv struct ValidationTypeTarget {
+    normalized: str,
+    display: str,
+}
+
+priv fn validate_lookup_suggestions(query: str, candidates: [str], label: str) -> Vec<DiagnosticSuggestion> {
+    let out = Vec.new<DiagnosticSuggestion>()
+    if Suggestions.did_you_mean(query, candidates, 2) is .Some(suggestion) {
+        out.push(move suggestion)
+    }
+    let sorted = candidates.to_vec()
+    sorted.sort_by(|a: str, b: str| -> std.Ordering { a.cmp(b) })
+    let message = if sorted.is_empty() {
+        "${label}: (none)"
+    } else if sorted.len() <= 8 {
+        "${label}: ${std.text.join(sorted, ", ")}"
+    } else {
+        let preview = Vec.new<str>()
+        for i in 0..8u64 { preview.push(sorted[i].clone()) }
+        "${label}: ${std.text.join(preview, ", ")} … (+${sorted.len() - 8} more)"
+    }
+    out.push(DiagnosticSuggestion.new(.AvailableOptions, message, .None, sorted))
+    out
+}
+
+priv fn validate_type_targets(type_info: TypeInfo) -> Vec<ValidationTypeTarget> {
+    let out = Vec.new<ValidationTypeTarget>()
+    match type_info.kind {
+        .Reference(target) => out.push(ValidationTypeTarget { normalized: target.target_name.clone(), display: target.given_name.clone() ?? target.target_name.clone() }),
+        .ExtendedReference(target) => out.push(ValidationTypeTarget { normalized: target.target_name.clone(), display: target.given_name.clone() ?? target.target_name.clone() }),
+        .MultiReference(targets) => for target in targets { out.push(ValidationTypeTarget { normalized: target.target_name.clone(), display: target.given_name.clone() ?? target.target_name.clone() }) },
+        .MultiExtendedReference(targets) => for target in targets { out.push(ValidationTypeTarget { normalized: target.target_name.clone(), display: target.given_name.clone() ?? target.target_name.clone() }) },
+        .CustomType(name) => if !name.is_empty() { out.push(ValidationTypeTarget { normalized: name.clone(), display: type_info.given_name.clone() ?? name.clone() }) },
+        _ => {},
+    }
+    out
+}
+
+priv fn validate_known_type_names(ms: ModelSpace) -> Vec<str> {
+    let out = Vec.new<str>()
+    for entity in ms.entities { out.push(entity.givenname.clone()) }
+    for dto in ms.dtos { out.push(dto.givenname.clone()) }
+    out
+}
+
+priv fn validate_type_exists(ms: ModelSpace, target: str) -> bool {
+    ms.find_type(target) is .Some(_)
+}
+
+priv fn validate_module_reference_exists(ms: ModelSpace, wanted_name: str) -> bool {
+    let wanted = std.text.lower(ParserUtil.normalize_for_variable_name(wanted_name))
+    for module in ms.modules {
+        if std.text.lower(module.name) == wanted || std.text.lower(ParserUtil.normalize_for_variable_name(module.givenname)) == wanted { return true }
+    }
+    false
+}
+
+priv fn validate_unresolved_modules(mut out: Vec<Diagnostic>, ms: ModelSpace) {
+    let candidates = Vec.new<str>()
+    for module in ms.modules { candidates.push(module.givenname.clone()) }
+    for container in ms.containers {
+        for member in container.module_members {
+            if validate_module_reference_exists(ms, member.name) { continue }
+            out.push(Diagnostic.new(
+                .Warning,
+                .Some(DIAGNOSTIC_W303),
+                "Container '${container.givenname}': module reference '+ ${member.name}' could not be resolved.",
+                .Some(member.span.clone()),
+                validate_lookup_suggestions(member.name, candidates, "known modules"),
+            ))
+        }
+    }
+}
+
+priv fn validate_duplicate_type_names(mut out: Vec<Diagnostic>, ms: ModelSpace) {
+    let seen = std.Map.new<str, str>()
+    for entity in ms.entities {
+        if seen.lookup_str(entity.name) is .Some(existing) {
+            out.push(Diagnostic.new(.Warning, .Some(DIAGNOSTIC_W304), "Duplicate type name '${entity.givenname}'. First occurrence: ${existing}.", .Some(entity.span.clone()), Vec.new<DiagnosticSuggestion>()))
+        } else {
+            seen.insert(entity.name.clone(), entity.givenname.clone())
+        }
+    }
+    for dto in ms.dtos {
+        if seen.lookup_str(dto.name) is .Some(existing) {
+            out.push(Diagnostic.new(.Warning, .Some(DIAGNOSTIC_W304), "Duplicate type name '${dto.givenname}'. First occurrence: ${existing}.", .Some(dto.span.clone()), Vec.new<DiagnosticSuggestion>()))
+        } else {
+            seen.insert(dto.name.clone(), dto.givenname.clone())
+        }
+    }
+}
+
+priv fn validate_duplicate_members_for_type(mut out: Vec<Diagnostic>, type_name: str, properties: [Property], methods: [MethodObject]) {
+    let seen_props = std.Map.new<str, bool>()
+    for prop in properties {
+        if seen_props.contains_str(prop.name) {
+            out.push(Diagnostic.new(.Warning, .Some(DIAGNOSTIC_W305), "Duplicate property '${prop.givenname}' in type '${type_name}'.", .Some(prop.span.clone()), Vec.new<DiagnosticSuggestion>()))
+        } else {
+            seen_props.insert(prop.name.clone(), true)
+        }
+    }
+    let seen_methods = std.Map.new<str, bool>()
+    for method in methods {
+        if seen_methods.contains_str(method.name) {
+            out.push(Diagnostic.new(.Warning, .Some(DIAGNOSTIC_W306), "Duplicate method '${method.givenname}' in type '${type_name}'.", .Some(method.span.clone()), Vec.new<DiagnosticSuggestion>()))
+        } else {
+            seen_methods.insert(method.name.clone(), true)
+        }
+    }
+}
+
+priv fn validate_duplicate_member_names(mut out: Vec<Diagnostic>, ms: ModelSpace) {
+    for entity in ms.entities {
+        validate_duplicate_members_for_type(mut out, entity.givenname, entity.properties, entity.methods)
+    }
+    for dto in ms.dtos {
+        validate_duplicate_members_for_type(mut out, dto.givenname, dto.properties, dto.methods)
+    }
+}
+
+priv fn validate_w301_for_object(mut out: Vec<Diagnostic>, ms: ModelSpace, object_name: str, prop: Property) {
+    let candidates = validate_known_type_names(ms)
+    for target in validate_type_targets(prop.type_info) {
+        if target.normalized.is_empty() { continue }
+        if validate_type_exists(ms, target.normalized) { continue }
+        out.push(Diagnostic.new(
+            .Warning,
+            .Some(DIAGNOSTIC_W301),
+            "Type '${target.display}' referenced by property '${prop.givenname}' in '${object_name}' not found.",
+            .Some(prop.span.clone()),
+            validate_lookup_suggestions(target.display, candidates, "known types"),
+        ))
+    }
+}
+
+priv fn validate_unresolved_type_references(mut out: Vec<Diagnostic>, ms: ModelSpace) {
+    for entity in ms.entities {
+        for prop in entity.properties {
+            validate_w301_for_object(mut out, ms, entity.givenname, prop)
+        }
+    }
+    for dto in ms.dtos {
+        for prop in dto.properties { validate_w301_for_object(mut out, ms, dto.givenname, prop) }
+    }
+}
+
+priv fn validate_name_in_lower(names: [str], wanted: str) -> bool {
+    let needle = std.text.lower(wanted)
+    for name in names {
+        if std.text.lower(name) == needle { return true }
+    }
+    false
+}
+
+priv fn validate_push_unique(mut names: Vec<str>, value: str) {
+    if !validate_name_in_lower(names, value) { names.push(value.clone()) }
+}
+
+priv fn validate_collect_at_names(ms: ModelSpace) -> Vec<str> {
+    let names = Vec.new<str>()
+    for module in ms.modules {
+        for expression in module.expressions { validate_push_unique(mut names, expression.name) }
+        for constraint in module.named_constraints { validate_push_unique(mut names, constraint.name) }
+    }
+    names
+}
+
+priv fn validate_authored_at_names(ms: ModelSpace) -> Vec<str> {
+    let names = Vec.new<str>()
+    for module in ms.modules {
+        for expression in module.expressions { validate_push_unique(mut names, expression.givenname) }
+        for constraint in module.named_constraints { validate_push_unique(mut names, constraint.name) }
+    }
+    names.sort_by(|a: str, b: str| -> std.Ordering { a.cmp(b) })
+    names
+}
+
+priv fn validate_property_at_refs(mut out: Vec<Diagnostic>, prop: Property, owner_name: str, known_names: [str], candidate_names: [str]) {
+    if prop.applied_default_expression is .Some(reference) {
+        if !validate_name_in_lower(known_names, reference) {
+            out.push(Diagnostic.new(
+                .Warning,
+                .Some(DIAGNOSTIC_W302),
+                "Unresolved `@${reference}` default expression reference on property '${prop.givenname}' in '${owner_name}'.",
+                .Some(prop.span.clone()),
+                validate_lookup_suggestions(reference, candidate_names, "known expressions/constraints"),
+            ))
+        }
+    }
+    for reference in prop.applied_constraints {
+        if !validate_name_in_lower(known_names, reference) {
+            out.push(Diagnostic.new(
+                .Warning,
+                .Some(DIAGNOSTIC_W302),
+                "Unresolved `@${reference}` constraint reference on property '${prop.givenname}' in '${owner_name}'.",
+                .Some(prop.span.clone()),
+                validate_lookup_suggestions(reference, candidate_names, "known expressions/constraints"),
+            ))
+        }
+    }
+}
+
+priv fn validate_unresolved_at_references(mut out: Vec<Diagnostic>, ms: ModelSpace) {
+    let known = validate_collect_at_names(ms)
+    let candidates = validate_authored_at_names(ms)
+    for module in ms.modules {
+        for expression in module.expressions {
+            validate_property_at_refs(mut out, expression, module.givenname, known, candidates)
+        }
+    }
+    for entity in ms.entities {
+        let scoped = known.clone()
+        for constraint in entity.named_constraints { validate_push_unique(mut scoped, constraint.name) }
+        for prop in entity.properties {
+            validate_property_at_refs(mut out, prop, entity.givenname, scoped, candidates)
+        }
+    }
+    for dto in ms.dtos {
+        for prop in dto.properties { validate_property_at_refs(mut out, prop, dto.givenname, known, candidates) }
+    }
+}
+
+priv fn validate_identity_marking(mut out: Vec<Diagnostic>, ms: ModelSpace) {
+    for entity in ms.entities {
+        if entity.artifact_kind != .EmbeddedType { continue }
+        for prop in entity.properties {
+            if prop.name == "_id" || prop.name == "id" {
+                out.push(Diagnostic.new(
+                    .Warning,
+                    .Some(DIAGNOSTIC_W308),
+                    "Type '${entity.givenname}' has an '${prop.givenname}' property but no primary-key marker (**) or ID type, so it is treated as an embedded type. Mark the identity field with ** to make it an entity.",
+                    .Some(prop.span.clone()),
+                    Vec.new<DiagnosticSuggestion>(),
+                ))
+                break
+            }
+        }
+    }
+}
+
+/// Detects `#tag()` — a tag written with empty parentheses — by enumerating
+/// the regex-builder tag-item pattern rather than scanning identifier bytes manually.
+priv fn validate_empty_paren_tag(line: str) -> Option<str> {
+    let rx = regex_compile_or_none(mh_tag_item_capturing()) ?? return .None
+    for m in rx.find_all(line) {
+        if m.group_owned(2, line) is .Some(arg) && std.text.trim(arg).is_empty() {
+            return m.group_owned(1, line)
+        }
+    }
+    .None
+}
+
+/// Rebuilds a property line with the first balanced `{ ... }` block removed.
+priv fn validate_remove_first_brace_block(line: str) -> str {
+    let bytes = std.bytes.of_str(line)
+    let open: u64 = line.len()
+    for i in 0..line.len() {
+        if bytes[i] == '{' { open = i; break }
+    }
+    if open >= line.len() { return line.clone() }
+    let depth: u64 = 0
+    let close: u64 = line.len()
+    for i in open..line.len() {
+        if bytes[i] == '{' { depth += 1 }
+        if bytes[i] == '}' {
+            depth -= 1
+            if depth == 0 { close = i; break }
+        }
+    }
+    let out = std.text.Builder.new()
+    out.push_str_range(line, 0, open)
+    if close + 1 < line.len() { out.push_str_range(line, close + 1, line.len() - close - 1) }
+    out.finish()
+}
+
+priv fn validate_push_e621(mut out: Vec<Diagnostic>, parser: LineParser, tag: str) {
+    let span = parser.current_span(0)
+    out.push(Diagnostic.new(
+        .Error,
+        .Some(DIAGNOSTIC_E621),
+        "##${tag}() has empty parentheses. Either remove them — '#${tag}' — or supply an argument, e.g. '#${tag}(value)'.() has empty parentheses — supply an argument or remove the parentheses",
+        .Some(move span),
+        Vec.new<DiagnosticSuggestion>(),
+    ))
+}
+
+
+// MARK: - E618 CodeLogic same-depth ownership diagnostics
+//
+// CodeLogic line parsing and statement-building
+// ownership checks: a block opener owns specific same-depth continuation
+// keywords only when NO blank (or pipe-only) separator line intervenes;
+// otherwise the unowned continuation — or a standalone sub-statement — is an
+// `E618` parse error that `modelhike fix` repairs by inserting a blank line.
+
+priv struct E618Line {
+    depth: u64,
+    keyword: str,
+    line_no: u64,
+    raw: str,
+    preceded_by_separator: bool,
+}
+
+priv fn e618_split_lines(content: str) -> Vec<str> {
+    std.text.split(content, "\n")
+}
+
+priv fn e618_first_non_ws(line: str) -> u8 {
+    let bytes = std.bytes.of_str(line)
+    for i in 0..line.len() {
+        if bytes[i] != ' ' && bytes[i] != '\t' { return bytes[i] }
+    }
+    0u8
+}
+
+/// Line parsing: count leading pipes/spaces, detect `>` block openers,
+/// lowercase the keyword, rewrite bare `key = value` lines to `assign` and
+/// raw/sub-statement content lines to `unknown`.
+priv fn e618_parse_line(raw: str, line_no: u64, sep: bool) -> Option<E618Line> {
+    let bytes = std.bytes.of_str(raw)
+    let n: u64 = 0
+    let i: u64 = 0
+    while i < raw.len() {
+        let c = bytes[i]
+        if c == '|' { n += 1; i += 1; continue }
+        if c == ' ' || c == '\t' { i += 1; continue }
+        break
+    }
+    let rest_b = std.text.Builder.new()
+    if i < raw.len() { rest_b.push_str_range(raw, i, raw.len() - i) }
+    let rest = rest_b.finish()
+    if rest.is_empty() { return .None }
+    let is_block = rest.starts_with(">")
+    if is_block && n < 1 { return .None }
+    let content = if is_block {
+        let cb = std.text.Builder.new()
+        if rest.len() > 1 { cb.push_str_range(rest, 1, rest.len() - 1) }
+        std.text.trim(cb.finish())
+    } else {
+        rest.clone()
+    }
+    if content.is_empty() { return .None }
+    let first = ParserUtil.first_word(content)
+    let second = std.text.trim_start(ParserUtil.drop_first_word(content))
+    let first_lower = std.text.lower(first)
+    let depth = if is_block { n } else { n + 1 }
+    if !is_block && second.starts_with("=") {
+        return .Some(E618Line { depth, keyword: "assign", line_no, raw: raw.clone(), preceded_by_separator: sep })
+    }
+    if CodeLogicStmtKind.parse(first_lower) == .Unknown {
+        if is_block {
+            return .Some(E618Line { depth, keyword: first_lower.clone(), line_no, raw: raw.clone(), preceded_by_separator: sep })
+        }
+        return .Some(E618Line { depth, keyword: "unknown", line_no, raw: raw.clone(), preceded_by_separator: sep })
+    }
+    if !is_block && codelogic_is_sub_statement_only(first_lower) {
+        return .Some(E618Line { depth, keyword: "unknown", line_no, raw: raw.clone(), preceded_by_separator: sep })
+    }
+    .Some(E618Line { depth, keyword: first_lower.clone(), line_no, raw: raw.clone(), preceded_by_separator: sep })
+}
+
+/// Separator lines consist solely of `|`, space and tab.
+priv fn e618_is_separator_line(line: str) -> bool {
+    let bytes = std.bytes.of_str(line)
+    for i in 0..line.len() {
+        let c = bytes[i]
+        if c != '|' && c != ' ' && c != '\t' { return false }
+    }
+    true
+}
+
+priv fn e618_span(file: str, line: E618Line) -> SourceSpan {
+    let bytes = std.bytes.of_str(line.raw)
+    let col: u64 = 1
+    while col <= line.raw.len() && (bytes[col - 1] == ' ' || bytes[col - 1] == '\t') { col += 1 }
+    SourceSpan { file: file.clone(), start_byte: 0, end_byte: 0, line: line.line_no, col, line_content: line.raw.clone(), level: 0 }
+}
+
+priv fn e618_diag_ownership(file: str, line: E618Line, owner_kw: str, owned: [str]) -> Diagnostic {
+    let sorted = owned.to_vec()
+    sorted.sort_by(|a: str, b: str| -> std.Ordering { a.cmp(b) })
+    Diagnostic.new(
+        .Error,
+        .Some(DIAGNOSTIC_E618),
+        "'${owner_kw}' does not own same-depth keyword '${line.keyword}'. Insert a blank line before '${line.keyword}' to start a new sibling block. If this is nested inside another block, use that parent scope's blank-line prefix. Owned continuations: [${std.text.join(sorted, ", ")}].",
+        .Some(e618_span(file, line)),
+        Vec.new<DiagnosticSuggestion>(),
+    )
+}
+
+priv fn e618_diag_standalone(file: str, line: E618Line) -> Diagnostic {
+    Diagnostic.new(
+        .Error,
+        .Some(DIAGNOSTIC_E618),
+        "'${line.keyword}' cannot appear as a standalone statement. It must be claimed by its parent block at the same depth without a separating blank line.",
+        .Some(e618_span(file, line)),
+        Vec.new<DiagnosticSuggestion>(),
+    )
+}
+
+/// Recursive statement-building scan limited to the two E618 checks.
+/// Returns the index scanning stopped at plus the first diagnostic (the
+/// parse throws on the first error, terminating the scan).
+priv fn e618_scan_level(lines: [E618Line], file: str, start: u64, base_depth: u64) -> (u64, Option<Diagnostic>) {
+    let i = start
+    while i < lines.len() && lines[i].depth == base_depth {
+        let line = lines[i].clone()
+        i += 1
+        if i < lines.len() && lines[i].depth > base_depth {
+            let (next, diag) = e618_scan_level(lines, file, i, lines[i].depth)
+            if diag is .Some(_) { return (next, diag) }
+            i = next
+        }
+        let owned = codelogic_owned_continuations(line.keyword)
+        if !owned.is_empty() {
+            while i < lines.len() && lines[i].depth == base_depth && !lines[i].preceded_by_separator && owned.contains(lines[i].keyword) {
+                i += 1
+                if i < lines.len() && lines[i].depth > base_depth {
+                    let (next2, diag2) = e618_scan_level(lines, file, i, lines[i].depth)
+                    if diag2 is .Some(_) { return (next2, diag2) }
+                    i = next2
+                }
+            }
+            if i < lines.len() && lines[i].depth == base_depth && !lines[i].preceded_by_separator {
+                let next_kw = lines[i].keyword
+                if next_kw != "unknown" && !owned.contains(next_kw) {
+                    return (i, .Some(e618_diag_ownership(file, lines[i].clone(), line.keyword, owned)))
+                }
+            }
+        }
+        if codelogic_is_sub_statement_only(line.keyword) {
+            return (i, .Some(e618_diag_standalone(file, line)))
+        }
+    }
+    (i, .None)
+}
+
+/// Scans one collected logic region (already inside the fences),
+/// parsing it at base depth 1.
+priv fn e618_scan_region(file: str, raws: [str], line_nos: [u64]) -> Option<Diagnostic> {
+    let parsed = Vec.new<E618Line>()
+    let sep = false
+    for k in 0..raws.len() {
+        let raw = raws[k]
+        if raw.is_empty() { sep = true; continue }
+        if e618_parse_line(raw, line_nos[k], sep) is .Some(line) {
+            parsed.push(move line)
+            sep = false
+        } else if e618_is_separator_line(raw) {
+            sep = true
+        }
+    }
+    if parsed.is_empty() { return .None }
+    let (_, diag) = e618_scan_level(parsed, file, 0, 1)
+    diag
+}
+
+priv fn e618_has_only(line: str, ch: u8) -> bool {
+    if line.is_empty() { return false }
+    let bytes = std.bytes.of_str(line)
+    for i in 0..line.len() {
+        if bytes[i] != ch { return false }
+    }
+    true
+}
+
+/// Tilde fence delimiter: trimmed line of 3+ identical backtick/quote chars.
+priv fn e618_tilde_fence(trimmed: str) -> Option<str> {
+    if trimmed.len() < 3 { return .None }
+    let bytes = std.bytes.of_str(trimmed)
+    let c = bytes[0]
+    if c != '`' && c != '\'' && c != '"' { return .None }
+    if e618_has_only(trimmed, c) { return .Some(trimmed.clone()) }
+    .None
+}
+
+/// True when a raw line terminates a logic region without being consumed —
+/// first non-whitespace char is a recognised DSL prefix (`* - _ @ # ~ + =`),
+/// matching fenced-region termination.
+priv fn e618_terminates_region(raw: str) -> bool {
+    let c = e618_first_non_ws(raw)
+    c == '*' || c == '-' || c == '_' || c == '@' || c == '#' || c == '~' || c == '+' || c == '='
+}
+
+/// Scans the region starting at index `start` until the closing fence,
+/// a DSL-prefix terminator, or end of input. Returns the first E618
+/// diagnostic in the region, if any.
+priv fn e618_scan_collected(file: str, lines: [str], start: u64, closing: str) -> Option<Diagnostic> {
+    let raws = Vec.new<str>()
+    let nos = Vec.new<u64>()
+    let j = start
+    while j < lines.len() {
+        let raw = lines[j]
+        if std.text.trim(raw) == closing { break }
+        if e618_terminates_region(raw) { break }
+        raws.push(raw.clone())
+        nos.push(j + 1)
+        j += 1
+    }
+    e618_scan_region(file, raws, nos)
+}
+
+/// Full-file E618 pass: detects tilde-prefix and setext method headers,
+/// collects their logic regions and applies the ownership checks.
+priv fn validate_e618_file(file: ModelSourceFile) -> Option<Diagnostic> {
+    let lines = e618_split_lines(file.content)
+    let i: u64 = 0
+    while i < lines.len() {
+        let raw = lines[i]
+        let t = std.text.trim(raw)
+        if t.is_empty() || LineParser.is_comment_line(t) { i += 1; continue }
+        let dummy = SourceSpan { file: file.identifier.clone(), start_byte: 0, end_byte: 0, line: i + 1, col: 1, line_content: raw.clone(), level: 0 }
+        let tilde_method = t.starts_with("~") && !e618_has_only(t, '~')
+        let setext_method = !tilde_method && i + 1 < lines.len() && e618_has_only(std.text.trim(lines[i + 1]), '-')
+        if !tilde_method && !setext_method { i += 1; continue }
+        if MethodObject.parse_signature(t, move dummy) is .None { i += 1; continue }
+        if setext_method {
+            if e618_scan_collected(file.identifier, lines, i + 2, "---") is .Some(diag) { return .Some(diag) }
+            i += 2
+            continue
+        }
+        // tilde method: skip blank/comment lines, then require an opening fence
+        let j = i + 1
+        while j < lines.len() {
+            let lt = std.text.trim(lines[j])
+            if lt.is_empty() || LineParser.is_comment_line(lt) { j += 1; continue }
+            break
+        }
+        if j < lines.len() {
+            if e618_tilde_fence(std.text.trim(lines[j])) is .Some(fence) {
+                if e618_scan_collected(file.identifier, lines, j + 1, fence) is .Some(diag) { return .Some(diag) }
+                i = j + 1
+                continue
+            }
+        }
+        i += 1
+    }
+    .None
+}
+
+
+/// Strips the leading `|` body-line prefix used inside virtual groups.
+priv fn validate_strip_pipe(line0: str) -> str {
+    let line = std.text.trim(line0)
+    if !line.starts_with("|") { return line }
+    let rest = std.text.Builder.new()
+    if line.len() > 1 { rest.push_str_range(line, 1, line.len() - 1) }
+    std.text.trim(rest.finish())
+}
+
+/// Scans system regions for virtual-group body shape (`W621`) and infra node
+/// headers that cannot be parsed (`W620`). Both are non-fatal warnings.
+priv fn validate_system_regions(mut out: Vec<Diagnostic>, file: ModelSourceFile) {
+    let lines = std.text.split(file.content, "\n")
+    let in_system = false
+    let system_header_open = false
+    let group_depth: u64 = 0
+    let group_name = ""
+    let i: u64 = 0
+    while i < lines.len() {
+        let raw = lines[i]
+        let trimmed = std.text.trim(raw)
+        if trimmed == "* * *" {
+            if system_header_open {
+                system_header_open = false
+            } else if in_system {
+                in_system = false
+                group_depth = 0
+            } else {
+                in_system = true
+                system_header_open = true
+            }
+            i += 1
+            continue
+        }
+        if trimmed.is_empty() || LineParser.is_comment_line(trimmed) { i += 1; continue }
+        let stripped = validate_strip_pipe(trimmed)
+        let is_opening = stripped.starts_with("+---") && stripped != "+---" && stripped.len() > 4
+        let is_closing = stripped == "+---"
+        if group_depth > 0 {
+            if is_opening {
+                group_depth += 1
+                i += 1
+                continue
+            }
+            if is_closing {
+                group_depth -= 1
+                i += 1
+                continue
+            }
+            if !trimmed.starts_with("|") {
+                let span = SourceSpan { file: file.identifier.clone(), start_byte: 0, end_byte: 0, line: i + 1, col: 1, line_content: raw.clone(), level: 0 }
+                out.push(Diagnostic.new(.Warning, .Some(DIAGNOSTIC_W621), "Virtual group '${group_name}': unexpected line '${trimmed}' — expected a '|' body line or '+---' closing fence.", .Some(move span), Vec.new<DiagnosticSuggestion>()))
+                i += 1
+                continue
+            }
+        } else if in_system && is_opening {
+            group_depth = 1
+            let name_part = std.text.Builder.new()
+            if stripped.len() > 4 { name_part.push_str_range(stripped, 4, stripped.len() - 4) }
+            let meta = std.text.trim(name_part.finish())
+            group_name = meta.clone()
+            i += 1
+            continue
+        }
+        if (in_system || group_depth > 0) && i + 1 < lines.len() {
+            let next_stripped = validate_strip_pipe(lines[i + 1])
+            if LineParser.has_only(next_stripped, '+') && !stripped.starts_with("+") {
+                let bytes = std.bytes.of_str(stripped)
+                let first = if stripped.is_empty() { 32u8 } else { bytes[0] }
+                let starts_ok = (first >= 'A' && first <= 'Z') || (first >= 'a' && first <= 'z') || first == '_'
+                if !starts_ok {
+                    let span = SourceSpan { file: file.identifier.clone(), start_byte: 0, end_byte: 0, line: i + 1, col: 1, line_content: raw.clone(), level: 0 }
+                    out.push(Diagnostic.new(.Warning, .Some(DIAGNOSTIC_W620), "Infra node header '${trimmed}' could not be parsed — name must start with a letter.", .Some(move span), Vec.new<DiagnosticSuggestion>()))
+                }
+                i += 2
+                continue
+            }
+        }
+        i += 1
+    }
+}
+
+priv fn validate_syntax_file(mut out: Vec<Diagnostic>, file: ModelSourceFile) {
+    if validate_e618_file(file) is .Some(diag) {
+        out.push(move diag)
+        return
+    }
+    let parser = LineParser.new(file.identifier, file.content)
+    let in_domain = false
+    let in_dto = false
+    while parser.lines_remaining() {
+        let line = parser.current_line()
+        if DomainObjectParser.can_parse(parser) {
+            in_domain = true
+            in_dto = false
+            if validate_empty_paren_tag(line) is .Some(tag) {
+                validate_push_e621(mut out, parser, tag)
+                return
+            }
+            parser.skip_lines(2)
+            continue
+        }
+        if DtoObjectParser.can_parse(parser) {
+            in_domain = true
+            in_dto = true
+            if validate_empty_paren_tag(line) is .Some(tag) {
+                validate_push_e621(mut out, parser, tag)
+                return
+            }
+            parser.skip_lines(2)
+            continue
+        }
+        if !line.is_empty() && !LineParser.is_comment_line(line) {
+            if validate_empty_paren_tag(line) is .Some(tag) {
+                validate_push_e621(mut out, parser, tag)
+                return
+            }
+        }
+        if in_domain {
+            if ExtendedDsl.is_known_top_level_start(parser) {
+                in_domain = false
+                in_dto = false
+            } else if line.is_empty() || LineParser.is_comment_line(line) {
+            } else {
+                let first = ParserUtil.first_word(line)
+                if in_dto && first == "." {
+                    let span = parser.current_span(0)
+                    if DerivedProperty.parse_line(line, move span) is .None {
+                        let diagnostic_span = parser.current_span(0)
+                        out.push(Diagnostic.new(.Error, .Some(DIAGNOSTIC_E607), "invalid derived property: ${line}", .Some(move diagnostic_span), Vec.new<DiagnosticSuggestion>()))
+                        return
+                    }
+                } else if in_dto && line.starts_with("~") {
+                    let method_span = parser.current_span(0)
+                    if MethodObject.parse_signature(line, move method_span) is .None {
+                        let diagnostic_span = parser.current_span(0)
+                        out.push(Diagnostic.new(.Error, .Some(DIAGNOSTIC_E606), "invalid method: ${line}", .Some(move diagnostic_span), Vec.new<DiagnosticSuggestion>()))
+                        return
+                    }
+                } else if !in_dto && Property.can_parse_first_word(first) {
+                    let span = parser.current_span(0)
+                    if Property.parse_line(line, move span) is .Some(prop) {
+                        // E620: `@ref` outside the `{ ... }` constraint block,
+                        // excluding the `= @expr` default expression reference.
+                        let outside = validate_remove_first_brace_block(line)
+                        let offenders = Vec.new<str>()
+                        for reference in ParserUtil.extract_at_references(outside) {
+                            let is_default = prop.applied_default_expression is .Some(d) && d == reference
+                            if !is_default && !offenders.contains(reference) { offenders.push(reference.clone()) }
+                        }
+                        if !offenders.is_empty() {
+                            let listed = Vec.new<str>()
+                            for o in offenders { listed.push("@${o}") }
+                            let joined = std.text.Builder.new()
+                            let oi: u64 = 0
+                            for item in listed {
+                                if oi > 0 { joined.push_str(", ") }
+                                joined.push_str(item)
+                                oi += 1
+                            }
+                            let joined_text = joined.finish()
+                            let diagnostic_span = parser.current_span(0)
+                            out.push(Diagnostic.new(
+                                .Error,
+                                .Some(DIAGNOSTIC_E620),
+                                "Named constraint reference(s) ${joined_text} must appear inside the { } constraint block, not outside. Move ${joined_text} into { ... }.",
+                                .Some(move diagnostic_span),
+                                Vec.new<DiagnosticSuggestion>(),
+                            ))
+                            return
+                        }
+                    } else {
+                        let diagnostic_span = parser.current_span(0)
+                        out.push(Diagnostic.new(.Error, .Some(DIAGNOSTIC_E605), "invalid property: ${std.text.trim(line)}", .Some(move diagnostic_span), Vec.new<DiagnosticSuggestion>()))
+                        return
+                    }
+                } else if !in_dto && line.starts_with("~") {
+                    let method_span = parser.current_span(0)
+                    if MethodObject.parse_signature(line, move method_span) is .None {
+                        let diagnostic_span = parser.current_span(0)
+                        out.push(Diagnostic.new(.Error, .Some(DIAGNOSTIC_E606), "invalid method: ${line}", .Some(move diagnostic_span), Vec.new<DiagnosticSuggestion>()))
+                        return
+                    }
+                }
+            }
+        }
+        parser.skip_line()
+    }
+    validate_system_regions(mut out, file)
+}
+
+
+
+priv fn validate_w620(mut out: Vec<Diagnostic>, message: str, move span: SourceSpan) {
+    out.push(Diagnostic.new(.Warning, .Some(DIAGNOSTIC_W620), message, .Some(move span), Vec.new<DiagnosticSuggestion>()))
+}
+
+/// Non-fatal structural warnings for extended DSL objects: flows, rules,
+/// configs and printables.
+priv fn validate_extended_dsl_objects(mut out: Vec<Diagnostic>, ms: ModelSpace) {
+    for flow in ms.flows {
+        if !flow.states.is_empty() {
+            let has_initial = false
+            for transition in flow.transitions {
+                if transition.from == "[*]" { has_initial = true }
+            }
+            if !has_initial {
+                validate_w620(mut out, "Flow has states but no initial [*] transition", flow.span.clone())
+            }
+            let state_names = Vec.new<str>()
+            for state in flow.states { state_names.push(state.name.clone()) }
+            for transition in flow.transitions {
+                if transition.from != "[*]" && !state_names.contains(transition.from) {
+                    validate_w620(mut out, "Transition references unknown source state '${transition.from}'", transition.span.clone())
+                }
+                if transition.to != "[*]" && !state_names.contains(transition.to) {
+                    validate_w620(mut out, "Transition references unknown target state '${transition.to}'", transition.span.clone())
+                }
+            }
+        }
+    }
+    for rules in ms.rules {
+        // Emitted during parsing, in source order, before the
+        // missing-directive validation below — merge the two recorded lists
+        // (each already ascending) back into line order.
+        let table_idx: u64 = 0
+        let body_idx: u64 = 0
+        while table_idx < rules.unrecognized_table_lines.len() || body_idx < rules.unrecognized_lines.len() {
+            let take_table = if table_idx >= rules.unrecognized_table_lines.len() { false }
+                else if body_idx >= rules.unrecognized_lines.len() { true }
+                else { rules.unrecognized_table_lines[table_idx].span.line <= rules.unrecognized_lines[body_idx].span.line }
+            if take_table {
+                let line = rules.unrecognized_table_lines[table_idx]
+                validate_w620(mut out, "Unrecognized line in Rules decision table: ${line.text}", line.span.clone())
+                table_idx += 1
+            } else {
+                let line = rules.unrecognized_lines[body_idx]
+                validate_w620(mut out, "Unrecognized line in Rules: ${line.text}", line.span.clone())
+                body_idx += 1
+            }
+        }
+        // Keyed off `directives.first?.pInfo`: a Rules block with
+        // zero directives at all gets no warning, and the warning location is
+        // the first directive line, not the block header.
+        if !rules.directives.is_empty() {
+            let first_span = rules.directives[0].span.clone()
+            if rules.inputs.is_empty() {
+                validate_w620(mut out, "Rules block has no @ input:: directive", first_span.clone())
+            }
+            if rules.outputs.is_empty() {
+                validate_w620(mut out, "Rules block has no @ output:: directive", move first_span)
+            }
+        }
+        let expected = rules.decision_table.input_columns.len() + rules.decision_table.output_columns.len()
+        if expected > 0 {
+            for row in rules.decision_table.rows {
+                if row.cells.len() != expected {
+                    validate_w620(mut out, "Decision table row has ${row.cells.len()} cells but expected ${expected}", row.span.clone())
+                }
+            }
+        }
+    }
+    for config in ms.configs {
+        for line in config.unrecognized_lines {
+            validate_w620(mut out, "Unrecognized line in Config: ${line.text}", line.span.clone())
+        }
+        if config.config_kind is .None {
+            validate_w620(mut out, "Config object has no kind in header attributes, e.g. (calendar)", config.span.clone())
+        }
+    }
+    for printable in ms.printables {
+        for line in printable.unrecognized_lines {
+            validate_w620(mut out, "Unrecognized line in Printable: ${line.text}", line.span.clone())
+        }
+        if printable.output_formats.is_empty() {
+            validate_w620(mut out, "Printable has no @ output:: directive", printable.span.clone())
+        }
+    }
+    for view in ms.ui_views {
+        for line in view.unrecognized_lines {
+            validate_w620(mut out, "Unrecognized line in UI View: ${line.text}", line.span.clone())
+        }
+    }
+}
+
+/// Parse-time syntax errors (E605-E607, E612-E621) surface while input is
+/// loading, before semantic validation runs.
+pub fn validate_syntax_errors(loaded: LoadedInput) -> Vec<Diagnostic> {
+    let out = Vec.new<Diagnostic>()
+    for file in loaded.domain_files {
+        validate_syntax_file(mut out, file)
+    }
+    out
+}
+
+pub fn ValidateModelsPass.validate(ms: ModelSpace, move input: LoadedInput) -> Vec<Diagnostic> {
+    let out = Vec.new<Diagnostic>()
+    for file in input.domain_files {
+        validate_syntax_file(mut out, file)
+    }
+    for d in out {
+        if d.severity == .Error { return out }
+    }
+    validate_unresolved_modules(mut out, ms)
+    validate_duplicate_type_names(mut out, ms)
+    validate_duplicate_member_names(mut out, ms)
+    validate_unresolved_type_references(mut out, ms)
+    validate_unresolved_at_references(mut out, ms)
+    validate_dto_derived_properties(mut out, ms)
+    validate_api_annotation_values(mut out, ms)
+    validate_invalid_annotation_lines(mut out, ms)
+    validate_custom_api_properties(mut out, ms)
+    validate_identity_marking(mut out, ms)
+    validate_extended_dsl_objects(mut out, ms)
+    out
+}
+
+/// Annotation names processed for entities and their `# APIs` sections.
+pub fn validate_is_entity_annotation_name(name0: str) -> bool {
+    let name = std.text.lower(name0)
+    name == "apis" || name == "list-api" || name == "no-apis"
+}
+
+priv fn validate_annotation_raw_line(annotation: Annotation) -> str {
+    if !annotation.raw_line.is_empty() { return annotation.raw_line.clone() }
+    "@ ${annotation.name}"
+}
+
+priv fn validate_push_unrecognized_annotation(mut out: Vec<Diagnostic>, annotation: Annotation) {
+    if !validate_is_entity_annotation_name(annotation.name) {
+        out.push(Diagnostic.new(.Error, .Some(DIAGNOSTIC_E615), "invalid annotation: ${validate_annotation_raw_line(annotation)}", .Some(annotation.span.clone()), Vec.new<DiagnosticSuggestion>()))
+    }
+}
+
+/// Test-visible wrapper over the annotation-value validation pass.
+pub fn validate_api_annotation_values_pub(mut out: Vec<Diagnostic>, ms: ModelSpace) {
+    validate_api_annotation_values(mut out, ms)
+    validate_invalid_annotation_lines(mut out, ms)
+    validate_custom_api_properties(mut out, ms)
+}
+
+/// True when the entity exposes a property matching the raw custom-API
+/// property reference, using the same case-insensitive spelling rules as
+/// property lookup.
+priv fn validate_has_prop(properties: [Property], raw_prop0: str) -> bool {
+    let raw_prop = if raw_prop0.ends_with("[]") && raw_prop0.len() > 2 {
+        let b = std.text.Builder.new()
+        b.push_str_range(raw_prop0, 0, raw_prop0.len() - 2)
+        std.text.trim(b.finish())
+    } else { std.text.trim(raw_prop0) }
+    let wanted = std.text.lower(raw_prop)
+    let normalized_wanted = std.text.lower(ParserUtil.normalize_for_variable_name(raw_prop))
+    for prop in properties {
+        if std.text.lower(prop.givenname) == wanted { return true }
+        if std.text.lower(prop.name) == wanted { return true }
+        if std.text.lower(prop.name) == normalized_wanted { return true }
+    }
+    false
+}
+
+/// Test-visible wrapper over the custom-API property validation pass.
+pub fn validate_custom_api_properties_pub(mut out: Vec<Diagnostic>, ms: ModelSpace) {
+    validate_custom_api_properties(mut out, ms)
+}
+
+/// Emits `E615 invalid annotation: <line>` for invalid annotation lines (any
+/// `@` line without `::`, or `@ no-apis`) and for section annotations whose
+/// name the processor rejects. Entity and
+/// DTO annotations themselves are covered by `validate_api_annotation_values`
+/// (container annotations are copied onto them during hydration).
+priv fn validate_invalid_annotation_lines(mut out: Vec<Diagnostic>, ms: ModelSpace) {
+    // Section annotations are also copied onto their entity during hydration,
+    // so the same invalid annotation can be visited twice; dedupe by
+    // code/message/span so each problem is reported once.
+    let local = Vec.new<Diagnostic>()
+    for container in ms.containers {
+        validate_invalid_annotations_in(mut local, container.invalid_annotations, Vec.new<AttachedSection>(), false)
+        validate_invalid_mapping_annotations(mut local, container.annotations)
+    }
+    for module in ms.modules {
+        validate_invalid_annotations_in(mut local, module.invalid_annotations, module.attached_sections, false)
+        validate_invalid_mapping_annotations(mut local, module.annotations)
+        for section in module.attached_sections { validate_invalid_mapping_annotations(mut local, section.annotations) }
+    }
+    for entity in ms.entities {
+        validate_invalid_annotations_in(mut local, entity.invalid_annotations, entity.attached_sections, true)
+        validate_invalid_mapping_annotations(mut local, entity.annotations)
+        for section in entity.attached_sections { validate_invalid_mapping_annotations(mut local, section.annotations) }
+    }
+    for dto in ms.dtos {
+        validate_invalid_annotations_in(mut local, dto.invalid_annotations, dto.attached_sections, true)
+        validate_invalid_mapping_annotations(mut local, dto.annotations)
+        for section in dto.attached_sections { validate_invalid_mapping_annotations(mut local, section.annotations) }
+    }
+    let seen = Vec.new<str>()
+    for d in local {
+        let code = if d.code is .Some(c) { c.clone() } else { "" }
+        let file = if d.source is .Some(span) { span.file.clone() } else { "" }
+        let line: u64 = if d.source is .Some(span) { span.line } else { 0 }
+        let col: u64 = if d.source is .Some(span) { span.col } else { 0 }
+        let key = "${code}|${d.message}|${file}|${line}|${col}"
+        if !seen.contains(key) {
+            seen.push(key)
+            out.push(d.clone())
+        }
+    }
+}
+
+/// Mapping annotations split the `@ list-api::` value on `;` and each
+/// component on `->` (omitting empty parts); anything other than two parts
+/// throws `E604 invalid mapping: <component>`.
+priv fn validate_invalid_mapping_annotations(mut out: Vec<Diagnostic>, annotations: Vec<Annotation>) {
+    for annotation in annotations {
+        if std.text.lower(annotation.name) != "list-api" { continue }
+        let raw = if !annotation.raw_line.is_empty() { annotation.raw_line.clone() } else { "@ list-api:: ${annotation.value}" }
+        let after_at = validate_after_first(raw, "@")
+        let trimmed = std.text.trim(after_at)
+        let after_colons = validate_after_first(trimmed, "::")
+        for component in std.text.split(after_colons, ";") {
+            if component.is_empty() { continue }
+            let parts = Vec.new<str>()
+            for part in std.text.split(component, "->") {
+                if !part.is_empty() { parts.push(part.clone()) }
+            }
+            if parts.len() != 2 {
+                out.push(Diagnostic.new(.Error, .Some("E604"), "invalid mapping: ${component}", .Some(annotation.span.clone()), Vec.new<DiagnosticSuggestion>()))
+            }
+        }
+    }
+}
+
+priv fn validate_after_first(text: str, needle: str) -> str {
+    if (try text.find(needle)).ok() is .Some(at) {
+        let out = std.text.Builder.new()
+        let start = at + needle.len()
+        if start < text.len() { out.push_str_range(text, start, text.len() - start) }
+        return out.finish()
+    }
+    text.clone()
+}
+
+priv fn validate_invalid_annotations_in(mut out: Vec<Diagnostic>, invalid_lines: Vec<DslBodyLine>, sections: Vec<AttachedSection>, check_section_annotations: bool) {
+    for line in invalid_lines {
+        out.push(Diagnostic.new(.Error, .Some(DIAGNOSTIC_E615), "invalid annotation: ${line.text}", .Some(line.span.clone()), Vec.new<DiagnosticSuggestion>()))
+    }
+    for section in sections {
+        for line in section.invalid_annotations {
+            out.push(Diagnostic.new(.Error, .Some(DIAGNOSTIC_E615), "invalid annotation: ${line.text}", .Some(line.span.clone()), Vec.new<DiagnosticSuggestion>()))
+        }
+        for line in section.invalid_api_lines {
+            out.push(Diagnostic.new(.Error, .Some("E617"), "invalid api: ${line.text}", .Some(line.span.clone()), Vec.new<DiagnosticSuggestion>()))
+        }
+        for line in section.invalid_hierarchy_lines {
+            out.push(Diagnostic.new(.Error, .Some("E614"), "invalid hierarchy: ${line.text}", .Some(line.span.clone()), Vec.new<DiagnosticSuggestion>()))
+        }
+        if !check_section_annotations || std.text.lower(section.name) == "apis" { continue }
+        // `# APIs` section annotations are validated through the entity's
+        // annotation list after hydration; other sections attach their
+        // annotations to the containing object and the processor rejects
+        // any name it does not handle.
+        for annotation in section.annotations {
+            if !validate_is_entity_annotation_name(annotation.name) {
+                out.push(Diagnostic.new(.Error, .Some(DIAGNOSTIC_E615), "invalid annotation: ${validate_annotation_raw_line(annotation)}", .Some(annotation.span.clone()), Vec.new<DiagnosticSuggestion>()))
+            }
+        }
+    }
+}
+
+/// Test-visible wrapper for parse-time invalid-annotation errors. Load-only
+/// commands treat these like load-time errors.
+pub fn validate_invalid_annotation_lines_pub(mut out: Vec<Diagnostic>, ms: ModelSpace) {
+    validate_invalid_annotation_lines(mut out, ms)
+}
+
+/// Emits `E603` for custom list/get APIs referencing properties the entity
+/// does not expose.
+priv fn validate_custom_api_properties(mut out: Vec<Diagnostic>, ms: ModelSpace) {
+    for ent in ms.entities {
+        for api in ent.apis {
+            if api.api_type != .CustomList && api.api_type != .CustomGet { continue }
+            for raw_prop in api.properties {
+                if !validate_has_prop(ent.properties, raw_prop) {
+                    let candidates = Vec.new<str>()
+                    for prop in ent.properties { candidates.push(prop.givenname.clone()) }
+                    let message = Suggestions.lookup_failure_message("Invalid property '${raw_prop}' used in '${api.span.line_content}'.", raw_prop, candidates, .Some("available properties"))
+                    out.push(Diagnostic.new(.Error, .Some(DIAGNOSTIC_E603), message, .Some(api.span.clone()), Vec.new<DiagnosticSuggestion>()))
+                }
+            }
+        }
+    }
+    for dto in ms.dtos {
+        for api in dto.apis {
+            if api.api_type != .CustomList && api.api_type != .CustomGet { continue }
+            for raw_prop in api.properties {
+                if !validate_has_prop(dto.properties, raw_prop) {
+                    let candidates = Vec.new<str>()
+                    for prop in dto.properties { candidates.push(prop.givenname.clone()) }
+                    let message = Suggestions.lookup_failure_message("Invalid property '${raw_prop}' used in '${api.span.line_content}'.", raw_prop, candidates, .Some("available properties"))
+                    out.push(Diagnostic.new(.Error, .Some(DIAGNOSTIC_E603), message, .Some(api.span.clone()), Vec.new<DiagnosticSuggestion>()))
+                }
+            }
+        }
+    }
+}
+
+priv fn validate_dto_derived_properties(mut out: Vec<Diagnostic>, ms: ModelSpace) {
+    for dto in ms.dtos {
+        let candidates = Vec.new<str>()
+        for mixin in dto.mixins {
+            if ms.find_type(mixin) is .Some(reg) {
+                if reg.is_dto && reg.arena_index < ms.dtos.len() {
+                    for prop in ms.dtos[reg.arena_index].properties { validate_push_unique(mut candidates, prop.givenname) }
+                } else if !reg.is_dto && reg.arena_index < ms.entities.len() {
+                    for prop in ms.entities[reg.arena_index].properties { validate_push_unique(mut candidates, prop.givenname) }
+                }
+            }
+        }
+        for derived in dto.derived_properties {
+            if hydrate_find_mixin_property(ms, dto.mixins, derived.name, derived.givenname) is .None {
+                out.push(Diagnostic.new(.Error, .Some(DIAGNOSTIC_E607), "invalid derived property: ${derived.givenname} in ${dto.givenname}", .Some(derived.span.clone()), Vec.new<DiagnosticSuggestion>()))
+            }
+        }
+    }
+}
+
+/// Emits `E615` for unrecognized `@apis:: ...` values on entity sections,
+/// direct entity annotations and module sections.
+priv fn validate_api_annotation_values(mut out: Vec<Diagnostic>, ms: ModelSpace) {
+    for entity in ms.entities {
+        for section in entity.attached_sections {
+            if std.text.lower(section.name) == "apis" {
+                let res = Api.parse_standard_annotations_full(section.annotations, section.route_prefix, entity.span.clone())
+                for d in res.diagnostics { out.push(d.clone()) }
+            }
+        }
+        for annotation in entity.annotations {
+            validate_push_unrecognized_annotation(mut out, annotation)
+        }
+    }
+    for dto in ms.dtos {
+        for section in dto.attached_sections {
+            if std.text.lower(section.name) == "apis" {
+                let res = Api.parse_standard_annotations_full(section.annotations, section.route_prefix, dto.span.clone())
+                for d in res.diagnostics { out.push(d.clone()) }
+            }
+        }
+        let direct = Vec.new<Annotation>()
+        for annotation in dto.annotations {
+            validate_push_unrecognized_annotation(mut out, annotation)
+            if std.text.lower(annotation.name) == "apis" { direct.push(annotation.clone()) }
+        }
+        if !direct.is_empty() {
+            let res = Api.parse_standard_annotations_full(direct, .None, dto.span.clone())
+            for d in res.diagnostics { out.push(d.clone()) }
+        }
+    }
+    for entity in ms.entities {
+        let direct = Vec.new<Annotation>()
+        for annotation in entity.annotations {
+            if std.text.lower(annotation.name) == "apis" { direct.push(annotation.clone()) }
+        }
+        if !direct.is_empty() {
+            let res = Api.parse_standard_annotations_full(direct, .None, entity.span.clone())
+            for d in res.diagnostics { out.push(d.clone()) }
+        }
+    }
+    for module in ms.modules {
+        for section in module.attached_sections {
+            if std.text.lower(section.name) == "apis" {
+                let res = Api.parse_standard_annotations_full(section.annotations, section.route_prefix, module.span.clone())
+                for d in res.diagnostics { out.push(d.clone()) }
+            }
+        }
+    }
+}

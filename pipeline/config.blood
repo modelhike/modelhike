@@ -1,0 +1,39 @@
+namespace modelhike
+
+@derive(Eq, Show)
+pub struct PipelineConfig {
+    pub blueprint_name: Option<str>,
+    pub containers: Vec<str>,
+    pub system_views: Vec<str>,
+    pub output_path: Option<str>,
+    pub local_blueprints_path: Option<str>,
+}
+
+pub fn PipelineConfig.new() -> PipelineConfig {
+    PipelineConfig { blueprint_name: .None, containers: Vec.new<str>(), system_views: Vec.new<str>(), output_path: .None, local_blueprints_path: .None }
+}
+
+pub fn PipelineConfig.with_blueprint(move c: PipelineConfig, name: str) -> PipelineConfig {
+    c.blueprint_name = .Some(name.clone())
+    c
+}
+
+pub fn PipelineConfig.with_containers(move c: PipelineConfig, move names: Vec<str>) -> PipelineConfig {
+    c.containers = move names
+    c
+}
+
+pub fn PipelineConfig.with_system_views(move c: PipelineConfig, move names: Vec<str>) -> PipelineConfig {
+    c.system_views = move names
+    c
+}
+
+pub fn PipelineConfig.with_output_path(move c: PipelineConfig, path: str) -> PipelineConfig {
+    c.output_path = .Some(path.clone())
+    c
+}
+
+pub fn PipelineConfig.with_local_blueprints_path(move c: PipelineConfig, path: str) -> PipelineConfig {
+    c.local_blueprints_path = .Some(path.clone())
+    c
+}

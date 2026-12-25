@@ -1,0 +1,521 @@
+namespace modelhike
+
+/// Verdict taxonomy for finite verification reporting. Wire strings match the
+/// Evidence schema status enum.
+@derive(Copy, Eq)
+pub enum VerdictStatus {
+    ExhaustiveFinite,
+    Bounded,
+    Violated,
+    Unknown,
+    Unsupported,
+    NotRun,
+    Stale,
+}
+
+pub fn VerdictStatus.as_str(v: VerdictStatus) -> str {
+    match v {
+        .ExhaustiveFinite => "exhaustive_finite",
+        .Bounded => "bounded",
+        .Violated => "violated",
+        .Unknown => "unknown",
+        .Unsupported => "unsupported",
+        .NotRun => "not_run",
+        .Stale => "stale",
+    }
+}
+
+/// One inclusive integer domain bound for a rule/transition input.
+pub struct DomainBound {
+    pub input: str,
+    pub lo: i64,
+    pub hi: i64,
+}
+
+pub struct FiniteProfile {
+    pub max_states: u64,
+    pub max_depth: u64,
+    pub domain_bounds: Vec<DomainBound>,
+    pub roles: Vec<str>,
+    pub profile_id: str,
+}
+
+pub fn FiniteProfile.digest(p: FiniteProfile) -> str {
+    let canonical = std.text.Builder.new()
+    canonical.push_str(p.profile_id)
+    canonical.push_str("|states:")
+    canonical.push_u64(p.max_states)
+    canonical.push_str("|depth:")
+    canonical.push_u64(p.max_depth)
+    canonical.push_str("|bounds:")
+    for bound in p.domain_bounds {
+        canonical.push_str(bound.input)
+        canonical.push_str("=")
+        canonical.push_i64(bound.lo)
+        canonical.push_str("..")
+        canonical.push_i64(bound.hi)
+        canonical.push_str(";")
+    }
+    canonical.push_str("|roles:")
+    for role in p.roles {
+        canonical.push_str(role)
+        canonical.push_str(";")
+    }
+    Digest.sha256_str(canonical.finish())
+}
+
+/// Canonical lossless encoding of one interpreter state for exploration.
+/// Format: `L|flow>state,flow>state|V|key:typevalue,...` where typed values are
+/// `i42` (int), `b0`/`b1` (bool), `stext` (string), `n` (null). Strings in the
+/// verification fixtures never contain `,` or `|`.
+pub fn exploration_state_key(state: DomainState) -> str {
+    let out = std.text.Builder.new()
+    out.push_str("L|")
+    let flow_keys = state.lifecycles.keys()
+    flow_keys.sort()
+    for flow in flow_keys {
+        if state.lifecycles.lookup_str(flow) is .Some(value) {
+            out.push_str(flow)
+            out.push_str(">")
+            out.push_str(value)
+            out.push_str(",")
+        }
+    }
+    out.push_str("|V|")
+    let value_keys = state.values.keys()
+    value_keys.sort()
+    for key in value_keys {
+        if state.values.lookup_str(key) is .Some(value) {
+            out.push_str(key)
+            out.push_str(":")
+            match value {
+                .Int(i) => { out.push_str("i"); out.push_i64(i) },
+                .Bool(b) => out.push_str(if b { "b1" } else { "b0" }),
+                .Str(s) => { out.push_str("s"); out.push_str(s) },
+                .Null => out.push_str("n"),
+                .Absent => out.push_str("a"),
+            }
+            out.push_str(",")
+        }
+    }
+    out.finish()
+}
+
+priv fn expl_split_once(text: str, at: u64) -> (str, str) {
+    let head_b = std.text.Builder.new()
+    head_b.push_str_range(text, 0, at)
+    let tail_b = std.text.Builder.new()
+    if at + 1 < text.len() { tail_b.push_str_range(text, at + 1, text.len() - at - 1) }
+    (head_b.finish(), tail_b.finish())
+}
+
+priv fn expl_find(text: str, needle: u8) -> Option<u64> {
+    let bytes = std.bytes.of_str(text)
+    for i in 0..text.len() {
+        if bytes[i] == needle { return .Some(i) }
+    }
+    .None
+}
+
+/// Decodes one canonical exploration key back into an interpreter state.
+/// Inverse of `exploration_state_key` for the documented value alphabet.
+pub fn exploration_state_decode(key: str) -> DomainState {
+    let state = DomainState.new()
+    let parts = std.text.split(key, "|")
+    if parts.len() >= 2 {
+        let flow_part = parts[1]
+        if !flow_part.is_empty() {
+            for pair in std.text.split(flow_part, ",") {
+                if pair.is_empty() { continue }
+                if expl_find(pair, '>') is .Some(at) {
+                    let (name, value) = expl_split_once(pair, at)
+                    if !name.is_empty() { state.lifecycles.insert(name.clone(), value.clone()) }
+                }
+            }
+        }
+    }
+    if parts.len() >= 4 {
+        let val_part = parts[3]
+        if !val_part.is_empty() {
+            for pair in std.text.split(val_part, ",") {
+                if pair.is_empty() { continue }
+                if expl_find(pair, ':') is .Some(at) {
+                    let (name, typed) = expl_split_once(pair, at)
+                    if typed.len() >= 1 {
+                        let tag = std.bytes.of_str(typed)[0]
+                        let rest_b = std.text.Builder.new()
+                        if typed.len() > 1 { rest_b.push_str_range(typed, 1, typed.len() - 1) }
+                        let rest = rest_b.finish()
+                        if tag == 'i' {
+                            let value: i64 = 0
+                            let negative = rest.len() > 0 && std.bytes.of_str(rest)[0] == '-'
+                            let digits = if negative {
+                                let b = std.text.Builder.new()
+                                if rest.len() > 1 { b.push_str_range(rest, 1, rest.len() - 1) }
+                                b.finish()
+                            } else { rest.clone() }
+                            for ch in std.bytes.of_str(digits) {
+                                if ch >= '0' && ch <= '9' { value = value * 10 + (ch - '0').to_i64() }
+                            }
+                            state.values.insert(name.clone(), .Int(if negative { 0 - value } else { value }))
+                        } else if tag == 'b' {
+                            state.values.insert(name.clone(), .Bool(rest == "1"))
+                        } else if tag == 's' {
+                            state.values.insert(name.clone(), .Str(rest.clone()))
+                        } else if tag == 'n' {
+                            state.values.insert(name.clone(), .Null)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    state
+}
+
+/// Hash/eq identity is the canonical key only.
+@derive(Eq, Hash)
+pub struct IrExplState {
+    pub key: str,
+}
+
+/// One finite exploration action: a transition trigger qualified by actor role
+/// and bounded integer input assignments.
+pub struct IrExplAction {
+    pub key: str,
+    pub trigger: str,
+    pub role: str,
+    pub int_args: Vec<str>,
+    pub int_values: Vec<i64>,
+}
+
+pub fn IrExplAction.to_command(a: IrExplAction) -> Command {
+    let cmd = Command.new(a.trigger)
+    for i in 0..a.int_args.len() {
+        cmd.args.insert(a.int_args[i].clone(), .Int(a.int_values[i]))
+    }
+    cmd
+}
+
+/// Cartesian product of bounded integer input assignments. With zero bounds the
+/// result is a single empty assignment (input-free actions).
+pub fn enumerate_input_combos(bounds: Vec<DomainBound>) -> Vec<Vec<i64>> {
+    let combos = Vec.new<Vec<i64>>()
+    combos.push(Vec.new<i64>())
+    for bound in bounds {
+        let next = Vec.new<Vec<i64>>()
+        for combo in combos {
+            let value = bound.lo
+            while value <= bound.hi {
+                let extended = Vec.new<i64>()
+                for existing in combo { extended.push(existing) }
+                extended.push(value)
+                next.push(move extended)
+                value += 1
+            }
+        }
+        combos = move next
+    }
+    combos
+}
+
+/// Roles eligible for one transition inside one profile: the transition's
+/// declared roles intersected with the profile universe, or `any` when the
+/// transition is unguarded by roles.
+pub fn transition_roles(transition: IrTransition, profile: FiniteProfile) -> Vec<str> {
+    let out = Vec.new<str>()
+    if transition.roles.is_empty() {
+        out.push("any")
+        return out
+    }
+    for role in transition.roles {
+        if role == "any" { out.push(role.clone()) } else if profile.roles.is_empty() || profile.roles.contains(role) { out.push(role.clone()) }
+    }
+    out
+}
+
+pub fn action_key(trigger: str, role: str, input_names: Vec<str>, combo: Vec<i64>) -> str {
+    let out = std.text.Builder.new()
+    out.push_str(trigger)
+    out.push_str("@")
+    out.push_str(role)
+    out.push_str("(")
+    for i in 0..combo.len() {
+        if i > 0 { out.push_str(",") }
+        if i < input_names.len() {
+            out.push_str(input_names[i])
+            out.push_str("=")
+            out.push_i64(combo[i])
+        }
+    }
+    out.push_str(")")
+    out.finish()
+}
+
+/// Every finite action legal to attempt in one decoded state: transitions whose
+/// source state is live, qualified by role and bounded input assignments.
+pub fn enumerate_actions_for(ir: SemanticIr, state: DomainState, profile: FiniteProfile) -> Vec<IrExplAction> {
+    let out = Vec.new<IrExplAction>()
+    let input_names = Vec.new<str>()
+    for bound in profile.domain_bounds { input_names.push(bound.input.clone()) }
+    for flow in ir.flows {
+        let current = match state.lifecycles.lookup_str(flow.name) {
+            .Some(existing) => existing.clone(),
+            .None => flow.initial_state.clone(),
+        }
+        for transition in flow.transitions {
+            if transition.from_state != current { continue }
+            for role in transition_roles(transition, profile) {
+                for combo in enumerate_input_combos(profile.domain_bounds) {
+                    out.push(IrExplAction {
+                        key: action_key(transition.trigger, role, input_names, combo),
+                        trigger: transition.trigger.clone(),
+                        role: role.clone(),
+                        int_args: input_names.clone(),
+                        int_values: combo.clone(),
+                    })
+                }
+            }
+        }
+    }
+    out
+}
+
+/// IR-driven finite model for `pkg/verify`. Step semantics come straight from
+/// the pure `Interpreter`; exploration states are canonical lossless keys.
+pub struct IrVerifyModel {
+    pub ir: SemanticIr,
+    pub profile: FiniteProfile,
+}
+
+/// Initial verification state: lifecycle initial states plus zero-initialized
+/// entity instance data. Every required field and every constrained/valid-value
+/// field is seeded so abstract exploration starts from a satisfyiable instance;
+/// fixtures document domain entities as zero-initialized at creation.
+pub fn explorer_initial_state(ir: SemanticIr) -> DomainState {
+    let state = DomainState.initial(ir)
+    for entity in ir.entities {
+        for field in entity.fields {
+            let constrained = !field.constraints.is_empty() || !field.valid_values.is_empty()
+            if field.required || constrained {
+                state.values.insert(field.name.clone(), .Int(0))
+            }
+        }
+    }
+    state
+}
+
+/// Exploration step semantics: unlike the strict command contract, exploration
+/// enters invariant-violating states so the state audit can flag them with a
+/// reachable witness. Rejected and unsupported executions are not transitions.
+pub fn ir_verify_step(model: IrVerifyModel, state: DomainState, action: IrExplAction) -> Option<DomainState> {
+    let cmd = action.to_command()
+    let env = StepEnv.new(action.role)
+    match Interpreter.step(model.ir, state, cmd, env) {
+        .Accepted { next_state, .. } => .Some(next_state.clone()),
+        .InvariantViolated { next_state, .. } => .Some(next_state.clone()),
+        _ => .None,
+    }
+}
+
+pub fn ir_verify_failures(model: IrVerifyModel, state: DomainState, mut broken: Vec<verify.FailureId>) {
+    if Interpreter.check_invariants(model.ir, state) is .Some(issue) {
+        if issue.unsupported {
+            broken.push(verify.FailureId.invariant("invariant", verify.FailureKind.Custom("unsupported:${issue.invariant_id}")))
+        } else {
+            broken.push(verify.FailureId.invariant("invariant", verify.FailureKind.Custom(issue.invariant_id)))
+        }
+    }
+}
+
+impl verify.Model<IrExplState, IrExplAction> for IrVerifyModel {
+    fn init(m: Self, mut out: Vec<IrExplState>) {
+        out.push(IrExplState { key: exploration_state_key(explorer_initial_state(m.ir)) })
+    }
+    fn actions(m: Self, s: IrExplState, mut out: Vec<IrExplAction>) {
+        let state = exploration_state_decode(s.key)
+        for action in enumerate_actions_for(m.ir, state, m.profile) {
+            if ir_verify_step(m, state, action) is .Some(_) {
+                out.push(action.clone())
+            }
+        }
+    }
+    fn step(m: Self, s: IrExplState, a: IrExplAction) -> Option<IrExplState> {
+        match ir_verify_step(m, exploration_state_decode(s.key), a) {
+            .Some(next) => .Some(IrExplState { key: exploration_state_key(next) }),
+            .None => .None,
+        }
+    }
+    fn check(m: Self, s: IrExplState, mut broken: Vec<verify.FailureId>) {
+        ir_verify_failures(m, exploration_state_decode(s.key), mut broken)
+    }
+}
+
+impl verify.Named<IrExplAction> for IrVerifyModel {
+    fn action_name(_m: Self, a: IrExplAction) -> str { a.key.clone() }
+}
+
+/// Independent explicit breadth-first explorer cross-checking `pkg/verify`.
+pub struct BfsResult {
+    pub states: u64,
+    pub edges: u64,
+    pub exhausted: bool,
+    pub cutoff: bool,
+    pub violation_id: str,
+    pub violation_trace: Vec<str>,
+    pub zero_transitions: bool,
+}
+
+@derive(Copy)
+pub struct BfsExplorer {}
+
+priv fn bfs_apply(model: IrVerifyModel, state: DomainState, action: IrExplAction) -> Option<DomainState> {
+    ir_verify_step(model, state, action)
+}
+
+pub fn BfsExplorer.explore(ir: SemanticIr, profile: FiniteProfile) -> BfsResult {
+    let model = IrVerifyModel { ir: ir.clone(), profile: profile.clone() }
+    let initial = explorer_initial_state(ir)
+    let initial_key = exploration_state_key(initial)
+    let visited = std.Map.new<str, u64>()
+    let parent_keys = std.Map.new<str, str>()
+    let parent_actions = std.Map.new<str, str>()
+    let queue = Vec.new<str>()
+    queue.push(initial_key.clone())
+    visited.insert(initial_key.clone(), 0u64)
+    let depths = std.Map.new<str, u64>()
+    depths.insert(initial_key.clone(), 0u64)
+    let edges: u64 = 0
+    let cutoff = false
+    let violation_id = ""
+    let violation_trace = Vec.new<str>()
+    let head: u64 = 0
+    while head < queue.len() {
+        let key = queue[head].clone()
+        head += 1
+        let depth = depths.lookup_str(key) ?? 0u64
+        if profile.max_depth > 0 && depth >= profile.max_depth { cutoff = true; continue }
+        let state = exploration_state_decode(key)
+        let broken = Vec.new<verify.FailureId>()
+        ir_verify_failures(model, state, mut broken)
+        if !broken.is_empty() && violation_id.is_empty() {
+            violation_id = broken[0].text()
+            // reconstruct trace from parent chain
+            let rev = Vec.new<str>()
+            let cursor = key.clone()
+            while parent_actions.lookup_str(cursor) is .Some(act) {
+                rev.push(act.clone())
+                if parent_keys.lookup_str(cursor) is .Some(prev) { cursor = prev.clone() } else { break }
+            }
+            for i in 0..rev.len() { violation_trace.push(rev[rev.len() - 1 - i].clone()) }
+        }
+        for action in enumerate_actions_for(ir, state, profile) {
+            if bfs_apply(model, state, action) is .Some(next) {
+                edges += 1
+                let next_key = exploration_state_key(next)
+                if visited.lookup_str(next_key) is .None {
+                    visited.insert(next_key.clone(), visited.len() + 1)
+                    depths.insert(next_key.clone(), depth + 1)
+                    parent_keys.insert(next_key.clone(), key.clone())
+                    parent_actions.insert(next_key.clone(), action.key.clone())
+                    queue.push(next_key.clone())
+                    if profile.max_states > 0 && visited.len() >= profile.max_states { cutoff = true }
+                }
+            }
+        }
+        if profile.max_states > 0 && visited.len() >= profile.max_states { cutoff = true; break }
+    }
+    BfsResult {
+        states: visited.len(),
+        edges,
+        exhausted: !cutoff,
+        cutoff,
+        violation_id,
+        violation_trace,
+        zero_transitions: edges == 0,
+    }
+}
+
+// ---------- deterministic scenario generation ----------
+
+@derive(Copy, Eq, Show)
+pub enum ScenarioKind {
+    Reachability,
+    Boundary,
+    Counterexample,
+    Acceptance,
+}
+
+pub fn ScenarioKind.as_str(k: ScenarioKind) -> str {
+    match k {
+        .Reachability => "reachability",
+        .Boundary => "boundary",
+        .Counterexample => "counterexample",
+        .Acceptance => "acceptance",
+    }
+}
+
+pub struct Scenario {
+    pub id: str,
+    pub kind: ScenarioKind,
+    pub target: str,
+    pub profile_id: str,
+    pub expectation: str,
+}
+
+@derive(Copy)
+pub struct ScenarioGenerator {}
+
+/// Deterministic scenario corpus for one IR + profile + BFS exploration report:
+/// one reachability scenario per non-initial flow state, one boundary scenario
+/// per inclusive domain-bound endpoint, one counterexample scenario when the
+/// exploration report carries a violation witness, and one acceptance scenario
+/// for the initial state. Output ordering is stable by construction.
+pub fn ScenarioGenerator.generate(ir: SemanticIr, profile: FiniteProfile, report: BfsResult) -> Vec<Scenario> {
+    let out = Vec.new<Scenario>()
+    for flow in ir.flows {
+        for state in flow.states {
+            if state == flow.initial_state { continue }
+            out.push(Scenario {
+                id: "reach:${flow.name}:${state}",
+                kind: ScenarioKind.Reachability,
+                target: state.clone(),
+                profile_id: profile.profile_id.clone(),
+                expectation: "reachable-or-unreachable-documented",
+            })
+        }
+    }
+    for bound in profile.domain_bounds {
+        out.push(Scenario {
+            id: "bound:${bound.input}:lo",
+            kind: ScenarioKind.Boundary,
+            target: bound.input.clone(),
+            profile_id: profile.profile_id.clone(),
+            expectation: "input ${bound.input} at inclusive lower bound ${bound.lo}",
+        })
+        out.push(Scenario {
+            id: "bound:${bound.input}:hi",
+            kind: ScenarioKind.Boundary,
+            target: bound.input.clone(),
+            profile_id: profile.profile_id.clone(),
+            expectation: "input ${bound.input} at inclusive upper bound ${bound.hi}",
+        })
+    }
+    if !report.violation_id.is_empty() {
+        out.push(Scenario {
+            id: "counterexample:${report.violation_id}",
+            kind: ScenarioKind.Counterexample,
+            target: report.violation_id.clone(),
+            profile_id: profile.profile_id.clone(),
+            expectation: "witness length ${report.violation_trace.len()}",
+        })
+    }
+    out.push(Scenario {
+        id: "acceptance:initial",
+        kind: ScenarioKind.Acceptance,
+        target: "initial",
+        profile_id: profile.profile_id.clone(),
+        expectation: "initial state satisfies every invariant",
+    })
+    out
+}

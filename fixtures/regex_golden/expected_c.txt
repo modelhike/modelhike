@@ -1,0 +1,1743 @@
+customlist_single	amount: Decimal	0
+customlist_cond	amount: Decimal	0
+content_line	amount: Decimal	1	amount: Decimal<nil><nil>
+print_expr	amount: Decimal	1	amount: Decimal<nil>
+copy_file	amount: Decimal	0
+set_var	amount: Decimal	0
+for_stmt	amount: Decimal	0
+customlist_single	* amount: Decimal = 0.0	0
+customlist_cond	* amount: Decimal = 0.0	0
+content_line	* amount: Decimal = 0.0	1	* amount: Decimal = 0.0<nil><nil>
+print_expr	* amount: Decimal = 0.0	1	* amount: Decimal = 0.0<nil>
+copy_file	* amount: Decimal = 0.0	0
+set_var	* amount: Decimal = 0.0	0
+for_stmt	* amount: Decimal = 0.0	0
+customlist_single	name: String // trailing	0
+customlist_cond	name: String // trailing	0
+content_line	name: String // trailing	1	name: String // trailing<nil><nil>
+print_expr	name: String // trailing	1	name: String // trailing<nil>
+copy_file	name: String // trailing	0
+set_var	name: String // trailing	0
+for_stmt	name: String // trailing	0
+customlist_single	items: Int[]	0
+customlist_cond	items: Int[]	0
+content_line	items: Int[]	1	items: Int[]<nil><nil>
+print_expr	items: Int[]	1	items: Int[]<nil>
+copy_file	items: Int[]	0
+set_var	items: Int[]	0
+for_stmt	items: Int[]	0
+customlist_single	order-id: Id { unique = true } (backend) [indexed] #required	0
+customlist_cond	order-id: Id { unique = true } (backend) [indexed] #required	0
+content_line	order-id: Id { unique = true } (backend) [indexed] #required	1	order-id: Id { unique = true } (backend) [indexed] #required<nil><nil>
+print_expr	order-id: Id { unique = true } (backend) [indexed] #required	1	order-id: Id { unique = true } (backend) [indexed] #required<nil>
+copy_file	order-id: Id { unique = true } (backend) [indexed] #required	0
+set_var	order-id: Id { unique = true } (backend) [indexed] #required	0
+for_stmt	order-id: Id { unique = true } (backend) [indexed] #required	0
+customlist_single	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	0
+customlist_cond	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	0
+content_line	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	1	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2<nil><nil>
+print_expr	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	1	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2<nil>
+copy_file	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	0
+set_var	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	0
+for_stmt	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	0
+customlist_single	title: String = "a // b"	0
+customlist_cond	title: String = "a // b"	0
+content_line	title: String = "a // b"	1	title: String = "a // b"<nil><nil>
+print_expr	title: String = "a // b"	1	title: String = "a // b"<nil>
+copy_file	title: String = "a // b"	0
+set_var	title: String = "a // b"	0
+for_stmt	title: String = "a // b"	0
+customlist_single	x: Int = 5 // comment	0
+customlist_cond	x: Int = 5 // comment	0
+content_line	x: Int = 5 // comment	1	x: Int = 5 // comment<nil><nil>
+print_expr	x: Int = 5 // comment	1	x: Int = 5 // comment<nil>
+copy_file	x: Int = 5 // comment	0
+set_var	x: Int = 5 // comment	0
+for_stmt	x: Int = 5 // comment	0
+customlist_single	bad line without colon	0
+customlist_cond	bad line without colon	0
+content_line	bad line without colon	1	bad line without colon<nil><nil>
+print_expr	bad line without colon	1	bad line without colon<nil>
+copy_file	bad line without colon	0
+set_var	bad line without colon	0
+for_stmt	bad line without colon	0
+customlist_single	process()	0
+customlist_cond	process()	0
+content_line	process()	1	process()<nil><nil>
+print_expr	process()	1	process()<nil>
+copy_file	process()	0
+set_var	process()	0
+for_stmt	process()	0
+customlist_single	process(x: Int, y: String) : Bool	0
+customlist_cond	process(x: Int, y: String) : Bool	0
+content_line	process(x: Int, y: String) : Bool	1	process(x: Int, y: String) : Bool<nil><nil>
+print_expr	process(x: Int, y: String) : Bool	1	process(x: Int, y: String) : Bool<nil>
+copy_file	process(x: Int, y: String) : Bool	0
+set_var	process(x: Int, y: String) : Bool	0
+for_stmt	process(x: Int, y: String) : Bool	0
+customlist_single	compute total() : Float [] (backend) [db] #fast	0
+customlist_cond	compute total() : Float [] (backend) [db] #fast	0
+content_line	compute total() : Float [] (backend) [db] #fast	1	compute total() : Float [] (backend) [db] #fast<nil><nil>
+print_expr	compute total() : Float [] (backend) [db] #fast	1	compute total() : Float [] (backend) [db] #fast<nil>
+copy_file	compute total() : Float [] (backend) [db] #fast	0
+set_var	compute total() : Float [] (backend) [db] #fast	0
+for_stmt	compute total() : Float [] (backend) [db] #fast	0
+customlist_single	~ tick	0
+customlist_cond	~ tick	0
+content_line	~ tick	1	~ tick<nil><nil>
+print_expr	~ tick	1	~ tick<nil>
+copy_file	~ tick	0
+set_var	~ tick	0
+for_stmt	~ tick	0
+customlist_single	 Orders Module (microservices) [/api] #blueprint(main)	0
+customlist_cond	 Orders Module (microservices) [/api] #blueprint(main)	0
+content_line	 Orders Module (microservices) [/api] #blueprint(main)	1	 Orders Module (microservices) [/api] #blueprint(main)<nil><nil>
+print_expr	 Orders Module (microservices) [/api] #blueprint(main)	1	Orders Module (microservices) [/api] #blueprint(main)<nil>
+copy_file	 Orders Module (microservices) [/api] #blueprint(main)	0
+set_var	 Orders Module (microservices) [/api] #blueprint(main)	0
+for_stmt	 Orders Module (microservices) [/api] #blueprint(main)	0
+customlist_single	Kafka Events [message-broker] #async	0
+customlist_cond	Kafka Events [message-broker] #async	0
+content_line	Kafka Events [message-broker] #async	1	Kafka Events [message-broker] #async<nil><nil>
+print_expr	Kafka Events [message-broker] #async	1	Kafka Events [message-broker] #async<nil>
+copy_file	Kafka Events [message-broker] #async	0
+set_var	Kafka Events [message-broker] #async	0
+for_stmt	Kafka Events [message-broker] #async	0
+customlist_single	PostgreSQL [database]	0
+customlist_cond	PostgreSQL [database]	0
+content_line	PostgreSQL [database]	1	PostgreSQL [database]<nil><nil>
+print_expr	PostgreSQL [database]	1	PostgreSQL [database]<nil>
+copy_file	PostgreSQL [database]	0
+set_var	PostgreSQL [database]	0
+for_stmt	PostgreSQL [database]	0
+customlist_single	list by name and created[]	0
+customlist_cond	list by name and created[]	1	name andcreated[]
+content_line	list by name and created[]	1	list by name and created[]<nil><nil>
+print_expr	list by name and created[]	1	list by name and created[]<nil>
+copy_file	list by name and created[]	0
+set_var	list by name and created[]	0
+for_stmt	list by name and created[]	0
+customlist_single	list by status or priority	1	status or priority
+customlist_cond	list by status or priority	1	status or priority
+content_line	list by status or priority	1	list by status or priority<nil><nil>
+print_expr	list by status or priority	1	list by status or priority<nil>
+copy_file	list by status or priority	0
+set_var	list by status or priority	0
+for_stmt	list by status or priority	0
+customlist_single	list by title	1	title
+customlist_cond	list by title	0
+content_line	list by title	1	list by title<nil><nil>
+print_expr	list by title	1	list by title<nil>
+copy_file	list by title	0
+set_var	list by title	0
+for_stmt	list by title	0
+customlist_single	LIST BY Name AND Created	0
+customlist_cond	LIST BY Name AND Created	0
+content_line	LIST BY Name AND Created	1	LIST BY Name AND Created<nil><nil>
+print_expr	LIST BY Name AND Created	1	LIST BY Name AND Created<nil>
+copy_file	LIST BY Name AND Created	0
+set_var	LIST BY Name AND Created	0
+for_stmt	LIST BY Name AND Created	0
+customlist_single	copy-file "a.txt" as "b.txt" // copy it	0
+customlist_cond	copy-file "a.txt" as "b.txt" // copy it	0
+content_line	copy-file "a.txt" as "b.txt" // copy it	1	copy-file "a.txt" as "b.txt" // copy it<nil><nil>
+print_expr	copy-file "a.txt" as "b.txt" // copy it	1	copy-file "a.txt" as "b.txt" // copy it<nil>
+copy_file	copy-file "a.txt" as "b.txt" // copy it	1	"a.txt""b.txt"
+set_var	copy-file "a.txt" as "b.txt" // copy it	0
+for_stmt	copy-file "a.txt" as "b.txt" // copy it	0
+customlist_single	render-file "x.teso"	0
+customlist_cond	render-file "x.teso"	0
+content_line	render-file "x.teso"	1	render-file "x.teso"<nil><nil>
+print_expr	render-file "x.teso"	1	render-file "x.teso"<nil>
+copy_file	render-file "x.teso"	0
+set_var	render-file "x.teso"	0
+for_stmt	render-file "x.teso"	0
+customlist_single	import-file "a" junk	0
+customlist_cond	import-file "a" junk	0
+content_line	import-file "a" junk	1	import-file "a" junk<nil><nil>
+print_expr	import-file "a" junk	1	import-file "a" junk<nil>
+copy_file	import-file "a" junk	0
+set_var	import-file "a" junk	0
+for_stmt	import-file "a" junk	0
+customlist_single	run-shell-cmd echo hi // trailing	0
+customlist_cond	run-shell-cmd echo hi // trailing	0
+content_line	run-shell-cmd echo hi // trailing	1	run-shell-cmd echo hi // trailing<nil><nil>
+print_expr	run-shell-cmd echo hi // trailing	1	run-shell-cmd echo hi // trailing<nil>
+copy_file	run-shell-cmd echo hi // trailing	0
+set_var	run-shell-cmd echo hi // trailing	0
+for_stmt	run-shell-cmd echo hi // trailing	0
+customlist_single	for x in items	0
+customlist_cond	for x in items	0
+content_line	for x in items	1	for x in items<nil><nil>
+print_expr	for x in items	1	for x in items<nil>
+copy_file	for x in items	0
+set_var	for x in items	0
+for_stmt	for x in items	1	xitems
+customlist_single	for x in [1, 2]	0
+customlist_cond	for x in [1, 2]	0
+content_line	for x in [1, 2]	1	for x in [1, 2]<nil><nil>
+print_expr	for x in [1, 2]	1	for x in [1, 2]<nil>
+copy_file	for x in [1, 2]	0
+set_var	for x in [1, 2]	0
+for_stmt	for x in [1, 2]	0
+customlist_single	if n == 1	0
+customlist_cond	if n == 1	0
+content_line	if n == 1	1	if n == 1<nil><nil>
+print_expr	if n == 1	1	if n == 1<nil>
+copy_file	if n == 1	0
+set_var	if n == 1	0
+for_stmt	if n == 1	0
+customlist_single	set x = 'y' | trim	0
+customlist_cond	set x = 'y' | trim	0
+content_line	set x = 'y' | trim	1	set x = 'y' | trim<nil><nil>
+print_expr	set x = 'y' | trim	1	set x = 'y' trim
+copy_file	set x = 'y' | trim	0
+set_var	set x = 'y' | trim	1	x'y' trim
+for_stmt	set x = 'y' | trim	0
+customlist_single	set-str x = {{ y }} | trim	0
+customlist_cond	set-str x = {{ y }} | trim	0
+content_line	set-str x = {{ y }} | trim	2	set-str x = <nil> y  | trim<nil><nil>
+print_expr	set-str x = {{ y }} | trim	1	set-str x = {{ y }} trim
+copy_file	set-str x = {{ y }} | trim	0
+set_var	set-str x = {{ y }} | trim	0
+for_stmt	set-str x = {{ y }} | trim	0
+customlist_single	call f(x: 'y')	0
+customlist_cond	call f(x: 'y')	0
+content_line	call f(x: 'y')	1	call f(x: 'y')<nil><nil>
+print_expr	call f(x: 'y')	1	call f(x: 'y')<nil>
+copy_file	call f(x: 'y')	0
+set_var	call f(x: 'y')	0
+for_stmt	call f(x: 'y')	0
+customlist_single	stop-render	0
+customlist_cond	stop-render	0
+content_line	stop-render	1	stop-render<nil><nil>
+print_expr	stop-render	1	stop-render<nil>
+copy_file	stop-render	0
+set_var	stop-render	0
+for_stmt	stop-render	0
+customlist_single	spaceless	0
+customlist_cond	spaceless	0
+content_line	spaceless	1	spaceless<nil><nil>
+print_expr	spaceless	1	spaceless<nil>
+copy_file	spaceless	0
+set_var	spaceless	0
+for_stmt	spaceless	0
+customlist_single	spaceless junk	0
+customlist_cond	spaceless junk	0
+content_line	spaceless junk	1	spaceless junk<nil><nil>
+print_expr	spaceless junk	1	spaceless junk<nil>
+copy_file	spaceless junk	0
+set_var	spaceless junk	0
+for_stmt	spaceless junk	0
+customlist_single	A={{ call concat() }}=B {{name}} C	0
+customlist_cond	A={{ call concat() }}=B {{name}} C	0
+content_line	A={{ call concat() }}=B {{name}} C	3	A call concat() <nil>B <nil>name C<nil><nil>
+print_expr	A={{ call concat() }}=B {{name}} C	1	A={{ call concat() }}=B {{name}} C<nil>
+copy_file	A={{ call concat() }}=B {{name}} C	0
+set_var	A={{ call concat() }}=B {{name}} C	0
+for_stmt	A={{ call concat() }}=B {{name}} C	0
+customlist_single	{{ expr | filter }}	0
+customlist_cond	{{ expr | filter }}	0
+content_line	{{ expr | filter }}	1	<nil> expr | filter 
+print_expr	{{ expr | filter }}	1	{{ expr filter }}
+copy_file	{{ expr | filter }}	0
+set_var	{{ expr | filter }}	0
+for_stmt	{{ expr | filter }}	0
+customlist_single	{{name}}only	0
+customlist_cond	{{name}}only	0
+content_line	{{name}}only	2	<nil>nameonly<nil><nil>
+print_expr	{{name}}only	1	{{name}}only<nil>
+copy_file	{{name}}only	0
+set_var	{{name}}only	0
+for_stmt	{{name}}only	0
+customlist_single	hello world	0
+customlist_cond	hello world	0
+content_line	hello world	1	hello world<nil><nil>
+print_expr	hello world	1	hello world<nil>
+copy_file	hello world	0
+set_var	hello world	0
+for_stmt	hello world	0
+customlist_single	={{ call f() }}=	0
+customlist_cond	={{ call f() }}=	0
+content_line	={{ call f() }}=	1	 call f() <nil>
+print_expr	={{ call f() }}=	1	={{ call f() }}=<nil>
+copy_file	={{ call f() }}=	0
+set_var	={{ call f() }}=	0
+for_stmt	={{ call f() }}=	0
+customlist_single	'abc'	0
+customlist_cond	'abc'	0
+content_line	'abc'	1	'abc'<nil><nil>
+print_expr	'abc'	1	'abc'<nil>
+copy_file	'abc'	0
+set_var	'abc'	0
+for_stmt	'abc'	0
+customlist_single	"def"	0
+customlist_cond	"def"	0
+content_line	"def"	1	"def"<nil><nil>
+print_expr	"def"	1	"def"<nil>
+copy_file	"def"	0
+set_var	"def"	0
+for_stmt	"def"	0
+customlist_single	123	0
+customlist_cond	123	0
+content_line	123	1	123<nil><nil>
+print_expr	123	1	123<nil>
+copy_file	123	0
+set_var	123	0
+for_stmt	123	0
+customlist_single	12.34	0
+customlist_cond	12.34	0
+content_line	12.34	1	12.34<nil><nil>
+print_expr	12.34	1	12.34<nil>
+copy_file	12.34	0
+set_var	12.34	0
+for_stmt	12.34	0
+customlist_single	@user.name-9	0
+customlist_cond	@user.name-9	0
+content_line	@user.name-9	1	@user.name-9<nil><nil>
+print_expr	@user.name-9	1	@user.name-9<nil>
+copy_file	@user.name-9	0
+set_var	@user.name-9	0
+for_stmt	@user.name-9	0
+customlist_single	user_name	0
+customlist_cond	user_name	0
+content_line	user_name	1	user_name<nil><nil>
+print_expr	user_name	1	user_name<nil>
+copy_file	user_name	0
+set_var	user_name	0
+for_stmt	user_name	0
+customlist_single	first, 'two words', obj.prop	0
+customlist_cond	first, 'two words', obj.prop	0
+content_line	first, 'two words', obj.prop	1	first, 'two words', obj.prop<nil><nil>
+print_expr	first, 'two words', obj.prop	1	first, 'two words', obj.prop<nil>
+copy_file	first, 'two words', obj.prop	0
+set_var	first, 'two words', obj.prop	0
+for_stmt	first, 'two words', obj.prop	0
+customlist_single	left : 'L', right: obj.prop	0
+customlist_cond	left : 'L', right: obj.prop	0
+content_line	left : 'L', right: obj.prop	1	left : 'L', right: obj.prop<nil><nil>
+print_expr	left : 'L', right: obj.prop	1	left : 'L', right: obj.prop<nil>
+copy_file	left : 'L', right: obj.prop	0
+set_var	left : 'L', right: obj.prop	0
+for_stmt	left : 'L', right: obj.prop	0
+customlist_single	fn(a, 'b c')	0
+customlist_cond	fn(a, 'b c')	0
+content_line	fn(a, 'b c')	1	fn(a, 'b c')<nil><nil>
+print_expr	fn(a, 'b c')	1	fn(a, 'b c')<nil>
+copy_file	fn(a, 'b c')	0
+set_var	fn(a, 'b c')	0
+for_stmt	fn(a, 'b c')	0
+customlist_single	fn2(left: 1)	0
+customlist_cond	fn2(left: 1)	0
+content_line	fn2(left: 1)	1	fn2(left: 1)<nil><nil>
+print_expr	fn2(left: 1)	1	fn2(left: 1)<nil>
+copy_file	fn2(left: 1)	0
+set_var	fn2(left: 1)	0
+for_stmt	fn2(left: 1)	0
+customlist_single	amount: Decimal 	0
+customlist_cond	amount: Decimal 	0
+content_line	amount: Decimal 	1	amount: Decimal <nil><nil>
+print_expr	amount: Decimal 	1	amount: Decimal<nil>
+copy_file	amount: Decimal 	0
+set_var	amount: Decimal 	0
+for_stmt	amount: Decimal 	0
+customlist_single	 amount: Decimal	0
+customlist_cond	 amount: Decimal	0
+content_line	 amount: Decimal	1	 amount: Decimal<nil><nil>
+print_expr	 amount: Decimal	1	amount: Decimal<nil>
+copy_file	 amount: Decimal	0
+set_var	 amount: Decimal	0
+for_stmt	 amount: Decimal	0
+customlist_single	amount: Decimal		0
+customlist_cond	amount: Decimal		0
+content_line	amount: Decimal		1	amount: Decimal	<nil><nil>
+print_expr	amount: Decimal		1	amount: Decimal<nil>
+copy_file	amount: Decimal		0
+set_var	amount: Decimal		0
+for_stmt	amount: Decimal		0
+customlist_single	  amount: Decimal	0
+customlist_cond	  amount: Decimal	0
+content_line	  amount: Decimal	1	  amount: Decimal<nil><nil>
+print_expr	  amount: Decimal	1	amount: Decimal<nil>
+copy_file	  amount: Decimal	0
+set_var	  amount: Decimal	0
+for_stmt	  amount: Decimal	0
+customlist_single	amount:  Decimal	0
+customlist_cond	amount:  Decimal	0
+content_line	amount:  Decimal	1	amount:  Decimal<nil><nil>
+print_expr	amount:  Decimal	1	amount:  Decimal<nil>
+copy_file	amount:  Decimal	0
+set_var	amount:  Decimal	0
+for_stmt	amount:  Decimal	0
+customlist_single	process(x: Int, y: String) : Bool 	0
+customlist_cond	process(x: Int, y: String) : Bool 	0
+content_line	process(x: Int, y: String) : Bool 	1	process(x: Int, y: String) : Bool <nil><nil>
+print_expr	process(x: Int, y: String) : Bool 	1	process(x: Int, y: String) : Bool<nil>
+copy_file	process(x: Int, y: String) : Bool 	0
+set_var	process(x: Int, y: String) : Bool 	0
+for_stmt	process(x: Int, y: String) : Bool 	0
+customlist_single	 process(x: Int, y: String) : Bool	0
+customlist_cond	 process(x: Int, y: String) : Bool	0
+content_line	 process(x: Int, y: String) : Bool	1	 process(x: Int, y: String) : Bool<nil><nil>
+print_expr	 process(x: Int, y: String) : Bool	1	process(x: Int, y: String) : Bool<nil>
+copy_file	 process(x: Int, y: String) : Bool	0
+set_var	 process(x: Int, y: String) : Bool	0
+for_stmt	 process(x: Int, y: String) : Bool	0
+customlist_single	process(x: Int, y: String) : Bool		0
+customlist_cond	process(x: Int, y: String) : Bool		0
+content_line	process(x: Int, y: String) : Bool		1	process(x: Int, y: String) : Bool	<nil><nil>
+print_expr	process(x: Int, y: String) : Bool		1	process(x: Int, y: String) : Bool<nil>
+copy_file	process(x: Int, y: String) : Bool		0
+set_var	process(x: Int, y: String) : Bool		0
+for_stmt	process(x: Int, y: String) : Bool		0
+customlist_single	  process(x: Int, y: String) : Bool	0
+customlist_cond	  process(x: Int, y: String) : Bool	0
+content_line	  process(x: Int, y: String) : Bool	1	  process(x: Int, y: String) : Bool<nil><nil>
+print_expr	  process(x: Int, y: String) : Bool	1	process(x: Int, y: String) : Bool<nil>
+copy_file	  process(x: Int, y: String) : Bool	0
+set_var	  process(x: Int, y: String) : Bool	0
+for_stmt	  process(x: Int, y: String) : Bool	0
+customlist_single	process(x:  Int, y: String) : Bool	0
+customlist_cond	process(x:  Int, y: String) : Bool	0
+content_line	process(x:  Int, y: String) : Bool	1	process(x:  Int, y: String) : Bool<nil><nil>
+print_expr	process(x:  Int, y: String) : Bool	1	process(x:  Int, y: String) : Bool<nil>
+copy_file	process(x:  Int, y: String) : Bool	0
+set_var	process(x:  Int, y: String) : Bool	0
+for_stmt	process(x:  Int, y: String) : Bool	0
+customlist_single	list by name and created[] 	0
+customlist_cond	list by name and created[] 	1	name andcreated[]
+content_line	list by name and created[] 	1	list by name and created[] <nil><nil>
+print_expr	list by name and created[] 	1	list by name and created[]<nil>
+copy_file	list by name and created[] 	0
+set_var	list by name and created[] 	0
+for_stmt	list by name and created[] 	0
+customlist_single	 list by name and created[]	0
+customlist_cond	 list by name and created[]	0
+content_line	 list by name and created[]	1	 list by name and created[]<nil><nil>
+print_expr	 list by name and created[]	1	list by name and created[]<nil>
+copy_file	 list by name and created[]	0
+set_var	 list by name and created[]	0
+for_stmt	 list by name and created[]	0
+customlist_single	list by name and created[]		0
+customlist_cond	list by name and created[]		1	name andcreated[]
+content_line	list by name and created[]		1	list by name and created[]	<nil><nil>
+print_expr	list by name and created[]		1	list by name and created[]<nil>
+copy_file	list by name and created[]		0
+set_var	list by name and created[]		0
+for_stmt	list by name and created[]		0
+customlist_single	  list by name and created[]	0
+customlist_cond	  list by name and created[]	0
+content_line	  list by name and created[]	1	  list by name and created[]<nil><nil>
+print_expr	  list by name and created[]	1	list by name and created[]<nil>
+copy_file	  list by name and created[]	0
+set_var	  list by name and created[]	0
+for_stmt	  list by name and created[]	0
+customlist_single	list  by name and created[]	0
+customlist_cond	list  by name and created[]	0
+content_line	list  by name and created[]	1	list  by name and created[]<nil><nil>
+print_expr	list  by name and created[]	1	list  by name and created[]<nil>
+copy_file	list  by name and created[]	0
+set_var	list  by name and created[]	0
+for_stmt	list  by name and created[]	0
+customlist_single	copy-file "a.txt" as "b.txt" 	0
+customlist_cond	copy-file "a.txt" as "b.txt" 	0
+content_line	copy-file "a.txt" as "b.txt" 	1	copy-file "a.txt" as "b.txt" <nil><nil>
+print_expr	copy-file "a.txt" as "b.txt" 	1	copy-file "a.txt" as "b.txt"<nil>
+copy_file	copy-file "a.txt" as "b.txt" 	1	"a.txt""b.txt"
+set_var	copy-file "a.txt" as "b.txt" 	0
+for_stmt	copy-file "a.txt" as "b.txt" 	0
+customlist_single	 copy-file "a.txt" as "b.txt"	0
+customlist_cond	 copy-file "a.txt" as "b.txt"	0
+content_line	 copy-file "a.txt" as "b.txt"	1	 copy-file "a.txt" as "b.txt"<nil><nil>
+print_expr	 copy-file "a.txt" as "b.txt"	1	copy-file "a.txt" as "b.txt"<nil>
+copy_file	 copy-file "a.txt" as "b.txt"	0
+set_var	 copy-file "a.txt" as "b.txt"	0
+for_stmt	 copy-file "a.txt" as "b.txt"	0
+customlist_single	copy-file "a.txt" as "b.txt"		0
+customlist_cond	copy-file "a.txt" as "b.txt"		0
+content_line	copy-file "a.txt" as "b.txt"		1	copy-file "a.txt" as "b.txt"	<nil><nil>
+print_expr	copy-file "a.txt" as "b.txt"		1	copy-file "a.txt" as "b.txt"<nil>
+copy_file	copy-file "a.txt" as "b.txt"		1	"a.txt""b.txt"
+set_var	copy-file "a.txt" as "b.txt"		0
+for_stmt	copy-file "a.txt" as "b.txt"		0
+customlist_single	  copy-file "a.txt" as "b.txt"	0
+customlist_cond	  copy-file "a.txt" as "b.txt"	0
+content_line	  copy-file "a.txt" as "b.txt"	1	  copy-file "a.txt" as "b.txt"<nil><nil>
+print_expr	  copy-file "a.txt" as "b.txt"	1	copy-file "a.txt" as "b.txt"<nil>
+copy_file	  copy-file "a.txt" as "b.txt"	0
+set_var	  copy-file "a.txt" as "b.txt"	0
+for_stmt	  copy-file "a.txt" as "b.txt"	0
+customlist_single	copy-file  "a.txt" as "b.txt"	0
+customlist_cond	copy-file  "a.txt" as "b.txt"	0
+content_line	copy-file  "a.txt" as "b.txt"	1	copy-file  "a.txt" as "b.txt"<nil><nil>
+print_expr	copy-file  "a.txt" as "b.txt"	1	copy-file  "a.txt" as "b.txt"<nil>
+copy_file	copy-file  "a.txt" as "b.txt"	1	"a.txt""b.txt"
+set_var	copy-file  "a.txt" as "b.txt"	0
+for_stmt	copy-file  "a.txt" as "b.txt"	0
+customlist_single	for x in items 	0
+customlist_cond	for x in items 	0
+content_line	for x in items 	1	for x in items <nil><nil>
+print_expr	for x in items 	1	for x in items<nil>
+copy_file	for x in items 	0
+set_var	for x in items 	0
+for_stmt	for x in items 	1	xitems
+customlist_single	 for x in items	0
+customlist_cond	 for x in items	0
+content_line	 for x in items	1	 for x in items<nil><nil>
+print_expr	 for x in items	1	for x in items<nil>
+copy_file	 for x in items	0
+set_var	 for x in items	0
+for_stmt	 for x in items	0
+customlist_single	for x in items		0
+customlist_cond	for x in items		0
+content_line	for x in items		1	for x in items	<nil><nil>
+print_expr	for x in items		1	for x in items<nil>
+copy_file	for x in items		0
+set_var	for x in items		0
+for_stmt	for x in items		1	xitems
+customlist_single	  for x in items	0
+customlist_cond	  for x in items	0
+content_line	  for x in items	1	  for x in items<nil><nil>
+print_expr	  for x in items	1	for x in items<nil>
+copy_file	  for x in items	0
+set_var	  for x in items	0
+for_stmt	  for x in items	0
+customlist_single	for  x in items	0
+customlist_cond	for  x in items	0
+content_line	for  x in items	1	for  x in items<nil><nil>
+print_expr	for  x in items	1	for  x in items<nil>
+copy_file	for  x in items	0
+set_var	for  x in items	0
+for_stmt	for  x in items	1	xitems
+customlist_single	set x = 'y' | trim 	0
+customlist_cond	set x = 'y' | trim 	0
+content_line	set x = 'y' | trim 	1	set x = 'y' | trim <nil><nil>
+print_expr	set x = 'y' | trim 	1	set x = 'y' trim 
+copy_file	set x = 'y' | trim 	0
+set_var	set x = 'y' | trim 	1	x'y' trim 
+for_stmt	set x = 'y' | trim 	0
+customlist_single	 set x = 'y' | trim	0
+customlist_cond	 set x = 'y' | trim	0
+content_line	 set x = 'y' | trim	1	 set x = 'y' | trim<nil><nil>
+print_expr	 set x = 'y' | trim	1	set x = 'y' trim
+copy_file	 set x = 'y' | trim	0
+set_var	 set x = 'y' | trim	0
+for_stmt	 set x = 'y' | trim	0
+customlist_single	set x = 'y' | trim		0
+customlist_cond	set x = 'y' | trim		0
+content_line	set x = 'y' | trim		1	set x = 'y' | trim	<nil><nil>
+print_expr	set x = 'y' | trim		1	set x = 'y' trim	
+copy_file	set x = 'y' | trim		0
+set_var	set x = 'y' | trim		1	x'y' trim	
+for_stmt	set x = 'y' | trim		0
+customlist_single	  set x = 'y' | trim	0
+customlist_cond	  set x = 'y' | trim	0
+content_line	  set x = 'y' | trim	1	  set x = 'y' | trim<nil><nil>
+print_expr	  set x = 'y' | trim	1	set x = 'y' trim
+copy_file	  set x = 'y' | trim	0
+set_var	  set x = 'y' | trim	0
+for_stmt	  set x = 'y' | trim	0
+customlist_single	set  x = 'y' | trim	0
+customlist_cond	set  x = 'y' | trim	0
+content_line	set  x = 'y' | trim	1	set  x = 'y' | trim<nil><nil>
+print_expr	set  x = 'y' | trim	1	set  x = 'y' trim
+copy_file	set  x = 'y' | trim	0
+set_var	set  x = 'y' | trim	1	x'y' trim
+for_stmt	set  x = 'y' | trim	0
+customlist_single	(	0
+customlist_cond	(	0
+content_line	(	1	(<nil><nil>
+print_expr	(	1	(<nil>
+copy_file	(	0
+set_var	(	0
+for_stmt	(	0
+customlist_single	)	0
+customlist_cond	)	0
+content_line	)	1	)<nil><nil>
+print_expr	)	1	)<nil>
+copy_file	)	0
+set_var	)	0
+for_stmt	)	0
+customlist_single	'	0
+customlist_cond	'	0
+content_line	'	1	'<nil><nil>
+print_expr	'	1	'<nil>
+copy_file	'	0
+set_var	'	0
+for_stmt	'	0
+customlist_single	"	0
+customlist_cond	"	0
+content_line	"	1	"<nil><nil>
+print_expr	"	1	"<nil>
+copy_file	"	0
+set_var	"	0
+for_stmt	"	0
+customlist_single	#	0
+customlist_cond	#	0
+content_line	#	1	#<nil><nil>
+print_expr	#	1	#<nil>
+copy_file	#	0
+set_var	#	0
+for_stmt	#	0
+customlist_single	{{	0
+customlist_cond	{{	0
+content_line	{{	2	<nil><nil>{<nil><nil>
+print_expr	{{	1	{{<nil>
+copy_file	{{	0
+set_var	{{	0
+for_stmt	{{	0
+customlist_single	}}	0
+customlist_cond	}}	0
+content_line	}}	1	}}<nil><nil>
+print_expr	}}	1	}}<nil>
+copy_file	}}	0
+set_var	}}	0
+for_stmt	}}	0
+customlist_single	={{	0
+customlist_cond	={{	0
+content_line	={{	3	<nil><nil><nil><nil>{<nil><nil>
+print_expr	={{	1	={{<nil>
+copy_file	={{	0
+set_var	={{	0
+for_stmt	={{	0
+customlist_single	}}=	0
+customlist_cond	}}=	0
+content_line	}}=	1	}}=<nil><nil>
+print_expr	}}=	1	}}=<nil>
+copy_file	}}=	0
+set_var	}}=	0
+for_stmt	}}=	0
+customlist_single	x{{	0
+customlist_cond	x{{	0
+content_line	x{{	2	x<nil><nil>{<nil><nil>
+print_expr	x{{	1	x{{<nil>
+copy_file	x{{	0
+set_var	x{{	0
+for_stmt	x{{	0
+customlist_single	{{x	0
+customlist_cond	{{x	0
+content_line	{{x	2	<nil><nil>{x<nil><nil>
+print_expr	{{x	1	{{x<nil>
+copy_file	{{x	0
+set_var	{{x	0
+for_stmt	{{x	0
+customlist_single	a}}b	0
+customlist_cond	a}}b	0
+content_line	a}}b	1	a}}b<nil><nil>
+print_expr	a}}b	1	a}}b<nil>
+copy_file	a}}b	0
+set_var	a}}b	0
+for_stmt	a}}b	0
+customlist_single	{{}}	0
+customlist_cond	{{}}	0
+content_line	{{}}	1	<nil>
+print_expr	{{}}	1	{{}}<nil>
+copy_file	{{}}	0
+set_var	{{}}	0
+for_stmt	{{}}	0
+customlist_single	{{ }}	0
+customlist_cond	{{ }}	0
+content_line	{{ }}	1	<nil> 
+print_expr	{{ }}	1	{{ }}<nil>
+copy_file	{{ }}	0
+set_var	{{ }}	0
+for_stmt	{{ }}	0
+customlist_single	{{x}}{{y}}	0
+customlist_cond	{{x}}{{y}}	0
+content_line	{{x}}{{y}}	2	<nil>x<nil>y
+print_expr	{{x}}{{y}}	1	{{x}}{{y}}<nil>
+copy_file	{{x}}{{y}}	0
+set_var	{{x}}{{y}}	0
+for_stmt	{{x}}{{y}}	0
+customlist_single	={{ }}=	0
+customlist_cond	={{ }}=	0
+content_line	={{ }}=	1	 <nil>
+print_expr	={{ }}=	1	={{ }}=<nil>
+copy_file	={{ }}=	0
+set_var	={{ }}=	0
+for_stmt	={{ }}=	0
+customlist_single	a{{b}}c{{d}}e	0
+customlist_cond	a{{b}}c{{d}}e	0
+content_line	a{{b}}c{{d}}e	3	a<nil>bc<nil>de<nil><nil>
+print_expr	a{{b}}c{{d}}e	1	a{{b}}c{{d}}e<nil>
+copy_file	a{{b}}c{{d}}e	0
+set_var	a{{b}}c{{d}}e	0
+for_stmt	a{{b}}c{{d}}e	0
+customlist_single	x}}	0
+customlist_cond	x}}	0
+content_line	x}}	1	x}}<nil><nil>
+print_expr	x}}	1	x}}<nil>
+copy_file	x}}	0
+set_var	x}}	0
+for_stmt	x}}	0
+customlist_single	={{ call f() }}=tail	0
+customlist_cond	={{ call f() }}=tail	0
+content_line	={{ call f() }}=tail	2	 call f() <nil>tail<nil><nil>
+print_expr	={{ call f() }}=tail	1	={{ call f() }}=tail<nil>
+copy_file	={{ call f() }}=tail	0
+set_var	={{ call f() }}=tail	0
+for_stmt	={{ call f() }}=tail	0
+customlist_single	pre={{ call f() }}=	0
+customlist_cond	pre={{ call f() }}=	0
+content_line	pre={{ call f() }}=	1	pre call f() <nil>
+print_expr	pre={{ call f() }}=	1	pre={{ call f() }}=<nil>
+copy_file	pre={{ call f() }}=	0
+set_var	pre={{ call f() }}=	0
+for_stmt	pre={{ call f() }}=	0
+customlist_single	{{a|b}}c	0
+customlist_cond	{{a|b}}c	0
+content_line	{{a|b}}c	2	<nil>a|bc<nil><nil>
+print_expr	{{a|b}}c	1	{{ab}}c
+copy_file	{{a|b}}c	0
+set_var	{{a|b}}c	0
+for_stmt	{{a|b}}c	0
+customlist_single	naïve: String	0
+customlist_cond	naïve: String	0
+content_line	naïve: String	1	naïve: String<nil><nil>
+print_expr	naïve: String	1	naïve: String<nil>
+copy_file	naïve: String	0
+set_var	naïve: String	0
+for_stmt	naïve: String	0
+customlist_single	café: Int	0
+customlist_cond	café: Int	0
+content_line	café: Int	1	café: Int<nil><nil>
+print_expr	café: Int	1	café: Int<nil>
+copy_file	café: Int	0
+set_var	café: Int	0
+for_stmt	café: Int	0
+customlist_single	: String	0
+customlist_cond	: String	0
+content_line	: String	1	: String<nil><nil>
+print_expr	: String	1	: String<nil>
+copy_file	: String	0
+set_var	: String	0
+for_stmt	: String	0
+customlist_single	x١٢٣	0
+customlist_cond	x١٢٣	0
+content_line	x١٢٣	1	x١٢٣<nil><nil>
+print_expr	x١٢٣	1	x١٢٣<nil>
+copy_file	x١٢٣	0
+set_var	x١٢٣	0
+for_stmt	x١٢٣	0
+customlist_single	#café	0
+customlist_cond	#café	0
+content_line	#café	1	#café<nil><nil>
+print_expr	#café	1	#café<nil>
+copy_file	#café	0
+set_var	#café	0
+for_stmt	#café	0
+customlist_single	for x in cafés	0
+customlist_cond	for x in cafés	0
+content_line	for x in cafés	1	for x in cafés<nil><nil>
+print_expr	for x in cafés	1	for x in cafés<nil>
+copy_file	for x in cafés	0
+set_var	for x in cafés	0
+for_stmt	for x in cafés	0
+customlist_single	#a #b	0
+customlist_cond	#a #b	0
+content_line	#a #b	1	#a #b<nil><nil>
+print_expr	#a #b	1	#a #b<nil>
+copy_file	#a #b	0
+set_var	#a #b	0
+for_stmt	#a #b	0
+customlist_single	#a()	0
+customlist_cond	#a()	0
+content_line	#a()	1	#a()<nil><nil>
+print_expr	#a()	1	#a()<nil>
+copy_file	#a()	0
+set_var	#a()	0
+for_stmt	#a()	0
+customlist_single	#a( )	0
+customlist_cond	#a( )	0
+content_line	#a( )	1	#a( )<nil><nil>
+print_expr	#a( )	1	#a( )<nil>
+copy_file	#a( )	0
+set_var	#a( )	0
+for_stmt	#a( )	0
+customlist_single	#a(1) #b(2)	0
+customlist_cond	#a(1) #b(2)	0
+content_line	#a(1) #b(2)	1	#a(1) #b(2)<nil><nil>
+print_expr	#a(1) #b(2)	1	#a(1) #b(2)<nil>
+copy_file	#a(1) #b(2)	0
+set_var	#a(1) #b(2)	0
+for_stmt	#a(1) #b(2)	0
+customlist_single	#tier=data #critical	0
+customlist_cond	#tier=data #critical	0
+content_line	#tier=data #critical	1	#tier=data #critical<nil><nil>
+print_expr	#tier=data #critical	1	#tier=data #critical<nil>
+copy_file	#tier=data #critical	0
+set_var	#tier=data #critical	0
+for_stmt	#tier=data #critical	0
+customlist_single	#a(1,2)	0
+customlist_cond	#a(1,2)	0
+content_line	#a(1,2)	1	#a(1,2)<nil><nil>
+print_expr	#a(1,2)	1	#a(1,2)<nil>
+copy_file	#a(1,2)	0
+set_var	#a(1,2)	0
+for_stmt	#a(1,2)	0
+customlist_single	#a(1, 2) #b	0
+customlist_cond	#a(1, 2) #b	0
+content_line	#a(1, 2) #b	1	#a(1, 2) #b<nil><nil>
+print_expr	#a(1, 2) #b	1	#a(1, 2) #b<nil>
+copy_file	#a(1, 2) #b	0
+set_var	#a(1, 2) #b	0
+for_stmt	#a(1, 2) #b	0
+customlist_single	#single	0
+customlist_cond	#single	0
+content_line	#single	1	#single<nil><nil>
+print_expr	#single	1	#single<nil>
+copy_file	#single	0
+set_var	#single	0
+for_stmt	#single	0
+customlist_single	#a #b #c #d	0
+customlist_cond	#a #b #c #d	0
+content_line	#a #b #c #d	1	#a #b #c #d<nil><nil>
+print_expr	#a #b #c #d	1	#a #b #c #d<nil>
+copy_file	#a #b #c #d	0
+set_var	#a #b #c #d	0
+for_stmt	#a #b #c #d	0
+customlist_single	a,,b	0
+customlist_cond	a,,b	0
+content_line	a,,b	1	a,,b<nil><nil>
+print_expr	a,,b	1	a,,b<nil>
+copy_file	a,,b	0
+set_var	a,,b	0
+for_stmt	a,,b	0
+customlist_single	,	0
+customlist_cond	,	0
+content_line	,	1	,<nil><nil>
+print_expr	,	1	,<nil>
+copy_file	,	0
+set_var	,	0
+for_stmt	,	0
+customlist_single	a,	0
+customlist_cond	a,	0
+content_line	a,	1	a,<nil><nil>
+print_expr	a,	1	a,<nil>
+copy_file	a,	0
+set_var	a,	0
+for_stmt	a,	0
+customlist_single	 x : 1 	0
+customlist_cond	 x : 1 	0
+content_line	 x : 1 	1	 x : 1 <nil><nil>
+print_expr	 x : 1 	1	x : 1<nil>
+copy_file	 x : 1 	0
+set_var	 x : 1 	0
+for_stmt	 x : 1 	0
+customlist_single	'it''s'	0
+customlist_cond	'it''s'	0
+content_line	'it''s'	1	'it''s'<nil><nil>
+print_expr	'it''s'	1	'it''s'<nil>
+copy_file	'it''s'	0
+set_var	'it''s'	0
+for_stmt	'it''s'	0
+customlist_single	fn(a)	0
+customlist_cond	fn(a)	0
+content_line	fn(a)	1	fn(a)<nil><nil>
+print_expr	fn(a)	1	fn(a)<nil>
+copy_file	fn(a)	0
+set_var	fn(a)	0
+for_stmt	fn(a)	0
+customlist_single	fn(  a  ,  b  )	0
+customlist_cond	fn(  a  ,  b  )	0
+content_line	fn(  a  ,  b  )	1	fn(  a  ,  b  )<nil><nil>
+print_expr	fn(  a  ,  b  )	1	fn(  a  ,  b  )<nil>
+copy_file	fn(  a  ,  b  )	0
+set_var	fn(  a  ,  b  )	0
+for_stmt	fn(  a  ,  b  )	0
+customlist_single	fn('x')	0
+customlist_cond	fn('x')	0
+content_line	fn('x')	1	fn('x')<nil><nil>
+print_expr	fn('x')	1	fn('x')<nil>
+copy_file	fn('x')	0
+set_var	fn('x')	0
+for_stmt	fn('x')	0
+customlist_single	fn()	0
+customlist_cond	fn()	0
+content_line	fn()	1	fn()<nil><nil>
+print_expr	fn()	1	fn()<nil>
+copy_file	fn()	0
+set_var	fn()	0
+for_stmt	fn()	0
+customlist_single	fn( )	0
+customlist_cond	fn( )	0
+content_line	fn( )	1	fn( )<nil><nil>
+print_expr	fn( )	1	fn( )<nil>
+copy_file	fn( )	0
+set_var	fn( )	0
+for_stmt	fn( )	0
+customlist_single	a: 1, b: 2	0
+customlist_cond	a: 1, b: 2	0
+content_line	a: 1, b: 2	1	a: 1, b: 2<nil><nil>
+print_expr	a: 1, b: 2	1	a: 1, b: 2<nil>
+copy_file	a: 1, b: 2	0
+set_var	a: 1, b: 2	0
+for_stmt	a: 1, b: 2	0
+customlist_single	a:1,b:2	0
+customlist_cond	a:1,b:2	0
+content_line	a:1,b:2	1	a:1,b:2<nil><nil>
+print_expr	a:1,b:2	1	a:1,b:2<nil>
+copy_file	a:1,b:2	0
+set_var	a:1,b:2	0
+for_stmt	a:1,b:2	0
+customlist_single	_x: Int	0
+customlist_cond	_x: Int	0
+content_line	_x: Int	1	_x: Int<nil><nil>
+print_expr	_x: Int	1	_x: Int<nil>
+copy_file	_x: Int	0
+set_var	_x: Int	0
+for_stmt	_x: Int	0
+customlist_single	x:	0
+customlist_cond	x:	0
+content_line	x:	1	x:<nil><nil>
+print_expr	x:	1	x:<nil>
+copy_file	x:	0
+set_var	x:	0
+for_stmt	x:	0
+customlist_single	: Int	0
+customlist_cond	: Int	0
+content_line	: Int	1	: Int<nil><nil>
+print_expr	: Int	1	: Int<nil>
+copy_file	: Int	0
+set_var	: Int	0
+for_stmt	: Int	0
+customlist_single	x : Int	0
+customlist_cond	x : Int	0
+content_line	x : Int	1	x : Int<nil><nil>
+print_expr	x : Int	1	x : Int<nil>
+copy_file	x : Int	0
+set_var	x : Int	0
+for_stmt	x : Int	0
+customlist_single	x:  Int	0
+customlist_cond	x:  Int	0
+content_line	x:  Int	1	x:  Int<nil><nil>
+print_expr	x:  Int	1	x:  Int<nil>
+copy_file	x:  Int	0
+set_var	x:  Int	0
+for_stmt	x:  Int	0
+customlist_single	x:Int	0
+customlist_cond	x:Int	0
+content_line	x:Int	1	x:Int<nil><nil>
+print_expr	x:Int	1	x:Int<nil>
+copy_file	x:Int	0
+set_var	x:Int	0
+for_stmt	x:Int	0
+customlist_single	0x: Int	0
+customlist_cond	0x: Int	0
+content_line	0x: Int	1	0x: Int<nil><nil>
+print_expr	0x: Int	1	0x: Int<nil>
+copy_file	0x: Int	0
+set_var	0x: Int	0
+for_stmt	0x: Int	0
+customlist_single	x-y z: Int	0
+customlist_cond	x-y z: Int	0
+content_line	x-y z: Int	1	x-y z: Int<nil><nil>
+print_expr	x-y z: Int	1	x-y z: Int<nil>
+copy_file	x-y z: Int	0
+set_var	x-y z: Int	0
+for_stmt	x-y z: Int	0
+customlist_single	x: Int []	0
+customlist_cond	x: Int []	0
+content_line	x: Int []	1	x: Int []<nil><nil>
+print_expr	x: Int []	1	x: Int []<nil>
+copy_file	x: Int []	0
+set_var	x: Int []	0
+for_stmt	x: Int []	0
+customlist_single	x: Int[*]	0
+customlist_cond	x: Int[*]	0
+content_line	x: Int[*]	1	x: Int[*]<nil><nil>
+print_expr	x: Int[*]	1	x: Int[*]<nil>
+copy_file	x: Int[*]	0
+set_var	x: Int[*]	0
+for_stmt	x: Int[*]	0
+customlist_single	x: Int[1..*]	0
+customlist_cond	x: Int[1..*]	0
+content_line	x: Int[1..*]	1	x: Int[1..*]<nil><nil>
+print_expr	x: Int[1..*]	1	x: Int[1..*]<nil>
+copy_file	x: Int[1..*]	0
+set_var	x: Int[1..*]	0
+for_stmt	x: Int[1..*]	0
+customlist_single	x: Int = 	0
+customlist_cond	x: Int = 	0
+content_line	x: Int = 	1	x: Int = <nil><nil>
+print_expr	x: Int = 	1	x: Int =<nil>
+copy_file	x: Int = 	0
+set_var	x: Int = 	0
+for_stmt	x: Int = 	0
+customlist_single	x: Int =<1>	0
+customlist_cond	x: Int =<1>	0
+content_line	x: Int =<1>	1	x: Int =<1><nil><nil>
+print_expr	x: Int =<1>	1	x: Int =<1><nil>
+copy_file	x: Int =<1>	0
+set_var	x: Int =<1>	0
+for_stmt	x: Int =<1>	0
+customlist_single	x: Int = a b c	0
+customlist_cond	x: Int = a b c	0
+content_line	x: Int = a b c	1	x: Int = a b c<nil><nil>
+print_expr	x: Int = a b c	1	x: Int = a b c<nil>
+copy_file	x: Int = a b c	0
+set_var	x: Int = a b c	0
+for_stmt	x: Int = a b c	0
+customlist_single	x: Int { a = 1, b = 2 }	0
+customlist_cond	x: Int { a = 1, b = 2 }	0
+content_line	x: Int { a = 1, b = 2 }	1	x: Int { a = 1, b = 2 }<nil><nil>
+print_expr	x: Int { a = 1, b = 2 }	1	x: Int { a = 1, b = 2 }<nil>
+copy_file	x: Int { a = 1, b = 2 }	0
+set_var	x: Int { a = 1, b = 2 }	0
+for_stmt	x: Int { a = 1, b = 2 }	0
+customlist_single	x: Int (a: 1, b)	0
+customlist_cond	x: Int (a: 1, b)	0
+content_line	x: Int (a: 1, b)	1	x: Int (a: 1, b)<nil><nil>
+print_expr	x: Int (a: 1, b)	1	x: Int (a: 1, b)<nil>
+copy_file	x: Int (a: 1, b)	0
+set_var	x: Int (a: 1, b)	0
+for_stmt	x: Int (a: 1, b)	0
+customlist_single	x: Int [n1] [n2] #t	0
+customlist_cond	x: Int [n1] [n2] #t	0
+content_line	x: Int [n1] [n2] #t	1	x: Int [n1] [n2] #t<nil><nil>
+print_expr	x: Int [n1] [n2] #t	1	x: Int [n1] [n2] #t<nil>
+copy_file	x: Int [n1] [n2] #t	0
+set_var	x: Int [n1] [n2] #t	0
+for_stmt	x: Int [n1] [n2] #t	0
+customlist_single	x: Int #	0
+customlist_cond	x: Int #	0
+content_line	x: Int #	1	x: Int #<nil><nil>
+print_expr	x: Int #	1	x: Int #<nil>
+copy_file	x: Int #	0
+set_var	x: Int #	0
+for_stmt	x: Int #	0
+customlist_single	x: Int (	0
+customlist_cond	x: Int (	0
+content_line	x: Int (	1	x: Int (<nil><nil>
+print_expr	x: Int (	1	x: Int (<nil>
+copy_file	x: Int (	0
+set_var	x: Int (	0
+for_stmt	x: Int (	0
+customlist_single	x: Int <1,2,3>	0
+customlist_cond	x: Int <1,2,3>	0
+content_line	x: Int <1,2,3>	1	x: Int <1,2,3><nil><nil>
+print_expr	x: Int <1,2,3>	1	x: Int <1,2,3><nil>
+copy_file	x: Int <1,2,3>	0
+set_var	x: Int <1,2,3>	0
+for_stmt	x: Int <1,2,3>	0
+customlist_single	x: Int < 'a b', c >	0
+customlist_cond	x: Int < 'a b', c >	0
+content_line	x: Int < 'a b', c >	1	x: Int < 'a b', c ><nil><nil>
+print_expr	x: Int < 'a b', c >	1	x: Int < 'a b', c ><nil>
+copy_file	x: Int < 'a b', c >	0
+set_var	x: Int < 'a b', c >	0
+for_stmt	x: Int < 'a b', c >	0
+customlist_single	m()	0
+customlist_cond	m()	0
+content_line	m()	1	m()<nil><nil>
+print_expr	m()	1	m()<nil>
+copy_file	m()	0
+set_var	m()	0
+for_stmt	m()	0
+customlist_single	m( )	0
+customlist_cond	m( )	0
+content_line	m( )	1	m( )<nil><nil>
+print_expr	m( )	1	m( )<nil>
+copy_file	m( )	0
+set_var	m( )	0
+for_stmt	m( )	0
+customlist_single	m() : T	0
+customlist_cond	m() : T	0
+content_line	m() : T	1	m() : T<nil><nil>
+print_expr	m() : T	1	m() : T<nil>
+copy_file	m() : T	0
+set_var	m() : T	0
+for_stmt	m() : T	0
+customlist_single	m(): T	0
+customlist_cond	m(): T	0
+content_line	m(): T	1	m(): T<nil><nil>
+print_expr	m(): T	1	m(): T<nil>
+copy_file	m(): T	0
+set_var	m(): T	0
+for_stmt	m(): T	0
+customlist_single	m(a: Int)	0
+customlist_cond	m(a: Int)	0
+content_line	m(a: Int)	1	m(a: Int)<nil><nil>
+print_expr	m(a: Int)	1	m(a: Int)<nil>
+copy_file	m(a: Int)	0
+set_var	m(a: Int)	0
+for_stmt	m(a: Int)	0
+customlist_single	m(a: Int,)	0
+customlist_cond	m(a: Int,)	0
+content_line	m(a: Int,)	1	m(a: Int,)<nil><nil>
+print_expr	m(a: Int,)	1	m(a: Int,)<nil>
+copy_file	m(a: Int,)	0
+set_var	m(a: Int,)	0
+for_stmt	m(a: Int,)	0
+customlist_single	m(a: Int , b: T[])	0
+customlist_cond	m(a: Int , b: T[])	0
+content_line	m(a: Int , b: T[])	1	m(a: Int , b: T[])<nil><nil>
+print_expr	m(a: Int , b: T[])	1	m(a: Int , b: T[])<nil>
+copy_file	m(a: Int , b: T[])	0
+set_var	m(a: Int , b: T[])	0
+for_stmt	m(a: Int , b: T[])	0
+customlist_single	m : T	0
+customlist_cond	m : T	0
+content_line	m : T	1	m : T<nil><nil>
+print_expr	m : T	1	m : T<nil>
+copy_file	m : T	0
+set_var	m : T	0
+for_stmt	m : T	0
+customlist_single	m(a: Int) junk	0
+customlist_cond	m(a: Int) junk	0
+content_line	m(a: Int) junk	1	m(a: Int) junk<nil><nil>
+print_expr	m(a: Int) junk	1	m(a: Int) junk<nil>
+copy_file	m(a: Int) junk	0
+set_var	m(a: Int) junk	0
+for_stmt	m(a: Int) junk	0
+customlist_single	m(a: Int) // c	0
+customlist_cond	m(a: Int) // c	0
+content_line	m(a: Int) // c	1	m(a: Int) // c<nil><nil>
+print_expr	m(a: Int) // c	1	m(a: Int) // c<nil>
+copy_file	m(a: Int) // c	0
+set_var	m(a: Int) // c	0
+for_stmt	m(a: Int) // c	0
+customlist_single	my method() : R	0
+customlist_cond	my method() : R	0
+content_line	my method() : R	1	my method() : R<nil><nil>
+print_expr	my method() : R	1	my method() : R<nil>
+copy_file	my method() : R	0
+set_var	my method() : R	0
+for_stmt	my method() : R	0
+customlist_single	list by a and b or c	1	a and b or c
+customlist_cond	list by a and b or c	1	a and b orc
+content_line	list by a and b or c	1	list by a and b or c<nil><nil>
+print_expr	list by a and b or c	1	list by a and b or c<nil>
+copy_file	list by a and b or c	0
+set_var	list by a and b or c	0
+for_stmt	list by a and b or c	0
+customlist_single	list by and or	1	and or
+customlist_cond	list by and or	0
+content_line	list by and or	1	list by and or<nil><nil>
+print_expr	list by and or	1	list by and or<nil>
+copy_file	list by and or	0
+set_var	list by and or	0
+for_stmt	list by and or	0
+customlist_single	list by  a  and  b	1	a  and  b
+customlist_cond	list by  a  and  b	1	a  andb
+content_line	list by  a  and  b	1	list by  a  and  b<nil><nil>
+print_expr	list by  a  and  b	1	list by  a  and  b<nil>
+copy_file	list by  a  and  b	0
+set_var	list by  a  and  b	0
+for_stmt	list by  a  and  b	0
+customlist_single	list by a AND b	1	a AND b
+customlist_cond	list by a AND b	0
+content_line	list by a AND b	1	list by a AND b<nil><nil>
+print_expr	list by a AND b	1	list by a AND b<nil>
+copy_file	list by a AND b	0
+set_var	list by a AND b	0
+for_stmt	list by a AND b	0
+customlist_single	list by a and b[]	0
+customlist_cond	list by a and b[]	1	a andb[]
+content_line	list by a and b[]	1	list by a and b[]<nil><nil>
+print_expr	list by a and b[]	1	list by a and b[]<nil>
+copy_file	list by a and b[]	0
+set_var	list by a and b[]	0
+for_stmt	list by a and b[]	0
+customlist_single	list by a or b[]	0
+customlist_cond	list by a or b[]	1	a orb[]
+content_line	list by a or b[]	1	list by a or b[]<nil><nil>
+print_expr	list by a or b[]	1	list by a or b[]<nil>
+copy_file	list by a or b[]	0
+set_var	list by a or b[]	0
+for_stmt	list by a or b[]	0
+customlist_single	list by	0
+customlist_cond	list by	0
+content_line	list by	1	list by<nil><nil>
+print_expr	list by	1	list by<nil>
+copy_file	list by	0
+set_var	list by	0
+for_stmt	list by	0
+customlist_single	list by 	0
+customlist_cond	list by 	0
+content_line	list by 	1	list by <nil><nil>
+print_expr	list by 	1	list by<nil>
+copy_file	list by 	0
+set_var	list by 	0
+for_stmt	list by 	0
+customlist_single	copy-file "a"	0
+customlist_cond	copy-file "a"	0
+content_line	copy-file "a"	1	copy-file "a"<nil><nil>
+print_expr	copy-file "a"	1	copy-file "a"<nil>
+copy_file	copy-file "a"	1	"a"<nil>
+set_var	copy-file "a"	0
+for_stmt	copy-file "a"	0
+customlist_single	copy-file x	0
+customlist_cond	copy-file x	0
+content_line	copy-file x	1	copy-file x<nil><nil>
+print_expr	copy-file x	1	copy-file x<nil>
+copy_file	copy-file x	1	x<nil>
+set_var	copy-file x	0
+for_stmt	copy-file x	0
+customlist_single	copy-file "a" as	0
+customlist_cond	copy-file "a" as	0
+content_line	copy-file "a" as	1	copy-file "a" as<nil><nil>
+print_expr	copy-file "a" as	1	copy-file "a" as<nil>
+copy_file	copy-file "a" as	0
+set_var	copy-file "a" as	0
+for_stmt	copy-file "a" as	0
+customlist_single	copy-file "a" as "b" extra	0
+customlist_cond	copy-file "a" as "b" extra	0
+content_line	copy-file "a" as "b" extra	1	copy-file "a" as "b" extra<nil><nil>
+print_expr	copy-file "a" as "b" extra	1	copy-file "a" as "b" extra<nil>
+copy_file	copy-file "a" as "b" extra	0
+set_var	copy-file "a" as "b" extra	0
+for_stmt	copy-file "a" as "b" extra	0
+customlist_single	render-file "a" to "b"	0
+customlist_cond	render-file "a" to "b"	0
+content_line	render-file "a" to "b"	1	render-file "a" to "b"<nil><nil>
+print_expr	render-file "a" to "b"	1	render-file "a" to "b"<nil>
+copy_file	render-file "a" to "b"	0
+set_var	render-file "a" to "b"	0
+for_stmt	render-file "a" to "b"	0
+customlist_single	import-file "a"	0
+customlist_cond	import-file "a"	0
+content_line	import-file "a"	1	import-file "a"<nil><nil>
+print_expr	import-file "a"	1	import-file "a"<nil>
+copy_file	import-file "a"	0
+set_var	import-file "a"	0
+for_stmt	import-file "a"	0
+customlist_single	run-shell-cmd	0
+customlist_cond	run-shell-cmd	0
+content_line	run-shell-cmd	1	run-shell-cmd<nil><nil>
+print_expr	run-shell-cmd	1	run-shell-cmd<nil>
+copy_file	run-shell-cmd	0
+set_var	run-shell-cmd	0
+for_stmt	run-shell-cmd	0
+customlist_single	run-shell-cmd 	0
+customlist_cond	run-shell-cmd 	0
+content_line	run-shell-cmd 	1	run-shell-cmd <nil><nil>
+print_expr	run-shell-cmd 	1	run-shell-cmd<nil>
+copy_file	run-shell-cmd 	0
+set_var	run-shell-cmd 	0
+for_stmt	run-shell-cmd 	0
+customlist_single	run-shell-cmd echo // x	0
+customlist_cond	run-shell-cmd echo // x	0
+content_line	run-shell-cmd echo // x	1	run-shell-cmd echo // x<nil><nil>
+print_expr	run-shell-cmd echo // x	1	run-shell-cmd echo // x<nil>
+copy_file	run-shell-cmd echo // x	0
+set_var	run-shell-cmd echo // x	0
+for_stmt	run-shell-cmd echo // x	0
+customlist_single	if	0
+customlist_cond	if	0
+content_line	if	1	if<nil><nil>
+print_expr	if	1	if<nil>
+copy_file	if	0
+set_var	if	0
+for_stmt	if	0
+customlist_single	if 	0
+customlist_cond	if 	0
+content_line	if 	1	if <nil><nil>
+print_expr	if 	1	if<nil>
+copy_file	if 	0
+set_var	if 	0
+for_stmt	if 	0
+customlist_single	if x	0
+customlist_cond	if x	0
+content_line	if x	1	if x<nil><nil>
+print_expr	if x	1	if x<nil>
+copy_file	if x	0
+set_var	if x	0
+for_stmt	if x	0
+customlist_single	if x // c	0
+customlist_cond	if x // c	0
+content_line	if x // c	1	if x // c<nil><nil>
+print_expr	if x // c	1	if x // c<nil>
+copy_file	if x // c	0
+set_var	if x // c	0
+for_stmt	if x // c	0
+customlist_single	set x = 	0
+customlist_cond	set x = 	0
+content_line	set x = 	1	set x = <nil><nil>
+print_expr	set x = 	1	set x =<nil>
+copy_file	set x = 	0
+set_var	set x = 	0
+for_stmt	set x = 	0
+customlist_single	set x = y	0
+customlist_cond	set x = y	0
+content_line	set x = y	1	set x = y<nil><nil>
+print_expr	set x = y	1	set x = y<nil>
+copy_file	set x = y	0
+set_var	set x = y	1	xy<nil>
+for_stmt	set x = y	0
+customlist_single	set x = y // c	0
+customlist_cond	set x = y // c	0
+content_line	set x = y // c	1	set x = y // c<nil><nil>
+print_expr	set x = y // c	1	set x = y // c<nil>
+copy_file	set x = y // c	0
+set_var	set x = y // c	1	xy<nil>
+for_stmt	set x = y // c	0
+customlist_single	set x = y | f | g	0
+customlist_cond	set x = y | f | g	0
+content_line	set x = y | f | g	1	set x = y | f | g<nil><nil>
+print_expr	set x = y | f | g	1	set x = y f | g
+copy_file	set x = y | f | g	0
+set_var	set x = y | f | g	1	xy f | g
+for_stmt	set x = y | f | g	0
+customlist_single	set-str x	0
+customlist_cond	set-str x	0
+content_line	set-str x	1	set-str x<nil><nil>
+print_expr	set-str x	1	set-str x<nil>
+copy_file	set-str x	0
+set_var	set-str x	0
+for_stmt	set-str x	0
+customlist_single	set-str x = y	0
+customlist_cond	set-str x = y	0
+content_line	set-str x = y	1	set-str x = y<nil><nil>
+print_expr	set-str x = y	1	set-str x = y<nil>
+copy_file	set-str x = y	0
+set_var	set-str x = y	0
+for_stmt	set-str x = y	0
+customlist_single	set-str x = a | b	0
+customlist_cond	set-str x = a | b	0
+content_line	set-str x = a | b	1	set-str x = a | b<nil><nil>
+print_expr	set-str x = a | b	1	set-str x = a b
+copy_file	set-str x = a | b	0
+set_var	set-str x = a | b	0
+for_stmt	set-str x = a | b	0
+customlist_single	for x in	0
+customlist_cond	for x in	0
+content_line	for x in	1	for x in<nil><nil>
+print_expr	for x in	1	for x in<nil>
+copy_file	for x in	0
+set_var	for x in	0
+for_stmt	for x in	0
+customlist_single	for in y	0
+customlist_cond	for in y	0
+content_line	for in y	1	for in y<nil><nil>
+print_expr	for in y	1	for in y<nil>
+copy_file	for in y	0
+set_var	for in y	0
+for_stmt	for in y	0
+customlist_single	for x in y z	0
+customlist_cond	for x in y z	0
+content_line	for x in y z	1	for x in y z<nil><nil>
+print_expr	for x in y z	1	for x in y z<nil>
+copy_file	for x in y z	0
+set_var	for x in y z	0
+for_stmt	for x in y z	0
+customlist_single	for obj.prop in items	0
+customlist_cond	for obj.prop in items	0
+content_line	for obj.prop in items	1	for obj.prop in items<nil><nil>
+print_expr	for obj.prop in items	1	for obj.prop in items<nil>
+copy_file	for obj.prop in items	0
+set_var	for obj.prop in items	0
+for_stmt	for obj.prop in items	1	obj.propitems
+customlist_single	stop-render x	0
+customlist_cond	stop-render x	0
+content_line	stop-render x	1	stop-render x<nil><nil>
+print_expr	stop-render x	1	stop-render x<nil>
+copy_file	stop-render x	0
+set_var	stop-render x	0
+for_stmt	stop-render x	0
+customlist_single	spaceless // c	0
+customlist_cond	spaceless // c	0
+content_line	spaceless // c	1	spaceless // c<nil><nil>
+print_expr	spaceless // c	1	spaceless // c<nil>
+copy_file	spaceless // c	0
+set_var	spaceless // c	0
+for_stmt	spaceless // c	0
+customlist_single	spacelessx	0
+customlist_cond	spacelessx	0
+content_line	spacelessx	1	spacelessx<nil><nil>
+print_expr	spacelessx	1	spacelessx<nil>
+copy_file	spacelessx	0
+set_var	spacelessx	0
+for_stmt	spacelessx	0
+customlist_single	call f(x: 1)	0
+customlist_cond	call f(x: 1)	0
+content_line	call f(x: 1)	1	call f(x: 1)<nil><nil>
+print_expr	call f(x: 1)	1	call f(x: 1)<nil>
+copy_file	call f(x: 1)	0
+set_var	call f(x: 1)	0
+for_stmt	call f(x: 1)	0
+customlist_single	call f()	0
+customlist_cond	call f()	0
+content_line	call f()	1	call f()<nil><nil>
+print_expr	call f()	1	call f()<nil>
+copy_file	call f()	0
+set_var	call f()	0
+for_stmt	call f()	0
+customlist_single	call f	0
+customlist_cond	call f	0
+content_line	call f	1	call f<nil><nil>
+print_expr	call f	1	call f<nil>
+copy_file	call f	0
+set_var	call f	0
+for_stmt	call f	0
+customlist_single	fatal-error boom	0
+customlist_cond	fatal-error boom	0
+content_line	fatal-error boom	1	fatal-error boom<nil><nil>
+print_expr	fatal-error boom	1	fatal-error boom<nil>
+copy_file	fatal-error boom	0
+set_var	fatal-error boom	0
+for_stmt	fatal-error boom	0
+customlist_single	console-log hi	0
+customlist_cond	console-log hi	0
+content_line	console-log hi	1	console-log hi<nil><nil>
+print_expr	console-log hi	1	console-log hi<nil>
+copy_file	console-log hi	0
+set_var	console-log hi	0
+for_stmt	console-log hi	0
+customlist_single	announce hi	0
+customlist_cond	announce hi	0
+content_line	announce hi	1	announce hi<nil><nil>
+print_expr	announce hi	1	announce hi<nil>
+copy_file	announce hi	0
+set_var	announce hi	0
+for_stmt	announce hi	0
+customlist_single	Kafka [type] #tag -- desc	0
+customlist_cond	Kafka [type] #tag -- desc	0
+content_line	Kafka [type] #tag -- desc	1	Kafka [type] #tag -- desc<nil><nil>
+print_expr	Kafka [type] #tag -- desc	1	Kafka [type] #tag -- desc<nil>
+copy_file	Kafka [type] #tag -- desc	0
+set_var	Kafka [type] #tag -- desc	0
+for_stmt	Kafka [type] #tag -- desc	0
+customlist_single	Name #a #b	0
+customlist_cond	Name #a #b	0
+content_line	Name #a #b	1	Name #a #b<nil><nil>
+print_expr	Name #a #b	1	Name #a #b<nil>
+copy_file	Name #a #b	0
+set_var	Name #a #b	0
+for_stmt	Name #a #b	0
+customlist_single	Name [type]	0
+customlist_cond	Name [type]	0
+content_line	Name [type]	1	Name [type]<nil><nil>
+print_expr	Name [type]	1	Name [type]<nil>
+copy_file	Name [type]	0
+set_var	Name [type]	0
+for_stmt	Name [type]	0
+customlist_single	Name (attr) #t	0
+customlist_cond	Name (attr) #t	0
+content_line	Name (attr) #t	1	Name (attr) #t<nil><nil>
+print_expr	Name (attr) #t	1	Name (attr) #t<nil>
+copy_file	Name (attr) #t	0
+set_var	Name (attr) #t	0
+for_stmt	Name (attr) #t	0
+customlist_single	Name // comment	0
+customlist_cond	Name // comment	0
+content_line	Name // comment	1	Name // comment<nil><nil>
+print_expr	Name // comment	1	Name // comment<nil>
+copy_file	Name // comment	0
+set_var	Name // comment	0
+for_stmt	Name // comment	0
+customlist_single	Name -- desc	0
+customlist_cond	Name -- desc	0
+content_line	Name -- desc	1	Name -- desc<nil><nil>
+print_expr	Name -- desc	1	Name -- desc<nil>
+copy_file	Name -- desc	0
+set_var	Name -- desc	0
+for_stmt	Name -- desc	0
+customlist_single	Name [type] extra	0
+customlist_cond	Name [type] extra	0
+content_line	Name [type] extra	1	Name [type] extra<nil><nil>
+print_expr	Name [type] extra	1	Name [type] extra<nil>
+copy_file	Name [type] extra	0
+set_var	Name [type] extra	0
+for_stmt	Name [type] extra	0
+customlist_single	x: Int	0
+customlist_cond	x: Int	0
+content_line	x: Int	1	x: Int<nil><nil>
+print_expr	x: Int	1	x: Int<nil>
+copy_file	x: Int	0
+set_var	x: Int	0
+for_stmt	x: Int	0
+customlist_single	x:	Int	0
+customlist_cond	x:	Int	0
+content_line	x:	Int	1	x:	Int<nil><nil>
+print_expr	x:	Int	1	x:	Int<nil>
+copy_file	x:	Int	0
+set_var	x:	Int	0
+for_stmt	x:	Int	0
+customlist_single	١٢٣	0
+customlist_cond	١٢٣	0
+content_line	١٢٣	1	١٢٣<nil><nil>
+print_expr	١٢٣	1	١٢٣<nil>
+copy_file	١٢٣	0
+set_var	١٢٣	0
+for_stmt	١٢٣	0
+customlist_single	x: Int = ١٢٣	0
+customlist_cond	x: Int = ١٢٣	0
+content_line	x: Int = ١٢٣	1	x: Int = ١٢٣<nil><nil>
+print_expr	x: Int = ١٢٣	1	x: Int = ١٢٣<nil>
+copy_file	x: Int = ١٢٣	0
+set_var	x: Int = ١٢٣	0
+for_stmt	x: Int = ١٢٣	0
+customlist_single	#café #naïve	0
+customlist_cond	#café #naïve	0
+content_line	#café #naïve	1	#café #naïve<nil><nil>
+print_expr	#café #naïve	1	#café #naïve<nil>
+copy_file	#café #naïve	0
+set_var	#café #naïve	0
+for_stmt	#café #naïve	0
+customlist_single	a b: Int	0
+customlist_cond	a b: Int	0
+content_line	a b: Int	1	a b: Int<nil><nil>
+print_expr	a b: Int	1	a b: Int<nil>
+copy_file	a b: Int	0
+set_var	a b: Int	0
+for_stmt	a b: Int	0
+customlist_single	SalesOrder	0
+customlist_cond	SalesOrder	0
+content_line	SalesOrder	1	SalesOrder<nil><nil>
+print_expr	SalesOrder	1	SalesOrder<nil>
+copy_file	SalesOrder	0
+set_var	SalesOrder	0
+for_stmt	SalesOrder	0
+customlist_single	sales order	0
+customlist_cond	sales order	0
+content_line	sales order	1	sales order<nil><nil>
+print_expr	sales order	1	sales order<nil>
+copy_file	sales order	0
+set_var	sales order	0
+for_stmt	sales order	0
+customlist_single	sales-order	0
+customlist_cond	sales-order	0
+content_line	sales-order	1	sales-order<nil><nil>
+print_expr	sales-order	1	sales-order<nil>
+copy_file	sales-order	0
+set_var	sales-order	0
+for_stmt	sales-order	0
+customlist_single	sales_order	0
+customlist_cond	sales_order	0
+content_line	sales_order	1	sales_order<nil><nil>
+print_expr	sales_order	1	sales_order<nil>
+copy_file	sales_order	0
+set_var	sales_order	0
+for_stmt	sales_order	0
+customlist_single	Order2Go	0
+customlist_cond	Order2Go	0
+content_line	Order2Go	1	Order2Go<nil><nil>
+print_expr	Order2Go	1	Order2Go<nil>
+copy_file	Order2Go	0
+set_var	Order2Go	0
+for_stmt	Order2Go	0
+customlist_single	ABCDef	0
+customlist_cond	ABCDef	0
+content_line	ABCDef	1	ABCDef<nil><nil>
+print_expr	ABCDef	1	ABCDef<nil>
+copy_file	ABCDef	0
+set_var	ABCDef	0
+for_stmt	ABCDef	0
+customlist_single	ABC	0
+customlist_cond	ABC	0
+content_line	ABC	1	ABC<nil><nil>
+print_expr	ABC	1	ABC<nil>
+copy_file	ABC	0
+set_var	ABC	0
+for_stmt	ABC	0
+customlist_single	abcDEF	0
+customlist_cond	abcDEF	0
+content_line	abcDEF	1	abcDEF<nil><nil>
+print_expr	abcDEF	1	abcDEF<nil>
+copy_file	abcDEF	0
+set_var	abcDEF	0
+for_stmt	abcDEF	0
+customlist_single	a1B2	0
+customlist_cond	a1B2	0
+content_line	a1B2	1	a1B2<nil><nil>
+print_expr	a1B2	1	a1B2<nil>
+copy_file	a1B2	0
+set_var	a1B2	0
+for_stmt	a1B2	0
+customlist_single	1stItem	0
+customlist_cond	1stItem	0
+content_line	1stItem	1	1stItem<nil><nil>
+print_expr	1stItem	1	1stItem<nil>
+copy_file	1stItem	0
+set_var	1stItem	0
+for_stmt	1stItem	0
+customlist_single	9lives	0
+customlist_cond	9lives	0
+content_line	9lives	1	9lives<nil><nil>
+print_expr	9lives	1	9lives<nil>
+copy_file	9lives	0
+set_var	9lives	0
+for_stmt	9lives	0
+customlist_single	snake_case_already	0
+customlist_cond	snake_case_already	0
+content_line	snake_case_already	1	snake_case_already<nil><nil>
+print_expr	snake_case_already	1	snake_case_already<nil>
+copy_file	snake_case_already	0
+set_var	snake_case_already	0
+for_stmt	snake_case_already	0
+customlist_single	kebab-case-already	0
+customlist_cond	kebab-case-already	0
+content_line	kebab-case-already	1	kebab-case-already<nil><nil>
+print_expr	kebab-case-already	1	kebab-case-already<nil>
+copy_file	kebab-case-already	0
+set_var	kebab-case-already	0
+for_stmt	kebab-case-already	0
+customlist_single	with space	0
+customlist_cond	with space	0
+content_line	with space	1	with space<nil><nil>
+print_expr	with space	1	with space<nil>
+copy_file	with space	0
+set_var	with space	0
+for_stmt	with space	0
+customlist_single	  lead trail  	0
+customlist_cond	  lead trail  	0
+content_line	  lead trail  	1	  lead trail  <nil><nil>
+print_expr	  lead trail  	1	lead trail<nil>
+copy_file	  lead trail  	0
+set_var	  lead trail  	0
+for_stmt	  lead trail  	0
+customlist_single	under_score	0
+customlist_cond	under_score	0
+content_line	under_score	1	under_score<nil><nil>
+print_expr	under_score	1	under_score<nil>
+copy_file	under_score	0
+set_var	under_score	0
+for_stmt	under_score	0
+customlist_single	dot.name	0
+customlist_cond	dot.name	0
+content_line	dot.name	1	dot.name<nil><nil>
+print_expr	dot.name	1	dot.name<nil>
+copy_file	dot.name	0
+set_var	dot.name	0
+for_stmt	dot.name	0
+customlist_single	com.example app	0
+customlist_cond	com.example app	0
+content_line	com.example app	1	com.example app<nil><nil>
+print_expr	com.example app	1	com.example app<nil>
+copy_file	com.example app	0
+set_var	com.example app	0
+for_stmt	com.example app	0
+customlist_single	my/package	0
+customlist_cond	my/package	0
+content_line	my/package	1	my/package<nil><nil>
+print_expr	my/package	1	my/package<nil>
+copy_file	my/package	0
+set_var	my/package	0
+for_stmt	my/package	0
+customlist_single	a--b	0
+customlist_cond	a--b	0
+content_line	a--b	1	a--b<nil><nil>
+print_expr	a--b	1	a--b<nil>
+copy_file	a--b	0
+set_var	a--b	0
+for_stmt	a--b	0
+customlist_single	x!!y	0
+customlist_cond	x!!y	0
+content_line	x!!y	1	x!!y<nil><nil>
+print_expr	x!!y	1	x!!y<nil>
+copy_file	x!!y	0
+set_var	x!!y	0
+for_stmt	x!!y	0
+customlist_single	XMLHttpRequest	0
+customlist_cond	XMLHttpRequest	0
+content_line	XMLHttpRequest	1	XMLHttpRequest<nil><nil>
+print_expr	XMLHttpRequest	1	XMLHttpRequest<nil>
+copy_file	XMLHttpRequest	0
+set_var	XMLHttpRequest	0
+for_stmt	XMLHttpRequest	0
+customlist_single	version2Final	0
+customlist_cond	version2Final	0
+content_line	version2Final	1	version2Final<nil><nil>
+print_expr	version2Final	1	version2Final<nil>
+copy_file	version2Final	0
+set_var	version2Final	0
+for_stmt	version2Final	0
+customlist_single	getHTTP2Response	0
+customlist_cond	getHTTP2Response	0
+content_line	getHTTP2Response	1	getHTTP2Response<nil><nil>
+print_expr	getHTTP2Response	1	getHTTP2Response<nil>
+copy_file	getHTTP2Response	0
+set_var	getHTTP2Response	0
+for_stmt	getHTTP2Response	0
+customlist_single	simple	0
+customlist_cond	simple	0
+content_line	simple	1	simple<nil><nil>
+print_expr	simple	1	simple<nil>
+copy_file	simple	0
+set_var	simple	0
+for_stmt	simple	0
+customlist_single	A	0
+customlist_cond	A	0
+content_line	A	1	A<nil><nil>
+print_expr	A	1	A<nil>
+copy_file	A	0
+set_var	A	0
+for_stmt	A	0
+customlist_single	z9	0
+customlist_cond	z9	0
+content_line	z9	1	z9<nil><nil>
+print_expr	z9	1	z9<nil>
+copy_file	z9	0
+set_var	z9	0
+for_stmt	z9	0
+customlist_single	0	0
+customlist_cond	0	0
+content_line	0	1	0<nil><nil>
+print_expr	0	1	0<nil>
+copy_file	0	0
+set_var	0	0
+for_stmt	0	0
+customlist_single	99 bottles	0
+customlist_cond	99 bottles	0
+content_line	99 bottles	1	99 bottles<nil><nil>
+print_expr	99 bottles	1	99 bottles<nil>
+copy_file	99 bottles	0
+set_var	99 bottles	0
+for_stmt	99 bottles	0
+customlist_single	café au lait	0
+customlist_cond	café au lait	0
+content_line	café au lait	1	café au lait<nil><nil>
+print_expr	café au lait	1	café au lait<nil>
+copy_file	café au lait	0
+set_var	café au lait	0
+for_stmt	café au lait	0
+customlist_single	naïve	0
+customlist_cond	naïve	0
+content_line	naïve	1	naïve<nil><nil>
+print_expr	naïve	1	naïve<nil>
+copy_file	naïve	0
+set_var	naïve	0
+for_stmt	naïve	0
+customlist_single	order-id-2	0
+customlist_cond	order-id-2	0
+content_line	order-id-2	1	order-id-2<nil><nil>
+print_expr	order-id-2	1	order-id-2<nil>
+copy_file	order-id-2	0
+set_var	order-id-2	0
+for_stmt	order-id-2	0
+customlist_single	Sales Order Item	0
+customlist_cond	Sales Order Item	0
+content_line	Sales Order Item	1	Sales Order Item<nil><nil>
+print_expr	Sales Order Item	1	Sales Order Item<nil>
+copy_file	Sales Order Item	0
+set_var	Sales Order Item	0
+for_stmt	Sales Order Item	0
+customlist_single	sales  double space	0
+customlist_cond	sales  double space	0
+content_line	sales  double space	1	sales  double space<nil><nil>
+print_expr	sales  double space	1	sales  double space<nil>
+copy_file	sales  double space	0
+set_var	sales  double space	0
+for_stmt	sales  double space	0
+customlist_single	tab	here	0
+customlist_cond	tab	here	0
+content_line	tab	here	1	tab	here<nil><nil>
+print_expr	tab	here	1	tab	here<nil>
+copy_file	tab	here	0
+set_var	tab	here	0
+for_stmt	tab	here	0
+customlist_single	under_score_mix ed	0
+customlist_cond	under_score_mix ed	0
+content_line	under_score_mix ed	1	under_score_mix ed<nil><nil>
+print_expr	under_score_mix ed	1	under_score_mix ed<nil>
+copy_file	under_score_mix ed	0
+set_var	under_score_mix ed	0
+for_stmt	under_score_mix ed	0
+customlist_single	hyphen-and_underscore mix	0
+customlist_cond	hyphen-and_underscore mix	0
+content_line	hyphen-and_underscore mix	1	hyphen-and_underscore mix<nil><nil>
+print_expr	hyphen-and_underscore mix	1	hyphen-and_underscore mix<nil>
+copy_file	hyphen-and_underscore mix	0
+set_var	hyphen-and_underscore mix	0
+for_stmt	hyphen-and_underscore mix	0

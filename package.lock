@@ -1,0 +1,40 @@
+Lock {
+  deps: [
+    LockedDep {
+      name: "decimal"
+      url: "https://github.com/anomalyco/blood.git"
+      version: "0.1.0"
+      ref: "refs/tags/v0.0.22"
+      commit: "0d07ddcf89721ce27cff19f8a346029fc0f28937"
+      hash: "blake3:9d9bf1895da2c553228f67a5150b4820966b6fb722f45ca3071b512371f1f109"
+      path: "pkg/decimal"
+    }
+    LockedDep {
+      name: "regex"
+      url: "https://github.com/anomalyco/blood.git"
+      version: "0.1.0"
+      ref: "refs/tags/v0.0.22"
+      commit: "0d07ddcf89721ce27cff19f8a346029fc0f28937"
+      hash: "blake3:14f10015cc60b0571aab3d6ad581a14a88347a122ba13e1e3426c3dc47bdcd93"
+      path: "pkg/regex"
+    }
+    LockedDep {
+      name: "regex_builder"
+      url: "https://github.com/modelhike/regex_builder.git"
+      version: "0.1.0"
+      ref: "refs/tags/v0.1.0"
+      commit: "431f5a230148aa0b9de596182650922bb8037729"
+      hash: "blake3:77c8237cc432ae4c369f79e2a230dd588ff0f1588b6f49c03c178fc4dd9250f0"
+      deps: ["regex"]
+    }
+    LockedDep {
+      name: "verify"
+      url: "https://github.com/anomalyco/blood.git"
+      version: "0.1.0"
+      ref: "refs/tags/v0.0.22"
+      commit: "0d07ddcf89721ce27cff19f8a346029fc0f28937"
+      hash: "blake3:dc40d281d9ab28f910596b38fd177a0c8042bfa2a74fbcf88ef51d1455dc1e67"
+      path: "pkg/verify"
+    }
+  ]
+}

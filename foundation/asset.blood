@@ -1,0 +1,93 @@
+namespace modelhike
+
+@derive(Eq, Show)
+pub enum AssetContent {
+    Text(str),
+    Binary(Vec<u8>),
+}
+
+@derive(Eq, Show)
+pub struct EmbeddedAsset {
+    pub path: str,
+    pub mode: u32,
+    pub sha256: str,
+    pub content: AssetContent,
+}
+
+pub fn AssetContent.text(s: str) -> AssetContent {
+    .Text(s.clone())
+}
+
+pub fn AssetContent.binary(move bytes: Vec<u8>) -> AssetContent {
+    .Binary(bytes)
+}
+
+pub fn AssetContent.binary_base64(encoded: str) -> AssetContent {
+    let out: buf<u8> = std.buf.new<u8>()
+    let decoded = try {
+        std.enc.base64_decode(std.bytes.of_str(encoded), std.enc.Base64.Standard, mut out)?
+    } catch {
+        std.Malformed { .. } => assert false,
+    }
+    .Binary(std.buf.slice_u8(out, 0u64, decoded).to_vec())
+}
+
+pub fn EmbeddedAsset.new(path: str, mode: u32, sha256: str, move content: AssetContent) -> EmbeddedAsset {
+    EmbeddedAsset { path: path.clone(), mode, sha256: sha256.clone(), content }
+}
+
+pub fn EmbeddedAsset.bytes_len(a: EmbeddedAsset) -> u64 {
+    match a.content {
+        .Text(t) => t.len(),
+        .Binary(b) => b.len(),
+    }
+}
+
+pub fn EmbeddedAsset.as_text(a: EmbeddedAsset) -> Option<view str> from { a } {
+    match a.content {
+        .Text(t) => .Some(t),
+        .Binary(_) => .None,
+    }
+}
+
+pub fn EmbeddedAsset.is_executable(a: EmbeddedAsset) -> bool {
+    (a.mode & 0o111u32) != 0u32
+}
+
+pub fn EmbeddedAsset.content_bytes(a: EmbeddedAsset) -> Vec<u8> {
+    match a.content {
+        .Text(t) => std.bytes.of_str(t),
+        .Binary(b) => b.clone(),
+    }
+}
+
+@derive(Show)
+pub struct BlueprintAssetBundle {
+    pub name: str,
+    pub assets: Vec<EmbeddedAsset>,
+}
+
+pub fn BlueprintAssetBundle.new(name: str, move assets: Vec<EmbeddedAsset>) -> BlueprintAssetBundle {
+    BlueprintAssetBundle { name: name.clone(), assets }
+}
+
+pub fn BlueprintAssetBundle.list_paths(b: BlueprintAssetBundle) -> Vec<str> {
+    let out = Vec.new<str>()
+    for asset in b.assets {
+        out.push(asset.path.clone())
+    }
+    out
+}
+
+pub fn BlueprintAssetBundle.get_view(b: BlueprintAssetBundle, path: str) -> Option<view EmbeddedAsset> from { b } {
+    for i in 0..b.assets.len() {
+        if b.assets[i].path == path {
+            return .Some(b.assets[i])
+        }
+    }
+    .None
+}
+
+pub fn BlueprintAssetBundle.has_file(b: BlueprintAssetBundle, path: str) -> bool {
+    b.get_view(path) is .Some(_)
+}

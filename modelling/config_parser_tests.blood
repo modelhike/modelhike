@@ -1,0 +1,30 @@
+namespace modelhike
+
+test "config parser reads front matter colon key values in fixture shape" {
+    let config = ConfigFile.parse("main.tconfig", """
+        -----
+        Product-name : Capture Product
+        api-port-start : 4100
+        api-base-path : /api/v1
+        -----
+
+        """)
+    assert config.len() == 3
+    assert config.get("Product-name") == .Some("Capture Product")
+    assert config.get("product-name") == .Some("Capture Product")
+    assert config.get("api-port-start") == .Some("4100")
+    assert config.get("missing") is .None
+}
+
+test "config parser reads equals values quoted values and skips comments" {
+    let config = ConfigFile.parse("config", """
+        // hi
+        name = value
+        quoted = "a:b=c"
+        # comment
+
+        """)
+    assert config.get("name") == .Some("value")
+    assert config.get("quoted") == .Some("a:b=c")
+    assert config.keys() == ["name", "quoted"]
+}

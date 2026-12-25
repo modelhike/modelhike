@@ -1,0 +1,1001 @@
+namespace modelhike
+
+// Static playground bridge: pure, zero-needs parse -> lower -> validate ->
+// explain -> bounded verify -> preview over .modelhike text. Shared verbatim
+// by the native tests and the WASM export shim.
+
+pub struct PgLowering {
+    pub ir: SemanticIr,
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+priv fn pg_lower_and_validate(text: str) -> PgLowering {
+    let loaded = InlineModelLoader.single("playground.modelhike", text).load()
+    let parsed = ModelFileParser.parse_loaded(loaded.clone())
+    let ms = HydrateModelsPass.hydrate(parsed)
+    let ms_annotated = PassDownAndProcessAnnotationsPass.run(ms.clone())
+    let diagnostics = ValidateModelsPass.validate(ms_annotated, loaded.clone())
+    let ir = SemanticLowerer.lower(ms, move loaded)
+    PgLowering { ir, diagnostics }
+}
+
+priv fn pg_binop_sym(op: BinOpKind) -> str {
+    match op {
+        .Eq => "==",
+        .Ne => "!=",
+        .Lt => "<",
+        .Le => "<=",
+        .Gt => ">",
+        .Ge => ">=",
+        .And => "and",
+        .Or => "or",
+        .Add => "+",
+        .Sub => "-",
+        .Mul => "*",
+        .Div => "/",
+    }
+}
+
+/// Readable single-line rendering of the supported expression fragment.
+pub fn pg_expr_text(e: Expr) -> str {
+    match e {
+        .LitInt(v) => "${v}",
+        .LitBool(v) => if v { "true" } else { "false" },
+        .LitStr(v) => "\"${v}\"",
+        .LitNull => "null",
+        .Field(name) => name.clone(),
+        .Input(name) => "input.${name}",
+        .Not(operands) => {
+            if operands.len() == 1 { "not (${pg_expr_text(operands[0].clone())})" } else { "not(?)" }
+        },
+        .BinOp(op, operands) => {
+            if operands.len() == 2 {
+                "(${pg_expr_text(operands[0].clone())} ${pg_binop_sym(op)} ${pg_expr_text(operands[1].clone())})"
+            } else { "(?)" }
+        },
+        .IsPresent(operands) => {
+            if operands.len() == 1 { "present(${pg_expr_text(operands[0].clone())})" } else { "present(?)" }
+        },
+        .InSet(operands) => {
+            let out = std.text.Builder.new()
+            out.push_str("inSet(")
+            for i in 0..operands.len() {
+                if i > 0 { out.push_str(", ") }
+                out.push_str(pg_expr_text(operands[i].clone()))
+            }
+            out.push_str(")")
+            out.finish()
+        },
+        .RoleIn(roles) => {
+            let out = std.text.Builder.new()
+            out.push_str("roleIn(")
+            for i in 0..roles.len() {
+                if i > 0 { out.push_str(", ") }
+                out.push_str(roles[i])
+            }
+            out.push_str(")")
+            out.finish()
+        },
+        .Conditional(operands) => {
+            if operands.len() == 3 {
+                "(if ${pg_expr_text(operands[0].clone())} then ${pg_expr_text(operands[1].clone())} else ${pg_expr_text(operands[2].clone())})"
+            } else { "(if ?)" }
+        },
+        .Opaque(reason) => "<opaque: ${reason}>",
+    }
+}
+
+priv fn pg_expr_inputs(e: Expr, mut out: Vec<str>) {
+    match e {
+        .Input(name) => {
+            if !out.contains(name) { out.push(name.clone()) }
+        },
+        .Not(operands) => for operand in operands { pg_expr_inputs(operand, mut out) },
+        .BinOp(_op, operands) => for operand in operands { pg_expr_inputs(operand, mut out) },
+        .IsPresent(operands) => for operand in operands { pg_expr_inputs(operand, mut out) },
+        .InSet(operands) => for operand in operands { pg_expr_inputs(operand, mut out) },
+        .Conditional(operands) => for operand in operands { pg_expr_inputs(operand, mut out) },
+        _ => (),
+    }
+}
+
+/// Integer-input discovery shared by the bounded profile and the step
+/// response: entity integer fields first, then rule input references, in
+/// encounter order, distinct, capped at three names.
+pub fn pg_discover_int_inputs(ir: SemanticIr) -> Vec<str> {
+    let out = Vec.new<str>()
+    for entity in ir.entities {
+        for field in entity.fields {
+            if field.type_id == "type:integer" && !out.contains(field.name) {
+                out.push(field.name.clone())
+            }
+        }
+    }
+    for rule in ir.rules {
+        for clause in rule.when_clauses { pg_expr_inputs(clause, mut out) }
+        for clause in rule.reject_clauses { pg_expr_inputs(clause, mut out) }
+    }
+    let capped = Vec.new<str>()
+    for name in out {
+        if capped.len() >= 3 { break }
+        capped.push(name.clone())
+    }
+    capped
+}
+
+priv fn pg_discover_roles(ir: SemanticIr) -> Vec<str> {
+    let out = Vec.new<str>()
+    out.push("any")
+    for flow in ir.flows {
+        for transition in flow.transitions {
+            for role in transition.roles {
+                if !out.contains(role) { out.push(role.clone()) }
+            }
+        }
+    }
+    out
+}
+
+priv fn pg_clamp_u64(value: u64, lo: u64, hi: u64) -> u64 {
+    if value < lo { return lo }
+    if value > hi { return hi }
+    value
+}
+
+/// Model-aware bounded exploration profile. `opts_text` is newline-separated
+/// `key=value` overrides: `max_states`, `max_depth`, `bounds` (empty clears,
+/// else `name=lo..hi` comma items), `roles` (comma names).
+pub fn pg_profile_for(ir: SemanticIr, opts_text: str) -> FiniteProfile {
+    let bounds = Vec.new<DomainBound>()
+    for name in pg_discover_int_inputs(ir) {
+        bounds.push(DomainBound { input: name.clone(), lo: 0 - 1, hi: 2 })
+    }
+    let roles = pg_discover_roles(ir)
+    let max_states: u64 = 64
+    let max_depth: u64 = 12
+    for line in std.text.split(opts_text, "\n") {
+        let trimmed = std.text.trim(line)
+        if trimmed.is_empty() { continue }
+        let eq = trimmed.find("=") ?? trimmed.len()
+        if eq >= trimmed.len() { continue }
+        let key_b = std.text.Builder.new()
+        key_b.push_str_range(trimmed, 0, eq)
+        let key = std.text.trim(key_b.finish())
+        let value_b = std.text.Builder.new()
+        value_b.push_str_range(trimmed, eq + 1, trimmed.len() - eq - 1)
+        let value = std.text.trim(value_b.finish())
+        if key == "max_states" {
+            max_states = pg_clamp_u64(std.num.parse_u64(value) ?? 64, 1, 512)
+        } else if key == "max_depth" {
+            max_depth = pg_clamp_u64(std.num.parse_u64(value) ?? 12, 1, 64)
+        } else if key == "bounds" {
+            let next = Vec.new<DomainBound>()
+            if !value.is_empty() {
+                for item in std.text.split(value, ",") {
+                    let pair = std.text.split(std.text.trim(item), "=")
+                    if pair.len() < 2 { continue }
+                    let range = std.text.split(pair[1], "..")
+                    if range.len() < 2 { continue }
+                    let lo = std.num.parse_i64(std.text.trim(range[0])) ?? 0
+                    let hi0 = std.num.parse_i64(std.text.trim(range[1])) ?? 0
+                    let low = if lo <= hi0 { lo } else { hi0 }
+                    let high = if lo <= hi0 { hi0 } else { lo }
+                    let hi = if high - low > 16 { low + 16 } else { high }
+                    lo = low
+                    next.push(DomainBound { input: std.text.trim(pair[0]), lo, hi })
+                }
+            }
+            bounds = move next
+        } else if key == "roles" {
+            if !value.is_empty() {
+                let next = Vec.new<str>()
+                for item in std.text.split(value, ",") {
+                    let role = std.text.trim(item)
+                    if !role.is_empty() { next.push(role.clone()) }
+                }
+                if !next.is_empty() { roles = move next }
+            }
+        }
+    }
+    FiniteProfile { max_states, max_depth, domain_bounds: bounds, roles, profile_id: "playground-bounded" }
+}
+
+// ---------- json helpers ----------
+
+priv fn pgj_str(key: str, value: str) -> JsonField {
+    JsonField.new(key, .Str(value.clone()))
+}
+
+priv fn pgj_int(key: str, value: i64) -> JsonField {
+    JsonField.new(key, .Int(value))
+}
+
+priv fn pgj_u64(key: str, value: u64) -> JsonField {
+    JsonField.new(key, .Int(value.to_i64()))
+}
+
+priv fn pgj_bool(key: str, value: bool) -> JsonField {
+    JsonField.new(key, .Bool(value))
+}
+
+priv fn pgj_str_vec(items: Vec<str>) -> JsonValue {
+    let out = Vec.new<JsonValue>()
+    for item in items { out.push(.Str(item.clone())) }
+    .Array(move out)
+}
+
+priv fn pg_typed_val(v: RuntimeVal) -> JsonValue {
+    match v {
+        .Int(i) => .Int(i),
+        .Bool(b) => .Bool(b),
+        .Str(s) => .Str(s.clone()),
+        .Null => .Null,
+        .Absent => .Null,
+    }
+}
+
+priv fn pg_values_json(state: DomainState) -> JsonValue {
+    let fields = Vec.new<JsonField>()
+    for key in state.values.keys() {
+        if state.values.lookup_str(key) is .Some(value) {
+            fields.push(JsonField.new(key, pg_typed_val(value)))
+        }
+    }
+    .Object(move fields)
+}
+
+priv fn pg_lifecycles_json(state: DomainState) -> JsonValue {
+    let fields = Vec.new<JsonField>()
+    for key in state.lifecycles.keys() {
+        if state.lifecycles.lookup_str(key) is .Some(value) {
+            fields.push(pgj_str(key, value))
+        }
+    }
+    .Object(move fields)
+}
+
+priv fn pg_args_json(names: Vec<str>, values: Vec<i64>) -> JsonValue {
+    let fields = Vec.new<JsonField>()
+    for i in 0..names.len() {
+        if i < values.len() { fields.push(JsonField.new(names[i].clone(), .Int(values[i]))) }
+    }
+    .Object(move fields)
+}
+
+priv fn pg_stdjson_convert(v: std.json.Value) -> JsonValue {
+    match v {
+        .Null => .Null,
+        .Bool { value } => .Bool(value),
+        .Number { value } => {
+            if (try std.num.parse_i64(value.text)).ok() is .Some(i) { return .Int(i) }
+            if (try std.num.parse_f64(value.text)).ok() is .Some(f) { return .Float(f) }
+            .Null
+        },
+        .Str { value } => .Str(value.clone()),
+        .List { items } => {
+            let out = Vec.new<JsonValue>()
+            for i in 0..items.len() {
+                out.push(pg_stdjson_convert(items[i].clone()))
+            }
+            .Array(move out)
+        },
+        .Object { keys, values } => {
+            let fields = Vec.new<JsonField>()
+            for i in 0..keys.len() {
+                if i < values.len() { fields.push(JsonField.new(keys[i].clone(), pg_stdjson_convert(values[i].clone()))) }
+            }
+            .Object(move fields)
+        },
+    }
+}
+
+// ---------- parse ----------
+
+priv fn pg_field_json(field: IrField) -> JsonValue {
+    let constraints = Vec.new<str>()
+    for constraint in field.constraints { constraints.push(pg_expr_text(constraint)) }
+    let valid = Vec.new<str>()
+    for value in field.valid_values { valid.push(pg_expr_text(value)) }
+    JsonValue.object([
+        pgj_str("name", field.name),
+        pgj_str("typeId", field.type_id),
+        pgj_bool("required", field.required),
+        pgj_bool("primaryKey", field.primary_key),
+        JsonField.new("constraints", pgj_str_vec(constraints)),
+        JsonField.new("validValues", pgj_str_vec(valid)),
+        pgj_u64("line", field.source.line),
+    ].to_vec())
+}
+
+priv fn pg_summary_json(method: str, lowering: PgLowering) -> str {
+    let ir = lowering.ir
+    let transitions: u64 = 0
+    for flow in ir.flows { transitions += flow.transitions.len() }
+    let diagnostics = Vec.new<JsonValue>()
+    for d in lowering.diagnostics {
+        let line: u64 = 0
+        let col: u64 = 0
+        if d.source is .Some(span) {
+            line = span.line
+            col = span.col
+        }
+        diagnostics.push(JsonValue.object([
+            pgj_str("severity", d.severity.as_str()),
+            pgj_str("code", d.code ?? ""),
+            pgj_str("message", d.message),
+            pgj_u64("line", line),
+            pgj_u64("col", col),
+        ].to_vec()))
+    }
+    let entity_list = Vec.new<JsonValue>()
+    for entity in ir.entities {
+        let fields = Vec.new<JsonValue>()
+        for field in entity.fields { fields.push(pg_field_json(field)) }
+        let invariants = Vec.new<str>()
+        for invariant in entity.invariants { invariants.push(pg_expr_text(invariant)) }
+        entity_list.push(JsonValue.object([
+            pgj_str("id", entity.id),
+            pgj_str("name", entity.name),
+            pgj_u64("line", entity.source.line),
+            JsonField.new("fields", .Array(move fields)),
+            JsonField.new("invariants", pgj_str_vec(invariants)),
+        ].to_vec()))
+    }
+    let flow_list = Vec.new<JsonValue>()
+    for flow in ir.flows {
+        let trans = Vec.new<JsonValue>()
+        for t in flow.transitions {
+            trans.push(JsonValue.object([
+                pgj_str("id", t.id),
+                pgj_str("from", t.from_state),
+                pgj_str("to", t.to_state),
+                pgj_str("trigger", t.trigger),
+                JsonField.new("roles", pgj_str_vec(t.roles)),
+                if t.guard is .Some(guard) { JsonField.new("guard", .Str(pg_expr_text(guard))) } else { JsonField.new("guard", .Null) },
+                pgj_u64("line", t.source.line),
+            ].to_vec()))
+        }
+        flow_list.push(JsonValue.object([
+            pgj_str("id", flow.id),
+            pgj_str("name", flow.name),
+            pgj_str("initialState", flow.initial_state),
+            pgj_u64("line", flow.source.line),
+            JsonField.new("states", pgj_str_vec(flow.states)),
+            JsonField.new("transitions", .Array(move trans)),
+        ].to_vec()))
+    }
+    let rule_list = Vec.new<JsonValue>()
+    for rule in ir.rules {
+        let whens = Vec.new<str>()
+        for clause in rule.when_clauses { whens.push(pg_expr_text(clause)) }
+        let thens = Vec.new<JsonValue>()
+        for assignment in rule.then_assignments {
+            thens.push(JsonValue.object([
+                pgj_str("target", assignment.target),
+                pgj_str("expr", pg_expr_text(assignment.expression)),
+            ].to_vec()))
+        }
+        let rejects = Vec.new<str>()
+        for clause in rule.reject_clauses { rejects.push(pg_expr_text(clause)) }
+        let row_count: u64 = if rule.decision_table is .Some(table) { table.rows.len() } else { 0 }
+        rule_list.push(JsonValue.object([
+            pgj_str("id", rule.id),
+            pgj_str("name", rule.name),
+            pgj_u64("line", rule.source.line),
+            JsonField.new("when", pgj_str_vec(whens)),
+            JsonField.new("then", .Array(move thens)),
+            JsonField.new("rejects", pgj_str_vec(rejects)),
+            pgj_bool("hasDecisionTable", rule.decision_table is .Some(_)),
+            pgj_u64("decisionRowCount", row_count),
+        ].to_vec()))
+    }
+    let coverage = Vec.new<JsonValue>()
+    for item in ir.coverage {
+        coverage.push(JsonValue.object([
+            pgj_str("id", item.id),
+            pgj_str("status", item.status.as_str()),
+            pgj_str("reason", item.reason),
+            pgj_u64("line", item.source.line),
+        ].to_vec()))
+    }
+    JsonValue.object([
+        pgj_str("method", method),
+        pgj_u64("entities", ir.entities.len()),
+        pgj_u64("flows", ir.flows.len()),
+        pgj_u64("rules", ir.rules.len()),
+        pgj_u64("transitions", transitions),
+        pgj_str("semanticDigest", Digest.sha256_str(SemanticIr.semantic_fingerprint(ir).encode_canonical())),
+        JsonField.new("diagnostics", .Array(move diagnostics)),
+        JsonField.new("entityList", .Array(move entity_list)),
+        JsonField.new("flowList", .Array(move flow_list)),
+        JsonField.new("ruleList", .Array(move rule_list)),
+        JsonField.new("coverage", .Array(move coverage)),
+    ].to_vec()).encode_canonical()
+}
+
+// ---------- verify ----------
+
+priv fn pg_is_terminal(ir: SemanticIr, state: DomainState) -> bool {
+    for flow in ir.flows {
+        let current = match state.lifecycles.lookup_str(flow.name) {
+            .Some(existing) => existing.clone(),
+            .None => flow.initial_state.clone(),
+        }
+        for transition in flow.transitions {
+            if transition.from_state == current { return false }
+        }
+    }
+    true
+}
+
+priv fn pg_path_to(key: str, parent_keys: std.Map<str, str>, parent_actions: std.Map<str, str>) -> Vec<str> {
+    let rev = Vec.new<str>()
+    let cursor = key.clone()
+    while parent_actions.lookup_str(cursor) is .Some(act) {
+        rev.push(act.clone())
+        if parent_keys.lookup_str(cursor) is .Some(prev) { cursor = prev.clone() } else { break }
+    }
+    let out = Vec.new<str>()
+    for i in 0..rev.len() { out.push(rev[rev.len() - 1 - i].clone()) }
+    out
+}
+
+priv fn pg_verify_json(ir: SemanticIr, profile: FiniteProfile) -> str {
+    let model = IrVerifyModel { ir: ir.clone(), profile: profile.clone() }
+    let initial = explorer_initial_state(ir)
+    let initial_key = exploration_state_key(initial)
+    let index_of = std.Map.new<str, u64>()
+    index_of.insert(initial_key.clone(), 0u64)
+    let keys = Vec.new<str>()
+    keys.push(initial_key.clone())
+    let queue = Vec.new<str>()
+    queue.push(initial_key.clone())
+    let depths = std.Map.new<str, u64>()
+    depths.insert(initial_key.clone(), 0u64)
+    let parent_keys = std.Map.new<str, str>()
+    let parent_actions = std.Map.new<str, str>()
+    let parent_index = std.Map.new<str, u64>()
+    let outgoing = std.Map.new<str, u64>()
+    let edges: u64 = 0
+    let cutoff = false
+    let violation_id = ""
+    let violation_key = ""
+    let max_depth_reached: u64 = 0
+    let rejected_count: u64 = 0
+    let unsupported_count: u64 = 0
+    let edge_jsons = Vec.new<JsonValue>()
+    let rejected_jsons = Vec.new<JsonValue>()
+    let head: u64 = 0
+    while head < queue.len() {
+        let key = queue[head].clone()
+        head += 1
+        let depth = depths.lookup_str(key) ?? 0u64
+        let from_index = index_of.lookup_str(key) ?? 0u64
+        if profile.max_depth > 0 && depth >= profile.max_depth { cutoff = true; continue }
+        let state = exploration_state_decode(key)
+        let broken = Vec.new<verify.FailureId>()
+        ir_verify_failures(model, state, mut broken)
+        if !broken.is_empty() && violation_id.is_empty() {
+            violation_id = broken[0].text()
+            violation_key = key.clone()
+        }
+        for action in enumerate_actions_for(ir, state, profile) {
+            let cmd = action.to_command()
+            let env = StepEnv.new(action.role)
+            let outcome = Interpreter.step(ir, state, cmd, env)
+            if outcome is .Rejected { code, reason } {
+                rejected_count += 1
+                if rejected_jsons.len() < 120 {
+                    rejected_jsons.push(JsonValue.object([
+                        pgj_u64("fromIndex", from_index),
+                        pgj_str("trigger", action.trigger),
+                        pgj_str("role", action.role),
+                        JsonField.new("args", pg_args_json(action.int_args, action.int_values)),
+                        pgj_str("code", code),
+                        pgj_str("reason", reason),
+                    ].to_vec()))
+                }
+            }
+            if outcome is .Unsupported { .. } { unsupported_count += 1 }
+            let stepped: Option<(DomainState, str)> = match outcome {
+                .Accepted { next_state, .. } => .Some((next_state.clone(), "accepted"))
+                .InvariantViolated { next_state, .. } => .Some((next_state.clone(), "invariant_violated"))
+                _ => .None,
+            }
+            if stepped is .Some(pair) {
+                let next_state = pair.0.clone()
+                let outcome_name = pair.1.clone()
+                edges += 1
+                outgoing.insert(key.clone(), (outgoing.lookup_str(key) ?? 0u64) + 1)
+                let next_key = exploration_state_key(next_state)
+                if index_of.lookup_str(next_key) is .None {
+                    index_of.insert(next_key.clone(), keys.len())
+                    keys.push(next_key.clone())
+                    queue.push(next_key.clone())
+                    depths.insert(next_key.clone(), depth + 1)
+                    if depth + 1 > max_depth_reached { max_depth_reached = depth + 1 }
+                    parent_keys.insert(next_key.clone(), key.clone())
+                    parent_actions.insert(next_key.clone(), action.key.clone())
+                    parent_index.insert(next_key.clone(), from_index)
+                    if profile.max_states > 0 && index_of.len() >= profile.max_states { cutoff = true }
+                }
+                if edge_jsons.len() < 400 {
+                    edge_jsons.push(JsonValue.object([
+                        pgj_u64("fromIndex", from_index),
+                        pgj_u64("toIndex", index_of.lookup_str(next_key) ?? 0u64),
+                        pgj_str("trigger", action.trigger),
+                        pgj_str("role", action.role),
+                        pgj_str("actionKey", action.key),
+                        JsonField.new("args", pg_args_json(action.int_args, action.int_values)),
+                        pgj_str("outcome", outcome_name),
+                    ].to_vec()))
+                }
+            }
+        }
+        if profile.max_states > 0 && index_of.len() >= profile.max_states { cutoff = true; break }
+    }
+    // per-state detail in BFS index order
+    let state_jsons = Vec.new<JsonValue>()
+    for index in 0..keys.len() {
+        let key = keys[index].clone()
+        let state = exploration_state_decode(key)
+        let inv = Interpreter.check_invariants(ir, state)
+        let violation = ""
+        let violation_message = ""
+        if inv is .Some(issue) {
+            violation = issue.invariant_id.clone()
+            violation_message = issue.message.clone()
+        }
+        state_jsons.push(JsonValue.object([
+            pgj_u64("index", index),
+            pgj_str("key", key),
+            pgj_u64("depth", depths.lookup_str(key) ?? 0u64),
+            JsonField.new("lifecycles", pg_lifecycles_json(state)),
+            JsonField.new("values", pg_values_json(state)),
+            pgj_bool("isInitial", index == 0),
+            pgj_bool("isTerminal", pg_is_terminal(ir, state)),
+            pgj_bool("invariantOk", inv is .None),
+            if violation.is_empty() { JsonField.new("violation", .Null) } else { JsonField.new("violation", .Str(violation.clone())) },
+            if violation_message.is_empty() { JsonField.new("violationMessage", .Null) } else { JsonField.new("violationMessage", .Str(violation_message.clone())) },
+            if parent_index.lookup_str(key) is .Some(pi) { JsonField.new("parentIndex", .Int(pi.to_i64())) } else { JsonField.new("parentIndex", .Null) },
+            if parent_actions.lookup_str(key) is .Some(pa) { JsonField.new("parentAction", .Str(pa.clone())) } else { JsonField.new("parentAction", .Null) },
+            JsonField.new("path", pgj_str_vec(pg_path_to(key, parent_keys, parent_actions))),
+            pgj_u64("outgoingCount", outgoing.lookup_str(key) ?? 0u64),
+        ].to_vec()))
+    }
+    // flow reachability
+    let reachability = Vec.new<JsonValue>()
+    for flow in ir.flows {
+        let reachable = Vec.new<str>()
+        for key in keys {
+            let state = exploration_state_decode(key)
+            if state.lifecycles.lookup_str(flow.name) is .Some(current) {
+                if !reachable.contains(current) { reachable.push(current.clone()) }
+            }
+        }
+        let unreachable = Vec.new<str>()
+        for declared in flow.states {
+            if !reachable.contains(declared) { unreachable.push(declared.clone()) }
+        }
+        let terminals = Vec.new<str>()
+        for declared in flow.states {
+            let has_outgoing = false
+            for transition in flow.transitions {
+                if transition.from_state == declared { has_outgoing = true }
+            }
+            if !has_outgoing { terminals.push(declared.clone()) }
+        }
+        reachability.push(JsonValue.object([
+            pgj_str("flow", flow.name),
+            pgj_str("initialState", flow.initial_state),
+            JsonField.new("declaredStates", pgj_str_vec(flow.states)),
+            JsonField.new("reachableStates", pgj_str_vec(reachable)),
+            JsonField.new("unreachableStates", pgj_str_vec(unreachable)),
+            JsonField.new("terminalStates", pgj_str_vec(terminals)),
+        ].to_vec()))
+    }
+    // invariants checked
+    let invariants = Vec.new<JsonValue>()
+    for entity in ir.entities {
+        for field in entity.fields {
+            if field.required {
+                invariants.push(JsonValue.object([
+                    pgj_str("id", "${entity.id}.${field.name}:required"),
+                    pgj_str("kind", "required"),
+                    pgj_str("owner", entity.id),
+                    pgj_str("expr", "present(${field.name})"),
+                    pgj_u64("line", field.source.line),
+                ].to_vec()))
+            }
+            if !field.valid_values.is_empty() {
+                invariants.push(JsonValue.object([
+                    pgj_str("id", "${entity.id}.${field.name}:valid-values"),
+                    pgj_str("kind", "valid-values"),
+                    pgj_str("owner", entity.id),
+                    pgj_str("expr", "inSet(${field.name}, ...)"),
+                    pgj_u64("line", field.source.line),
+                ].to_vec()))
+            }
+            for i in 0..field.constraints.len() {
+                invariants.push(JsonValue.object([
+                    pgj_str("id", "${entity.id}.${field.name}:constraint${i}"),
+                    pgj_str("kind", "field-constraint"),
+                    pgj_str("owner", entity.id),
+                    pgj_str("expr", pg_expr_text(field.constraints[i].clone())),
+                    pgj_u64("line", field.source.line),
+                ].to_vec()))
+            }
+        }
+        for i in 0..entity.invariants.len() {
+            invariants.push(JsonValue.object([
+                pgj_str("id", "${entity.id}:invariant${i}"),
+                pgj_str("kind", "entity-invariant"),
+                pgj_str("owner", entity.id),
+                pgj_str("expr", pg_expr_text(entity.invariants[i].clone())),
+                pgj_u64("line", entity.source.line),
+            ].to_vec()))
+        }
+    }
+    for rule in ir.rules {
+        for i in 0..rule.reject_clauses.len() {
+            invariants.push(JsonValue.object([
+                pgj_str("id", "${rule.id}:rejectInvariant${i}"),
+                pgj_str("kind", "reject-constraint"),
+                pgj_str("owner", rule.id),
+                pgj_str("expr", pg_expr_text(rule.reject_clauses[i].clone())),
+                pgj_u64("line", rule.source.line),
+            ].to_vec()))
+        }
+    }
+    // violation trace with state detail
+    let trace = Vec.new<JsonValue>()
+    if !violation_key.is_empty() {
+        let rev = Vec.new<str>()
+        let cursor = violation_key.clone()
+        rev.push(cursor.clone())
+        while parent_keys.lookup_str(cursor) is .Some(prev) {
+            cursor = prev.clone()
+            rev.push(cursor.clone())
+        }
+        let chain = Vec.new<str>()
+        for i in 0..rev.len() { chain.push(rev[rev.len() - 1 - i].clone()) }
+        for i in 1..chain.len() {
+            let from_state = exploration_state_decode(chain[i - 1].clone())
+            let to_state = exploration_state_decode(chain[i].clone())
+            trace.push(JsonValue.object([
+                pgj_u64("step", i),
+                pgj_str("action", parent_actions.lookup_str(chain[i]) ?? ""),
+                pgj_u64("fromIndex", index_of.lookup_str(chain[i - 1]) ?? 0u64),
+                pgj_u64("toIndex", index_of.lookup_str(chain[i]) ?? 0u64),
+                JsonField.new("fromLifecycles", pg_lifecycles_json(from_state)),
+                JsonField.new("toLifecycles", pg_lifecycles_json(to_state)),
+                JsonField.new("values", pg_values_json(to_state)),
+            ].to_vec()))
+        }
+    }
+    // scenarios
+    let report = BfsResult {
+        states: keys.len(),
+        edges,
+        exhausted: !cutoff,
+        cutoff,
+        violation_id: violation_id.clone(),
+        violation_trace: pg_path_to(violation_key, parent_keys, parent_actions),
+        zero_transitions: edges == 0,
+    }
+    let scenario_jsons = Vec.new<JsonValue>()
+    for scenario in ScenarioGenerator.generate(ir, profile, report) {
+        scenario_jsons.push(JsonValue.object([
+            pgj_str("id", scenario.id),
+            pgj_str("kind", scenario.kind.as_str()),
+            pgj_str("target", scenario.target),
+            pgj_str("expectation", scenario.expectation),
+        ].to_vec()))
+    }
+    // profile echo
+    let bound_jsons = Vec.new<JsonValue>()
+    for bound in profile.domain_bounds {
+        bound_jsons.push(JsonValue.object([
+            pgj_str("input", bound.input),
+            JsonField.new("lo", .Int(bound.lo)),
+            JsonField.new("hi", .Int(bound.hi)),
+        ].to_vec()))
+    }
+    let profile_json = JsonValue.object([
+        pgj_str("profileId", profile.profile_id),
+        pgj_u64("maxStates", profile.max_states),
+        pgj_u64("maxDepth", profile.max_depth),
+        JsonField.new("roles", pgj_str_vec(profile.roles)),
+        JsonField.new("domainBounds", .Array(move bound_jsons)),
+    ].to_vec())
+    let verdict = if !violation_id.is_empty() { "violated" } else if cutoff { "bounded" } else if edges == 0 { "zero_transitions" } else { "exhaustive_finite" }
+    JsonValue.object([
+        pgj_str("method", "verify"),
+        pgj_u64("states", keys.len()),
+        pgj_u64("edges", edges),
+        pgj_bool("exhausted", !cutoff),
+        pgj_bool("cutoff", cutoff),
+        pgj_bool("zeroTransitions", edges == 0),
+        pgj_str("violationId", violation_id),
+        pgj_u64("violationSteps", report.violation_trace.len()),
+        pgj_str("verdict", verdict),
+        pgj_u64("maxDepthReached", max_depth_reached),
+        pgj_u64("rejectedCount", rejected_count),
+        pgj_u64("unsupportedCount", unsupported_count),
+        JsonField.new("profile", profile_json),
+        pgj_str("initialStateKey", initial_key),
+        JsonField.new("exploredStates", .Array(move state_jsons)),
+        JsonField.new("exploredEdges", .Array(move edge_jsons)),
+        pgj_bool("edgesTruncated", edges > 400),
+        pgj_bool("rejectedTruncated", rejected_count > 120),
+        JsonField.new("rejectedEdges", .Array(move rejected_jsons)),
+        JsonField.new("flowReachability", .Array(move reachability)),
+        JsonField.new("invariantsChecked", .Array(move invariants)),
+        JsonField.new("violationTrace", .Array(move trace)),
+        JsonField.new("scenarios", .Array(move scenario_jsons)),
+    ].to_vec()).encode_canonical()
+}
+
+// ---------- explain ----------
+
+priv fn pg_explain_json(ir: SemanticIr) -> str {
+    let bundle = BusinessDocGenerator.generate(ir)
+    let traceability = if (try std.json.Value.parse(bundle.traceability_json)).ok() is .Some(parsed) {
+        pg_stdjson_convert(parsed)
+    } else { JsonValue.Null }
+    let notes = Vec.new<JsonValue>()
+    for note in bundle.opaque_notes { notes.push(.Str(note.clone())) }
+    JsonValue.object([
+        pgj_str("method", "explain"),
+        pgj_u64("markdownBytes", bundle.markdown.len()),
+        pgj_str("markdownSha256", Digest.sha256_str(bundle.markdown)),
+        pgj_u64("traceabilityBytes", bundle.traceability_json.len()),
+        pgj_str("traceabilitySha256", Digest.sha256_str(bundle.traceability_json)),
+        pgj_u64("opaqueCount", bundle.opaque_notes.len()),
+        pgj_str("markdown", bundle.markdown),
+        JsonField.new("traceability", traceability),
+        JsonField.new("opaqueNotes", .Array(move notes)),
+    ].to_vec()).encode_canonical()
+}
+
+// ---------- preview ----------
+
+priv fn pg_preview_json(ir: SemanticIr) -> str {
+    let harness = cf_emit_js_harness(ir)
+    JsonValue.object([
+        pgj_str("method", "preview"),
+        pgj_u64("harnessBytes", harness.len()),
+        pgj_str("harnessSha256", Digest.sha256_str(harness)),
+        pgj_bool("emitted", !harness.is_empty()),
+        pgj_str("harness", harness),
+        pgj_str("language", "javascript"),
+    ].to_vec()).encode_canonical()
+}
+
+// ---------- step ----------
+
+priv fn pg_transition_ref_json(flow_name: str, t: IrTransition) -> JsonValue {
+    JsonValue.object([
+        pgj_str("flow", flow_name),
+        pgj_str("from", t.from_state),
+        pgj_str("to", t.to_state),
+        pgj_str("trigger", t.trigger),
+        JsonField.new("roles", pgj_str_vec(t.roles)),
+        if t.guard is .Some(guard) { JsonField.new("guard", .Str(pg_expr_text(guard))) } else { JsonField.new("guard", .Null) },
+    ].to_vec())
+}
+
+priv fn pg_state_brief(state: DomainState) -> JsonValue {
+    JsonValue.object([
+        JsonField.new("lifecycles", pg_lifecycles_json(state)),
+        JsonField.new("values", pg_values_json(state)),
+    ].to_vec())
+}
+
+priv fn pg_step_json(ir: SemanticIr, events_text: str) -> str {
+    let events = Vec.new<ConformanceEvent>()
+    for line in std.text.split(events_text, "\n") {
+        if line.is_empty() { continue }
+        let parts = std.text.split(line, "|")
+        if parts.len() < 2 { continue }
+        let names = Vec.new<str>()
+        let values = Vec.new<i64>()
+        if parts.len() > 2 {
+            for pair in std.text.split(parts[2], ",") {
+                let kv = std.text.split(pair, "=")
+                if kv.len() == 2 {
+                    names.push(kv[0].clone())
+                    values.push(std.text.parse_i64(kv[1]) ?? 0)
+                }
+            }
+        }
+        events.push(ConformanceEvent { trigger: parts[0].clone(), role: parts[1].clone(), input_names: names, input_values: values })
+    }
+    let initial = explorer_initial_state(ir)
+    let initial_json = JsonValue.object([
+        pgj_str("key", exploration_state_key(initial)),
+        JsonField.new("lifecycles", pg_lifecycles_json(initial)),
+        JsonField.new("values", pg_values_json(initial)),
+    ].to_vec())
+    let lines = Vec.new<str>()
+    let trace = Vec.new<JsonValue>()
+    let state = initial.clone()
+    for i in 0..events.len() {
+        let ev = events[i].clone()
+        let cmd = Command.new(ev.trigger)
+        for j in 0..ev.input_names.len() {
+            cmd.args.insert(ev.input_names[j].clone(), .Int(ev.input_values[j]))
+        }
+        let before = state.clone()
+        let outcome = Interpreter.step(ir, state, cmd, StepEnv.new(ev.role))
+        let outcome_name = ""
+        let code = ""
+        let reason = ""
+        let invariant_id = ""
+        let fired = Vec.new<str>()
+        let rule_outputs = Vec.new<JsonField>()
+        match outcome {
+            .Accepted { next_state, rule_outputs: outputs, fired_rules } => {
+                state = next_state.clone()
+                outcome_name = "accepted"
+                for rule_id in fired_rules { fired.push(rule_id.clone()) }
+                for key in outputs.keys() {
+                    if outputs.lookup_str(key) is .Some(value) {
+                        rule_outputs.push(JsonField.new(key, pg_typed_val(value)))
+                    }
+                }
+            },
+            .Rejected { code: c, reason: r } => {
+                outcome_name = "rejected"
+                code = c.clone()
+                reason = r.clone()
+            },
+            .InvariantViolated { invariant_id: inv, next_state, .. } => {
+                state = next_state.clone()
+                outcome_name = "invariant_violated"
+                invariant_id = inv.clone()
+            },
+            .Unsupported { item_id, reason: r } => {
+                outcome_name = "unsupported"
+                invariant_id = item_id.clone()
+                reason = r.clone()
+            },
+        }
+        let tag = match outcome_name.clone() {
+            "accepted" => "accepted",
+            "rejected" => "rejected:${code}",
+            "invariant_violated" => "invariant-violated:${invariant_id}",
+            _ => "unsupported",
+        }
+        lines.push("step ${i} outcome=${tag} state=${exploration_state_key(state)}")
+        let inputs = Vec.new<JsonField>()
+        for j in 0..ev.input_names.len() {
+            if j < ev.input_values.len() { inputs.push(JsonField.new(ev.input_names[j].clone(), .Int(ev.input_values[j]))) }
+        }
+        trace.push(JsonValue.object([
+            pgj_u64("step", i),
+            pgj_str("trigger", ev.trigger),
+            pgj_str("role", ev.role),
+            JsonField.new("inputs", .Object(move inputs)),
+            pgj_str("outcome", outcome_name),
+            pgj_str("code", code),
+            pgj_str("reason", reason),
+            pgj_str("invariantId", invariant_id),
+            JsonField.new("firedRules", pgj_str_vec(fired)),
+            JsonField.new("ruleOutputs", .Object(move rule_outputs)),
+            JsonField.new("beforeState", pg_state_brief(before)),
+            JsonField.new("afterState", pg_state_brief(state)),
+        ].to_vec()))
+    }
+    let joined = std.text.Builder.new()
+    for line in lines {
+        joined.push_str(line)
+        joined.push_str("\n")
+    }
+    let final_inv = Interpreter.check_invariants(ir, state)
+    let final_violation = ""
+    let final_message = ""
+    if final_inv is .Some(issue) {
+        final_violation = issue.invariant_id.clone()
+        final_message = issue.message.clone()
+    }
+    let final_json = JsonValue.object([
+        pgj_str("key", exploration_state_key(state)),
+        JsonField.new("lifecycles", pg_lifecycles_json(state)),
+        JsonField.new("values", pg_values_json(state)),
+        pgj_bool("invariantOk", final_inv is .None),
+        if final_violation.is_empty() { JsonField.new("violation", .Null) } else { JsonField.new("violation", .Str(final_violation.clone())) },
+        if final_message.is_empty() { JsonField.new("violationMessage", .Null) } else { JsonField.new("violationMessage", .Str(final_message.clone())) },
+    ].to_vec())
+    let available = Vec.new<JsonValue>()
+    for flow in ir.flows {
+        let current = match state.lifecycles.lookup_str(flow.name) {
+            .Some(existing) => existing.clone(),
+            .None => flow.initial_state.clone(),
+        }
+        for transition in flow.transitions {
+            if transition.from_state == current {
+                available.push(pg_transition_ref_json(flow.name, transition))
+            }
+        }
+    }
+    let all = Vec.new<JsonValue>()
+    for flow in ir.flows {
+        for transition in flow.transitions {
+            all.push(pg_transition_ref_json(flow.name, transition))
+        }
+    }
+    let numeric = pg_discover_int_inputs(ir)
+    JsonValue.object([
+        pgj_str("method", "step"),
+        pgj_u64("steps", events.len()),
+        pgj_str("outcomesSha256", Digest.sha256_str(joined.finish())),
+        JsonField.new("initialState", initial_json),
+        JsonField.new("finalState", final_json),
+        JsonField.new("trace", .Array(move trace)),
+        JsonField.new("availableTransitions", .Array(move available)),
+        JsonField.new("allTransitions", .Array(move all)),
+        JsonField.new("numericInputs", pgj_str_vec(numeric)),
+    ].to_vec()).encode_canonical()
+}
+
+/// Playground request handler. Protocol: first line is the method
+/// (`parse`/`verify`/`explain`/`preview`/`step`); the remainder is the
+/// .modelhike model text. For `verify`, an optional options block terminated
+/// by a `--model--` line precedes the model: newline-separated `key=value`
+/// overrides (`max_states`, `max_depth`, `bounds`, `roles`). For `step`, the
+/// model text is preceded by an event block terminated by a `--model--` line:
+/// events are `trigger|role|k=v,...`. Output is single-line canonical JSON —
+/// identical on native and WASM.
+pub fn pg_handle(input: str) -> str {
+    let bytes = std.bytes.of_str(input)
+    let first_end = input.len()
+    for i in 0..input.len() {
+        if bytes[i] == '\n' { first_end = i; break }
+    }
+    if first_end >= input.len() {
+        // no newline at all: treat the whole input as a method with empty model
+        if input == "parse" || input == "verify" || input == "explain" || input == "preview" || input == "step" {
+            return pg_handle("${input}\n")
+        }
+        return JsonValue.object([
+            pgj_str("error", "malformed request: expected method line"),
+        ].to_vec()).encode_canonical()
+    }
+    let method_b = std.text.Builder.new()
+    method_b.push_str_range(input, 0, first_end)
+    let method = method_b.finish()
+    let rest_b = std.text.Builder.new()
+    rest_b.push_str_range(input, first_end + 1, input.len() - first_end - 1)
+    let rest = rest_b.finish()
+    let marker = "--model--\n"
+    if method == "step" {
+        if rest.contains(marker) {
+            let halves = std.text.split(rest, marker)
+            let lowering = pg_lower_and_validate(halves[1].clone())
+            return pg_step_json(lowering.ir, halves[0])
+        }
+        let lowering = pg_lower_and_validate(rest)
+        return pg_step_json(lowering.ir, "")
+    }
+    if method == "verify" {
+        let opts_text = ""
+        let model_text = rest.clone()
+        if rest.contains(marker) {
+            let halves = std.text.split(rest, marker)
+            opts_text = halves[0].clone()
+            model_text = halves[1].clone()
+        }
+        let lowering = pg_lower_and_validate(model_text)
+        return pg_verify_json(lowering.ir, pg_profile_for(lowering.ir, opts_text))
+    }
+    let lowering = pg_lower_and_validate(rest)
+    match method.clone() {
+        "parse" => pg_summary_json("parse", lowering),
+        "explain" => pg_explain_json(lowering.ir),
+        "preview" => pg_preview_json(lowering.ir),
+        _ => JsonValue.object([
+            pgj_str("error", "unknown method: ${method}"),
+        ].to_vec()).encode_canonical(),
+    }
+}

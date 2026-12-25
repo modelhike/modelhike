@@ -1,0 +1,199 @@
+namespace modelhike
+
+// ModelHike pipeline orchestration model check: the publication pipeline as a
+// finite `pkg/verify` model. Models overlapping requests, source edits
+// invalidating stale proofs, cancellation, crash + rollback, the dry-run
+// zero-write invariant, and strict gate authorization before publication.
+
+@derive(Eq, Ord, Hash, Copy)
+pub enum OrchPhase {
+    Idle,
+    Snapshotted,
+    Parsed,
+    Resolved,
+    Lowered,
+    Verified,
+    RenderStaged,
+    ConformanceChecked,
+    Authorized,
+    Published,
+    Cancelled,
+    Crashed,
+}
+
+pub fn OrchPhase.as_str(p: OrchPhase) -> str {
+    match p {
+        .Idle => "idle",
+        .Snapshotted => "snapshotted",
+        .Parsed => "parsed",
+        .Resolved => "resolved",
+        .Lowered => "lowered",
+        .Verified => "verified",
+        .RenderStaged => "render-staged",
+        .ConformanceChecked => "conformance-checked",
+        .Authorized => "authorized",
+        .Published => "published",
+        .Cancelled => "cancelled",
+        .Crashed => "crashed",
+    }
+}
+
+@derive(Eq, Ord, Hash, Copy)
+pub struct OrchState {
+    pub phase: OrchPhase,
+    pub proof_fresh: bool,
+    pub writes: bool,
+    pub dry_run: bool,
+    pub rolled_back: bool,
+}
+
+@derive(Eq, Ord, Hash, Copy)
+pub enum OrchAction {
+    Snapshot,
+    SnapshotDry,
+    Parse,
+    Resolve,
+    Lower,
+    Verify,
+    StageRender,
+    CheckConformance,
+    Authorize,
+    Publish,
+    EditSource,
+    Cancel,
+    Crash,
+}
+
+pub fn orch_action_name(a: OrchAction) -> str {
+    match a {
+        .Snapshot => "snapshot",
+        .SnapshotDry => "snapshot-dry",
+        .Parse => "parse",
+        .Resolve => "resolve",
+        .Lower => "lower",
+        .Verify => "verify",
+        .StageRender => "stage-render",
+        .CheckConformance => "check-conformance",
+        .Authorize => "authorize",
+        .Publish => "publish",
+        .EditSource => "edit-source",
+        .Cancel => "cancel",
+        .Crash => "crash",
+    }
+}
+
+pub fn orch_initial() -> OrchState {
+    OrchState { phase: OrchPhase.Idle, proof_fresh: false, writes: false, dry_run: false, rolled_back: false }
+}
+
+pub fn orch_terminal(phase: OrchPhase) -> bool {
+    phase == OrchPhase.Published || phase == OrchPhase.Cancelled || phase == OrchPhase.Crashed
+}
+
+pub fn orch_actions(s: OrchState, mut out: Vec<OrchAction>) {
+    if orch_terminal(s.phase) { return }
+    out.push(OrchAction.EditSource)
+    out.push(OrchAction.Cancel)
+    out.push(OrchAction.Crash)
+    out.push(OrchAction.Snapshot)
+    out.push(OrchAction.SnapshotDry)
+    match s.phase {
+        .Idle => {},
+        .Snapshotted => out.push(OrchAction.Parse),
+        .Parsed => out.push(OrchAction.Resolve),
+        .Resolved => out.push(OrchAction.Lower),
+        .Lowered => out.push(OrchAction.Verify),
+        .Verified => out.push(OrchAction.StageRender),
+        .RenderStaged => out.push(OrchAction.CheckConformance),
+        .ConformanceChecked => out.push(OrchAction.Authorize),
+        .Authorized => out.push(OrchAction.Publish),
+        _ => {},
+    }
+}
+
+pub fn orch_step_good(s: OrchState, a: OrchAction) -> Option<OrchState> {
+    match a {
+        .Snapshot => .Some(OrchState { phase: OrchPhase.Snapshotted, proof_fresh: false, writes: false, dry_run: false, rolled_back: false }),
+        .SnapshotDry => .Some(OrchState { phase: OrchPhase.Snapshotted, proof_fresh: false, writes: false, dry_run: true, rolled_back: false }),
+        .Parse => if s.phase == OrchPhase.Snapshotted { .Some(OrchState { phase: OrchPhase.Parsed, ..s }) } else { .None },
+        .Resolve => if s.phase == OrchPhase.Parsed { .Some(OrchState { phase: OrchPhase.Resolved, ..s }) } else { .None },
+        .Lower => if s.phase == OrchPhase.Resolved { .Some(OrchState { phase: OrchPhase.Lowered, ..s }) } else { .None },
+        .Verify => if s.phase == OrchPhase.Lowered { .Some(OrchState { phase: OrchPhase.Verified, proof_fresh: true, ..s }) } else { .None },
+        .StageRender => if s.phase == OrchPhase.Verified { .Some(OrchState { phase: OrchPhase.RenderStaged, ..s }) } else { .None },
+        .CheckConformance => if s.phase == OrchPhase.RenderStaged { .Some(OrchState { phase: OrchPhase.ConformanceChecked, ..s }) } else { .None },
+        .Authorize => if s.phase == OrchPhase.ConformanceChecked { .Some(OrchState { phase: OrchPhase.Authorized, ..s }) } else { .None },
+        .Publish => {
+            if s.phase != OrchPhase.Authorized { return .None }
+            if !s.proof_fresh { return .None }
+            if s.dry_run { return .None }
+            .Some(OrchState { phase: OrchPhase.Published, writes: true, ..s })
+        },
+        .EditSource => .Some(OrchState { proof_fresh: false, ..s }),
+        .Cancel => if orch_terminal(s.phase) { .None } else { .Some(OrchState { phase: OrchPhase.Cancelled, ..s }) },
+        .Crash => if orch_terminal(s.phase) { .None } else { .Some(OrchState { phase: OrchPhase.Crashed, writes: false, rolled_back: true, ..s }) },
+    }
+}
+
+pub fn orch_step_bad(s: OrchState, a: OrchAction) -> Option<OrchState> {
+    match a {
+        .Publish => {
+            // Deliberate negative-control mutation: publish skips the re-hash
+            // stale-proof check and the dry-run zero-write guard.
+            if s.phase != OrchPhase.Authorized { return .None }
+            .Some(OrchState { phase: OrchPhase.Published, writes: true, ..s })
+        },
+        .Crash => if orch_terminal(s.phase) { .None } else { .Some(OrchState { phase: OrchPhase.Crashed, ..s }) },
+        _ => orch_step_good(s, a),
+    }
+}
+
+pub fn orch_check(s: OrchState, mut broken: Vec<verify.FailureId>) {
+    if s.phase == OrchPhase.Published && !s.proof_fresh {
+        broken.push(verify.FailureId.invariant("orchestration", verify.FailureKind.Custom("published-with-stale-proof")))
+    }
+    if s.dry_run && s.writes {
+        broken.push(verify.FailureId.invariant("orchestration", verify.FailureKind.Custom("dry-run-wrote-artifacts")))
+    }
+    if s.phase == OrchPhase.Crashed && s.writes && !s.rolled_back {
+        broken.push(verify.FailureId.invariant("orchestration", verify.FailureKind.Custom("crash-without-rollback")))
+    }
+}
+
+@derive(Copy)
+pub struct GoodOrchestrationModel {}
+@derive(Copy)
+pub struct BadOrchestrationModel {}
+
+impl verify.Model<OrchState, OrchAction> for GoodOrchestrationModel {
+    fn init(_m: Self, mut out: Vec<OrchState>) { out.push(orch_initial()) }
+    fn actions(_m: Self, s: OrchState, mut out: Vec<OrchAction>) { orch_actions(s, mut out) }
+    fn step(_m: Self, s: OrchState, a: OrchAction) -> Option<OrchState> { orch_step_good(s, a) }
+    fn check(_m: Self, s: OrchState, mut broken: Vec<verify.FailureId>) { orch_check(s, mut broken) }
+}
+
+impl verify.Named<OrchAction> for GoodOrchestrationModel {
+    fn action_name(_m: Self, a: OrchAction) -> str { orch_action_name(a) }
+}
+
+impl verify.Model<OrchState, OrchAction> for BadOrchestrationModel {
+    fn init(_m: Self, mut out: Vec<OrchState>) { out.push(orch_initial()) }
+    fn actions(_m: Self, s: OrchState, mut out: Vec<OrchAction>) { orch_actions(s, mut out) }
+    fn step(_m: Self, s: OrchState, a: OrchAction) -> Option<OrchState> { orch_step_bad(s, a) }
+    fn check(_m: Self, s: OrchState, mut broken: Vec<verify.FailureId>) { orch_check(s, mut broken) }
+}
+
+impl verify.Named<OrchAction> for BadOrchestrationModel {
+    fn action_name(_m: Self, a: OrchAction) -> str { orch_action_name(a) }
+}
+
+/// Independent replay of the mutant orchestration semantics for witness audit.
+pub fn orch_replay_bad(trace: Vec<OrchAction>) -> Option<OrchState> {
+    let state = orch_initial()
+    for a in trace {
+        match orch_step_bad(state, a) {
+            .Some(next) => state = next,
+            .None => return .None,
+        }
+    }
+    .Some(state)
+}

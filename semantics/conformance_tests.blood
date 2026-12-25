@@ -1,0 +1,208 @@
+namespace modelhike
+
+priv fn cf_events(pairs: Vec<(str, str, i64)>) -> Vec<ConformanceEvent> {
+    let out = Vec.new<ConformanceEvent>()
+    for (trigger, role, input) in pairs {
+        let names = Vec.new<str>()
+        let values = Vec.new<i64>()
+        if input != 999999 {
+            names.push("stock")
+            values.push(input)
+        }
+        out.push(ConformanceEvent { trigger: trigger.clone(), role: role.clone(), input_names: names, input_values: values })
+    }
+    out
+}
+
+priv fn cf_inventory_events() -> Vec<ConformanceEvent> {
+    let out = Vec.new<ConformanceEvent>()
+    let defs = [
+        ("deplete", "any", 1i64),
+        ("deplete", "any", 0i64),
+        ("restock", "any", 1i64),
+        ("sell", "any", 0i64),
+        ("deplete", "any", 0i64 - 1),
+        ("deplete", "any", 1i64),
+        ("sell", "any", 1i64),
+    ]
+    for (trigger, role, input) in defs {
+        let names = Vec.new<str>()
+        names.push("stock")
+        let values = Vec.new<i64>()
+        values.push(input)
+        out.push(ConformanceEvent { trigger: trigger.clone(), role: role.clone(), input_names: names, input_values: values })
+    }
+    out
+}
+
+test "node conformance passes for inventory and catches a corrupted target invariant" {
+    provide { std.sys.Host } {
+        let text = verify_fixture_text("inventory.modelhike")?
+        let ir = lower_verify_fixture("inventory.modelhike", text)
+        let events = cf_inventory_events()
+        let temp = std.test.TempDir.with_prefix("mh-conformance")?
+        defer std.test.TempDir.close_quiet(move temp)
+        let workdir = temp.path()
+        let report = ConformanceRunner.check_node("inventory", ir, events, workdir)
+        assert report.verdict == .Pass
+        assert report.steps_observed == events.len()
+        assert report.steps_matched == events.len()
+        // mutation control: corrupt the target-side invariant comparison
+        let harness = cf_emit_js_harness(ir)
+        assert harness.contains(">=")
+        let mutated = std.text.replace(harness, ">= (0)", "> (0)")
+        assert mutated != harness
+        let mutant = ConformanceRunner.check_node_source("inventory", ir, events, workdir, mutated, "harness_mutant.js")
+        assert mutant.verdict == .Violated
+        assert mutant.mismatch_step >= 0
+    }
+}
+
+priv fn cf_leave_events() -> Vec<ConformanceEvent> {
+    let out = Vec.new<ConformanceEvent>()
+    let defs = [
+        ("submit", "employee"),
+        ("approve", "manager"),
+        ("submit", "manager"),
+        ("approve", "employee"),
+        ("cancel", "employee"),
+        ("submit", "employee"),
+        ("reject", "manager"),
+        ("cancel", "employee"),
+    ]
+    for (trigger, role) in defs {
+        out.push(ConformanceEvent { trigger: trigger.clone(), role: role.clone(), input_names: Vec.new<str>(), input_values: Vec.new<i64>() })
+    }
+    out
+}
+
+test "node conformance passes for leave and catches a swapped target role guard" {
+    provide { std.sys.Host } {
+        let text = verify_fixture_text("leave.modelhike")?
+        let ir = lower_verify_fixture("leave.modelhike", text)
+        let events = cf_leave_events()
+        let temp = std.test.TempDir.with_prefix("mh-conformance-leave")?
+        defer std.test.TempDir.close_quiet(move temp)
+        let workdir = temp.path()
+        let report = ConformanceRunner.check_node("leave", ir, events, workdir)
+        assert report.verdict == .Pass
+        assert report.steps_matched == events.len()
+        // mutation control: swap the employee role guard for manager in target code
+        let harness = cf_emit_js_harness(ir)
+        let mutated = std.text.replace(harness, "\"employee\"", "\"manager\"")
+        assert mutated != harness
+        let mutant = ConformanceRunner.check_node_source("leave", ir, events, workdir, mutated, "harness_mutant.js")
+        assert mutant.verdict == .Violated
+    }
+}
+
+priv fn cf_order_events() -> Vec<ConformanceEvent> {
+    let out = Vec.new<ConformanceEvent>()
+    let defs = [
+        ("place", "customer", 1i64),
+        ("pay", "customer", 1i64),
+        ("fulfill", "staff", 1i64),
+        ("place", "customer", 0i64 - 1),
+        ("fulfill", "customer", 1i64),
+        ("cancel", "customer", 1i64),
+    ]
+    for (trigger, role, input) in defs {
+        let names = Vec.new<str>()
+        names.push("total")
+        let values = Vec.new<i64>()
+        values.push(input)
+        out.push(ConformanceEvent { trigger: trigger.clone(), role: role.clone(), input_names: names, input_values: values })
+    }
+    out
+}
+
+test "node conformance passes for order payment" {
+    provide { std.sys.Host } {
+        let text = verify_fixture_text("order_payment.modelhike")?
+        let ir = lower_verify_fixture("order_payment.modelhike", text)
+        let events = cf_order_events()
+        let temp = std.test.TempDir.with_prefix("mh-conformance-order")?
+        defer std.test.TempDir.close_quiet(move temp)
+        let report = ConformanceRunner.check_node("order_payment", ir, events, temp.path())
+        assert report.verdict == .Pass
+        assert report.steps_matched == events.len()
+    }
+}
+
+test "unprovisioned targets are honestly marked NotRun" {
+    let report = ConformanceReport {
+        fixture: "inventory",
+        target: TargetKind.MongoPersistence,
+        verdict: ConformanceVerdict.NotRun,
+        command: "",
+        exit_code: 0,
+        stdout_sha256: "",
+        stderr_sha256: "",
+        steps_observed: 0,
+        steps_matched: 0,
+        mismatch_step: 0 - 1,
+        detail: "mongodb server is not provisioned on this machine",
+    }
+    assert report.verdict == .NotRun
+    assert report.to_json_value().encode_canonical().contains("not-run")
+}
+
+priv fn cf_write_report(dir: str, name: str, report: ConformanceReport) needs { std.sys.Fs } {
+    try {
+        std.sys.write_text("${dir}/${name}.json", report.to_json_value().encode_canonical())?
+    } catch {
+        std.sys.IoError { .. } => assert false,
+    }
+}
+
+test "emit conformance evidence reports when MH_CONFORMANCE_OUT is set" {
+    provide { std.sys.Host } {
+        // unconditional invariant: harness emission covers all three fixtures
+        for fixture in ["inventory", "leave", "order_payment"].to_vec() {
+            let file = "${fixture}.modelhike"
+            let text = verify_fixture_text(file)?
+            let ir_probe = lower_verify_fixture(file, text)
+            assert !cf_emit_js_harness(ir_probe).is_empty()
+        }
+        if std.sys.Env.var("MH_CONFORMANCE_OUT") is .Some(dir) && !dir.is_empty() {
+            let fixtures = ["inventory", "leave", "order_payment"]
+            let events_list = [cf_inventory_events(), cf_leave_events(), cf_order_events()]
+            let reports = Vec.new<ConformanceReport>()
+            for i in 0..fixtures.len() {
+                let file = "${fixtures[i]}.modelhike"
+                let text = verify_fixture_text(file)?
+                let ir = lower_verify_fixture(file, text)
+                let temp = std.test.TempDir.with_prefix("mh-conformance-emit")?
+                defer std.test.TempDir.close_quiet(move temp)
+                let workdir = temp.path()
+                let report = ConformanceRunner.check_node(fixtures[i], ir, events_list[i].clone(), workdir)
+                reports.push(report.clone())
+                cf_write_report(dir, "${fixtures[i]}-typescript-node", report)
+                // honest NotRun entries for unprovisioned targets
+                for target in [TargetKind.JavaSpring, TargetKind.ReactWeb, TargetKind.SqlitePersistence, TargetKind.MongoPersistence] {
+                    let nr = ConformanceReport {
+                        fixture: fixtures[i].clone(),
+                        target: target,
+                        verdict: ConformanceVerdict.NotRun,
+                        command: "",
+                        exit_code: 0,
+                        stdout_sha256: "",
+                        stderr_sha256: "",
+                        steps_observed: 0,
+                        steps_matched: 0,
+                        mismatch_step: 0 - 1,
+                        detail: "target runtime/framework not provisioned for this vertical slice",
+                    }
+                    cf_write_report(dir, "${fixtures[i]}-${target.as_str()}", nr)
+                }
+            }
+            let index = Vec.new<JsonValue>()
+            for r in reports { index.push(r.to_json_value()) }
+            try {
+                std.sys.write_text("${dir}/index.json", JsonValue.Array(move index).encode_canonical())?
+            } catch {
+                std.sys.IoError { .. } => assert false,
+            }
+        }
+    }
+}

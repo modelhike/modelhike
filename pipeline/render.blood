@@ -1,0 +1,215 @@
+namespace modelhike
+
+/// Deterministic in-memory artifact plan produced by the render phase.
+pub struct ArtifactPlan {
+    pub artifacts: Vec<GeneratedArtifact>,
+    pub diagnostics: Vec<Diagnostic>,
+    /// Shell commands recorded from `run-shell-cmd` template statements.
+    pub shell_commands: Vec<PendingShellCommand>,
+    /// True when template/script execution hit a hard error (unrecognized
+    /// statement, missing import). The render phase aborts the whole
+    /// pipeline on these errors, so later containers must not render.
+    pub aborted: bool,
+}
+
+pub fn ArtifactPlan.new() -> ArtifactPlan {
+    ArtifactPlan { artifacts: Vec.new<GeneratedArtifact>(), diagnostics: Vec.new<Diagnostic>(), shell_commands: Vec.new<PendingShellCommand>(), aborted: false }
+}
+
+priv fn rp_join(base: str, leaf: str) -> str {
+    if base.is_empty() || base == "/" { return normalize_artifact_path(leaf) }
+    if leaf.is_empty() { return normalize_artifact_path(base) }
+    normalize_artifact_path("${base}/${leaf}")
+}
+
+priv fn rp_parent_path(path: str) -> str {
+    let bytes = std.bytes.of_str(path)
+    let end = path.len()
+    while end > 0 {
+        if bytes[end - 1] == '/' { break }
+        end -= 1
+    }
+    if end <= 1 { return "" }
+    let out = std.text.Builder.new()
+    out.push_str_range(path, 0, end - 1)
+    out.finish()
+}
+
+pub fn ArtifactPlan.sorted_artifacts(plan: ArtifactPlan) -> Vec<GeneratedArtifact> {
+    let out = plan.artifacts.clone()
+    out.sort_by(|a: GeneratedArtifact, b: GeneratedArtifact| -> std.Ordering { a.path.cmp(b.path) })
+    out
+}
+
+pub fn ArtifactPlan.paths(plan: ArtifactPlan) -> Vec<str> {
+    let out = Vec.new<str>()
+    for artifact in plan.sorted_artifacts() { out.push(artifact.path.clone()) }
+    out
+}
+
+priv struct ArtifactTreeNode {
+    name: str,
+    is_dir: bool,
+}
+
+priv fn rp_tree_children(paths: [str], prefix: str) -> Vec<ArtifactTreeNode> {
+    let out = Vec.new<ArtifactTreeNode>()
+    for path in paths {
+        if !path.starts_with(prefix) { continue }
+        let rest_b = std.text.Builder.new()
+        rest_b.push_str_range(path, prefix.len(), path.len() - prefix.len())
+        let rest = rest_b.finish()
+        if rest.is_empty() { continue }
+        let slash = (try rest.find("/")).ok()
+        let name = if slash is .Some(at) {
+            let b = std.text.Builder.new()
+            b.push_str_range(rest, 0, at)
+            b.finish()
+        } else { rest.clone() }
+        let is_dir = slash is .Some(_)
+        let found = false
+        for node in out { if node.name == name { found = true } }
+        if !found { out.push(ArtifactTreeNode { name, is_dir }) }
+    }
+    out.sort_by(|a: ArtifactTreeNode, b: ArtifactTreeNode| -> std.Ordering { a.name.cmp(b.name) })
+    out
+}
+
+priv fn rp_render_tree_level(paths: [str], prefix: str, indent: str, mut out: std.bytes.Bytes) {
+    let children = rp_tree_children(paths, prefix)
+    for i in 0..children.len() {
+        let node = children[i]
+        let last = i + 1 == children.len()
+        out.push_str(indent)
+        out.push_str(if last { "└── " } else { "├── " })
+        out.push_str(node.name)
+        if node.is_dir {
+            let child_indent = indent.clone()
+            child_indent.push(if last { "    " } else { "│   " })
+            let child_prefix = "${prefix}${node.name}/"
+            if rp_tree_children(paths, child_prefix).len() > 0 {
+                out.push_str("\n")
+                rp_render_tree_level(paths, child_prefix, child_indent, mut out)
+            }
+        }
+        if i + 1 < children.len() { out.push_str("\n") }
+    }
+}
+
+/// ASCII tree shape used by the Smart CLI: lexicographic mixed file/directory
+/// ordering, Unicode branch glyphs, and no trailing newline.
+pub fn ArtifactPlan.tree(plan: ArtifactPlan) -> str {
+    let paths = plan.paths()
+    if paths.is_empty() { return "" }
+    let out = std.bytes.Bytes.new()
+    rp_render_tree_level(paths, "", "", mut out)
+    out.to_str() ?? ""
+}
+
+pub fn ArtifactPlan.add_prefix(plan: ArtifactPlan, prefix: str) -> ArtifactPlan {
+    let out = ArtifactPlan { artifacts: Vec.new<GeneratedArtifact>(), diagnostics: plan.diagnostics.clone(), shell_commands: Vec.new<PendingShellCommand>(), aborted: plan.aborted }
+    for artifact in plan.artifacts {
+        let copy = artifact.clone()
+        copy.path = rp_join(prefix, artifact.path)
+        out.artifacts.push(move copy)
+    }
+    for cmd in plan.shell_commands {
+        let dir = if cmd.working_dir.is_empty() || cmd.working_dir == "." { prefix } else { rp_join(prefix, cmd.working_dir) }
+        out.shell_commands.push(PendingShellCommand { working_dir: dir.clone(), command: cmd.command.clone() })
+    }
+    out
+}
+
+@derive(Copy)
+pub struct GenerateCodePass {}
+
+/// Output folder suffix for a container: the `#output-folder(name)` tag
+/// value when present, otherwise the container's own name, normalized for
+/// use as a folder name.
+pub fn GenerateCodePass.output_folder_suffix(container: C4Container) -> str {
+    rp_container_output_folder(container)
+}
+
+priv fn rp_container_output_folder(container: C4Container) -> str {
+    for tag in container.tags {
+        if std.text.lower(tag.name) == "output-folder" && tag.arg is .Some(arg) && !std.text.trim(arg).is_empty() {
+            return text_normalize_for_folder_name(arg)
+        }
+    }
+    text_normalize_for_folder_name(container.givenname)
+}
+
+priv fn rp_diagnostic_error(message: str) -> Diagnostic {
+    Diagnostic.new(.Error, .None, message, .None, Vec.new<DiagnosticSuggestion>())
+}
+
+/// Executes one already-resolved blueprint for one container in memory. The
+/// scripting context intentionally uses arena references rather than copied
+/// model object graphs.
+priv fn rp_seed_config(ms: ModelSpace, mut ctx: GenerationContext) {
+    for entry in ms.tconfig.entries {
+        ctx.set_str(entry.key, entry.value)
+    }
+}
+
+pub fn GenerateCodePass.render_container(ms: ModelSpace, container_id: ContainerId, bundle: BlueprintAssetBundle) -> ArtifactPlan {
+    GenerateCodePass.render_container_with_shell(ms, container_id, bundle, false)
+}
+
+/// Renders a container with an opt-in host shell hook: when `allow_shell` is
+/// set, `run-shell-cmd` statements record pending commands on the plan instead
+/// of emitting the disabled diagnostic. Commands are only executed by an
+/// explicit host-side persist step.
+pub fn GenerateCodePass.render_container_with_shell(ms: ModelSpace, container_id: ContainerId, bundle: BlueprintAssetBundle, allow_shell: bool) -> ArtifactPlan {
+    let plan = ArtifactPlan.new()
+    if container_id.index() >= ms.containers.len() { return plan }
+    let container = ms.containers[container_id.index()]
+    let ctx = GenerationContext.new()
+    rp_seed_config(ms, mut ctx)
+    ctx.set(if container.is_composite() { "@composite-container" } else { "@container" }, .ContainerRef(container_id))
+    ctx.set("@mock", .MockData)
+    ctx.set_str("working_dir", "/")
+    ctx.shell_enabled = allow_shell
+    let ok = execute_blueprint_bundle(bundle, ms, mut ctx)
+    for diagnostic in ctx.diagnostics { plan.diagnostics.push(rp_diagnostic_error(diagnostic)) }
+    if !ok && ctx.diagnostics.is_empty() {
+        plan.diagnostics.push(Diagnostic.new(.Error, .Some(DIAGNOSTIC_E101), "Blueprint '${bundle.name}' is missing required entry-point 'main.ss'. Generation cannot proceed.", .None, Vec.new<DiagnosticSuggestion>()))
+    }
+    for warning in ctx.warnings { plan.diagnostics.push(warning.clone()) }
+    for artifact in ctx.artifacts { plan.artifacts.push(artifact.clone()) }
+    for cmd in ctx.shell_commands { plan.shell_commands.push(cmd.clone()) }
+    plan.aborted = ctx.aborted
+    plan.add_prefix(rp_container_output_folder(container))
+}
+
+/// Executes an inline blueprint without forcing a container output-folder
+/// prefix. This matches the Smart CLI inline generation harness.
+pub fn GenerateCodePass.render_inline(ms: ModelSpace, container_id: ContainerId, snapshot: InlineBlueprintSnapshot) -> ArtifactPlan {
+    let plan = ArtifactPlan.new()
+    let ctx = GenerationContext.new()
+    rp_seed_config(ms, mut ctx)
+    if container_id.index() < ms.containers.len() {
+        let container = ms.containers[container_id.index()]
+        ctx.set(if container.is_composite() { "@composite-container" } else { "@container" }, .ContainerRef(container_id))
+    }
+    ctx.set("@mock", .MockData)
+    ctx.set_str("working_dir", "/")
+    let ok = execute_inline_blueprint(snapshot, ms, mut ctx)
+    for diagnostic in ctx.diagnostics { plan.diagnostics.push(rp_diagnostic_error(diagnostic)) }
+    if !ok && ctx.diagnostics.is_empty() {
+        plan.diagnostics.push(Diagnostic.new(.Error, .Some(DIAGNOSTIC_E101), "Blueprint '${snapshot.name}' is missing required entry-point 'main.ss'. Generation cannot proceed.", .None, Vec.new<DiagnosticSuggestion>()))
+    }
+    for warning in ctx.warnings { plan.diagnostics.push(warning.clone()) }
+    for artifact in ctx.artifacts { plan.artifacts.push(artifact.clone()) }
+    for cmd in ctx.shell_commands { plan.shell_commands.push(cmd.clone()) }
+    plan.aborted = ctx.aborted
+    plan
+}
+
+pub fn GenerateCodePass.w307(container: C4Container, available: Vec<str>) -> Diagnostic {
+    let suggestion = DiagnosticSuggestion.new(.AvailableOptions, "available blueprints: ${std.text.join(available, ", ")}", .None, available)
+    // W307 uses the synthetic `App-State` identity with lineNo -1
+    // (u64-wrap sentinel).
+    let span = SourceSpan { file: "App-State", start_byte: 0, end_byte: 0, line: 18446744073709551615, col: 0, line_content: "App-State", level: 0 }
+    Diagnostic.new(.Warning, .Some(DIAGNOSTIC_W307), "Container '${container.givenname}' is missing '#blueprint(name)' tag — skipping generation.", .Some(move span), [suggestion])
+}

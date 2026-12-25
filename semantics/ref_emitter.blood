@@ -1,0 +1,346 @@
+namespace modelhike
+
+// Blood reference emitter. Emits deterministic, compilable, idiomatic Blood
+// reference modules straight from `SemanticIr`: a typed state struct, unrolled
+// transition step methods, and an invariant check method, plus a line-level
+// source map back to original `.modelhike` spans. Constructs outside the
+// supported fragment (rules, decision tables, dynamic inputs, opaque or
+// collection-typed expressions) are surfaced explicitly in the emission
+// coverage list rather than silently approximated.
+
+pub struct SourceMapEntry {
+    pub emitted_start_line: u64,
+    pub emitted_end_line: u64,
+    pub construct: str,
+    pub source_id: str,
+    pub start_byte: u64,
+    pub end_byte: u64,
+}
+
+pub struct EmittedReference {
+    pub blood_source: str,
+    pub source_map: Vec<SourceMapEntry>,
+    pub source_digest: str,
+    pub semantic_digest: str,
+    pub coverage: Vec<str>,
+}
+
+@derive(Copy)
+pub struct RefEmitter {}
+
+priv fn ref_type_of(type_id: str) -> str {
+    if type_id == "type:integer" { return "i64" }
+    if type_id == "type:bool" { return "bool" }
+    if type_id == "type:string" || type_id == "type:id" { return "str" }
+    ""
+}
+
+priv fn ref_default_of(type_id: str) -> str {
+    if type_id == "type:integer" { return "0" }
+    if type_id == "type:bool" { return "false" }
+    if type_id == "type:string" || type_id == "type:id" { return "\"\"" }
+    ""
+}
+
+priv fn ref_input_type(type_id: str) -> str {
+    if type_id == "type:integer" { return ".Int" }
+    if type_id == "type:bool" { return ".Bool" }
+    if type_id == "type:string" || type_id == "type:id" { return ".Str" }
+    ""
+}
+
+// Compiles one supported expression into a Blood expression text over typed
+// state fields (`s.<field>`), runtime inputs, and literals. Returns empty when
+// the expression falls outside the supported fragment.
+priv fn ref_compile_expr(e: Expr, ir: SemanticIr, field_types: std.Map<str, str>) -> str {
+    match e {
+        .LitInt(v) => "${v}",
+        .LitBool(v) => if v { "true" } else { "false" },
+        .LitStr(v) => {
+            let out = std.text.Builder.new()
+            out.push_str("\"")
+            out.push_str(std.text.replace(std.text.replace(v, "\\", "\\\\"), "\"", "\\\""))
+            out.push_str("\"")
+            out.finish()
+        },
+        .LitNull => "",
+        .Field(name) => {
+            if field_types.lookup_str(name) is .Some(_) { return "s.${name}" }
+            ""
+        },
+        .Input(name) => "ref_input_${name}(cmd, env, s.${name})",
+        .Not(operands) => {
+            if operands.len() != 1 { return "" }
+            let inner = ref_compile_expr(operands[0].clone(), ir, field_types)
+            if inner.is_empty() { return "" }
+            "(!(${inner}))"
+        },
+        .BinOp(op, operands) => {
+            if operands.len() != 2 { return "" }
+            let left = ref_compile_expr(operands[0].clone(), ir, field_types)
+            let right = ref_compile_expr(operands[1].clone(), ir, field_types)
+            if left.is_empty() || right.is_empty() { return "" }
+            match op {
+                .Eq => "((${left}) == (${right}))",
+                .Ne => "((${left}) != (${right}))",
+                .Lt => "((${left}) < (${right}))",
+                .Le => "((${left}) <= (${right}))",
+                .Gt => "((${left}) > (${right}))",
+                .Ge => "((${left}) >= (${right}))",
+                .And => "((${left}) && (${right}))",
+                .Or => "((${left}) || (${right}))",
+                .Add => "((${left}) + (${right}))",
+                .Sub => "((${left}) - (${right}))",
+                .Mul => "((${left}) * (${right}))",
+                .Div => "((${left}) / (${right}))",
+            }
+        },
+        _ => "",
+    }
+}
+
+priv struct RefEmitSink {
+    text: std.text.Builder,
+    line: u64,
+    map: Vec<SourceMapEntry>,
+    open_construct: str,
+    open_start_line: u64,
+    open_source: IrSource,
+}
+
+priv fn sink_line(mut sink: RefEmitSink, text: str) {
+    sink.text.push_str(text)
+    sink.text.push_str("\n")
+    sink.line += 1
+}
+
+priv fn sink_open(mut sink: RefEmitSink, construct: str, source: IrSource) {
+    sink.open_construct = construct.clone()
+    sink.open_start_line = sink.line + 1
+    sink.open_source = source.clone()
+}
+
+priv fn sink_close(mut sink: RefEmitSink) {
+    if sink.open_construct.is_empty() { return }
+    sink.map.push(SourceMapEntry {
+        emitted_start_line: sink.open_start_line,
+        emitted_end_line: sink.line,
+        construct: sink.open_construct.clone(),
+        source_id: sink.open_source.source_id.clone(),
+        start_byte: sink.open_source.start_byte,
+        end_byte: sink.open_source.end_byte,
+    })
+    sink.open_construct = ""
+}
+
+priv fn ref_roles_guard(roles: Vec<str>) -> str {
+    if roles.is_empty() { return "" }
+    let out = std.text.Builder.new()
+    for i in 0..roles.len() {
+        if i > 0 { out.push_str(" || ") }
+        if roles[i] == "any" {
+            out.push_str("true")
+        } else {
+            out.push_str("role == \"${roles[i]}\"")
+        }
+    }
+    out.finish()
+}
+
+/// Emits the reference module for one IR. `prefix` namespaces all emitted
+/// symbols so several generated modules can coexist in one package.
+pub fn RefEmitter.emit(ir: SemanticIr, prefix: str) -> EmittedReference {
+    let coverage = Vec.new<str>()
+    let field_types = std.Map.new<str, str>()
+    for entity in ir.entities {
+        for field in entity.fields {
+            let t = ref_type_of(field.type_id)
+            if t.is_empty() {
+                coverage.push("unsupported:${entity.id}.${field.name}:type:${field.type_id}")
+            } else {
+                field_types.insert(field.name.clone(), t.clone())
+            }
+        }
+    }
+    for rule in ir.rules {
+        coverage.push("unsupported:${rule.id}:rules-are-interpreted-not-emitted")
+    }
+
+    let sink = RefEmitSink {
+        text: std.text.Builder.new(),
+        line: 0,
+        map: Vec.new<SourceMapEntry>(),
+        open_construct: "",
+        open_start_line: 0,
+        open_source: IrSource { source_id: "", start_byte: 0, end_byte: 0, line: 0, col: 0 },
+    }
+    sink_line(mut sink, "namespace modelhike")
+    sink_line(mut sink, "")
+    sink_line(mut sink, "// generated by RefEmitter — deterministic reference module; do not edit by hand")
+    sink_line(mut sink, "// source_digest: ${ir.source_digest()}")
+    sink_line(mut sink, "// semantic_digest: ${ir.semantic_digest()}")
+    sink_line(mut sink, "")
+
+    // typed state struct
+    sink_open(mut sink, "state-struct", if ir.entities.len() > 0 { ir.entities[0].source.clone() } else if ir.flows.len() > 0 { ir.flows[0].source.clone() } else { IrSource { source_id: "", start_byte: 0, end_byte: 0, line: 0, col: 0 } })
+    sink_line(mut sink, "pub struct ${prefix}State {")
+    for flow in ir.flows {
+        sink_line(mut sink, "    pub ${std.text.lower(ParserUtil.normalize_for_variable_name(flow.name))}: str,")
+    }
+    for entity in ir.entities {
+        for field in entity.fields {
+            let t = ref_type_of(field.type_id)
+            if !t.is_empty() {
+                sink_line(mut sink, "    pub ${field.name}: ${t},")
+            }
+        }
+    }
+    sink_line(mut sink, "}")
+    sink_close(mut sink)
+    sink_line(mut sink, "")
+
+    // 3-variant step outcome matching `Interpreter.step`'s exact distinction
+    sink_line(mut sink, "pub enum ${prefix}StepOutcome {")
+    sink_line(mut sink, "    Accepted { state: ${prefix}State },")
+    sink_line(mut sink, "    Rejected { code: str, reason: str },")
+    sink_line(mut sink, "    InvariantViolated { invariant_id: str, message: str },")
+    sink_line(mut sink, "}")
+    sink_line(mut sink, "")
+    sink_line(mut sink, "pub struct ${prefix}InvariantIssue {")
+    sink_line(mut sink, "    pub invariant_id: str,")
+    sink_line(mut sink, "    pub message: str,")
+    sink_line(mut sink, "}")
+    sink_line(mut sink, "")
+
+    // initial constructor
+    sink_line(mut sink, "pub fn ${prefix}_initial() -> ${prefix}State {")
+    sink_line(mut sink, "    ${prefix}State {")
+    for flow in ir.flows {
+        sink_line(mut sink, "        ${std.text.lower(ParserUtil.normalize_for_variable_name(flow.name))}: \"${flow.initial_state}\",")
+    }
+    for entity in ir.entities {
+        for field in entity.fields {
+            let t = ref_type_of(field.type_id)
+            if !t.is_empty() {
+                sink_line(mut sink, "        ${field.name}: ${ref_default_of(field.type_id)},")
+            }
+        }
+    }
+    sink_line(mut sink, "    }")
+    sink_line(mut sink, "}")
+    sink_line(mut sink, "")
+
+    // typed input fallback helpers matching the interpreter input chain
+    for entity in ir.entities {
+        for field in entity.fields {
+            let variant = ref_input_type(field.type_id)
+            let t = ref_type_of(field.type_id)
+            if variant.is_empty() { continue }
+            sink_line(mut sink, "pub fn ref_input_${field.name}(cmd: Command, env: StepEnv, cur: ${t}) -> ${t} {")
+            sink_line(mut sink, "    if cmd.args.lookup_str(\"${field.name}\") is .Some(v) {")
+            sink_line(mut sink, "        if v is ${variant}(x) { return x.clone() }")
+            sink_line(mut sink, "    }")
+            sink_line(mut sink, "    if env.inputs.lookup_str(\"${field.name}\") is .Some(v) {")
+            sink_line(mut sink, "        if v is ${variant}(x) { return x.clone() }")
+            sink_line(mut sink, "    }")
+            sink_line(mut sink, "    cur.clone()")
+            sink_line(mut sink, "}")
+            sink_line(mut sink, "")
+        }
+    }
+
+    // invariant violation detection with compiled field constraints, iterating
+    // entities/fields/constraints in the same order as `Interpreter.check_invariants`
+    sink_open(mut sink, "invariant-check", if ir.entities.len() > 0 { ir.entities[0].source.clone() } else { sink.open_source.clone() })
+    sink_line(mut sink, "pub fn ${prefix}_invariant_check(s: ${prefix}State) -> Option<${prefix}InvariantIssue> {")
+    let unsupported_invariant = false
+    for entity in ir.entities {
+        for field in entity.fields {
+            if field.required {
+                coverage.push("unsupported:${entity.id}.${field.name}:required-invariant-not-emitted")
+            }
+            if field.valid_values.len() > 0 {
+                coverage.push("unsupported:${entity.id}.${field.name}:valid-values-invariant-not-emitted")
+            }
+            for ci in 0..field.constraints.len() {
+                let compiled = ref_compile_expr(field.constraints[ci].clone(), ir, field_types)
+                if compiled.is_empty() {
+                    unsupported_invariant = true
+                    coverage.push("unsupported:${entity.id}.${field.name}:constraint-expression")
+                } else {
+                    sink_line(mut sink, "    if !${compiled} { return .Some(${prefix}InvariantIssue { invariant_id: \"${entity.id}.${field.name}:constraint${ci}\", message: \"field invariant evaluates to false\" }) }")
+                }
+            }
+        }
+    }
+    if unsupported_invariant {
+        coverage.push("unsupported:${prefix}:partial-invariant-coverage")
+    }
+    sink_line(mut sink, "    .None")
+    sink_line(mut sink, "}")
+    sink_close(mut sink)
+    sink_line(mut sink, "")
+
+    // unrolled step method returning the 3-variant outcome; exact interpreter
+    // ordering semantics: the first transition whose trigger matches is decisive
+    // for state/role/guard rejection, applications continue scanning (matching
+    // the interpreter's non-breaking loop), unmatched triggers are accepted
+    // no-ops, and invariant failure is reported as `InvariantViolated` with the
+    // interpreter's exact invariant id — never collapsed into `Rejected`.
+    sink_open(mut sink, "step", if ir.flows.len() > 0 { ir.flows[0].source.clone() } else { sink.open_source.clone() })
+    sink_line(mut sink, "pub fn ${prefix}_step(s0: ${prefix}State, trigger: str, role: str, cmd: Command, env: StepEnv) -> ${prefix}StepOutcome {")
+    sink_line(mut sink, "    let s = s0.clone()")
+    for flow in ir.flows {
+        let fname = std.text.lower(ParserUtil.normalize_for_variable_name(flow.name))
+        sink_open(mut sink, "flow:${flow.name}", flow.source)
+        for transition in flow.transitions {
+            sink_open(mut sink, "transition:${transition.id}", transition.source)
+            sink_line(mut sink, "    if trigger == \"${transition.trigger}\" {")
+            sink_line(mut sink, "        if s.${fname} != \"${transition.from_state}\" {")
+            sink_line(mut sink, "            let rs = std.text.Builder.new()")
+            sink_line(mut sink, "            rs.push_str(\"transition '${transition.trigger}' requires state '${transition.from_state}', current state is '\")")
+            sink_line(mut sink, "            rs.push_str(s.${fname})")
+            sink_line(mut sink, "            rs.push_str(\"'\")")
+            sink_line(mut sink, "            return .Rejected { code: \"invalid-state\", reason: rs.finish() }")
+            sink_line(mut sink, "        }")
+            let guard = ref_roles_guard(transition.roles)
+            if !guard.is_empty() {
+                sink_line(mut sink, "        if !(${guard}) {")
+                sink_line(mut sink, "            let rr = std.text.Builder.new()")
+                sink_line(mut sink, "            rr.push_str(\"actor role '\")")
+                sink_line(mut sink, "            rr.push_str(role)")
+                sink_line(mut sink, "            rr.push_str(\"' is not permitted for transition '${transition.trigger}'\")")
+                sink_line(mut sink, "            return .Rejected { code: \"role-not-allowed\", reason: rr.finish() }")
+                sink_line(mut sink, "        }")
+            }
+            if transition.guard is .Some(g) {
+                let compiled = ref_compile_expr(g, ir, field_types)
+                if compiled.is_empty() {
+                    coverage.push("unsupported:${transition.id}:guard-expression")
+                } else {
+                    sink_line(mut sink, "        if !${compiled} { return .Rejected { code: \"guard-failed\", reason: \"guard for transition '${transition.trigger}' evaluated to false\" } }")
+                }
+            }
+            sink_line(mut sink, "        s.${fname} = \"${transition.to_state}\"")
+            sink_line(mut sink, "    }")
+            sink_close(mut sink)
+        }
+        sink_close(mut sink)
+    }
+    sink_line(mut sink, "    if ${prefix}_invariant_check(s) is .Some(issue) {")
+    sink_line(mut sink, "        return .InvariantViolated { invariant_id: issue.invariant_id.clone(), message: issue.message.clone() }")
+    sink_line(mut sink, "    }")
+    sink_line(mut sink, "    .Accepted { state: move s }")
+    sink_line(mut sink, "}")
+    sink_close(mut sink)
+
+    sink_close(mut sink)
+
+    EmittedReference {
+        blood_source: sink.text.finish(),
+        source_map: sink.map.clone(),
+        source_digest: ir.source_digest(),
+        semantic_digest: ir.semantic_digest(),
+        coverage: coverage.clone(),
+    }
+}

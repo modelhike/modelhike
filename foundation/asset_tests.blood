@@ -1,0 +1,18 @@
+namespace modelhike
+
+test "foundation EmbeddedAsset metadata lookup bytes and executable mode" {
+    let text = EmbeddedAsset.new("a.txt", 420u32, Digest.sha256_str("abc"), .Text("abc"))
+    assert text.bytes_len() == 3
+    assert text.as_text() == .Some("abc")
+    assert !text.is_executable()
+    assert Digest.sha256_bytes(text.content_bytes()) == text.sha256
+
+    let exe = EmbeddedAsset.new("run", 493u32, "x", .Text("#!/bin/sh\n"))
+    assert exe.is_executable()
+
+    let bundle = BlueprintAssetBundle.new("test", [text, exe])
+    assert bundle.has_file("a.txt")
+    assert !bundle.has_file("missing")
+    assert bundle.list_paths().len() == 2
+    assert (bundle.get_view("run") ?? return assert false).path == "run"
+}

@@ -1,0 +1,345 @@
+namespace modelhike
+
+@derive(Copy, Eq, Show)
+pub enum TemplateScalar {
+    Null,
+    Bool(bool),
+    Int(i64),
+    Float(f64),
+}
+
+@derive(Copy, Eq, Show)
+pub struct LoopState {
+    pub first: bool,
+    pub last: bool,
+}
+
+priv fn LoopState.new(first: bool, last: bool) -> LoopState {
+    LoopState { first, last }
+}
+
+@derive(Eq, Show)
+pub enum FlatLogicLineKind {
+    Statement(str),
+    Close,
+}
+
+pub fn FlatLogicLineKind.keyword(k: FlatLogicLineKind) -> str {
+    match k {
+        .Statement(s) => s.clone(),
+        .Close => "close",
+    }
+}
+
+@derive(Copy, Eq, Show)
+pub enum FlatLogicLineType {
+    Open,
+    Leaf,
+    Close,
+}
+
+@derive(Show)
+pub struct FlatLogicLineData {
+    pub kind: str,
+    pub expression: str,
+    pub depth: u64,
+    pub line_type: FlatLogicLineType,
+    pub condition: str,
+    pub for_item: str,
+    pub for_collection: str,
+    pub assign_lhs: str,
+    pub assign_rhs: str,
+    pub call_expression: str,
+    pub catch_variable: str,
+    pub catch_type: str,
+    pub switch_subject: str,
+    pub case_value: str,
+    pub let_name: str,
+    pub lambda_param: str,
+    pub lambda_body: str,
+    pub reduce_accumulator: str,
+    pub reduce_item: str,
+    pub reduce_expression: str,
+    pub reduce_initial: str,
+    pub closing_kind: str,
+    pub parent_kind: str,
+    pub merged_db_raw_result_let_name: str,
+    pub parent_depth: u64,
+}
+
+pub fn FlatLogicLineData.new(kind: str, expression: str, depth: u64, line_type: FlatLogicLineType) -> FlatLogicLineData {
+    FlatLogicLineData {
+        kind: kind.clone(),
+        expression: expression.clone(),
+        depth,
+        line_type,
+        condition: "",
+        for_item: "",
+        for_collection: "",
+        assign_lhs: "",
+        assign_rhs: "",
+        call_expression: "",
+        catch_variable: "",
+        catch_type: "",
+        switch_subject: "",
+        case_value: "",
+        let_name: "",
+        lambda_param: "",
+        lambda_body: "",
+        reduce_accumulator: "",
+        reduce_item: "",
+        reduce_expression: "",
+        reduce_initial: "",
+        closing_kind: "",
+        parent_kind: "",
+        merged_db_raw_result_let_name: "",
+        parent_depth: if depth == 0 { 0 } else { depth - 1 },
+    }
+}
+
+pub fn FlatLogicLineData.close_line(kind: str, depth: u64, parent_kind: str) -> FlatLogicLineData {
+    let line = FlatLogicLineData.new("close", "", depth, .Close)
+    line.closing_kind = kind.clone()
+    line.parent_kind = parent_kind.clone()
+    line
+}
+
+pub fn FlatLogicLineData.indent(line: FlatLogicLineData) -> str {
+    let out = std.text.Builder.new()
+    for _ in 0..line.depth {
+        out.push_str("    ")
+    }
+    out.finish()
+}
+
+/// Tagged dynamic template value. Model objects are represented by arena IDs,
+/// never by cloned object graphs.
+pub enum TemplateValue {
+    Null,
+    Bool(bool),
+    Int(i64),
+    Float(f64),
+    Str(str),
+    List(Vec<TemplateValue>),
+    Map(std.OrderedMap<str, TemplateValue>),
+    SystemRef(SystemId),
+    ContainerRef(ContainerId),
+    ModuleRef(ModuleId),
+    EntityRef(EntityId),
+    DtoRef(DtoId),
+    PropertyRef { entity: EntityId, prop_idx: u64 },
+    DtoPropertyRef { dto: DtoId, prop_idx: u64 },
+    MethodRef { entity: EntityId, method_idx: u64 },
+    ParamRef { entity: EntityId, method_idx: u64, param_idx: u64 },
+    ModulePropertyRef { module: ModuleId, prop_idx: u64 },
+    ModuleMethodRef { module: ModuleId, method_idx: u64 },
+    ModuleParamRef { module: ModuleId, method_idx: u64, param_idx: u64 },
+    DtoMethodRef { dto: DtoId, method_idx: u64 },
+    DtoParamRef { dto: DtoId, method_idx: u64, param_idx: u64 },
+    ApiRef { entity: EntityId, api_idx: u64 },
+    DtoApiRef { dto: DtoId, api_idx: u64 },
+    ModuleApiRef { module: ModuleId, api_idx: u64 },
+    FlowRef(FlowId),
+    RulesRef(RulesId),
+    UiViewRef(UiViewId),
+    PrintableRef(PrintableId),
+    ConfigRef(ConfigId),
+    HierarchyRef(HierarchyId),
+    AgentRef(AgentId),
+    FlatLogicLine(FlatLogicLineData),
+    TypeValue(TypeInfo),
+    Loop(LoopState),
+    MockData,
+}
+
+pub fn TemplateValue.is_truthy(v: TemplateValue) -> bool {
+    match v {
+        .Null => false,
+        .Bool(b) => b,
+        .Int(i) => i != 0,
+        .Float(f) => f != 0.0,
+        .Str(s) => !s.is_empty(),
+        .List(items) => !items.is_empty(),
+        .Map(_) => true,
+        .FlatLogicLine(_) => true,
+        .Loop(_) => true,
+        .MockData => true,
+        _ => true,
+    }
+}
+
+priv fn tv_float_str(f: f64) -> str {
+    "${f}"
+}
+
+pub fn TemplateValue.to_display_str(v: TemplateValue) -> str {
+    match v {
+        .Null => "",
+        .Bool(b) => if b { "true" } else { "false" },
+        .Int(i) => "${i}",
+        .Float(f) => tv_float_str(f),
+        .Str(s) => s.clone(),
+        .List(items) => {
+            let parts = Vec.new<str>()
+            for item in items { parts.push(item.to_display_str()) }
+            std.text.join(parts, ", ")
+        },
+        .Map(_) => "[object]",
+        .SystemRef(_) => "[system]",
+        .ContainerRef(_) => "[container]",
+        .ModuleRef(_) => "[module]",
+        .EntityRef(_) => "[entity]",
+        .DtoRef(_) => "[dto]",
+        .PropertyRef { .. } => "[property]",
+        .DtoPropertyRef { .. } => "[property]",
+        .MethodRef { .. } => "[method]",
+        .ParamRef { .. } => "[param]",
+        .ModulePropertyRef { .. } => "[property]",
+        .ModuleMethodRef { .. } => "[method]",
+        .ModuleParamRef { .. } => "[param]",
+        .DtoMethodRef { .. } => "[method]",
+        .DtoParamRef { .. } => "[param]",
+        .ApiRef { .. } => "[api]",
+        .DtoApiRef { .. } => "[api]",
+        .ModuleApiRef { .. } => "[api]",
+        .FlowRef(_) => "[flow]",
+        .RulesRef(_) => "[rules]",
+        .UiViewRef(_) => "[ui-view]",
+        .PrintableRef(_) => "[printable]",
+        .ConfigRef(_) => "[config]",
+        .HierarchyRef(_) => "[hierarchy]",
+        .AgentRef(_) => "[agent]",
+        .FlatLogicLine(line) => line.expression.clone(),
+        .TypeValue(t) => t.type_name_for_debugging(),
+        .Loop(_) => "[loop]",
+        .MockData => "[mock-data]",
+    }
+}
+
+pub fn TemplateValue.as_str(v: TemplateValue) -> Option<str> {
+    match v {
+        .Str(s) => .Some(s.clone()),
+        .Int(i) => .Some("${i}"),
+        .Float(f) => .Some(tv_float_str(f)),
+        .Bool(b) => .Some(if b { "true" } else { "false" }),
+        _ => .None,
+    }
+}
+
+pub fn TemplateValue.as_int(v: TemplateValue) -> Option<i64> {
+    match v {
+        .Int(i) => .Some(i),
+        .Float(f) => .Some(f.to_i64()),
+        .Bool(b) => .Some(if b { 1 } else { 0 }),
+        .Str(s) => (try std.text.parse_i64(std.text.trim(s))).ok(),
+        _ => .None,
+    }
+}
+
+pub fn TemplateValue.as_float(v: TemplateValue) -> Option<f64> {
+    match v {
+        .Int(i) => .Some(i.to_f64()),
+        .Float(f) => .Some(f),
+        .Str(s) => (try std.num.parse_f64(std.text.trim(s))).ok(),
+        _ => .None,
+    }
+}
+
+pub fn TemplateValue.as_bool(v: TemplateValue) -> Option<bool> {
+    match v {
+        .Bool(b) => .Some(b),
+        .Str(s) => {
+            let lower = std.text.lower(std.text.trim(s))
+            if lower == "true" || lower == "yes" || lower == "1" { .Some(true) } else if lower == "false" || lower == "no" || lower == "0" || lower.is_empty() { .Some(false) } else { .None }
+        },
+        _ => .None,
+    }
+}
+
+pub fn TemplateValue.equals(v: TemplateValue, other: TemplateValue) -> bool {
+    match v {
+        .Null => other is .Null,
+        .Bool(a) => match other { .Bool(b) => a == b, _ => false },
+        .Int(a) => match other { .Int(b) => a == b, .Float(b) => a.to_f64() == b, .Str(s) => if (try std.text.parse_i64(std.text.trim(s))).ok() is .Some(b) { a == b } else { false }, _ => false },
+        .Float(a) => match other { .Float(b) => a == b, .Int(b) => a == b.to_f64(), _ => false },
+        .Str(a) => match other { .Str(b) => a == b, _ => false },
+        .List(a) => match other {
+            .List(b) => {
+                if a.len() != b.len() { return false }
+                for i in 0..a.len() {
+                    if !a[i].equals(b[i]) { return false }
+                }
+                true
+            },
+            _ => false,
+        },
+        .Loop(a) => match other { .Loop(b) => a.first == b.first && a.last == b.last, _ => false },
+        .MockData => other is .MockData,
+        _ => false,
+    }
+}
+
+pub fn TemplateValue.is_nullish(v: TemplateValue) -> bool {
+    v is .Null
+}
+
+pub fn TemplateValue.str(s: str) -> TemplateValue {
+    .Str(s.clone())
+}
+
+pub fn TemplateValue.int(i: i64) -> TemplateValue {
+    .Int(i)
+}
+
+pub fn TemplateValue.bool(b: bool) -> TemplateValue {
+    .Bool(b)
+}
+
+pub fn TemplateValue.list(move items: Vec<TemplateValue>) -> TemplateValue {
+    .List(items)
+}
+
+pub fn TemplateValue.map() -> TemplateValue {
+    .Map(std.OrderedMap.new<str, TemplateValue>())
+}
+
+/// Human-readable type name of a template value, used in diagnostic messages.
+pub fn TemplateValue.type_name(v: TemplateValue) -> str {
+    match v {
+        .Str(_) => "String",
+        .Int(_) => "Int",
+        .Float(_) => "Double",
+        .Bool(_) => "Bool",
+        .List(_) => "Array",
+        .Map(_) => "Object",
+        .Null => "Nil",
+        .EntityRef(_) => "Entity",
+        .PropertyRef { .. } => "Property",
+        .DtoPropertyRef { .. } => "Property",
+        .MethodRef { .. } => "Method",
+        .ParamRef { .. } => "Parameter",
+        .DtoRef(_) => "Dto",
+        .DtoMethodRef { .. } => "Method",
+        .DtoParamRef { .. } => "Parameter",
+        .ModuleRef(_) => "Module",
+        .ModuleMethodRef { .. } => "Method",
+        .ModulePropertyRef { .. } => "Property",
+        .ModuleParamRef { .. } => "Parameter",
+        .ContainerRef(_) => "Container",
+        .ApiRef { .. } => "Api",
+        .DtoApiRef { .. } => "Api",
+        .ModuleApiRef { .. } => "Api",
+        .FlowRef(_) => "Flow",
+        .RulesRef(_) => "Rules",
+        .UiViewRef(_) => "UIView",
+        .PrintableRef(_) => "Printable",
+        .ConfigRef(_) => "Config",
+        .HierarchyRef(_) => "Hierarchy",
+        .AgentRef(_) => "Agent",
+        .SystemRef(_) => "System",
+        .Loop(_) => "Loop",
+        .MockData => "MockData",
+        .TypeValue(_) => "Type",
+        .FlatLogicLine(_) => "LogicLine",
+    }
+}

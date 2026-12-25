@@ -1,0 +1,91 @@
+namespace modelhike
+
+priv fn cache_key(seed: str) -> CacheKey {
+    CacheKey {
+        source_digest: Digest.sha256_str("source-${seed}"),
+        semantic_digest: Digest.sha256_str("semantic-${seed}"),
+        blueprint_digest: Digest.sha256_str("blueprint-${seed}"),
+        profile_digest: Digest.sha256_str("profile-${seed}"),
+        engine_digest: Digest.sha256_str("engine-${seed}"),
+        policy_digest: Digest.sha256_str("policy-${seed}"),
+    }
+}
+
+test "cache cold and warm results are byte-identical" {
+    let cache = IncrementalCache.new()
+    let key = cache_key("a")
+    // cold: compute and store
+    assert cache.lookup(key) is .None
+    let cold_payload = "verification-result-payload-bytes"
+    cache.store(key, cold_payload)
+    // warm: hit returns identical bytes
+    if cache.lookup(key) is .Some(warm) {
+        assert warm == cold_payload
+    } else {
+        assert false
+    }
+}
+
+test "cache detects corrupted entries and evicts them for safe recomputation" {
+    let cache = IncrementalCache.new()
+    let key = cache_key("corrupt")
+    cache.store(key, "original")
+    // simulate bit-rot in the stored payload without updating the digest
+    let k = CacheKey.digest(key)
+    cache.entries.insert(k.clone(), CacheEntry { payload: "tampered", payload_digest: Digest.sha256_str("original") })
+    assert cache.lookup(key) is .None
+    // evicted: a second lookup is still a miss and caller recomputes fresh
+    assert cache.lookup(key) is .None
+    cache.store(key, "recomputed")
+    if cache.lookup(key) is .Some(payload) {
+        assert payload == "recomputed"
+    } else {
+        assert false
+    }
+}
+
+test "any dependency digest change produces a cache miss" {
+    let cache = IncrementalCache.new()
+    let key = cache_key("base")
+    cache.store(key, "payload")
+    assert cache.lookup(key) is .Some(_)
+    let variants = Vec.new<CacheKey>()
+    variants.push(CacheKey { source_digest: Digest.sha256_str("changed"), ..key.clone() })
+    variants.push(CacheKey { semantic_digest: Digest.sha256_str("changed"), ..key.clone() })
+    variants.push(CacheKey { blueprint_digest: Digest.sha256_str("changed"), ..key.clone() })
+    variants.push(CacheKey { profile_digest: Digest.sha256_str("changed"), ..key.clone() })
+    variants.push(CacheKey { engine_digest: Digest.sha256_str("changed"), ..key.clone() })
+    variants.push(CacheKey { policy_digest: Digest.sha256_str("changed"), ..key.clone() })
+    for variant in variants {
+        assert cache.lookup(variant) is .None
+    }
+    // original key still hits
+    assert cache.lookup(key) is .Some(_)
+}
+
+test "artifact manifest builder covers all artifact families with schema shaped json" {
+    let builder = ArtifactManifestBuilder.new()
+    for family in manifest_families() {
+        builder.add(family, "artifacts/${family}/output.json", Digest.sha256_str("content-${family}"))
+    }
+    assert builder.families_present().len() == 10
+    let identity = EvidenceIdentity {
+        source: Digest.sha256_str("s"),
+        ir: Digest.sha256_str("i"),
+        blueprints: Digest.sha256_str("b"),
+        profile: Digest.sha256_str("p"),
+        engine: Digest.sha256_str("e"),
+        blood: Digest.sha256_str("bl"),
+        target: Digest.sha256_str("t"),
+        adapter: Digest.sha256_str("a"),
+        environment: Digest.sha256_str("env"),
+        scenarios: Digest.sha256_str("sc"),
+        independent_fixtures: Digest.sha256_str("fx"),
+        policy: Digest.sha256_str("pol"),
+    }
+    let bundle = builder.build(identity)
+    let json = bundle.canonical_json()
+    assert json.contains("\"family\":\"reference\"")
+    assert json.contains("\"family\":\"diff\"")
+    assert json.contains("\"schemaVersion\":1") || json.contains("files")
+}

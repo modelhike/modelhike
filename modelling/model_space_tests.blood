@@ -1,0 +1,48 @@
+namespace modelhike
+
+test "typed arena ids are copyable ordered hashable handles" {
+    let a = EntityId.new(2)
+    let b = a
+    assert a == b
+    assert a.index() == 2
+    assert EntityId.new(1) < a
+}
+
+test "type parser normalizes aliases references coded values arrays and custom types" {
+    assert TypeInfo.parse("integer").kind == .Int
+    assert TypeInfo.parse("money").kind == .Decimal
+    assert TypeInfo.parse("boolean").kind == .Bool
+    assert TypeInfo.parse("String[]").is_array
+    assert TypeInfo.parse("CodedValue@Customer Status").kind == .CodedValue("CustomerStatus")
+    assert TypeInfo.parse("My Type").kind == .CustomType("MyType")
+
+    if TypeInfo.parse("Reference@Sales.Department.departmentId").kind is .Reference(target) {
+        assert target.target_name == "Sales.Department"
+        assert target.field_name == .Some("departmentId")
+    } else {
+        assert false
+    }
+
+    if TypeInfo.parse("ExtendedReference@Customer").kind is .ExtendedReference(target) {
+        assert target.target_name == "Customer"
+    } else {
+        assert false
+    }
+}
+
+test "model space arenas register entities and reject duplicate normalized type names" {
+    let ms = ModelSpace.new("test")
+    let entity = DomainObject.new("Customer Type", .Entity, test_span())
+    let id = ms.add_entity(move entity)
+    assert id.index() == 0
+    assert ms.entities.len() == 1
+    assert ms.entity_view(id) is .Some(_)
+    assert ms.find_type("CustomerType") is .Some(_)
+    assert ms.find_type("customer type") is .Some(_)
+    assert !ms.parsed_types.register("customer  Type", .Entity, 1)
+
+    let dto = DtoObject.new("CustomerDto", test_span())
+    let dto_id = ms.add_dto(move dto)
+    assert ms.dto_view(dto_id) is .Some(_)
+    assert ms.find_type("CustomerDto") is .Some(_)
+}

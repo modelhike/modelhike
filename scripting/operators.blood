@@ -1,0 +1,36 @@
+namespace modelhike
+
+// Infix operator registry metadata for TemplateSoup expression evaluation.
+// The evaluation logic lives in `expr.blood`; this file carries the
+// E215 unknown-operator diagnostic surface.
+
+/// All supported operator names (canonical forms): the infix operators
+/// plus the prefix `not` keyword.
+pub fn OperatorKind.all_names() -> Vec<str> {
+    ["!=", "*", "+", "-", "/", "<", "<=", "==", ">", ">=", "and", "contains", "ends-with", "in", "matches", "not", "not-in", "or", "starts-with"].to_vec()
+}
+
+/// Canonical written form of an operator, used in diagnostic messages.
+pub fn OperatorKind.as_str(op: OperatorKind) -> str {
+    match op {
+        .And => "and",
+        .Or => "or",
+        .Eq => "==",
+        .NotEq => "!=",
+        .Lt => "<",
+        .Le => "<=",
+        .Gt => ">",
+        .Ge => ">=",
+        .In => "in",
+        .NotIn => "not-in",
+        .Contains => "contains",
+        .StartsWith => "starts-with",
+        .EndsWith => "ends-with",
+        .Matches => "matches",
+        .Add => "+",
+        .Sub => "-",
+        .Mul => "*",
+        .Div => "/",
+        .Not => "not",
+    }
+}

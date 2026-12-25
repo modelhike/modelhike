@@ -1,0 +1,40 @@
+namespace modelhike
+
+@derive(Eq, Show)
+pub enum DebugEvent {
+    Parse { object_name: str },
+    Hydrate { object_name: str },
+    Validate { diagnostic: Diagnostic },
+    Note { message: str },
+}
+
+@derive(Show)
+pub struct DebugRecorder {
+    pub events: Vec<DebugEvent>,
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+pub fn DebugRecorder.new() -> DebugRecorder {
+    DebugRecorder { events: Vec.new<DebugEvent>(), diagnostics: Vec.new<Diagnostic>() }
+}
+
+pub fn DebugRecorder.record(mut r: DebugRecorder, move event: DebugEvent) {
+    r.events.push(move event)
+}
+
+pub fn DebugRecorder.record_diagnostic(mut r: DebugRecorder, move diagnostic: Diagnostic) {
+    r.diagnostics.push(diagnostic.clone())
+    r.events.push(.Validate { diagnostic: move diagnostic })
+}
+
+@derive(Copy, Eq, Show)
+pub struct ModelSnapshot {
+    pub container_count: u64,
+    pub module_count: u64,
+    pub entity_count: u64,
+    pub dto_count: u64,
+}
+
+pub fn ModelSnapshot.from_space(ms: ModelSpace) -> ModelSnapshot {
+    ModelSnapshot { container_count: ms.containers.len(), module_count: ms.modules.len(), entity_count: ms.entities.len(), dto_count: ms.dtos.len() }
+}

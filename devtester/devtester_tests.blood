@@ -1,0 +1,21 @@
+namespace modelhike
+
+test "core devtester smoke runs the pipeline and verifier end to end" {
+    let report = CoreDevTester.run_smoke(CoreDevTester.inline_registry_model())
+    assert report.containers == 1
+    assert report.modules >= 1
+    assert report.entities >= 1
+    assert report.apis > 0
+    assert report.diagnostic_count == 0
+    assert report.ir_entities == 1
+    assert report.ir_flows == 1
+    assert report.verify_states > 0
+    assert report.verify_violation.is_empty()
+}
+
+test "core devtester report formats a human summary" {
+    let report = CoreDevTester.run_smoke(CoreDevTester.inline_registry_model())
+    let text = CoreDevReport.format_human(report)
+    assert text.contains("containers: 1")
+    assert text.contains("verify (leave, bounded)")
+}

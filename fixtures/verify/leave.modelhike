@@ -1,0 +1,25 @@
+===
+LeaveApp
+====
++ Leave
+
+=== Leave ===
+
+LeaveRequest
+============
+** id: ID
+- note: String
+
+Leave Flow
+>>>>>>>>>>
+state DRAFT
+state SUBMITTED
+state APPROVED
+state REJECTED
+state CANCELLED
+[*] --> DRAFT
+\__ DRAFT -> SUBMITTED : submit [employee]
+\__ SUBMITTED -> APPROVED : approve [manager]
+\__ SUBMITTED -> REJECTED : reject [manager]
+\__ DRAFT -> CANCELLED : cancel [employee]
+\__ SUBMITTED -> CANCELLED : cancel [employee]

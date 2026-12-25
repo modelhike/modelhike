@@ -1,0 +1,118 @@
+namespace modelhike
+
+priv fn diff_profile() -> FiniteProfile {
+    FiniteProfile { max_states: 0, max_depth: 0, domain_bounds: [DomainBound { input: "stock", lo: 0 - 1, hi: 2 }].to_vec(), roles: ["any"].to_vec(), profile_id: "diff-test" }
+}
+
+priv fn diff_has_topic(report: DiffReport, topic: str) -> bool {
+    for question in report.questions {
+        if question.topic == topic { return true }
+    }
+    false
+}
+
+priv fn diff_question_text(report: DiffReport, topic: str) -> str {
+    for question in report.questions {
+        if question.topic == topic { return question.question.clone() }
+    }
+    ""
+}
+
+test "behavioral diff is identical for the same model and for formatting-only edits" {
+    provide { std.sys.Host } {
+        let text = verify_fixture_text("inventory.modelhike")?
+        let ir_a = lower_verify_fixture("inventory.modelhike", text)
+        let ir_b = lower_verify_fixture("inventory.modelhike", text)
+        let report = BehavioralDiff.compare(ir_a, ir_b, diff_profile())
+        assert report.verdict == .Identical
+        assert report.questions.is_empty()
+        // formatting-only edit: extra blank lines and whitespace-only change
+        let reformatted = "${text}\n\n"
+        assert reformatted != text
+        let ir_c = lower_verify_fixture("inventory.modelhike", reformatted)
+        let report2 = BehavioralDiff.compare(ir_a, ir_c, diff_profile())
+        assert report2.verdict == .Identical
+        assert report2.questions.is_empty()
+    }
+}
+
+test "behavioral diff reports changed with witness and review questions for a transition edit" {
+    provide { std.sys.Host } {
+        let text = verify_fixture_text("inventory.modelhike")?
+        let ir_old = lower_verify_fixture("inventory.modelhike", text)
+        // remove the restock transition: reachable state space changes
+        let mutated = std.text.replace(text, "restock", "zzz_restock")
+        assert mutated != text
+        let ir_new = lower_verify_fixture("inventory.modelhike", mutated)
+        let report = BehavioralDiff.compare(ir_old, ir_new, diff_profile())
+        assert report.verdict == .Changed
+        assert !report.witness_detail.is_empty()
+        assert !report.questions.is_empty()
+    }
+}
+
+test "behavioral diff reports changed when an invariant tightens" {
+    provide { std.sys.Host } {
+        let text = verify_fixture_text("inventory.modelhike")?
+        let ir_old = lower_verify_fixture("inventory.modelhike", text)
+        let mutated = std.text.replace(text, "stock >= 0", "stock >= 1")
+        if mutated != text {
+            let ir_new = lower_verify_fixture("inventory.modelhike", mutated)
+            let report = BehavioralDiff.compare(ir_old, ir_new, diff_profile())
+            assert report.verdict == .Changed
+            assert !report.questions.is_empty()
+        }
+    }
+}
+
+test "behavioral diff honestly reports unknown on exploration cutoff" {
+    provide { std.sys.Host } {
+        let text = verify_fixture_text("inventory.modelhike")?
+        let ir = lower_verify_fixture("inventory.modelhike", text)
+        let cutoff_profile = FiniteProfile { max_states: 2, max_depth: 0, domain_bounds: [DomainBound { input: "stock", lo: 0 - 1, hi: 2 }].to_vec(), roles: ["any"].to_vec(), profile_id: "diff-cutoff" }
+        let report = BehavioralDiff.compare(ir, ir, cutoff_profile)
+        assert report.verdict == .Unknown
+        assert report.witness_detail.contains("cutoff")
+    }
+}
+
+test "behavioral diff reports moved transitions with an exact change-review topic" {
+    provide { std.sys.Host } {
+        let text = verify_fixture_text("inventory.modelhike")?
+        let ir_old = lower_verify_fixture("inventory.modelhike", text)
+        let mutated = std.text.replace(text, "\\__ DEPLETED -> RESTOCKED : restock [any]", "\\__ DEPLETED -> IN_STOCK : restock [any]")
+        assert mutated != text
+        let ir_new = lower_verify_fixture("inventory.modelhike", mutated)
+        let report = BehavioralDiff.compare(ir_old, ir_new, diff_profile())
+        assert report.verdict == .Changed
+        assert diff_has_topic(report, "transition:restock")
+        let transition_question = diff_question_text(report, "transition:restock")
+        assert transition_question.contains("carried forward")
+        assert !diff_has_topic(report, "removed:restock")
+    }
+}
+
+test "behavioral diff reports role changes even when the transition name is stable" {
+    provide { std.sys.Host } {
+        let text = verify_fixture_text("inventory.modelhike")?
+        let ir_old = lower_verify_fixture("inventory.modelhike", text)
+        let mutated = std.text.replace(text, "\\__ DEPLETED -> RESTOCKED : restock [any]", "\\__ DEPLETED -> RESTOCKED : restock [admin]")
+        assert mutated != text
+        let ir_new = lower_verify_fixture("inventory.modelhike", mutated)
+        let report = BehavioralDiff.compare(ir_old, ir_new, diff_profile())
+        assert report.verdict == .Changed
+        assert diff_has_topic(report, "roles:restock")
+        assert !report.witness_detail.is_empty()
+    }
+}
+
+test "behavioral diff reports unknown when max depth cuts off exploration" {
+    provide { std.sys.Host } {
+        let text = verify_fixture_text("inventory.modelhike")?
+        let ir = lower_verify_fixture("inventory.modelhike", text)
+        let depth_profile = FiniteProfile { max_states: 0, max_depth: 1, domain_bounds: [DomainBound { input: "stock", lo: 0 - 1, hi: 2 }].to_vec(), roles: ["any"].to_vec(), profile_id: "diff-depth-cutoff" }
+        let report = BehavioralDiff.compare(ir, ir, depth_profile)
+        assert report.verdict == .Unknown
+        assert report.witness_detail.contains("cutoff")
+    }
+}

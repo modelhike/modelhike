@@ -1,0 +1,239 @@
+namespace modelhike
+
+priv fn interp_bin(op: BinOpKind, move left: Expr, move right: Expr) -> Expr {
+    let operands = Vec.new<Expr>()
+    operands.push(move left)
+    operands.push(move right)
+    Expr.BinOp(op, operands)
+}
+
+priv fn interp_span() -> IrSource {
+    IrSource { source_id: "truth.modelhike", start_byte: 0, end_byte: 1, line: 1, col: 1 }
+}
+
+priv fn interp_flow_ir(guard: Option<Expr>) -> SemanticIr {
+    let ir = SemanticIr.new()
+    let transition = IrTransition {
+        id: "flow:OrderFlow:submit:0",
+        flow_name: "OrderFlow",
+        from_state: "DRAFT",
+        to_state: "SUBMITTED",
+        trigger: "submit",
+        roles: ["clerk"].to_vec(),
+        guard: guard.clone(),
+        source: interp_span(),
+    }
+    ir.flows.push(IrFlow {
+        id: "flow:OrderFlow",
+        name: "OrderFlow",
+        states: ["DRAFT", "SUBMITTED"].to_vec(),
+        initial_state: "DRAFT",
+        transitions: [move transition].to_vec(),
+        source: interp_span(),
+    })
+    ir
+}
+
+priv fn interp_command(total: i64) -> Command {
+    Command.new("submit").with_arg("total", .Int(total))
+}
+
+test "mutation-sensitive interpreter semantics distinguish absent from null" {
+    let state = DomainState.new()
+    state.values.insert("presentNull", .Null)
+    let cmd = Command.new("inspect")
+    let env = StepEnv.new("tester")
+    let missing = Interpreter.eval_expr(Expr.Field("missing"), state, cmd, env).value_or_absent()
+    let explicit_null = Interpreter.eval_expr(Expr.Field("presentNull"), state, cmd, env).value_or_absent()
+    assert missing == .Absent
+    assert explicit_null == .Null
+    assert missing != explicit_null
+
+    let eq_missing_null = interp_bin(.Eq, Expr.Field("missing"), Expr.LitNull)
+    assert Interpreter.eval_expr(eq_missing_null, state, cmd, env).value_or_absent() == .Bool(false)
+    let eq_null_null = interp_bin(.Eq, Expr.Field("presentNull"), Expr.LitNull)
+    assert Interpreter.eval_expr(eq_null_null, state, cmd, env).value_or_absent() == .Bool(true)
+
+    let missing_presence = Expr.IsPresent([Expr.Field("missing")].to_vec())
+    let null_presence = Expr.IsPresent([Expr.Field("presentNull")].to_vec())
+    assert Interpreter.eval_expr(missing_presence, state, cmd, env).value_or_absent() == .Bool(false)
+    assert Interpreter.eval_expr(null_presence, state, cmd, env).value_or_absent() == .Bool(true)
+}
+
+test "interpreter step truth table for transitions roles and guards" {
+    let guard = interp_bin(.Gt, Expr.Input("total"), Expr.LitInt(0))
+    let ir = interp_flow_ir(.Some(move guard))
+    let state = DomainState.initial(ir)
+
+    let accepted = Interpreter.step(ir, state, interp_command(1), StepEnv.new("clerk"))
+    match accepted {
+        .Accepted { next_state, .. } => assert next_state.lifecycles.lookup_str("OrderFlow") == .Some("SUBMITTED"),
+        _ => assert false,
+    }
+
+    assert Interpreter.step(ir, state, interp_command(0), StepEnv.new("clerk")) is .Rejected { .. }
+    assert Interpreter.step(ir, state, interp_command(1), StepEnv.new("customer")) is .Rejected { .. }
+
+    let submitted = DomainState.new()
+    submitted.lifecycles.insert("OrderFlow", "SUBMITTED")
+    assert Interpreter.step(ir, submitted, interp_command(1), StepEnv.new("clerk")) is .Rejected { .. }
+}
+
+priv fn interp_reject_ir(include_reject: bool) -> SemanticIr {
+    let ir = interp_flow_ir(.None)
+    let rejects = Vec.new<Expr>()
+    if include_reject { rejects.push(interp_bin(.Lt, Expr.Input("total"), Expr.LitInt(0))) }
+    ir.rules.push(IrRule {
+        id: "rules:positive",
+        name: "positive",
+        when_clauses: Vec.new<Expr>(),
+        then_assignments: Vec.new<IrRuleAssignment>(),
+        reject_clauses: rejects,
+        reject_messages: Vec.new<str>(),
+        decision_table: .None,
+        source: interp_span(),
+    })
+    ir
+}
+
+test "mutation test dropping a guard changes the semantic outcome" {
+    let guard = interp_bin(.Gt, Expr.Input("total"), Expr.LitInt(0))
+    let guarded = interp_flow_ir(.Some(move guard))
+    let unguarded = interp_flow_ir(.None)
+    let state = DomainState.initial(guarded)
+    assert Interpreter.step(guarded, state, interp_command(0), StepEnv.new("clerk")) is .Rejected { .. }
+    assert Interpreter.step(unguarded, state, interp_command(0), StepEnv.new("clerk")) is .Accepted { .. }
+}
+
+test "mutation test inverting a comparator changes the semantic outcome" {
+    let gt = interp_flow_ir(.Some(interp_bin(.Gt, Expr.Input("total"), Expr.LitInt(0))))
+    let lt = interp_flow_ir(.Some(interp_bin(.Lt, Expr.Input("total"), Expr.LitInt(0))))
+    let state = DomainState.initial(gt)
+    assert Interpreter.step(gt, state, interp_command(1), StepEnv.new("clerk")) is .Accepted { .. }
+    assert Interpreter.step(lt, state, interp_command(1), StepEnv.new("clerk")) is .Rejected { .. }
+}
+
+test "mutation test omitting a reject constraint changes the semantic outcome" {
+    let with_reject = interp_reject_ir(true)
+    let without_reject = interp_reject_ir(false)
+    let state = DomainState.initial(with_reject)
+    assert Interpreter.step(with_reject, state, interp_command(-1), StepEnv.new("clerk")) is .Rejected { .. }
+    assert Interpreter.step(without_reject, state, interp_command(-1), StepEnv.new("clerk")) is .Accepted { .. }
+}
+
+test "entity invariant violation is reported semantically" {
+    let ir = SemanticIr.new()
+    let constraint = interp_bin(.Gt, Expr.Field("total"), Expr.LitInt(0))
+    ir.entities.push(IrEntity {
+        id: "entity:Order",
+        name: "Order",
+        fields: [IrField {
+            name: "total",
+            type_id: "type:integer",
+            required: true,
+            primary_key: false,
+            valid_values: Vec.new<Expr>(),
+            constraints: [move constraint].to_vec(),
+            source: interp_span(),
+        }].to_vec(),
+        invariants: Vec.new<Expr>(),
+        source: interp_span(),
+    })
+    let bad = DomainState.new()
+    bad.values.insert("total", .Int(0))
+    assert Interpreter.check_invariants(ir, bad) is .Some(_)
+    let good = DomainState.new()
+    good.values.insert("total", .Int(1))
+    assert Interpreter.check_invariants(ir, good) is .None
+}
+
+test "decision table truth table matches comparator cells and produces deterministic outputs" {
+    let ir = SemanticIr.new()
+    ir.rules.push(IrRule {
+        id: "rules:shipping.decisionTable",
+        name: "Shipping Rules",
+        when_clauses: Vec.new<Expr>(),
+        then_assignments: Vec.new<IrRuleAssignment>(),
+        reject_clauses: Vec.new<Expr>(),
+        reject_messages: Vec.new<str>(),
+        decision_table: .Some(IrDecisionTable {
+            input_columns: ["weight", "destination"].to_vec(),
+            output_columns: ["rate", "carrier"].to_vec(),
+            rows: [
+                IrDecisionRow { input_cells: ["> 10", "EU"].to_vec(), output_cells: ["20", "DHL"].to_vec() },
+                IrDecisionRow { input_cells: ["<= 10", "US"].to_vec(), output_cells: ["5", "USPS"].to_vec() },
+            ].to_vec(),
+        }),
+        source: interp_span(),
+    })
+    let cmd = Command.new("rate").with_arg("weight", .Int(11)).with_arg("destination", .Str("EU"))
+    let outcome = Interpreter.step(ir, DomainState.new(), cmd, StepEnv.new("clerk"))
+    match outcome {
+        .Accepted { rule_outputs, fired_rules, .. } => {
+            assert fired_rules == ["rules:shipping.decisionTable"]
+            assert rule_outputs.lookup_str("rate") == .Some(.Int(20))
+            assert rule_outputs.lookup_str("carrier") == .Some(.Str("DHL"))
+        },
+        _ => assert false,
+    }
+
+    let second = Command.new("rate").with_arg("weight", .Int(10)).with_arg("destination", .Str("US"))
+    let outcome2 = Interpreter.step(ir, DomainState.new(), second, StepEnv.new("clerk"))
+    match outcome2 {
+        .Accepted { rule_outputs, .. } => assert rule_outputs.lookup_str("rate") == .Some(.Int(5)),
+        _ => assert false,
+    }
+}
+
+test "expression parser and evaluator truth table covers boolean arithmetic in-set and presence" {
+    let state = DomainState.new()
+    state.values.insert("total", .Int(3))
+    state.values.insert("status", .Str("open"))
+    let cmd = Command.new("eval")
+    let env = StepEnv.new("tester")
+
+    let bool_expr = SemanticExpression.parse("total > 1 and total < 5", false) ?? return assert false
+    assert Interpreter.eval_expr(bool_expr, state, cmd, env).value_or_absent() == .Bool(true)
+    let or_expr = SemanticExpression.parse("total < 1 or total == 3", false) ?? return assert false
+    assert Interpreter.eval_expr(or_expr, state, cmd, env).value_or_absent() == .Bool(true)
+    let arithmetic = SemanticExpression.parse("total * 2 + 1", false) ?? return assert false
+    assert Interpreter.eval_expr(arithmetic, state, cmd, env).value_or_absent() == .Int(7)
+    let inset = SemanticExpression.parse("status in [\"open\", \"pending\"]", false) ?? return assert false
+    assert Interpreter.eval_expr(inset, state, cmd, env).value_or_absent() == .Bool(true)
+    let presence = SemanticExpression.parse("status is present", false) ?? return assert false
+    assert Interpreter.eval_expr(presence, state, cmd, env).value_or_absent() == .Bool(true)
+    let missing_presence = SemanticExpression.parse("missing is present", false) ?? return assert false
+    assert Interpreter.eval_expr(missing_presence, state, cmd, env).value_or_absent() == .Bool(false)
+}
+
+test "interpreter step is pure and leaves the input state unchanged" {
+    let guard = interp_bin(.Gt, Expr.Input("total"), Expr.LitInt(0))
+    let ir = interp_flow_ir(.Some(move guard))
+    let original = DomainState.initial(ir)
+    let outcome = Interpreter.step(ir, original, interp_command(1), StepEnv.new("clerk"))
+    assert outcome is .Accepted { .. }
+    assert original.lifecycles.lookup_str("OrderFlow") == .Some("DRAFT")
+    assert original.values.lookup_str("total") is .None
+}
+
+test "opaque entity invariant produces explicit unsupported outcome rather than false violation" {
+    let ir = SemanticIr.new()
+    ir.entities.push(IrEntity {
+        id: "entity:Order",
+        name: "Order",
+        fields: [IrField {
+            name: "total",
+            type_id: "type:integer",
+            required: true,
+            primary_key: false,
+            valid_values: Vec.new<Expr>(),
+            constraints: [Expr.Opaque("unparseable invariant")].to_vec(),
+            source: interp_span(),
+        }].to_vec(),
+        invariants: Vec.new<Expr>(),
+        source: interp_span(),
+    })
+    let state = DomainState.new()
+    state.values.insert("total", .Int(1))
+    assert Interpreter.step(ir, state, Command.new("noop"), StepEnv.new("tester")) is .Unsupported { .. }
+}

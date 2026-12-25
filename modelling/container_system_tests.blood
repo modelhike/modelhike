@@ -1,0 +1,322 @@
+namespace modelhike
+
+priv fn fixture_path(rel: str) -> str needs { std.sys.Fs } fails { std.sys.IoError } {
+    let package_relative = "fixtures/${rel}"
+    if std.sys.Fs.exists(package_relative)? { return package_relative }
+    let workspace_relative = "modelhike/fixtures/${rel}"
+    if std.sys.Fs.exists(workspace_relative)? { return workspace_relative }
+    let sibling_relative = "../modelhike/fixtures/${rel}"
+    if std.sys.Fs.exists(sibling_relative)? { return sibling_relative }
+    let parent_workspace_relative = "../fixtures/${rel}"
+    if std.sys.Fs.exists(parent_workspace_relative)? { return parent_workspace_relative }
+    package_relative
+}
+
+test "container parser collects fenced and setext method logic" {
+    let parser = LineParser.new("test", """
+        ===
+        App
+        ====
+        ~ first()
+        ```
+        return one
+        ```
+        second()
+        --------
+        let x = 1
+        --------
+        === Billing ===
+        """)
+    let container = ContainerParser.parse(mut parser) ?? return assert false
+    assert container.methods.len() == 2
+    let first = container.methods[0].logic ?? return assert false
+    let second = container.methods[1].logic ?? return assert false
+    assert first.statements[0].kind == .Return
+    assert second.statements[0].kind == .Let
+    assert parser.current_line() == "=== Billing ==="
+}
+
+test "container parser reads blueprint tag and module inclusions" {
+    let text = """
+        ===
+        APIs #blueprint(api-nestjs-monorepo) -- api container
+        ====
+        + Billing
+        + Shared #common
+
+        === Billing ===
+
+        """
+    let parser = LineParser.new("app.modelhike", text)
+    let container = ContainerParser.parse(mut parser) ?? return assert false
+    assert container.name == "APIs"
+    assert container.blueprint_tag() == .Some("api-nestjs-monorepo")
+    assert container.description == .Some("api container")
+    assert container.module_members.len() == 2
+    assert container.module_members[0].name == "Billing"
+    assert parser.current_line() == "=== Billing ==="
+}
+
+test "module parser distinguishes module and submodule fence levels" {
+    let parser = LineParser.new("x", """
+        === Billing ===
+        ==== Nested ====
+
+        """)
+    let module = ModuleParser.parse(mut parser) ?? return assert false
+    assert module.name == "Billing"
+    assert module.level == 3
+    let nested = ModuleParser.parse(mut parser) ?? return assert false
+    assert nested.name == "Nested"
+    assert nested.level == 4
+}
+
+test "system parser reads infra nodes and nested virtual groups" {
+    let text = """
+        * * *
+        Capture System #core -- main system
+        * * *
+        Database [mongodb] -- primary
+        ++++
+        +--- Runtime [runtime] #zone
+        | API [node]
+        | ++++
+        | +--- Nested
+        | | inner
+        | +---
+        +---
+        * * *
+
+        """
+    let parser = LineParser.new("system.modelhike", text)
+    let system = SystemParser.parse(mut parser) ?? return assert false
+    assert system.name == "CaptureSystem"
+    assert system.tags.len() == 1
+    assert system.description == .Some("main system")
+    assert system.infra_nodes.len() == 1
+    assert system.infra_nodes[0].name == "Database"
+    assert system.infra_nodes[0].node_type == .Some("mongodb")
+    assert system.virtual_groups.len() == 1
+    assert system.virtual_groups[0].name == "Runtime"
+    assert system.virtual_groups[0].technical_implications == ["runtime"]
+    assert system.virtual_groups[0].children.len() == 1
+    assert parser.current_line() == ""
+    parser.skip_line()
+    assert parser.is_eof()
+}
+
+test "real react fixture parses container modules entities properties and API sections" {
+    provide { std.sys.Host } {
+        let fixture = std.sys.Fs.read_text(fixture_path("react/app.modelhike")?)?
+        let ms = ModelFileParser.parse("app.modelhike", fixture)
+        assert ms.containers.len() == 1
+        assert ms.modules.len() == 1
+        assert ms.entities.len() == 2
+        assert ms.containers[0].blueprint_tag() == .Some("web-react-app")
+        assert ms.modules[0].name == "Billing"
+        assert ms.modules[0].entity_ids.len() == 2
+        assert ms.entities[0].name == "Customer"
+        assert ms.entities[0].properties.len() == 4
+        assert ms.entities[0].properties[0].required == .PrimaryKey
+        assert ms.entities[0].attached_sections.len() == 1
+        assert ms.entities[0].attached_sections[0].route_prefix == .Some("/customer")
+        assert ms.entities[1].name == "Subscription"
+        if ms.entities[1].properties[1].type_info.kind is .Reference(target) {
+            assert target.target_name == "Customer"
+        } else {
+            assert false
+        }
+    }
+}
+
+test "model file parser merges common fixture before domain fixture and config" {
+    provide { std.sys.Host } {
+        let common = std.sys.Fs.read_text(fixture_path("react/common.modelhike")?)?
+        let app = std.sys.Fs.read_text(fixture_path("react/app.modelhike")?)?
+        let input = LoadedInput.empty()
+        input.common_model = .Some(ModelSourceFile.new("common.modelhike", common))
+        input.domain_files.push(ModelSourceFile.new("app.modelhike", app))
+        input.generation_config = .Some(ModelSourceFile.new("main.tconfig", """
+            -----
+            api-port-start : 4100
+            -----
+
+            """))
+        let ms = ModelFileParser.parse_loaded(move input)
+        assert ms.modules.len() == 2
+        assert ms.entities.len() == 6
+        assert ms.find_type("Audit") is .Some(_)
+        assert ms.find_type("Customer") is .Some(_)
+        assert ms.tconfig.get("api-port-start") == .Some("4100")
+    }
+}
+
+test "triple description lines attach to container module and class" {
+    let text = """
+        >>> Top-level container blurb
+        ===
+        APIs
+        ===
+        + Core
+
+        >>> Module overview
+        === HR ===
+
+        >>> Class summary line one
+        >>> Class summary line two
+        Thing
+        =====
+        ** id : Id
+
+        """
+    let ms = ModelFileParser.parse("descriptions.modelhike", text)
+    assert ms.containers.len() == 1
+    assert ms.containers[0].description == .Some("Top-level container blurb")
+    assert ms.modules.len() == 1
+    assert ms.modules[0].description == .Some("Module overview")
+    assert ms.entities.len() == 1
+    assert ms.entities[0].description == .Some("Class summary line one Class summary line two")
+}
+
+test "inline descriptions attach to container and module fence and dash lines attach to dto" {
+    let text = """
+        ===
+        APIs -- Public HTTP surface
+        ===
+        + HR
+
+        === HR -- Payroll boundary ===
+
+        OrderView
+        /===/
+        -- Summary of the DTO
+        -- with extra detail
+
+        """
+    let ms = ModelFileParser.parse("descriptions.modelhike", text)
+    assert ms.containers[0].description == .Some("Public HTTP surface")
+    assert ms.modules[0].description == .Some("Payroll boundary")
+    assert ms.dtos.len() == 1
+    assert ms.dtos[0].description == .Some("Summary of the DTO with extra detail")
+}
+
+test "submodules nest under current module and capture following entities" {
+    let text = """
+        === Core ===
+        ParentEntity
+        ============
+        * id: Id
+
+        ==== Audit Details ==========
+        ChildEntity
+        ===========
+        * id: Id
+
+        === Other ===
+        OtherEntity
+        ===========
+        * id: Id
+
+        """
+    let ms = ModelFileParser.parse("nested.modelhike", text)
+    assert ms.modules.len() == 3
+    assert ms.modules[0].level == 3
+    assert ms.modules[0].entity_ids.len() == 1
+    assert ms.modules[0].submodule_ids.len() == 1
+    assert ms.modules[1].level == 4
+    assert ms.modules[1].entity_ids.len() == 1
+    assert ms.modules[2].level == 3
+    assert ms.modules[2].entity_ids.len() == 1
+    assert ms.entities[0].name == "ParentEntity"
+    assert ms.entities[1].name == "ChildEntity"
+    assert ms.entities[2].name == "OtherEntity"
+}
+
+test "system parser reads container refs infra properties and structured virtual group contents" {
+    let text = """
+        * * *
+        Platform (tier=core) [cloud] #main
+        * * *
+        + Billing
+        PostgreSQL [database] #primary -- Main store
+        ++++++++++++++++++++++++++++++++
+        host = db.internal
+        port = 5432
+
+        +--- Infrastructure
+        | + Payments Service
+        | Redis [cache]
+        | +++++++++++++++
+        | host = redis.internal
+        | +--- Cache Layer
+        | | + Billing Service
+        | +---
+        +---
+        * * *
+
+        """
+    let parser = LineParser.new("system.modelhike", text)
+    let system = SystemParser.parse(mut parser) ?? return assert false
+    assert system.name == "Platform"
+    assert system.attributes.len() == 1
+    assert system.technical_implications == ["cloud"]
+    assert system.tags.len() == 1
+    assert system.container_refs == ["Billing"]
+    assert system.infra_nodes.len() == 1
+    assert system.infra_nodes[0].node_type == .Some("database")
+    assert system.infra_nodes[0].description == .Some("Main store")
+    assert system.infra_nodes[0].properties.len() == 2
+    assert system.infra_nodes[0].properties[0].key == "host"
+    assert system.virtual_groups.len() == 1
+    let group = system.virtual_groups[0]
+    assert group.container_refs == ["Payments Service"]
+    assert group.infra_nodes.len() == 1
+    assert group.infra_nodes[0].properties.len() == 1
+    assert group.children.len() == 1
+    assert group.children[0].container_refs == ["Billing Service"]
+}
+
+test "infra node header uses regex captures for type tags and comments" {
+    let parser = LineParser.new("system.modelhike", """
+        PostgreSQL [database] #primary // trailing
+        ++++++++++++++++
+        host = db.internal
+
+        """)
+    let node = InfraNodeParser.parse(mut parser) ?? return assert false
+    assert node.givenname == "PostgreSQL"
+    assert node.node_type == .Some("database")
+    assert node.tags.len() == 1
+    assert node.tags[0].name == "primary"
+    assert node.properties.len() == 1
+
+    let with_attributes = LineParser.new("system.modelhike", """
+        PostgreSQL [database] (vendor=aws)
+        ++++++++++++++++++++++++++++++++++
+
+        """)
+    assert InfraNodeParser.parse(mut with_attributes) is .None
+
+    let extra_bracket = LineParser.new("system.modelhike", """
+        PostgreSQL [database] [cloud] #primary
+        ++++++++++++++++++++++++++++++++++++++
+
+        """)
+    assert InfraNodeParser.parse(mut extra_bracket) is .None
+}
+
+test "module parser rejects headers that fall outside the whole-line regex" {
+    let malformed_attr = LineParser.new("x", """
+        === Billing (tier=) ===
+        =======
+
+        """)
+    assert ModuleParser.parse(mut malformed_attr) is .None
+
+    let digit_start = LineParser.new("x", """
+        === 9Billing ===
+        =======
+
+        """)
+    assert ModuleParser.parse(mut digit_start) is .None
+}

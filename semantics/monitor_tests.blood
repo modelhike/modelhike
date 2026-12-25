@@ -1,0 +1,128 @@
+namespace modelhike
+
+priv fn mon_event(id: str, seq: u64, role: str, action: str, input: i64) -> MonitorEvent {
+    let names = Vec.new<str>()
+    names.push("stock")
+    let values = Vec.new<i64>()
+    values.push(input)
+    MonitorEvent { event_id: id.clone(), seq, actor_role: role.clone(), action: action.clone(), input_names: names, input_values: values, redacted_fields: Vec.new<str>() }
+}
+
+test "monitor applies contiguous events and idempotently skips duplicate event ids" {
+    provide { std.sys.Host } {
+        let text = verify_fixture_text("inventory.modelhike")?
+        let ir = lower_verify_fixture("inventory.modelhike", text)
+        let mon = RuntimeMonitor.new(ir)
+        let s1 = mon.ingest(mon_event("e1", 0, "any", "deplete", 1))
+        assert s1 == MonitorStatus.Applied
+        assert mon.next_seq == 1
+        let dup = mon.ingest(mon_event("e1", 0, "any", "deplete", 1))
+        assert dup == MonitorStatus.Duplicate
+        assert mon.next_seq == 1
+    }
+}
+
+test "monitor buffers out-of-order events and reports explicit unknown gap" {
+    provide { std.sys.Host } {
+        let text = verify_fixture_text("inventory.modelhike")?
+        let ir = lower_verify_fixture("inventory.modelhike", text)
+        let mon = RuntimeMonitor.new(ir)
+        let s2 = mon.ingest(mon_event("e2", 1, "any", "deplete", 1))
+        match s2 {
+            .UnknownGap { expected_seq, observed_seq } => {
+                assert expected_seq == 0
+                assert observed_seq == 1
+            },
+            _ => assert false,
+        }
+        // the buffered event is NOT applied yet — no silent skip of the gap
+        assert mon.next_seq == 0
+        // filling the gap drains the buffer in order
+        let s0 = mon.ingest(mon_event("e1", 0, "any", "deplete", 1))
+        assert s0 == MonitorStatus.Applied
+        assert mon.next_seq == 2
+    }
+}
+
+test "monitor detects invariant violations with a concrete witness detail" {
+    provide { std.sys.Host } {
+        let text = verify_fixture_text("inventory.modelhike")?
+        let ir = lower_verify_fixture("inventory.modelhike", text)
+        let mon = RuntimeMonitor.new(ir)
+        mon.ingest(mon_event("e1", 0, "any", "deplete", 1))
+        // restock requires DEPLETED -> RESTOCKED; a sell from RESTOCKED is
+        // invalid until restock happens, so fire an invalid transition
+        let bad = mon.ingest(mon_event("e2", 1, "any", "sell", 1))
+        match bad {
+            .Violation { detail } => assert detail.contains("seq 1"),
+            _ => assert false,
+        }
+        assert !mon.violations.is_empty()
+    }
+}
+
+test "monitor checkpoint serialization restores restart state" {
+    provide { std.sys.Host } {
+        let text = verify_fixture_text("inventory.modelhike")?
+        let ir = lower_verify_fixture("inventory.modelhike", text)
+        let mon = RuntimeMonitor.new(ir)
+        mon.ingest(mon_event("e1", 0, "any", "deplete", 1))
+        mon.ingest(mon_event("e2", 1, "any", "restock", 5))
+        let checkpoint = mon.to_checkpoint_json()
+        let restored = RuntimeMonitor.from_checkpoint(ir, checkpoint)
+        assert restored.next_seq == mon.next_seq
+        assert exploration_state_key(restored.state) == exploration_state_key(mon.state)
+        assert restored.seen_ids.len() == mon.seen_ids.len()
+        // deterministic round-trip: restoring and re-serializing reproduces the bytes
+        assert restored.to_checkpoint_json() == checkpoint
+        // identical continued behavior after restore
+        let continued_a = mon.ingest(mon_event("e3", 2, "any", "sell", 1))
+        let continued_b = restored.ingest(mon_event("e3", 2, "any", "sell", 1))
+        assert continued_a == continued_b
+        assert exploration_state_key(restored.state) == exploration_state_key(mon.state)
+    }
+}
+
+test "monitor checkpoint round-trips pending out-of-order buffered payloads" {
+    provide { std.sys.Host } {
+        let text = verify_fixture_text("inventory.modelhike")?
+        let ir = lower_verify_fixture("inventory.modelhike", text)
+        // reference monitor: same event sequence with no restart
+        let reference = RuntimeMonitor.new(ir)
+        reference.ingest(mon_event("e1", 0, "any", "deplete", 1))
+        reference.ingest(mon_event("e3", 2, "any", "restock", 5))
+        reference.ingest(mon_event("e2", 1, "any", "sell", 1))
+
+        // restarted monitor: buffer seq=2, checkpoint, restore, then fill gap
+        let mon = RuntimeMonitor.new(ir)
+        mon.ingest(mon_event("e1", 0, "any", "deplete", 1))
+        let gap = mon.ingest(mon_event("e3", 2, "any", "restock", 5))
+        match gap {
+            .UnknownGap { expected_seq, observed_seq } => {
+                assert expected_seq == 1
+                assert observed_seq == 2
+            },
+            _ => assert false,
+        }
+        assert mon.next_seq == 1
+        let checkpoint = mon.to_checkpoint_json()
+        let restored = RuntimeMonitor.from_checkpoint(ir, checkpoint)
+        // buffered payload survived the round trip
+        assert restored.buffer_seqs.len() == 1
+        assert restored.buffer_seqs[0] == 2
+        assert restored.buffer_events[0].action == "restock"
+        assert restored.buffer_events[0].input_names.len() == 1
+        assert restored.buffer_events[0].input_values[0] == 5
+        assert restored.next_seq == 1
+        // deterministic re-serialization
+        assert restored.to_checkpoint_json() == checkpoint
+        // filling the gap drains seq=2 from the restored buffer in order
+        let _filled = restored.ingest(mon_event("e2", 1, "any", "sell", 1))
+        assert restored.next_seq == 3
+        assert restored.buffer_seqs.len() == 0
+        // final state and status match the never-restarted reference exactly
+        assert exploration_state_key(restored.state) == exploration_state_key(reference.state)
+        assert restored.next_seq == reference.next_seq
+        assert restored.violations.len() == reference.violations.len()
+    }
+}

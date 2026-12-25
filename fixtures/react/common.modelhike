@@ -1,0 +1,35 @@
+=== Commons ===
+
+CodedValue
+==========
+* vsRef: String
+* code: String
+* display: String
+
+Reference
+=========
+* ref: String
+- type: String
+* display: String
+
+ExtendedReference
+=================
+* ref: String
+- type: String
+* display: String
+- info: Any
+- infoType: String
+- avatar: String
+- linkRef: String
+- linkType: String
+
+Audit
+=====
+- ver: String
+- crBy: Reference
+- crDt: Date
+- upDt: Date
+- upBy: Reference
+- srcId: String
+- srcApp: String
+- del: Bool

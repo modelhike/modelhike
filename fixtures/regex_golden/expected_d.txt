@@ -1,0 +1,3237 @@
+import_file	amount: Decimal	0
+fillcopy	amount: Decimal	0
+copy_folder	amount: Decimal	0
+shell	amount: Decimal	0
+stop	amount: Decimal	0
+spaceless	amount: Decimal	0
+if_stmt	amount: Decimal	0
+else_if	amount: Decimal	0
+setstr_line	amount: Decimal	0
+setstr_block	amount: Decimal	0
+func_call	amount: Decimal	0
+wordrun_prefix	amount: Decimal	7
+strlit_prefix	amount: Decimal	-1
+import_file	* amount: Decimal = 0.0	0
+fillcopy	* amount: Decimal = 0.0	0
+copy_folder	* amount: Decimal = 0.0	0
+shell	* amount: Decimal = 0.0	0
+stop	* amount: Decimal = 0.0	0
+spaceless	* amount: Decimal = 0.0	0
+if_stmt	* amount: Decimal = 0.0	0
+else_if	* amount: Decimal = 0.0	0
+setstr_line	* amount: Decimal = 0.0	0
+setstr_block	* amount: Decimal = 0.0	0
+func_call	* amount: Decimal = 0.0	0
+wordrun_prefix	* amount: Decimal = 0.0	1
+strlit_prefix	* amount: Decimal = 0.0	-1
+import_file	name: String // trailing	0
+fillcopy	name: String // trailing	0
+copy_folder	name: String // trailing	0
+shell	name: String // trailing	0
+stop	name: String // trailing	0
+spaceless	name: String // trailing	0
+if_stmt	name: String // trailing	0
+else_if	name: String // trailing	0
+setstr_line	name: String // trailing	0
+setstr_block	name: String // trailing	0
+func_call	name: String // trailing	0
+wordrun_prefix	name: String // trailing	5
+strlit_prefix	name: String // trailing	-1
+import_file	items: Int[]	0
+fillcopy	items: Int[]	0
+copy_folder	items: Int[]	0
+shell	items: Int[]	0
+stop	items: Int[]	0
+spaceless	items: Int[]	0
+if_stmt	items: Int[]	0
+else_if	items: Int[]	0
+setstr_line	items: Int[]	0
+setstr_block	items: Int[]	0
+func_call	items: Int[]	0
+wordrun_prefix	items: Int[]	6
+strlit_prefix	items: Int[]	-1
+import_file	order-id: Id { unique = true } (backend) [indexed] #required	0
+fillcopy	order-id: Id { unique = true } (backend) [indexed] #required	0
+copy_folder	order-id: Id { unique = true } (backend) [indexed] #required	0
+shell	order-id: Id { unique = true } (backend) [indexed] #required	0
+stop	order-id: Id { unique = true } (backend) [indexed] #required	0
+spaceless	order-id: Id { unique = true } (backend) [indexed] #required	0
+if_stmt	order-id: Id { unique = true } (backend) [indexed] #required	0
+else_if	order-id: Id { unique = true } (backend) [indexed] #required	0
+setstr_line	order-id: Id { unique = true } (backend) [indexed] #required	0
+setstr_block	order-id: Id { unique = true } (backend) [indexed] #required	0
+func_call	order-id: Id { unique = true } (backend) [indexed] #required	0
+wordrun_prefix	order-id: Id { unique = true } (backend) [indexed] #required	9
+strlit_prefix	order-id: Id { unique = true } (backend) [indexed] #required	-1
+import_file	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	0
+fillcopy	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	0
+copy_folder	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	0
+shell	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	0
+stop	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	0
+spaceless	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	0
+if_stmt	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	0
+else_if	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	0
+setstr_line	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	0
+setstr_block	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	0
+func_call	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	0
+wordrun_prefix	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	6
+strlit_prefix	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	-1
+import_file	title: String = "a // b"	0
+fillcopy	title: String = "a // b"	0
+copy_folder	title: String = "a // b"	0
+shell	title: String = "a // b"	0
+stop	title: String = "a // b"	0
+spaceless	title: String = "a // b"	0
+if_stmt	title: String = "a // b"	0
+else_if	title: String = "a // b"	0
+setstr_line	title: String = "a // b"	0
+setstr_block	title: String = "a // b"	0
+func_call	title: String = "a // b"	0
+wordrun_prefix	title: String = "a // b"	6
+strlit_prefix	title: String = "a // b"	-1
+import_file	x: Int = 5 // comment	0
+fillcopy	x: Int = 5 // comment	0
+copy_folder	x: Int = 5 // comment	0
+shell	x: Int = 5 // comment	0
+stop	x: Int = 5 // comment	0
+spaceless	x: Int = 5 // comment	0
+if_stmt	x: Int = 5 // comment	0
+else_if	x: Int = 5 // comment	0
+setstr_line	x: Int = 5 // comment	0
+setstr_block	x: Int = 5 // comment	0
+func_call	x: Int = 5 // comment	0
+wordrun_prefix	x: Int = 5 // comment	2
+strlit_prefix	x: Int = 5 // comment	-1
+import_file	bad line without colon	0
+fillcopy	bad line without colon	0
+copy_folder	bad line without colon	0
+shell	bad line without colon	0
+stop	bad line without colon	0
+spaceless	bad line without colon	0
+if_stmt	bad line without colon	0
+else_if	bad line without colon	0
+setstr_line	bad line without colon	0
+setstr_block	bad line without colon	0
+func_call	bad line without colon	0
+wordrun_prefix	bad line without colon	3
+strlit_prefix	bad line without colon	-1
+import_file	process()	0
+fillcopy	process()	0
+copy_folder	process()	0
+shell	process()	0
+stop	process()	0
+spaceless	process()	0
+if_stmt	process()	0
+else_if	process()	0
+setstr_line	process()	0
+setstr_block	process()	0
+func_call	process()	0
+wordrun_prefix	process()	7
+strlit_prefix	process()	-1
+import_file	process(x: Int, y: String) : Bool	0
+fillcopy	process(x: Int, y: String) : Bool	0
+copy_folder	process(x: Int, y: String) : Bool	0
+shell	process(x: Int, y: String) : Bool	0
+stop	process(x: Int, y: String) : Bool	0
+spaceless	process(x: Int, y: String) : Bool	0
+if_stmt	process(x: Int, y: String) : Bool	0
+else_if	process(x: Int, y: String) : Bool	0
+setstr_line	process(x: Int, y: String) : Bool	0
+setstr_block	process(x: Int, y: String) : Bool	0
+func_call	process(x: Int, y: String) : Bool	0
+wordrun_prefix	process(x: Int, y: String) : Bool	7
+strlit_prefix	process(x: Int, y: String) : Bool	-1
+import_file	compute total() : Float [] (backend) [db] #fast	0
+fillcopy	compute total() : Float [] (backend) [db] #fast	0
+copy_folder	compute total() : Float [] (backend) [db] #fast	0
+shell	compute total() : Float [] (backend) [db] #fast	0
+stop	compute total() : Float [] (backend) [db] #fast	0
+spaceless	compute total() : Float [] (backend) [db] #fast	0
+if_stmt	compute total() : Float [] (backend) [db] #fast	0
+else_if	compute total() : Float [] (backend) [db] #fast	0
+setstr_line	compute total() : Float [] (backend) [db] #fast	0
+setstr_block	compute total() : Float [] (backend) [db] #fast	0
+func_call	compute total() : Float [] (backend) [db] #fast	0
+wordrun_prefix	compute total() : Float [] (backend) [db] #fast	7
+strlit_prefix	compute total() : Float [] (backend) [db] #fast	-1
+import_file	~ tick	0
+fillcopy	~ tick	0
+copy_folder	~ tick	0
+shell	~ tick	0
+stop	~ tick	0
+spaceless	~ tick	0
+if_stmt	~ tick	0
+else_if	~ tick	0
+setstr_line	~ tick	0
+setstr_block	~ tick	0
+func_call	~ tick	0
+wordrun_prefix	~ tick	1
+strlit_prefix	~ tick	-1
+import_file	 Orders Module (microservices) [/api] #blueprint(main)	0
+fillcopy	 Orders Module (microservices) [/api] #blueprint(main)	0
+copy_folder	 Orders Module (microservices) [/api] #blueprint(main)	0
+shell	 Orders Module (microservices) [/api] #blueprint(main)	0
+stop	 Orders Module (microservices) [/api] #blueprint(main)	0
+spaceless	 Orders Module (microservices) [/api] #blueprint(main)	0
+if_stmt	 Orders Module (microservices) [/api] #blueprint(main)	0
+else_if	 Orders Module (microservices) [/api] #blueprint(main)	0
+setstr_line	 Orders Module (microservices) [/api] #blueprint(main)	0
+setstr_block	 Orders Module (microservices) [/api] #blueprint(main)	0
+func_call	 Orders Module (microservices) [/api] #blueprint(main)	0
+wordrun_prefix	 Orders Module (microservices) [/api] #blueprint(main)	-1
+strlit_prefix	 Orders Module (microservices) [/api] #blueprint(main)	-1
+import_file	Kafka Events [message-broker] #async	0
+fillcopy	Kafka Events [message-broker] #async	0
+copy_folder	Kafka Events [message-broker] #async	0
+shell	Kafka Events [message-broker] #async	0
+stop	Kafka Events [message-broker] #async	0
+spaceless	Kafka Events [message-broker] #async	0
+if_stmt	Kafka Events [message-broker] #async	0
+else_if	Kafka Events [message-broker] #async	0
+setstr_line	Kafka Events [message-broker] #async	0
+setstr_block	Kafka Events [message-broker] #async	0
+func_call	Kafka Events [message-broker] #async	0
+wordrun_prefix	Kafka Events [message-broker] #async	5
+strlit_prefix	Kafka Events [message-broker] #async	-1
+import_file	PostgreSQL [database]	0
+fillcopy	PostgreSQL [database]	0
+copy_folder	PostgreSQL [database]	0
+shell	PostgreSQL [database]	0
+stop	PostgreSQL [database]	0
+spaceless	PostgreSQL [database]	0
+if_stmt	PostgreSQL [database]	0
+else_if	PostgreSQL [database]	0
+setstr_line	PostgreSQL [database]	0
+setstr_block	PostgreSQL [database]	0
+func_call	PostgreSQL [database]	0
+wordrun_prefix	PostgreSQL [database]	10
+strlit_prefix	PostgreSQL [database]	-1
+import_file	list by name and created[]	0
+fillcopy	list by name and created[]	0
+copy_folder	list by name and created[]	0
+shell	list by name and created[]	0
+stop	list by name and created[]	0
+spaceless	list by name and created[]	0
+if_stmt	list by name and created[]	0
+else_if	list by name and created[]	0
+setstr_line	list by name and created[]	0
+setstr_block	list by name and created[]	0
+func_call	list by name and created[]	0
+wordrun_prefix	list by name and created[]	4
+strlit_prefix	list by name and created[]	-1
+import_file	list by status or priority	0
+fillcopy	list by status or priority	0
+copy_folder	list by status or priority	0
+shell	list by status or priority	0
+stop	list by status or priority	0
+spaceless	list by status or priority	0
+if_stmt	list by status or priority	0
+else_if	list by status or priority	0
+setstr_line	list by status or priority	0
+setstr_block	list by status or priority	0
+func_call	list by status or priority	0
+wordrun_prefix	list by status or priority	4
+strlit_prefix	list by status or priority	-1
+import_file	list by title	0
+fillcopy	list by title	0
+copy_folder	list by title	0
+shell	list by title	0
+stop	list by title	0
+spaceless	list by title	0
+if_stmt	list by title	0
+else_if	list by title	0
+setstr_line	list by title	0
+setstr_block	list by title	0
+func_call	list by title	0
+wordrun_prefix	list by title	4
+strlit_prefix	list by title	-1
+import_file	LIST BY Name AND Created	0
+fillcopy	LIST BY Name AND Created	0
+copy_folder	LIST BY Name AND Created	0
+shell	LIST BY Name AND Created	0
+stop	LIST BY Name AND Created	0
+spaceless	LIST BY Name AND Created	0
+if_stmt	LIST BY Name AND Created	0
+else_if	LIST BY Name AND Created	0
+setstr_line	LIST BY Name AND Created	0
+setstr_block	LIST BY Name AND Created	0
+func_call	LIST BY Name AND Created	0
+wordrun_prefix	LIST BY Name AND Created	4
+strlit_prefix	LIST BY Name AND Created	-1
+import_file	copy-file "a.txt" as "b.txt" // copy it	0
+fillcopy	copy-file "a.txt" as "b.txt" // copy it	0
+copy_folder	copy-file "a.txt" as "b.txt" // copy it	0
+shell	copy-file "a.txt" as "b.txt" // copy it	0
+stop	copy-file "a.txt" as "b.txt" // copy it	0
+spaceless	copy-file "a.txt" as "b.txt" // copy it	0
+if_stmt	copy-file "a.txt" as "b.txt" // copy it	0
+else_if	copy-file "a.txt" as "b.txt" // copy it	0
+setstr_line	copy-file "a.txt" as "b.txt" // copy it	0
+setstr_block	copy-file "a.txt" as "b.txt" // copy it	0
+func_call	copy-file "a.txt" as "b.txt" // copy it	0
+wordrun_prefix	copy-file "a.txt" as "b.txt" // copy it	9
+strlit_prefix	copy-file "a.txt" as "b.txt" // copy it	-1
+import_file	render-file "x.teso"	0
+fillcopy	render-file "x.teso"	0
+copy_folder	render-file "x.teso"	0
+shell	render-file "x.teso"	0
+stop	render-file "x.teso"	0
+spaceless	render-file "x.teso"	0
+if_stmt	render-file "x.teso"	0
+else_if	render-file "x.teso"	0
+setstr_line	render-file "x.teso"	0
+setstr_block	render-file "x.teso"	0
+func_call	render-file "x.teso"	0
+wordrun_prefix	render-file "x.teso"	11
+strlit_prefix	render-file "x.teso"	-1
+import_file	import-file "a" junk	0
+fillcopy	import-file "a" junk	0
+copy_folder	import-file "a" junk	0
+shell	import-file "a" junk	0
+stop	import-file "a" junk	0
+spaceless	import-file "a" junk	0
+if_stmt	import-file "a" junk	0
+else_if	import-file "a" junk	0
+setstr_line	import-file "a" junk	0
+setstr_block	import-file "a" junk	0
+func_call	import-file "a" junk	0
+wordrun_prefix	import-file "a" junk	11
+strlit_prefix	import-file "a" junk	-1
+import_file	run-shell-cmd echo hi // trailing	0
+fillcopy	run-shell-cmd echo hi // trailing	0
+copy_folder	run-shell-cmd echo hi // trailing	0
+shell	run-shell-cmd echo hi // trailing	1	echo hi
+stop	run-shell-cmd echo hi // trailing	0
+spaceless	run-shell-cmd echo hi // trailing	0
+if_stmt	run-shell-cmd echo hi // trailing	0
+else_if	run-shell-cmd echo hi // trailing	0
+setstr_line	run-shell-cmd echo hi // trailing	0
+setstr_block	run-shell-cmd echo hi // trailing	0
+func_call	run-shell-cmd echo hi // trailing	0
+wordrun_prefix	run-shell-cmd echo hi // trailing	13
+strlit_prefix	run-shell-cmd echo hi // trailing	-1
+import_file	for x in items	0
+fillcopy	for x in items	0
+copy_folder	for x in items	0
+shell	for x in items	0
+stop	for x in items	0
+spaceless	for x in items	0
+if_stmt	for x in items	0
+else_if	for x in items	0
+setstr_line	for x in items	0
+setstr_block	for x in items	0
+func_call	for x in items	0
+wordrun_prefix	for x in items	3
+strlit_prefix	for x in items	-1
+import_file	for x in [1, 2]	0
+fillcopy	for x in [1, 2]	0
+copy_folder	for x in [1, 2]	0
+shell	for x in [1, 2]	0
+stop	for x in [1, 2]	0
+spaceless	for x in [1, 2]	0
+if_stmt	for x in [1, 2]	0
+else_if	for x in [1, 2]	0
+setstr_line	for x in [1, 2]	0
+setstr_block	for x in [1, 2]	0
+func_call	for x in [1, 2]	0
+wordrun_prefix	for x in [1, 2]	3
+strlit_prefix	for x in [1, 2]	-1
+import_file	if n == 1	0
+fillcopy	if n == 1	0
+copy_folder	if n == 1	0
+shell	if n == 1	0
+stop	if n == 1	0
+spaceless	if n == 1	0
+if_stmt	if n == 1	1	n == 1
+else_if	if n == 1	0
+setstr_line	if n == 1	0
+setstr_block	if n == 1	0
+func_call	if n == 1	0
+wordrun_prefix	if n == 1	2
+strlit_prefix	if n == 1	-1
+import_file	set x = 'y' | trim	0
+fillcopy	set x = 'y' | trim	0
+copy_folder	set x = 'y' | trim	0
+shell	set x = 'y' | trim	0
+stop	set x = 'y' | trim	0
+spaceless	set x = 'y' | trim	0
+if_stmt	set x = 'y' | trim	0
+else_if	set x = 'y' | trim	0
+setstr_line	set x = 'y' | trim	0
+setstr_block	set x = 'y' | trim	0
+func_call	set x = 'y' | trim	0
+wordrun_prefix	set x = 'y' | trim	3
+strlit_prefix	set x = 'y' | trim	-1
+import_file	set-str x = {{ y }} | trim	0
+fillcopy	set-str x = {{ y }} | trim	0
+copy_folder	set-str x = {{ y }} | trim	0
+shell	set-str x = {{ y }} | trim	0
+stop	set-str x = {{ y }} | trim	0
+spaceless	set-str x = {{ y }} | trim	0
+if_stmt	set-str x = {{ y }} | trim	0
+else_if	set-str x = {{ y }} | trim	0
+setstr_line	set-str x = {{ y }} | trim	1	x{{ y }} trim
+setstr_block	set-str x = {{ y }} | trim	0
+func_call	set-str x = {{ y }} | trim	0
+wordrun_prefix	set-str x = {{ y }} | trim	7
+strlit_prefix	set-str x = {{ y }} | trim	-1
+import_file	call f(x: 'y')	0
+fillcopy	call f(x: 'y')	0
+copy_folder	call f(x: 'y')	0
+shell	call f(x: 'y')	0
+stop	call f(x: 'y')	0
+spaceless	call f(x: 'y')	0
+if_stmt	call f(x: 'y')	0
+else_if	call f(x: 'y')	0
+setstr_line	call f(x: 'y')	0
+setstr_block	call f(x: 'y')	0
+func_call	call f(x: 'y')	1	fx: 'y'
+wordrun_prefix	call f(x: 'y')	4
+strlit_prefix	call f(x: 'y')	-1
+import_file	stop-render	0
+fillcopy	stop-render	0
+copy_folder	stop-render	0
+shell	stop-render	0
+stop	stop-render	1
+spaceless	stop-render	0
+if_stmt	stop-render	0
+else_if	stop-render	0
+setstr_line	stop-render	0
+setstr_block	stop-render	0
+func_call	stop-render	0
+wordrun_prefix	stop-render	11
+strlit_prefix	stop-render	-1
+import_file	spaceless	0
+fillcopy	spaceless	0
+copy_folder	spaceless	0
+shell	spaceless	0
+stop	spaceless	0
+spaceless	spaceless	1
+if_stmt	spaceless	0
+else_if	spaceless	0
+setstr_line	spaceless	0
+setstr_block	spaceless	0
+func_call	spaceless	0
+wordrun_prefix	spaceless	9
+strlit_prefix	spaceless	-1
+import_file	spaceless junk	0
+fillcopy	spaceless junk	0
+copy_folder	spaceless junk	0
+shell	spaceless junk	0
+stop	spaceless junk	0
+spaceless	spaceless junk	0
+if_stmt	spaceless junk	0
+else_if	spaceless junk	0
+setstr_line	spaceless junk	0
+setstr_block	spaceless junk	0
+func_call	spaceless junk	0
+wordrun_prefix	spaceless junk	9
+strlit_prefix	spaceless junk	-1
+import_file	A={{ call concat() }}=B {{name}} C	0
+fillcopy	A={{ call concat() }}=B {{name}} C	0
+copy_folder	A={{ call concat() }}=B {{name}} C	0
+shell	A={{ call concat() }}=B {{name}} C	0
+stop	A={{ call concat() }}=B {{name}} C	0
+spaceless	A={{ call concat() }}=B {{name}} C	0
+if_stmt	A={{ call concat() }}=B {{name}} C	0
+else_if	A={{ call concat() }}=B {{name}} C	0
+setstr_line	A={{ call concat() }}=B {{name}} C	0
+setstr_block	A={{ call concat() }}=B {{name}} C	0
+func_call	A={{ call concat() }}=B {{name}} C	0
+wordrun_prefix	A={{ call concat() }}=B {{name}} C	4
+strlit_prefix	A={{ call concat() }}=B {{name}} C	-1
+import_file	{{ expr | filter }}	0
+fillcopy	{{ expr | filter }}	0
+copy_folder	{{ expr | filter }}	0
+shell	{{ expr | filter }}	0
+stop	{{ expr | filter }}	0
+spaceless	{{ expr | filter }}	0
+if_stmt	{{ expr | filter }}	0
+else_if	{{ expr | filter }}	0
+setstr_line	{{ expr | filter }}	0
+setstr_block	{{ expr | filter }}	0
+func_call	{{ expr | filter }}	0
+wordrun_prefix	{{ expr | filter }}	2
+strlit_prefix	{{ expr | filter }}	-1
+import_file	{{name}}only	0
+fillcopy	{{name}}only	0
+copy_folder	{{name}}only	0
+shell	{{name}}only	0
+stop	{{name}}only	0
+spaceless	{{name}}only	0
+if_stmt	{{name}}only	0
+else_if	{{name}}only	0
+setstr_line	{{name}}only	0
+setstr_block	{{name}}only	0
+func_call	{{name}}only	0
+wordrun_prefix	{{name}}only	12
+strlit_prefix	{{name}}only	-1
+import_file	hello world	0
+fillcopy	hello world	0
+copy_folder	hello world	0
+shell	hello world	0
+stop	hello world	0
+spaceless	hello world	0
+if_stmt	hello world	0
+else_if	hello world	0
+setstr_line	hello world	0
+setstr_block	hello world	0
+func_call	hello world	0
+wordrun_prefix	hello world	5
+strlit_prefix	hello world	-1
+import_file	={{ call f() }}=	0
+fillcopy	={{ call f() }}=	0
+copy_folder	={{ call f() }}=	0
+shell	={{ call f() }}=	0
+stop	={{ call f() }}=	0
+spaceless	={{ call f() }}=	0
+if_stmt	={{ call f() }}=	0
+else_if	={{ call f() }}=	0
+setstr_line	={{ call f() }}=	0
+setstr_block	={{ call f() }}=	0
+func_call	={{ call f() }}=	0
+wordrun_prefix	={{ call f() }}=	3
+strlit_prefix	={{ call f() }}=	-1
+import_file	'abc'	0
+fillcopy	'abc'	0
+copy_folder	'abc'	0
+shell	'abc'	0
+stop	'abc'	0
+spaceless	'abc'	0
+if_stmt	'abc'	0
+else_if	'abc'	0
+setstr_line	'abc'	0
+setstr_block	'abc'	0
+func_call	'abc'	0
+wordrun_prefix	'abc'	-1
+strlit_prefix	'abc'	5
+import_file	"def"	0
+fillcopy	"def"	0
+copy_folder	"def"	0
+shell	"def"	0
+stop	"def"	0
+spaceless	"def"	0
+if_stmt	"def"	0
+else_if	"def"	0
+setstr_line	"def"	0
+setstr_block	"def"	0
+func_call	"def"	0
+wordrun_prefix	"def"	-1
+strlit_prefix	"def"	5
+import_file	123	0
+fillcopy	123	0
+copy_folder	123	0
+shell	123	0
+stop	123	0
+spaceless	123	0
+if_stmt	123	0
+else_if	123	0
+setstr_line	123	0
+setstr_block	123	0
+func_call	123	0
+wordrun_prefix	123	3
+strlit_prefix	123	-1
+import_file	12.34	0
+fillcopy	12.34	0
+copy_folder	12.34	0
+shell	12.34	0
+stop	12.34	0
+spaceless	12.34	0
+if_stmt	12.34	0
+else_if	12.34	0
+setstr_line	12.34	0
+setstr_block	12.34	0
+func_call	12.34	0
+wordrun_prefix	12.34	5
+strlit_prefix	12.34	-1
+import_file	@user.name-9	0
+fillcopy	@user.name-9	0
+copy_folder	@user.name-9	0
+shell	@user.name-9	0
+stop	@user.name-9	0
+spaceless	@user.name-9	0
+if_stmt	@user.name-9	0
+else_if	@user.name-9	0
+setstr_line	@user.name-9	0
+setstr_block	@user.name-9	0
+func_call	@user.name-9	0
+wordrun_prefix	@user.name-9	12
+strlit_prefix	@user.name-9	-1
+import_file	user_name	0
+fillcopy	user_name	0
+copy_folder	user_name	0
+shell	user_name	0
+stop	user_name	0
+spaceless	user_name	0
+if_stmt	user_name	0
+else_if	user_name	0
+setstr_line	user_name	0
+setstr_block	user_name	0
+func_call	user_name	0
+wordrun_prefix	user_name	9
+strlit_prefix	user_name	-1
+import_file	first, 'two words', obj.prop	0
+fillcopy	first, 'two words', obj.prop	0
+copy_folder	first, 'two words', obj.prop	0
+shell	first, 'two words', obj.prop	0
+stop	first, 'two words', obj.prop	0
+spaceless	first, 'two words', obj.prop	0
+if_stmt	first, 'two words', obj.prop	0
+else_if	first, 'two words', obj.prop	0
+setstr_line	first, 'two words', obj.prop	0
+setstr_block	first, 'two words', obj.prop	0
+func_call	first, 'two words', obj.prop	0
+wordrun_prefix	first, 'two words', obj.prop	6
+strlit_prefix	first, 'two words', obj.prop	-1
+import_file	left : 'L', right: obj.prop	0
+fillcopy	left : 'L', right: obj.prop	0
+copy_folder	left : 'L', right: obj.prop	0
+shell	left : 'L', right: obj.prop	0
+stop	left : 'L', right: obj.prop	0
+spaceless	left : 'L', right: obj.prop	0
+if_stmt	left : 'L', right: obj.prop	0
+else_if	left : 'L', right: obj.prop	0
+setstr_line	left : 'L', right: obj.prop	0
+setstr_block	left : 'L', right: obj.prop	0
+func_call	left : 'L', right: obj.prop	0
+wordrun_prefix	left : 'L', right: obj.prop	4
+strlit_prefix	left : 'L', right: obj.prop	-1
+import_file	fn(a, 'b c')	0
+fillcopy	fn(a, 'b c')	0
+copy_folder	fn(a, 'b c')	0
+shell	fn(a, 'b c')	0
+stop	fn(a, 'b c')	0
+spaceless	fn(a, 'b c')	0
+if_stmt	fn(a, 'b c')	0
+else_if	fn(a, 'b c')	0
+setstr_line	fn(a, 'b c')	0
+setstr_block	fn(a, 'b c')	0
+func_call	fn(a, 'b c')	0
+wordrun_prefix	fn(a, 'b c')	2
+strlit_prefix	fn(a, 'b c')	-1
+import_file	fn2(left: 1)	0
+fillcopy	fn2(left: 1)	0
+copy_folder	fn2(left: 1)	0
+shell	fn2(left: 1)	0
+stop	fn2(left: 1)	0
+spaceless	fn2(left: 1)	0
+if_stmt	fn2(left: 1)	0
+else_if	fn2(left: 1)	0
+setstr_line	fn2(left: 1)	0
+setstr_block	fn2(left: 1)	0
+func_call	fn2(left: 1)	0
+wordrun_prefix	fn2(left: 1)	3
+strlit_prefix	fn2(left: 1)	-1
+import_file	amount: Decimal 	0
+fillcopy	amount: Decimal 	0
+copy_folder	amount: Decimal 	0
+shell	amount: Decimal 	0
+stop	amount: Decimal 	0
+spaceless	amount: Decimal 	0
+if_stmt	amount: Decimal 	0
+else_if	amount: Decimal 	0
+setstr_line	amount: Decimal 	0
+setstr_block	amount: Decimal 	0
+func_call	amount: Decimal 	0
+wordrun_prefix	amount: Decimal 	7
+strlit_prefix	amount: Decimal 	-1
+import_file	 amount: Decimal	0
+fillcopy	 amount: Decimal	0
+copy_folder	 amount: Decimal	0
+shell	 amount: Decimal	0
+stop	 amount: Decimal	0
+spaceless	 amount: Decimal	0
+if_stmt	 amount: Decimal	0
+else_if	 amount: Decimal	0
+setstr_line	 amount: Decimal	0
+setstr_block	 amount: Decimal	0
+func_call	 amount: Decimal	0
+wordrun_prefix	 amount: Decimal	-1
+strlit_prefix	 amount: Decimal	-1
+import_file	amount: Decimal		0
+fillcopy	amount: Decimal		0
+copy_folder	amount: Decimal		0
+shell	amount: Decimal		0
+stop	amount: Decimal		0
+spaceless	amount: Decimal		0
+if_stmt	amount: Decimal		0
+else_if	amount: Decimal		0
+setstr_line	amount: Decimal		0
+setstr_block	amount: Decimal		0
+func_call	amount: Decimal		0
+wordrun_prefix	amount: Decimal		7
+strlit_prefix	amount: Decimal		-1
+import_file	  amount: Decimal	0
+fillcopy	  amount: Decimal	0
+copy_folder	  amount: Decimal	0
+shell	  amount: Decimal	0
+stop	  amount: Decimal	0
+spaceless	  amount: Decimal	0
+if_stmt	  amount: Decimal	0
+else_if	  amount: Decimal	0
+setstr_line	  amount: Decimal	0
+setstr_block	  amount: Decimal	0
+func_call	  amount: Decimal	0
+wordrun_prefix	  amount: Decimal	-1
+strlit_prefix	  amount: Decimal	-1
+import_file	amount:  Decimal	0
+fillcopy	amount:  Decimal	0
+copy_folder	amount:  Decimal	0
+shell	amount:  Decimal	0
+stop	amount:  Decimal	0
+spaceless	amount:  Decimal	0
+if_stmt	amount:  Decimal	0
+else_if	amount:  Decimal	0
+setstr_line	amount:  Decimal	0
+setstr_block	amount:  Decimal	0
+func_call	amount:  Decimal	0
+wordrun_prefix	amount:  Decimal	7
+strlit_prefix	amount:  Decimal	-1
+import_file	process(x: Int, y: String) : Bool 	0
+fillcopy	process(x: Int, y: String) : Bool 	0
+copy_folder	process(x: Int, y: String) : Bool 	0
+shell	process(x: Int, y: String) : Bool 	0
+stop	process(x: Int, y: String) : Bool 	0
+spaceless	process(x: Int, y: String) : Bool 	0
+if_stmt	process(x: Int, y: String) : Bool 	0
+else_if	process(x: Int, y: String) : Bool 	0
+setstr_line	process(x: Int, y: String) : Bool 	0
+setstr_block	process(x: Int, y: String) : Bool 	0
+func_call	process(x: Int, y: String) : Bool 	0
+wordrun_prefix	process(x: Int, y: String) : Bool 	7
+strlit_prefix	process(x: Int, y: String) : Bool 	-1
+import_file	 process(x: Int, y: String) : Bool	0
+fillcopy	 process(x: Int, y: String) : Bool	0
+copy_folder	 process(x: Int, y: String) : Bool	0
+shell	 process(x: Int, y: String) : Bool	0
+stop	 process(x: Int, y: String) : Bool	0
+spaceless	 process(x: Int, y: String) : Bool	0
+if_stmt	 process(x: Int, y: String) : Bool	0
+else_if	 process(x: Int, y: String) : Bool	0
+setstr_line	 process(x: Int, y: String) : Bool	0
+setstr_block	 process(x: Int, y: String) : Bool	0
+func_call	 process(x: Int, y: String) : Bool	0
+wordrun_prefix	 process(x: Int, y: String) : Bool	-1
+strlit_prefix	 process(x: Int, y: String) : Bool	-1
+import_file	process(x: Int, y: String) : Bool		0
+fillcopy	process(x: Int, y: String) : Bool		0
+copy_folder	process(x: Int, y: String) : Bool		0
+shell	process(x: Int, y: String) : Bool		0
+stop	process(x: Int, y: String) : Bool		0
+spaceless	process(x: Int, y: String) : Bool		0
+if_stmt	process(x: Int, y: String) : Bool		0
+else_if	process(x: Int, y: String) : Bool		0
+setstr_line	process(x: Int, y: String) : Bool		0
+setstr_block	process(x: Int, y: String) : Bool		0
+func_call	process(x: Int, y: String) : Bool		0
+wordrun_prefix	process(x: Int, y: String) : Bool		7
+strlit_prefix	process(x: Int, y: String) : Bool		-1
+import_file	  process(x: Int, y: String) : Bool	0
+fillcopy	  process(x: Int, y: String) : Bool	0
+copy_folder	  process(x: Int, y: String) : Bool	0
+shell	  process(x: Int, y: String) : Bool	0
+stop	  process(x: Int, y: String) : Bool	0
+spaceless	  process(x: Int, y: String) : Bool	0
+if_stmt	  process(x: Int, y: String) : Bool	0
+else_if	  process(x: Int, y: String) : Bool	0
+setstr_line	  process(x: Int, y: String) : Bool	0
+setstr_block	  process(x: Int, y: String) : Bool	0
+func_call	  process(x: Int, y: String) : Bool	0
+wordrun_prefix	  process(x: Int, y: String) : Bool	-1
+strlit_prefix	  process(x: Int, y: String) : Bool	-1
+import_file	process(x:  Int, y: String) : Bool	0
+fillcopy	process(x:  Int, y: String) : Bool	0
+copy_folder	process(x:  Int, y: String) : Bool	0
+shell	process(x:  Int, y: String) : Bool	0
+stop	process(x:  Int, y: String) : Bool	0
+spaceless	process(x:  Int, y: String) : Bool	0
+if_stmt	process(x:  Int, y: String) : Bool	0
+else_if	process(x:  Int, y: String) : Bool	0
+setstr_line	process(x:  Int, y: String) : Bool	0
+setstr_block	process(x:  Int, y: String) : Bool	0
+func_call	process(x:  Int, y: String) : Bool	0
+wordrun_prefix	process(x:  Int, y: String) : Bool	7
+strlit_prefix	process(x:  Int, y: String) : Bool	-1
+import_file	list by name and created[] 	0
+fillcopy	list by name and created[] 	0
+copy_folder	list by name and created[] 	0
+shell	list by name and created[] 	0
+stop	list by name and created[] 	0
+spaceless	list by name and created[] 	0
+if_stmt	list by name and created[] 	0
+else_if	list by name and created[] 	0
+setstr_line	list by name and created[] 	0
+setstr_block	list by name and created[] 	0
+func_call	list by name and created[] 	0
+wordrun_prefix	list by name and created[] 	4
+strlit_prefix	list by name and created[] 	-1
+import_file	 list by name and created[]	0
+fillcopy	 list by name and created[]	0
+copy_folder	 list by name and created[]	0
+shell	 list by name and created[]	0
+stop	 list by name and created[]	0
+spaceless	 list by name and created[]	0
+if_stmt	 list by name and created[]	0
+else_if	 list by name and created[]	0
+setstr_line	 list by name and created[]	0
+setstr_block	 list by name and created[]	0
+func_call	 list by name and created[]	0
+wordrun_prefix	 list by name and created[]	-1
+strlit_prefix	 list by name and created[]	-1
+import_file	list by name and created[]		0
+fillcopy	list by name and created[]		0
+copy_folder	list by name and created[]		0
+shell	list by name and created[]		0
+stop	list by name and created[]		0
+spaceless	list by name and created[]		0
+if_stmt	list by name and created[]		0
+else_if	list by name and created[]		0
+setstr_line	list by name and created[]		0
+setstr_block	list by name and created[]		0
+func_call	list by name and created[]		0
+wordrun_prefix	list by name and created[]		4
+strlit_prefix	list by name and created[]		-1
+import_file	  list by name and created[]	0
+fillcopy	  list by name and created[]	0
+copy_folder	  list by name and created[]	0
+shell	  list by name and created[]	0
+stop	  list by name and created[]	0
+spaceless	  list by name and created[]	0
+if_stmt	  list by name and created[]	0
+else_if	  list by name and created[]	0
+setstr_line	  list by name and created[]	0
+setstr_block	  list by name and created[]	0
+func_call	  list by name and created[]	0
+wordrun_prefix	  list by name and created[]	-1
+strlit_prefix	  list by name and created[]	-1
+import_file	list  by name and created[]	0
+fillcopy	list  by name and created[]	0
+copy_folder	list  by name and created[]	0
+shell	list  by name and created[]	0
+stop	list  by name and created[]	0
+spaceless	list  by name and created[]	0
+if_stmt	list  by name and created[]	0
+else_if	list  by name and created[]	0
+setstr_line	list  by name and created[]	0
+setstr_block	list  by name and created[]	0
+func_call	list  by name and created[]	0
+wordrun_prefix	list  by name and created[]	4
+strlit_prefix	list  by name and created[]	-1
+import_file	copy-file "a.txt" as "b.txt" 	0
+fillcopy	copy-file "a.txt" as "b.txt" 	0
+copy_folder	copy-file "a.txt" as "b.txt" 	0
+shell	copy-file "a.txt" as "b.txt" 	0
+stop	copy-file "a.txt" as "b.txt" 	0
+spaceless	copy-file "a.txt" as "b.txt" 	0
+if_stmt	copy-file "a.txt" as "b.txt" 	0
+else_if	copy-file "a.txt" as "b.txt" 	0
+setstr_line	copy-file "a.txt" as "b.txt" 	0
+setstr_block	copy-file "a.txt" as "b.txt" 	0
+func_call	copy-file "a.txt" as "b.txt" 	0
+wordrun_prefix	copy-file "a.txt" as "b.txt" 	9
+strlit_prefix	copy-file "a.txt" as "b.txt" 	-1
+import_file	 copy-file "a.txt" as "b.txt"	0
+fillcopy	 copy-file "a.txt" as "b.txt"	0
+copy_folder	 copy-file "a.txt" as "b.txt"	0
+shell	 copy-file "a.txt" as "b.txt"	0
+stop	 copy-file "a.txt" as "b.txt"	0
+spaceless	 copy-file "a.txt" as "b.txt"	0
+if_stmt	 copy-file "a.txt" as "b.txt"	0
+else_if	 copy-file "a.txt" as "b.txt"	0
+setstr_line	 copy-file "a.txt" as "b.txt"	0
+setstr_block	 copy-file "a.txt" as "b.txt"	0
+func_call	 copy-file "a.txt" as "b.txt"	0
+wordrun_prefix	 copy-file "a.txt" as "b.txt"	-1
+strlit_prefix	 copy-file "a.txt" as "b.txt"	-1
+import_file	copy-file "a.txt" as "b.txt"		0
+fillcopy	copy-file "a.txt" as "b.txt"		0
+copy_folder	copy-file "a.txt" as "b.txt"		0
+shell	copy-file "a.txt" as "b.txt"		0
+stop	copy-file "a.txt" as "b.txt"		0
+spaceless	copy-file "a.txt" as "b.txt"		0
+if_stmt	copy-file "a.txt" as "b.txt"		0
+else_if	copy-file "a.txt" as "b.txt"		0
+setstr_line	copy-file "a.txt" as "b.txt"		0
+setstr_block	copy-file "a.txt" as "b.txt"		0
+func_call	copy-file "a.txt" as "b.txt"		0
+wordrun_prefix	copy-file "a.txt" as "b.txt"		9
+strlit_prefix	copy-file "a.txt" as "b.txt"		-1
+import_file	  copy-file "a.txt" as "b.txt"	0
+fillcopy	  copy-file "a.txt" as "b.txt"	0
+copy_folder	  copy-file "a.txt" as "b.txt"	0
+shell	  copy-file "a.txt" as "b.txt"	0
+stop	  copy-file "a.txt" as "b.txt"	0
+spaceless	  copy-file "a.txt" as "b.txt"	0
+if_stmt	  copy-file "a.txt" as "b.txt"	0
+else_if	  copy-file "a.txt" as "b.txt"	0
+setstr_line	  copy-file "a.txt" as "b.txt"	0
+setstr_block	  copy-file "a.txt" as "b.txt"	0
+func_call	  copy-file "a.txt" as "b.txt"	0
+wordrun_prefix	  copy-file "a.txt" as "b.txt"	-1
+strlit_prefix	  copy-file "a.txt" as "b.txt"	-1
+import_file	copy-file  "a.txt" as "b.txt"	0
+fillcopy	copy-file  "a.txt" as "b.txt"	0
+copy_folder	copy-file  "a.txt" as "b.txt"	0
+shell	copy-file  "a.txt" as "b.txt"	0
+stop	copy-file  "a.txt" as "b.txt"	0
+spaceless	copy-file  "a.txt" as "b.txt"	0
+if_stmt	copy-file  "a.txt" as "b.txt"	0
+else_if	copy-file  "a.txt" as "b.txt"	0
+setstr_line	copy-file  "a.txt" as "b.txt"	0
+setstr_block	copy-file  "a.txt" as "b.txt"	0
+func_call	copy-file  "a.txt" as "b.txt"	0
+wordrun_prefix	copy-file  "a.txt" as "b.txt"	9
+strlit_prefix	copy-file  "a.txt" as "b.txt"	-1
+import_file	for x in items 	0
+fillcopy	for x in items 	0
+copy_folder	for x in items 	0
+shell	for x in items 	0
+stop	for x in items 	0
+spaceless	for x in items 	0
+if_stmt	for x in items 	0
+else_if	for x in items 	0
+setstr_line	for x in items 	0
+setstr_block	for x in items 	0
+func_call	for x in items 	0
+wordrun_prefix	for x in items 	3
+strlit_prefix	for x in items 	-1
+import_file	 for x in items	0
+fillcopy	 for x in items	0
+copy_folder	 for x in items	0
+shell	 for x in items	0
+stop	 for x in items	0
+spaceless	 for x in items	0
+if_stmt	 for x in items	0
+else_if	 for x in items	0
+setstr_line	 for x in items	0
+setstr_block	 for x in items	0
+func_call	 for x in items	0
+wordrun_prefix	 for x in items	-1
+strlit_prefix	 for x in items	-1
+import_file	for x in items		0
+fillcopy	for x in items		0
+copy_folder	for x in items		0
+shell	for x in items		0
+stop	for x in items		0
+spaceless	for x in items		0
+if_stmt	for x in items		0
+else_if	for x in items		0
+setstr_line	for x in items		0
+setstr_block	for x in items		0
+func_call	for x in items		0
+wordrun_prefix	for x in items		3
+strlit_prefix	for x in items		-1
+import_file	  for x in items	0
+fillcopy	  for x in items	0
+copy_folder	  for x in items	0
+shell	  for x in items	0
+stop	  for x in items	0
+spaceless	  for x in items	0
+if_stmt	  for x in items	0
+else_if	  for x in items	0
+setstr_line	  for x in items	0
+setstr_block	  for x in items	0
+func_call	  for x in items	0
+wordrun_prefix	  for x in items	-1
+strlit_prefix	  for x in items	-1
+import_file	for  x in items	0
+fillcopy	for  x in items	0
+copy_folder	for  x in items	0
+shell	for  x in items	0
+stop	for  x in items	0
+spaceless	for  x in items	0
+if_stmt	for  x in items	0
+else_if	for  x in items	0
+setstr_line	for  x in items	0
+setstr_block	for  x in items	0
+func_call	for  x in items	0
+wordrun_prefix	for  x in items	3
+strlit_prefix	for  x in items	-1
+import_file	set x = 'y' | trim 	0
+fillcopy	set x = 'y' | trim 	0
+copy_folder	set x = 'y' | trim 	0
+shell	set x = 'y' | trim 	0
+stop	set x = 'y' | trim 	0
+spaceless	set x = 'y' | trim 	0
+if_stmt	set x = 'y' | trim 	0
+else_if	set x = 'y' | trim 	0
+setstr_line	set x = 'y' | trim 	0
+setstr_block	set x = 'y' | trim 	0
+func_call	set x = 'y' | trim 	0
+wordrun_prefix	set x = 'y' | trim 	3
+strlit_prefix	set x = 'y' | trim 	-1
+import_file	 set x = 'y' | trim	0
+fillcopy	 set x = 'y' | trim	0
+copy_folder	 set x = 'y' | trim	0
+shell	 set x = 'y' | trim	0
+stop	 set x = 'y' | trim	0
+spaceless	 set x = 'y' | trim	0
+if_stmt	 set x = 'y' | trim	0
+else_if	 set x = 'y' | trim	0
+setstr_line	 set x = 'y' | trim	0
+setstr_block	 set x = 'y' | trim	0
+func_call	 set x = 'y' | trim	0
+wordrun_prefix	 set x = 'y' | trim	-1
+strlit_prefix	 set x = 'y' | trim	-1
+import_file	set x = 'y' | trim		0
+fillcopy	set x = 'y' | trim		0
+copy_folder	set x = 'y' | trim		0
+shell	set x = 'y' | trim		0
+stop	set x = 'y' | trim		0
+spaceless	set x = 'y' | trim		0
+if_stmt	set x = 'y' | trim		0
+else_if	set x = 'y' | trim		0
+setstr_line	set x = 'y' | trim		0
+setstr_block	set x = 'y' | trim		0
+func_call	set x = 'y' | trim		0
+wordrun_prefix	set x = 'y' | trim		3
+strlit_prefix	set x = 'y' | trim		-1
+import_file	  set x = 'y' | trim	0
+fillcopy	  set x = 'y' | trim	0
+copy_folder	  set x = 'y' | trim	0
+shell	  set x = 'y' | trim	0
+stop	  set x = 'y' | trim	0
+spaceless	  set x = 'y' | trim	0
+if_stmt	  set x = 'y' | trim	0
+else_if	  set x = 'y' | trim	0
+setstr_line	  set x = 'y' | trim	0
+setstr_block	  set x = 'y' | trim	0
+func_call	  set x = 'y' | trim	0
+wordrun_prefix	  set x = 'y' | trim	-1
+strlit_prefix	  set x = 'y' | trim	-1
+import_file	set  x = 'y' | trim	0
+fillcopy	set  x = 'y' | trim	0
+copy_folder	set  x = 'y' | trim	0
+shell	set  x = 'y' | trim	0
+stop	set  x = 'y' | trim	0
+spaceless	set  x = 'y' | trim	0
+if_stmt	set  x = 'y' | trim	0
+else_if	set  x = 'y' | trim	0
+setstr_line	set  x = 'y' | trim	0
+setstr_block	set  x = 'y' | trim	0
+func_call	set  x = 'y' | trim	0
+wordrun_prefix	set  x = 'y' | trim	3
+strlit_prefix	set  x = 'y' | trim	-1
+import_file	(	0
+fillcopy	(	0
+copy_folder	(	0
+shell	(	0
+stop	(	0
+spaceless	(	0
+if_stmt	(	0
+else_if	(	0
+setstr_line	(	0
+setstr_block	(	0
+func_call	(	0
+wordrun_prefix	(	-1
+strlit_prefix	(	-1
+import_file	)	0
+fillcopy	)	0
+copy_folder	)	0
+shell	)	0
+stop	)	0
+spaceless	)	0
+if_stmt	)	0
+else_if	)	0
+setstr_line	)	0
+setstr_block	)	0
+func_call	)	0
+wordrun_prefix	)	-1
+strlit_prefix	)	-1
+import_file	'	0
+fillcopy	'	0
+copy_folder	'	0
+shell	'	0
+stop	'	0
+spaceless	'	0
+if_stmt	'	0
+else_if	'	0
+setstr_line	'	0
+setstr_block	'	0
+func_call	'	0
+wordrun_prefix	'	-1
+strlit_prefix	'	-1
+import_file	"	0
+fillcopy	"	0
+copy_folder	"	0
+shell	"	0
+stop	"	0
+spaceless	"	0
+if_stmt	"	0
+else_if	"	0
+setstr_line	"	0
+setstr_block	"	0
+func_call	"	0
+wordrun_prefix	"	-1
+strlit_prefix	"	-1
+import_file	#	0
+fillcopy	#	0
+copy_folder	#	0
+shell	#	0
+stop	#	0
+spaceless	#	0
+if_stmt	#	0
+else_if	#	0
+setstr_line	#	0
+setstr_block	#	0
+func_call	#	0
+wordrun_prefix	#	1
+strlit_prefix	#	-1
+import_file	{{	0
+fillcopy	{{	0
+copy_folder	{{	0
+shell	{{	0
+stop	{{	0
+spaceless	{{	0
+if_stmt	{{	0
+else_if	{{	0
+setstr_line	{{	0
+setstr_block	{{	0
+func_call	{{	0
+wordrun_prefix	{{	2
+strlit_prefix	{{	-1
+import_file	}}	0
+fillcopy	}}	0
+copy_folder	}}	0
+shell	}}	0
+stop	}}	0
+spaceless	}}	0
+if_stmt	}}	0
+else_if	}}	0
+setstr_line	}}	0
+setstr_block	}}	0
+func_call	}}	0
+wordrun_prefix	}}	2
+strlit_prefix	}}	-1
+import_file	={{	0
+fillcopy	={{	0
+copy_folder	={{	0
+shell	={{	0
+stop	={{	0
+spaceless	={{	0
+if_stmt	={{	0
+else_if	={{	0
+setstr_line	={{	0
+setstr_block	={{	0
+func_call	={{	0
+wordrun_prefix	={{	3
+strlit_prefix	={{	-1
+import_file	}}=	0
+fillcopy	}}=	0
+copy_folder	}}=	0
+shell	}}=	0
+stop	}}=	0
+spaceless	}}=	0
+if_stmt	}}=	0
+else_if	}}=	0
+setstr_line	}}=	0
+setstr_block	}}=	0
+func_call	}}=	0
+wordrun_prefix	}}=	3
+strlit_prefix	}}=	-1
+import_file	x{{	0
+fillcopy	x{{	0
+copy_folder	x{{	0
+shell	x{{	0
+stop	x{{	0
+spaceless	x{{	0
+if_stmt	x{{	0
+else_if	x{{	0
+setstr_line	x{{	0
+setstr_block	x{{	0
+func_call	x{{	0
+wordrun_prefix	x{{	3
+strlit_prefix	x{{	-1
+import_file	{{x	0
+fillcopy	{{x	0
+copy_folder	{{x	0
+shell	{{x	0
+stop	{{x	0
+spaceless	{{x	0
+if_stmt	{{x	0
+else_if	{{x	0
+setstr_line	{{x	0
+setstr_block	{{x	0
+func_call	{{x	0
+wordrun_prefix	{{x	3
+strlit_prefix	{{x	-1
+import_file	a}}b	0
+fillcopy	a}}b	0
+copy_folder	a}}b	0
+shell	a}}b	0
+stop	a}}b	0
+spaceless	a}}b	0
+if_stmt	a}}b	0
+else_if	a}}b	0
+setstr_line	a}}b	0
+setstr_block	a}}b	0
+func_call	a}}b	0
+wordrun_prefix	a}}b	4
+strlit_prefix	a}}b	-1
+import_file	{{}}	0
+fillcopy	{{}}	0
+copy_folder	{{}}	0
+shell	{{}}	0
+stop	{{}}	0
+spaceless	{{}}	0
+if_stmt	{{}}	0
+else_if	{{}}	0
+setstr_line	{{}}	0
+setstr_block	{{}}	0
+func_call	{{}}	0
+wordrun_prefix	{{}}	4
+strlit_prefix	{{}}	-1
+import_file	{{ }}	0
+fillcopy	{{ }}	0
+copy_folder	{{ }}	0
+shell	{{ }}	0
+stop	{{ }}	0
+spaceless	{{ }}	0
+if_stmt	{{ }}	0
+else_if	{{ }}	0
+setstr_line	{{ }}	0
+setstr_block	{{ }}	0
+func_call	{{ }}	0
+wordrun_prefix	{{ }}	2
+strlit_prefix	{{ }}	-1
+import_file	{{x}}{{y}}	0
+fillcopy	{{x}}{{y}}	0
+copy_folder	{{x}}{{y}}	0
+shell	{{x}}{{y}}	0
+stop	{{x}}{{y}}	0
+spaceless	{{x}}{{y}}	0
+if_stmt	{{x}}{{y}}	0
+else_if	{{x}}{{y}}	0
+setstr_line	{{x}}{{y}}	0
+setstr_block	{{x}}{{y}}	0
+func_call	{{x}}{{y}}	0
+wordrun_prefix	{{x}}{{y}}	10
+strlit_prefix	{{x}}{{y}}	-1
+import_file	={{ }}=	0
+fillcopy	={{ }}=	0
+copy_folder	={{ }}=	0
+shell	={{ }}=	0
+stop	={{ }}=	0
+spaceless	={{ }}=	0
+if_stmt	={{ }}=	0
+else_if	={{ }}=	0
+setstr_line	={{ }}=	0
+setstr_block	={{ }}=	0
+func_call	={{ }}=	0
+wordrun_prefix	={{ }}=	3
+strlit_prefix	={{ }}=	-1
+import_file	a{{b}}c{{d}}e	0
+fillcopy	a{{b}}c{{d}}e	0
+copy_folder	a{{b}}c{{d}}e	0
+shell	a{{b}}c{{d}}e	0
+stop	a{{b}}c{{d}}e	0
+spaceless	a{{b}}c{{d}}e	0
+if_stmt	a{{b}}c{{d}}e	0
+else_if	a{{b}}c{{d}}e	0
+setstr_line	a{{b}}c{{d}}e	0
+setstr_block	a{{b}}c{{d}}e	0
+func_call	a{{b}}c{{d}}e	0
+wordrun_prefix	a{{b}}c{{d}}e	13
+strlit_prefix	a{{b}}c{{d}}e	-1
+import_file	x}}	0
+fillcopy	x}}	0
+copy_folder	x}}	0
+shell	x}}	0
+stop	x}}	0
+spaceless	x}}	0
+if_stmt	x}}	0
+else_if	x}}	0
+setstr_line	x}}	0
+setstr_block	x}}	0
+func_call	x}}	0
+wordrun_prefix	x}}	3
+strlit_prefix	x}}	-1
+import_file	={{ call f() }}=tail	0
+fillcopy	={{ call f() }}=tail	0
+copy_folder	={{ call f() }}=tail	0
+shell	={{ call f() }}=tail	0
+stop	={{ call f() }}=tail	0
+spaceless	={{ call f() }}=tail	0
+if_stmt	={{ call f() }}=tail	0
+else_if	={{ call f() }}=tail	0
+setstr_line	={{ call f() }}=tail	0
+setstr_block	={{ call f() }}=tail	0
+func_call	={{ call f() }}=tail	0
+wordrun_prefix	={{ call f() }}=tail	3
+strlit_prefix	={{ call f() }}=tail	-1
+import_file	pre={{ call f() }}=	0
+fillcopy	pre={{ call f() }}=	0
+copy_folder	pre={{ call f() }}=	0
+shell	pre={{ call f() }}=	0
+stop	pre={{ call f() }}=	0
+spaceless	pre={{ call f() }}=	0
+if_stmt	pre={{ call f() }}=	0
+else_if	pre={{ call f() }}=	0
+setstr_line	pre={{ call f() }}=	0
+setstr_block	pre={{ call f() }}=	0
+func_call	pre={{ call f() }}=	0
+wordrun_prefix	pre={{ call f() }}=	6
+strlit_prefix	pre={{ call f() }}=	-1
+import_file	{{a|b}}c	0
+fillcopy	{{a|b}}c	0
+copy_folder	{{a|b}}c	0
+shell	{{a|b}}c	0
+stop	{{a|b}}c	0
+spaceless	{{a|b}}c	0
+if_stmt	{{a|b}}c	0
+else_if	{{a|b}}c	0
+setstr_line	{{a|b}}c	0
+setstr_block	{{a|b}}c	0
+func_call	{{a|b}}c	0
+wordrun_prefix	{{a|b}}c	8
+strlit_prefix	{{a|b}}c	-1
+import_file	naïve: String	0
+fillcopy	naïve: String	0
+copy_folder	naïve: String	0
+shell	naïve: String	0
+stop	naïve: String	0
+spaceless	naïve: String	0
+if_stmt	naïve: String	0
+else_if	naïve: String	0
+setstr_line	naïve: String	0
+setstr_block	naïve: String	0
+func_call	naïve: String	0
+wordrun_prefix	naïve: String	7
+strlit_prefix	naïve: String	-1
+import_file	café: Int	0
+fillcopy	café: Int	0
+copy_folder	café: Int	0
+shell	café: Int	0
+stop	café: Int	0
+spaceless	café: Int	0
+if_stmt	café: Int	0
+else_if	café: Int	0
+setstr_line	café: Int	0
+setstr_block	café: Int	0
+func_call	café: Int	0
+wordrun_prefix	café: Int	6
+strlit_prefix	café: Int	-1
+import_file	: String	0
+fillcopy	: String	0
+copy_folder	: String	0
+shell	: String	0
+stop	: String	0
+spaceless	: String	0
+if_stmt	: String	0
+else_if	: String	0
+setstr_line	: String	0
+setstr_block	: String	0
+func_call	: String	0
+wordrun_prefix	: String	1
+strlit_prefix	: String	-1
+import_file	x١٢٣	0
+fillcopy	x١٢٣	0
+copy_folder	x١٢٣	0
+shell	x١٢٣	0
+stop	x١٢٣	0
+spaceless	x١٢٣	0
+if_stmt	x١٢٣	0
+else_if	x١٢٣	0
+setstr_line	x١٢٣	0
+setstr_block	x١٢٣	0
+func_call	x١٢٣	0
+wordrun_prefix	x١٢٣	7
+strlit_prefix	x١٢٣	-1
+import_file	#café	0
+fillcopy	#café	0
+copy_folder	#café	0
+shell	#café	0
+stop	#café	0
+spaceless	#café	0
+if_stmt	#café	0
+else_if	#café	0
+setstr_line	#café	0
+setstr_block	#café	0
+func_call	#café	0
+wordrun_prefix	#café	6
+strlit_prefix	#café	-1
+import_file	for x in cafés	0
+fillcopy	for x in cafés	0
+copy_folder	for x in cafés	0
+shell	for x in cafés	0
+stop	for x in cafés	0
+spaceless	for x in cafés	0
+if_stmt	for x in cafés	0
+else_if	for x in cafés	0
+setstr_line	for x in cafés	0
+setstr_block	for x in cafés	0
+func_call	for x in cafés	0
+wordrun_prefix	for x in cafés	3
+strlit_prefix	for x in cafés	-1
+import_file	#a #b	0
+fillcopy	#a #b	0
+copy_folder	#a #b	0
+shell	#a #b	0
+stop	#a #b	0
+spaceless	#a #b	0
+if_stmt	#a #b	0
+else_if	#a #b	0
+setstr_line	#a #b	0
+setstr_block	#a #b	0
+func_call	#a #b	0
+wordrun_prefix	#a #b	2
+strlit_prefix	#a #b	-1
+import_file	#a()	0
+fillcopy	#a()	0
+copy_folder	#a()	0
+shell	#a()	0
+stop	#a()	0
+spaceless	#a()	0
+if_stmt	#a()	0
+else_if	#a()	0
+setstr_line	#a()	0
+setstr_block	#a()	0
+func_call	#a()	0
+wordrun_prefix	#a()	2
+strlit_prefix	#a()	-1
+import_file	#a( )	0
+fillcopy	#a( )	0
+copy_folder	#a( )	0
+shell	#a( )	0
+stop	#a( )	0
+spaceless	#a( )	0
+if_stmt	#a( )	0
+else_if	#a( )	0
+setstr_line	#a( )	0
+setstr_block	#a( )	0
+func_call	#a( )	0
+wordrun_prefix	#a( )	2
+strlit_prefix	#a( )	-1
+import_file	#a(1) #b(2)	0
+fillcopy	#a(1) #b(2)	0
+copy_folder	#a(1) #b(2)	0
+shell	#a(1) #b(2)	0
+stop	#a(1) #b(2)	0
+spaceless	#a(1) #b(2)	0
+if_stmt	#a(1) #b(2)	0
+else_if	#a(1) #b(2)	0
+setstr_line	#a(1) #b(2)	0
+setstr_block	#a(1) #b(2)	0
+func_call	#a(1) #b(2)	0
+wordrun_prefix	#a(1) #b(2)	2
+strlit_prefix	#a(1) #b(2)	-1
+import_file	#tier=data #critical	0
+fillcopy	#tier=data #critical	0
+copy_folder	#tier=data #critical	0
+shell	#tier=data #critical	0
+stop	#tier=data #critical	0
+spaceless	#tier=data #critical	0
+if_stmt	#tier=data #critical	0
+else_if	#tier=data #critical	0
+setstr_line	#tier=data #critical	0
+setstr_block	#tier=data #critical	0
+func_call	#tier=data #critical	0
+wordrun_prefix	#tier=data #critical	10
+strlit_prefix	#tier=data #critical	-1
+import_file	#a(1,2)	0
+fillcopy	#a(1,2)	0
+copy_folder	#a(1,2)	0
+shell	#a(1,2)	0
+stop	#a(1,2)	0
+spaceless	#a(1,2)	0
+if_stmt	#a(1,2)	0
+else_if	#a(1,2)	0
+setstr_line	#a(1,2)	0
+setstr_block	#a(1,2)	0
+func_call	#a(1,2)	0
+wordrun_prefix	#a(1,2)	2
+strlit_prefix	#a(1,2)	-1
+import_file	#a(1, 2) #b	0
+fillcopy	#a(1, 2) #b	0
+copy_folder	#a(1, 2) #b	0
+shell	#a(1, 2) #b	0
+stop	#a(1, 2) #b	0
+spaceless	#a(1, 2) #b	0
+if_stmt	#a(1, 2) #b	0
+else_if	#a(1, 2) #b	0
+setstr_line	#a(1, 2) #b	0
+setstr_block	#a(1, 2) #b	0
+func_call	#a(1, 2) #b	0
+wordrun_prefix	#a(1, 2) #b	2
+strlit_prefix	#a(1, 2) #b	-1
+import_file	#single	0
+fillcopy	#single	0
+copy_folder	#single	0
+shell	#single	0
+stop	#single	0
+spaceless	#single	0
+if_stmt	#single	0
+else_if	#single	0
+setstr_line	#single	0
+setstr_block	#single	0
+func_call	#single	0
+wordrun_prefix	#single	7
+strlit_prefix	#single	-1
+import_file	#a #b #c #d	0
+fillcopy	#a #b #c #d	0
+copy_folder	#a #b #c #d	0
+shell	#a #b #c #d	0
+stop	#a #b #c #d	0
+spaceless	#a #b #c #d	0
+if_stmt	#a #b #c #d	0
+else_if	#a #b #c #d	0
+setstr_line	#a #b #c #d	0
+setstr_block	#a #b #c #d	0
+func_call	#a #b #c #d	0
+wordrun_prefix	#a #b #c #d	2
+strlit_prefix	#a #b #c #d	-1
+import_file	a,,b	0
+fillcopy	a,,b	0
+copy_folder	a,,b	0
+shell	a,,b	0
+stop	a,,b	0
+spaceless	a,,b	0
+if_stmt	a,,b	0
+else_if	a,,b	0
+setstr_line	a,,b	0
+setstr_block	a,,b	0
+func_call	a,,b	0
+wordrun_prefix	a,,b	4
+strlit_prefix	a,,b	-1
+import_file	,	0
+fillcopy	,	0
+copy_folder	,	0
+shell	,	0
+stop	,	0
+spaceless	,	0
+if_stmt	,	0
+else_if	,	0
+setstr_line	,	0
+setstr_block	,	0
+func_call	,	0
+wordrun_prefix	,	1
+strlit_prefix	,	-1
+import_file	a,	0
+fillcopy	a,	0
+copy_folder	a,	0
+shell	a,	0
+stop	a,	0
+spaceless	a,	0
+if_stmt	a,	0
+else_if	a,	0
+setstr_line	a,	0
+setstr_block	a,	0
+func_call	a,	0
+wordrun_prefix	a,	2
+strlit_prefix	a,	-1
+import_file	 x : 1 	0
+fillcopy	 x : 1 	0
+copy_folder	 x : 1 	0
+shell	 x : 1 	0
+stop	 x : 1 	0
+spaceless	 x : 1 	0
+if_stmt	 x : 1 	0
+else_if	 x : 1 	0
+setstr_line	 x : 1 	0
+setstr_block	 x : 1 	0
+func_call	 x : 1 	0
+wordrun_prefix	 x : 1 	-1
+strlit_prefix	 x : 1 	-1
+import_file	'it''s'	0
+fillcopy	'it''s'	0
+copy_folder	'it''s'	0
+shell	'it''s'	0
+stop	'it''s'	0
+spaceless	'it''s'	0
+if_stmt	'it''s'	0
+else_if	'it''s'	0
+setstr_line	'it''s'	0
+setstr_block	'it''s'	0
+func_call	'it''s'	0
+wordrun_prefix	'it''s'	-1
+strlit_prefix	'it''s'	4
+import_file	fn(a)	0
+fillcopy	fn(a)	0
+copy_folder	fn(a)	0
+shell	fn(a)	0
+stop	fn(a)	0
+spaceless	fn(a)	0
+if_stmt	fn(a)	0
+else_if	fn(a)	0
+setstr_line	fn(a)	0
+setstr_block	fn(a)	0
+func_call	fn(a)	0
+wordrun_prefix	fn(a)	2
+strlit_prefix	fn(a)	-1
+import_file	fn(  a  ,  b  )	0
+fillcopy	fn(  a  ,  b  )	0
+copy_folder	fn(  a  ,  b  )	0
+shell	fn(  a  ,  b  )	0
+stop	fn(  a  ,  b  )	0
+spaceless	fn(  a  ,  b  )	0
+if_stmt	fn(  a  ,  b  )	0
+else_if	fn(  a  ,  b  )	0
+setstr_line	fn(  a  ,  b  )	0
+setstr_block	fn(  a  ,  b  )	0
+func_call	fn(  a  ,  b  )	0
+wordrun_prefix	fn(  a  ,  b  )	2
+strlit_prefix	fn(  a  ,  b  )	-1
+import_file	fn('x')	0
+fillcopy	fn('x')	0
+copy_folder	fn('x')	0
+shell	fn('x')	0
+stop	fn('x')	0
+spaceless	fn('x')	0
+if_stmt	fn('x')	0
+else_if	fn('x')	0
+setstr_line	fn('x')	0
+setstr_block	fn('x')	0
+func_call	fn('x')	0
+wordrun_prefix	fn('x')	2
+strlit_prefix	fn('x')	-1
+import_file	fn()	0
+fillcopy	fn()	0
+copy_folder	fn()	0
+shell	fn()	0
+stop	fn()	0
+spaceless	fn()	0
+if_stmt	fn()	0
+else_if	fn()	0
+setstr_line	fn()	0
+setstr_block	fn()	0
+func_call	fn()	0
+wordrun_prefix	fn()	2
+strlit_prefix	fn()	-1
+import_file	fn( )	0
+fillcopy	fn( )	0
+copy_folder	fn( )	0
+shell	fn( )	0
+stop	fn( )	0
+spaceless	fn( )	0
+if_stmt	fn( )	0
+else_if	fn( )	0
+setstr_line	fn( )	0
+setstr_block	fn( )	0
+func_call	fn( )	0
+wordrun_prefix	fn( )	2
+strlit_prefix	fn( )	-1
+import_file	a: 1, b: 2	0
+fillcopy	a: 1, b: 2	0
+copy_folder	a: 1, b: 2	0
+shell	a: 1, b: 2	0
+stop	a: 1, b: 2	0
+spaceless	a: 1, b: 2	0
+if_stmt	a: 1, b: 2	0
+else_if	a: 1, b: 2	0
+setstr_line	a: 1, b: 2	0
+setstr_block	a: 1, b: 2	0
+func_call	a: 1, b: 2	0
+wordrun_prefix	a: 1, b: 2	2
+strlit_prefix	a: 1, b: 2	-1
+import_file	a:1,b:2	0
+fillcopy	a:1,b:2	0
+copy_folder	a:1,b:2	0
+shell	a:1,b:2	0
+stop	a:1,b:2	0
+spaceless	a:1,b:2	0
+if_stmt	a:1,b:2	0
+else_if	a:1,b:2	0
+setstr_line	a:1,b:2	0
+setstr_block	a:1,b:2	0
+func_call	a:1,b:2	0
+wordrun_prefix	a:1,b:2	7
+strlit_prefix	a:1,b:2	-1
+import_file	_x: Int	0
+fillcopy	_x: Int	0
+copy_folder	_x: Int	0
+shell	_x: Int	0
+stop	_x: Int	0
+spaceless	_x: Int	0
+if_stmt	_x: Int	0
+else_if	_x: Int	0
+setstr_line	_x: Int	0
+setstr_block	_x: Int	0
+func_call	_x: Int	0
+wordrun_prefix	_x: Int	3
+strlit_prefix	_x: Int	-1
+import_file	x:	0
+fillcopy	x:	0
+copy_folder	x:	0
+shell	x:	0
+stop	x:	0
+spaceless	x:	0
+if_stmt	x:	0
+else_if	x:	0
+setstr_line	x:	0
+setstr_block	x:	0
+func_call	x:	0
+wordrun_prefix	x:	2
+strlit_prefix	x:	-1
+import_file	: Int	0
+fillcopy	: Int	0
+copy_folder	: Int	0
+shell	: Int	0
+stop	: Int	0
+spaceless	: Int	0
+if_stmt	: Int	0
+else_if	: Int	0
+setstr_line	: Int	0
+setstr_block	: Int	0
+func_call	: Int	0
+wordrun_prefix	: Int	1
+strlit_prefix	: Int	-1
+import_file	x : Int	0
+fillcopy	x : Int	0
+copy_folder	x : Int	0
+shell	x : Int	0
+stop	x : Int	0
+spaceless	x : Int	0
+if_stmt	x : Int	0
+else_if	x : Int	0
+setstr_line	x : Int	0
+setstr_block	x : Int	0
+func_call	x : Int	0
+wordrun_prefix	x : Int	1
+strlit_prefix	x : Int	-1
+import_file	x:  Int	0
+fillcopy	x:  Int	0
+copy_folder	x:  Int	0
+shell	x:  Int	0
+stop	x:  Int	0
+spaceless	x:  Int	0
+if_stmt	x:  Int	0
+else_if	x:  Int	0
+setstr_line	x:  Int	0
+setstr_block	x:  Int	0
+func_call	x:  Int	0
+wordrun_prefix	x:  Int	2
+strlit_prefix	x:  Int	-1
+import_file	x:Int	0
+fillcopy	x:Int	0
+copy_folder	x:Int	0
+shell	x:Int	0
+stop	x:Int	0
+spaceless	x:Int	0
+if_stmt	x:Int	0
+else_if	x:Int	0
+setstr_line	x:Int	0
+setstr_block	x:Int	0
+func_call	x:Int	0
+wordrun_prefix	x:Int	5
+strlit_prefix	x:Int	-1
+import_file	0x: Int	0
+fillcopy	0x: Int	0
+copy_folder	0x: Int	0
+shell	0x: Int	0
+stop	0x: Int	0
+spaceless	0x: Int	0
+if_stmt	0x: Int	0
+else_if	0x: Int	0
+setstr_line	0x: Int	0
+setstr_block	0x: Int	0
+func_call	0x: Int	0
+wordrun_prefix	0x: Int	3
+strlit_prefix	0x: Int	-1
+import_file	x-y z: Int	0
+fillcopy	x-y z: Int	0
+copy_folder	x-y z: Int	0
+shell	x-y z: Int	0
+stop	x-y z: Int	0
+spaceless	x-y z: Int	0
+if_stmt	x-y z: Int	0
+else_if	x-y z: Int	0
+setstr_line	x-y z: Int	0
+setstr_block	x-y z: Int	0
+func_call	x-y z: Int	0
+wordrun_prefix	x-y z: Int	3
+strlit_prefix	x-y z: Int	-1
+import_file	x: Int []	0
+fillcopy	x: Int []	0
+copy_folder	x: Int []	0
+shell	x: Int []	0
+stop	x: Int []	0
+spaceless	x: Int []	0
+if_stmt	x: Int []	0
+else_if	x: Int []	0
+setstr_line	x: Int []	0
+setstr_block	x: Int []	0
+func_call	x: Int []	0
+wordrun_prefix	x: Int []	2
+strlit_prefix	x: Int []	-1
+import_file	x: Int[*]	0
+fillcopy	x: Int[*]	0
+copy_folder	x: Int[*]	0
+shell	x: Int[*]	0
+stop	x: Int[*]	0
+spaceless	x: Int[*]	0
+if_stmt	x: Int[*]	0
+else_if	x: Int[*]	0
+setstr_line	x: Int[*]	0
+setstr_block	x: Int[*]	0
+func_call	x: Int[*]	0
+wordrun_prefix	x: Int[*]	2
+strlit_prefix	x: Int[*]	-1
+import_file	x: Int[1..*]	0
+fillcopy	x: Int[1..*]	0
+copy_folder	x: Int[1..*]	0
+shell	x: Int[1..*]	0
+stop	x: Int[1..*]	0
+spaceless	x: Int[1..*]	0
+if_stmt	x: Int[1..*]	0
+else_if	x: Int[1..*]	0
+setstr_line	x: Int[1..*]	0
+setstr_block	x: Int[1..*]	0
+func_call	x: Int[1..*]	0
+wordrun_prefix	x: Int[1..*]	2
+strlit_prefix	x: Int[1..*]	-1
+import_file	x: Int = 	0
+fillcopy	x: Int = 	0
+copy_folder	x: Int = 	0
+shell	x: Int = 	0
+stop	x: Int = 	0
+spaceless	x: Int = 	0
+if_stmt	x: Int = 	0
+else_if	x: Int = 	0
+setstr_line	x: Int = 	0
+setstr_block	x: Int = 	0
+func_call	x: Int = 	0
+wordrun_prefix	x: Int = 	2
+strlit_prefix	x: Int = 	-1
+import_file	x: Int =<1>	0
+fillcopy	x: Int =<1>	0
+copy_folder	x: Int =<1>	0
+shell	x: Int =<1>	0
+stop	x: Int =<1>	0
+spaceless	x: Int =<1>	0
+if_stmt	x: Int =<1>	0
+else_if	x: Int =<1>	0
+setstr_line	x: Int =<1>	0
+setstr_block	x: Int =<1>	0
+func_call	x: Int =<1>	0
+wordrun_prefix	x: Int =<1>	2
+strlit_prefix	x: Int =<1>	-1
+import_file	x: Int = a b c	0
+fillcopy	x: Int = a b c	0
+copy_folder	x: Int = a b c	0
+shell	x: Int = a b c	0
+stop	x: Int = a b c	0
+spaceless	x: Int = a b c	0
+if_stmt	x: Int = a b c	0
+else_if	x: Int = a b c	0
+setstr_line	x: Int = a b c	0
+setstr_block	x: Int = a b c	0
+func_call	x: Int = a b c	0
+wordrun_prefix	x: Int = a b c	2
+strlit_prefix	x: Int = a b c	-1
+import_file	x: Int { a = 1, b = 2 }	0
+fillcopy	x: Int { a = 1, b = 2 }	0
+copy_folder	x: Int { a = 1, b = 2 }	0
+shell	x: Int { a = 1, b = 2 }	0
+stop	x: Int { a = 1, b = 2 }	0
+spaceless	x: Int { a = 1, b = 2 }	0
+if_stmt	x: Int { a = 1, b = 2 }	0
+else_if	x: Int { a = 1, b = 2 }	0
+setstr_line	x: Int { a = 1, b = 2 }	0
+setstr_block	x: Int { a = 1, b = 2 }	0
+func_call	x: Int { a = 1, b = 2 }	0
+wordrun_prefix	x: Int { a = 1, b = 2 }	2
+strlit_prefix	x: Int { a = 1, b = 2 }	-1
+import_file	x: Int (a: 1, b)	0
+fillcopy	x: Int (a: 1, b)	0
+copy_folder	x: Int (a: 1, b)	0
+shell	x: Int (a: 1, b)	0
+stop	x: Int (a: 1, b)	0
+spaceless	x: Int (a: 1, b)	0
+if_stmt	x: Int (a: 1, b)	0
+else_if	x: Int (a: 1, b)	0
+setstr_line	x: Int (a: 1, b)	0
+setstr_block	x: Int (a: 1, b)	0
+func_call	x: Int (a: 1, b)	0
+wordrun_prefix	x: Int (a: 1, b)	2
+strlit_prefix	x: Int (a: 1, b)	-1
+import_file	x: Int [n1] [n2] #t	0
+fillcopy	x: Int [n1] [n2] #t	0
+copy_folder	x: Int [n1] [n2] #t	0
+shell	x: Int [n1] [n2] #t	0
+stop	x: Int [n1] [n2] #t	0
+spaceless	x: Int [n1] [n2] #t	0
+if_stmt	x: Int [n1] [n2] #t	0
+else_if	x: Int [n1] [n2] #t	0
+setstr_line	x: Int [n1] [n2] #t	0
+setstr_block	x: Int [n1] [n2] #t	0
+func_call	x: Int [n1] [n2] #t	0
+wordrun_prefix	x: Int [n1] [n2] #t	2
+strlit_prefix	x: Int [n1] [n2] #t	-1
+import_file	x: Int #	0
+fillcopy	x: Int #	0
+copy_folder	x: Int #	0
+shell	x: Int #	0
+stop	x: Int #	0
+spaceless	x: Int #	0
+if_stmt	x: Int #	0
+else_if	x: Int #	0
+setstr_line	x: Int #	0
+setstr_block	x: Int #	0
+func_call	x: Int #	0
+wordrun_prefix	x: Int #	2
+strlit_prefix	x: Int #	-1
+import_file	x: Int (	0
+fillcopy	x: Int (	0
+copy_folder	x: Int (	0
+shell	x: Int (	0
+stop	x: Int (	0
+spaceless	x: Int (	0
+if_stmt	x: Int (	0
+else_if	x: Int (	0
+setstr_line	x: Int (	0
+setstr_block	x: Int (	0
+func_call	x: Int (	0
+wordrun_prefix	x: Int (	2
+strlit_prefix	x: Int (	-1
+import_file	x: Int <1,2,3>	0
+fillcopy	x: Int <1,2,3>	0
+copy_folder	x: Int <1,2,3>	0
+shell	x: Int <1,2,3>	0
+stop	x: Int <1,2,3>	0
+spaceless	x: Int <1,2,3>	0
+if_stmt	x: Int <1,2,3>	0
+else_if	x: Int <1,2,3>	0
+setstr_line	x: Int <1,2,3>	0
+setstr_block	x: Int <1,2,3>	0
+func_call	x: Int <1,2,3>	0
+wordrun_prefix	x: Int <1,2,3>	2
+strlit_prefix	x: Int <1,2,3>	-1
+import_file	x: Int < 'a b', c >	0
+fillcopy	x: Int < 'a b', c >	0
+copy_folder	x: Int < 'a b', c >	0
+shell	x: Int < 'a b', c >	0
+stop	x: Int < 'a b', c >	0
+spaceless	x: Int < 'a b', c >	0
+if_stmt	x: Int < 'a b', c >	0
+else_if	x: Int < 'a b', c >	0
+setstr_line	x: Int < 'a b', c >	0
+setstr_block	x: Int < 'a b', c >	0
+func_call	x: Int < 'a b', c >	0
+wordrun_prefix	x: Int < 'a b', c >	2
+strlit_prefix	x: Int < 'a b', c >	-1
+import_file	m()	0
+fillcopy	m()	0
+copy_folder	m()	0
+shell	m()	0
+stop	m()	0
+spaceless	m()	0
+if_stmt	m()	0
+else_if	m()	0
+setstr_line	m()	0
+setstr_block	m()	0
+func_call	m()	0
+wordrun_prefix	m()	1
+strlit_prefix	m()	-1
+import_file	m( )	0
+fillcopy	m( )	0
+copy_folder	m( )	0
+shell	m( )	0
+stop	m( )	0
+spaceless	m( )	0
+if_stmt	m( )	0
+else_if	m( )	0
+setstr_line	m( )	0
+setstr_block	m( )	0
+func_call	m( )	0
+wordrun_prefix	m( )	1
+strlit_prefix	m( )	-1
+import_file	m() : T	0
+fillcopy	m() : T	0
+copy_folder	m() : T	0
+shell	m() : T	0
+stop	m() : T	0
+spaceless	m() : T	0
+if_stmt	m() : T	0
+else_if	m() : T	0
+setstr_line	m() : T	0
+setstr_block	m() : T	0
+func_call	m() : T	0
+wordrun_prefix	m() : T	1
+strlit_prefix	m() : T	-1
+import_file	m(): T	0
+fillcopy	m(): T	0
+copy_folder	m(): T	0
+shell	m(): T	0
+stop	m(): T	0
+spaceless	m(): T	0
+if_stmt	m(): T	0
+else_if	m(): T	0
+setstr_line	m(): T	0
+setstr_block	m(): T	0
+func_call	m(): T	0
+wordrun_prefix	m(): T	1
+strlit_prefix	m(): T	-1
+import_file	m(a: Int)	0
+fillcopy	m(a: Int)	0
+copy_folder	m(a: Int)	0
+shell	m(a: Int)	0
+stop	m(a: Int)	0
+spaceless	m(a: Int)	0
+if_stmt	m(a: Int)	0
+else_if	m(a: Int)	0
+setstr_line	m(a: Int)	0
+setstr_block	m(a: Int)	0
+func_call	m(a: Int)	0
+wordrun_prefix	m(a: Int)	1
+strlit_prefix	m(a: Int)	-1
+import_file	m(a: Int,)	0
+fillcopy	m(a: Int,)	0
+copy_folder	m(a: Int,)	0
+shell	m(a: Int,)	0
+stop	m(a: Int,)	0
+spaceless	m(a: Int,)	0
+if_stmt	m(a: Int,)	0
+else_if	m(a: Int,)	0
+setstr_line	m(a: Int,)	0
+setstr_block	m(a: Int,)	0
+func_call	m(a: Int,)	0
+wordrun_prefix	m(a: Int,)	1
+strlit_prefix	m(a: Int,)	-1
+import_file	m(a: Int , b: T[])	0
+fillcopy	m(a: Int , b: T[])	0
+copy_folder	m(a: Int , b: T[])	0
+shell	m(a: Int , b: T[])	0
+stop	m(a: Int , b: T[])	0
+spaceless	m(a: Int , b: T[])	0
+if_stmt	m(a: Int , b: T[])	0
+else_if	m(a: Int , b: T[])	0
+setstr_line	m(a: Int , b: T[])	0
+setstr_block	m(a: Int , b: T[])	0
+func_call	m(a: Int , b: T[])	0
+wordrun_prefix	m(a: Int , b: T[])	1
+strlit_prefix	m(a: Int , b: T[])	-1
+import_file	m : T	0
+fillcopy	m : T	0
+copy_folder	m : T	0
+shell	m : T	0
+stop	m : T	0
+spaceless	m : T	0
+if_stmt	m : T	0
+else_if	m : T	0
+setstr_line	m : T	0
+setstr_block	m : T	0
+func_call	m : T	0
+wordrun_prefix	m : T	1
+strlit_prefix	m : T	-1
+import_file	m(a: Int) junk	0
+fillcopy	m(a: Int) junk	0
+copy_folder	m(a: Int) junk	0
+shell	m(a: Int) junk	0
+stop	m(a: Int) junk	0
+spaceless	m(a: Int) junk	0
+if_stmt	m(a: Int) junk	0
+else_if	m(a: Int) junk	0
+setstr_line	m(a: Int) junk	0
+setstr_block	m(a: Int) junk	0
+func_call	m(a: Int) junk	0
+wordrun_prefix	m(a: Int) junk	1
+strlit_prefix	m(a: Int) junk	-1
+import_file	m(a: Int) // c	0
+fillcopy	m(a: Int) // c	0
+copy_folder	m(a: Int) // c	0
+shell	m(a: Int) // c	0
+stop	m(a: Int) // c	0
+spaceless	m(a: Int) // c	0
+if_stmt	m(a: Int) // c	0
+else_if	m(a: Int) // c	0
+setstr_line	m(a: Int) // c	0
+setstr_block	m(a: Int) // c	0
+func_call	m(a: Int) // c	0
+wordrun_prefix	m(a: Int) // c	1
+strlit_prefix	m(a: Int) // c	-1
+import_file	my method() : R	0
+fillcopy	my method() : R	0
+copy_folder	my method() : R	0
+shell	my method() : R	0
+stop	my method() : R	0
+spaceless	my method() : R	0
+if_stmt	my method() : R	0
+else_if	my method() : R	0
+setstr_line	my method() : R	0
+setstr_block	my method() : R	0
+func_call	my method() : R	0
+wordrun_prefix	my method() : R	2
+strlit_prefix	my method() : R	-1
+import_file	list by a and b or c	0
+fillcopy	list by a and b or c	0
+copy_folder	list by a and b or c	0
+shell	list by a and b or c	0
+stop	list by a and b or c	0
+spaceless	list by a and b or c	0
+if_stmt	list by a and b or c	0
+else_if	list by a and b or c	0
+setstr_line	list by a and b or c	0
+setstr_block	list by a and b or c	0
+func_call	list by a and b or c	0
+wordrun_prefix	list by a and b or c	4
+strlit_prefix	list by a and b or c	-1
+import_file	list by and or	0
+fillcopy	list by and or	0
+copy_folder	list by and or	0
+shell	list by and or	0
+stop	list by and or	0
+spaceless	list by and or	0
+if_stmt	list by and or	0
+else_if	list by and or	0
+setstr_line	list by and or	0
+setstr_block	list by and or	0
+func_call	list by and or	0
+wordrun_prefix	list by and or	4
+strlit_prefix	list by and or	-1
+import_file	list by  a  and  b	0
+fillcopy	list by  a  and  b	0
+copy_folder	list by  a  and  b	0
+shell	list by  a  and  b	0
+stop	list by  a  and  b	0
+spaceless	list by  a  and  b	0
+if_stmt	list by  a  and  b	0
+else_if	list by  a  and  b	0
+setstr_line	list by  a  and  b	0
+setstr_block	list by  a  and  b	0
+func_call	list by  a  and  b	0
+wordrun_prefix	list by  a  and  b	4
+strlit_prefix	list by  a  and  b	-1
+import_file	list by a AND b	0
+fillcopy	list by a AND b	0
+copy_folder	list by a AND b	0
+shell	list by a AND b	0
+stop	list by a AND b	0
+spaceless	list by a AND b	0
+if_stmt	list by a AND b	0
+else_if	list by a AND b	0
+setstr_line	list by a AND b	0
+setstr_block	list by a AND b	0
+func_call	list by a AND b	0
+wordrun_prefix	list by a AND b	4
+strlit_prefix	list by a AND b	-1
+import_file	list by a and b[]	0
+fillcopy	list by a and b[]	0
+copy_folder	list by a and b[]	0
+shell	list by a and b[]	0
+stop	list by a and b[]	0
+spaceless	list by a and b[]	0
+if_stmt	list by a and b[]	0
+else_if	list by a and b[]	0
+setstr_line	list by a and b[]	0
+setstr_block	list by a and b[]	0
+func_call	list by a and b[]	0
+wordrun_prefix	list by a and b[]	4
+strlit_prefix	list by a and b[]	-1
+import_file	list by a or b[]	0
+fillcopy	list by a or b[]	0
+copy_folder	list by a or b[]	0
+shell	list by a or b[]	0
+stop	list by a or b[]	0
+spaceless	list by a or b[]	0
+if_stmt	list by a or b[]	0
+else_if	list by a or b[]	0
+setstr_line	list by a or b[]	0
+setstr_block	list by a or b[]	0
+func_call	list by a or b[]	0
+wordrun_prefix	list by a or b[]	4
+strlit_prefix	list by a or b[]	-1
+import_file	list by	0
+fillcopy	list by	0
+copy_folder	list by	0
+shell	list by	0
+stop	list by	0
+spaceless	list by	0
+if_stmt	list by	0
+else_if	list by	0
+setstr_line	list by	0
+setstr_block	list by	0
+func_call	list by	0
+wordrun_prefix	list by	4
+strlit_prefix	list by	-1
+import_file	list by 	0
+fillcopy	list by 	0
+copy_folder	list by 	0
+shell	list by 	0
+stop	list by 	0
+spaceless	list by 	0
+if_stmt	list by 	0
+else_if	list by 	0
+setstr_line	list by 	0
+setstr_block	list by 	0
+func_call	list by 	0
+wordrun_prefix	list by 	4
+strlit_prefix	list by 	-1
+import_file	copy-file "a"	0
+fillcopy	copy-file "a"	0
+copy_folder	copy-file "a"	0
+shell	copy-file "a"	0
+stop	copy-file "a"	0
+spaceless	copy-file "a"	0
+if_stmt	copy-file "a"	0
+else_if	copy-file "a"	0
+setstr_line	copy-file "a"	0
+setstr_block	copy-file "a"	0
+func_call	copy-file "a"	0
+wordrun_prefix	copy-file "a"	9
+strlit_prefix	copy-file "a"	-1
+import_file	copy-file x	0
+fillcopy	copy-file x	0
+copy_folder	copy-file x	0
+shell	copy-file x	0
+stop	copy-file x	0
+spaceless	copy-file x	0
+if_stmt	copy-file x	0
+else_if	copy-file x	0
+setstr_line	copy-file x	0
+setstr_block	copy-file x	0
+func_call	copy-file x	0
+wordrun_prefix	copy-file x	9
+strlit_prefix	copy-file x	-1
+import_file	copy-file "a" as	0
+fillcopy	copy-file "a" as	0
+copy_folder	copy-file "a" as	0
+shell	copy-file "a" as	0
+stop	copy-file "a" as	0
+spaceless	copy-file "a" as	0
+if_stmt	copy-file "a" as	0
+else_if	copy-file "a" as	0
+setstr_line	copy-file "a" as	0
+setstr_block	copy-file "a" as	0
+func_call	copy-file "a" as	0
+wordrun_prefix	copy-file "a" as	9
+strlit_prefix	copy-file "a" as	-1
+import_file	copy-file "a" as "b" extra	0
+fillcopy	copy-file "a" as "b" extra	0
+copy_folder	copy-file "a" as "b" extra	0
+shell	copy-file "a" as "b" extra	0
+stop	copy-file "a" as "b" extra	0
+spaceless	copy-file "a" as "b" extra	0
+if_stmt	copy-file "a" as "b" extra	0
+else_if	copy-file "a" as "b" extra	0
+setstr_line	copy-file "a" as "b" extra	0
+setstr_block	copy-file "a" as "b" extra	0
+func_call	copy-file "a" as "b" extra	0
+wordrun_prefix	copy-file "a" as "b" extra	9
+strlit_prefix	copy-file "a" as "b" extra	-1
+import_file	render-file "a" to "b"	0
+fillcopy	render-file "a" to "b"	0
+copy_folder	render-file "a" to "b"	0
+shell	render-file "a" to "b"	0
+stop	render-file "a" to "b"	0
+spaceless	render-file "a" to "b"	0
+if_stmt	render-file "a" to "b"	0
+else_if	render-file "a" to "b"	0
+setstr_line	render-file "a" to "b"	0
+setstr_block	render-file "a" to "b"	0
+func_call	render-file "a" to "b"	0
+wordrun_prefix	render-file "a" to "b"	11
+strlit_prefix	render-file "a" to "b"	-1
+import_file	import-file "a"	1	"a"
+fillcopy	import-file "a"	0
+copy_folder	import-file "a"	0
+shell	import-file "a"	0
+stop	import-file "a"	0
+spaceless	import-file "a"	0
+if_stmt	import-file "a"	0
+else_if	import-file "a"	0
+setstr_line	import-file "a"	0
+setstr_block	import-file "a"	0
+func_call	import-file "a"	0
+wordrun_prefix	import-file "a"	11
+strlit_prefix	import-file "a"	-1
+import_file	run-shell-cmd	0
+fillcopy	run-shell-cmd	0
+copy_folder	run-shell-cmd	0
+shell	run-shell-cmd	0
+stop	run-shell-cmd	0
+spaceless	run-shell-cmd	0
+if_stmt	run-shell-cmd	0
+else_if	run-shell-cmd	0
+setstr_line	run-shell-cmd	0
+setstr_block	run-shell-cmd	0
+func_call	run-shell-cmd	0
+wordrun_prefix	run-shell-cmd	13
+strlit_prefix	run-shell-cmd	-1
+import_file	run-shell-cmd 	0
+fillcopy	run-shell-cmd 	0
+copy_folder	run-shell-cmd 	0
+shell	run-shell-cmd 	0
+stop	run-shell-cmd 	0
+spaceless	run-shell-cmd 	0
+if_stmt	run-shell-cmd 	0
+else_if	run-shell-cmd 	0
+setstr_line	run-shell-cmd 	0
+setstr_block	run-shell-cmd 	0
+func_call	run-shell-cmd 	0
+wordrun_prefix	run-shell-cmd 	13
+strlit_prefix	run-shell-cmd 	-1
+import_file	run-shell-cmd echo // x	0
+fillcopy	run-shell-cmd echo // x	0
+copy_folder	run-shell-cmd echo // x	0
+shell	run-shell-cmd echo // x	1	echo
+stop	run-shell-cmd echo // x	0
+spaceless	run-shell-cmd echo // x	0
+if_stmt	run-shell-cmd echo // x	0
+else_if	run-shell-cmd echo // x	0
+setstr_line	run-shell-cmd echo // x	0
+setstr_block	run-shell-cmd echo // x	0
+func_call	run-shell-cmd echo // x	0
+wordrun_prefix	run-shell-cmd echo // x	13
+strlit_prefix	run-shell-cmd echo // x	-1
+import_file	if	0
+fillcopy	if	0
+copy_folder	if	0
+shell	if	0
+stop	if	0
+spaceless	if	0
+if_stmt	if	0
+else_if	if	0
+setstr_line	if	0
+setstr_block	if	0
+func_call	if	0
+wordrun_prefix	if	2
+strlit_prefix	if	-1
+import_file	if 	0
+fillcopy	if 	0
+copy_folder	if 	0
+shell	if 	0
+stop	if 	0
+spaceless	if 	0
+if_stmt	if 	0
+else_if	if 	0
+setstr_line	if 	0
+setstr_block	if 	0
+func_call	if 	0
+wordrun_prefix	if 	2
+strlit_prefix	if 	-1
+import_file	if x	0
+fillcopy	if x	0
+copy_folder	if x	0
+shell	if x	0
+stop	if x	0
+spaceless	if x	0
+if_stmt	if x	1	x
+else_if	if x	0
+setstr_line	if x	0
+setstr_block	if x	0
+func_call	if x	0
+wordrun_prefix	if x	2
+strlit_prefix	if x	-1
+import_file	if x // c	0
+fillcopy	if x // c	0
+copy_folder	if x // c	0
+shell	if x // c	0
+stop	if x // c	0
+spaceless	if x // c	0
+if_stmt	if x // c	1	x
+else_if	if x // c	0
+setstr_line	if x // c	0
+setstr_block	if x // c	0
+func_call	if x // c	0
+wordrun_prefix	if x // c	2
+strlit_prefix	if x // c	-1
+import_file	set x = 	0
+fillcopy	set x = 	0
+copy_folder	set x = 	0
+shell	set x = 	0
+stop	set x = 	0
+spaceless	set x = 	0
+if_stmt	set x = 	0
+else_if	set x = 	0
+setstr_line	set x = 	0
+setstr_block	set x = 	0
+func_call	set x = 	0
+wordrun_prefix	set x = 	3
+strlit_prefix	set x = 	-1
+import_file	set x = y	0
+fillcopy	set x = y	0
+copy_folder	set x = y	0
+shell	set x = y	0
+stop	set x = y	0
+spaceless	set x = y	0
+if_stmt	set x = y	0
+else_if	set x = y	0
+setstr_line	set x = y	0
+setstr_block	set x = y	0
+func_call	set x = y	0
+wordrun_prefix	set x = y	3
+strlit_prefix	set x = y	-1
+import_file	set x = y // c	0
+fillcopy	set x = y // c	0
+copy_folder	set x = y // c	0
+shell	set x = y // c	0
+stop	set x = y // c	0
+spaceless	set x = y // c	0
+if_stmt	set x = y // c	0
+else_if	set x = y // c	0
+setstr_line	set x = y // c	0
+setstr_block	set x = y // c	0
+func_call	set x = y // c	0
+wordrun_prefix	set x = y // c	3
+strlit_prefix	set x = y // c	-1
+import_file	set x = y | f | g	0
+fillcopy	set x = y | f | g	0
+copy_folder	set x = y | f | g	0
+shell	set x = y | f | g	0
+stop	set x = y | f | g	0
+spaceless	set x = y | f | g	0
+if_stmt	set x = y | f | g	0
+else_if	set x = y | f | g	0
+setstr_line	set x = y | f | g	0
+setstr_block	set x = y | f | g	0
+func_call	set x = y | f | g	0
+wordrun_prefix	set x = y | f | g	3
+strlit_prefix	set x = y | f | g	-1
+import_file	set-str x	0
+fillcopy	set-str x	0
+copy_folder	set-str x	0
+shell	set-str x	0
+stop	set-str x	0
+spaceless	set-str x	0
+if_stmt	set-str x	0
+else_if	set-str x	0
+setstr_line	set-str x	0
+setstr_block	set-str x	1	x<nil>
+func_call	set-str x	0
+wordrun_prefix	set-str x	7
+strlit_prefix	set-str x	-1
+import_file	set-str x = y	0
+fillcopy	set-str x = y	0
+copy_folder	set-str x = y	0
+shell	set-str x = y	0
+stop	set-str x = y	0
+spaceless	set-str x = y	0
+if_stmt	set-str x = y	0
+else_if	set-str x = y	0
+setstr_line	set-str x = y	1	xy<nil>
+setstr_block	set-str x = y	0
+func_call	set-str x = y	0
+wordrun_prefix	set-str x = y	7
+strlit_prefix	set-str x = y	-1
+import_file	set-str x = a | b	0
+fillcopy	set-str x = a | b	0
+copy_folder	set-str x = a | b	0
+shell	set-str x = a | b	0
+stop	set-str x = a | b	0
+spaceless	set-str x = a | b	0
+if_stmt	set-str x = a | b	0
+else_if	set-str x = a | b	0
+setstr_line	set-str x = a | b	1	xa b
+setstr_block	set-str x = a | b	0
+func_call	set-str x = a | b	0
+wordrun_prefix	set-str x = a | b	7
+strlit_prefix	set-str x = a | b	-1
+import_file	for x in	0
+fillcopy	for x in	0
+copy_folder	for x in	0
+shell	for x in	0
+stop	for x in	0
+spaceless	for x in	0
+if_stmt	for x in	0
+else_if	for x in	0
+setstr_line	for x in	0
+setstr_block	for x in	0
+func_call	for x in	0
+wordrun_prefix	for x in	3
+strlit_prefix	for x in	-1
+import_file	for in y	0
+fillcopy	for in y	0
+copy_folder	for in y	0
+shell	for in y	0
+stop	for in y	0
+spaceless	for in y	0
+if_stmt	for in y	0
+else_if	for in y	0
+setstr_line	for in y	0
+setstr_block	for in y	0
+func_call	for in y	0
+wordrun_prefix	for in y	3
+strlit_prefix	for in y	-1
+import_file	for x in y z	0
+fillcopy	for x in y z	0
+copy_folder	for x in y z	0
+shell	for x in y z	0
+stop	for x in y z	0
+spaceless	for x in y z	0
+if_stmt	for x in y z	0
+else_if	for x in y z	0
+setstr_line	for x in y z	0
+setstr_block	for x in y z	0
+func_call	for x in y z	0
+wordrun_prefix	for x in y z	3
+strlit_prefix	for x in y z	-1
+import_file	for obj.prop in items	0
+fillcopy	for obj.prop in items	0
+copy_folder	for obj.prop in items	0
+shell	for obj.prop in items	0
+stop	for obj.prop in items	0
+spaceless	for obj.prop in items	0
+if_stmt	for obj.prop in items	0
+else_if	for obj.prop in items	0
+setstr_line	for obj.prop in items	0
+setstr_block	for obj.prop in items	0
+func_call	for obj.prop in items	0
+wordrun_prefix	for obj.prop in items	3
+strlit_prefix	for obj.prop in items	-1
+import_file	stop-render x	0
+fillcopy	stop-render x	0
+copy_folder	stop-render x	0
+shell	stop-render x	0
+stop	stop-render x	0
+spaceless	stop-render x	0
+if_stmt	stop-render x	0
+else_if	stop-render x	0
+setstr_line	stop-render x	0
+setstr_block	stop-render x	0
+func_call	stop-render x	0
+wordrun_prefix	stop-render x	11
+strlit_prefix	stop-render x	-1
+import_file	spaceless // c	0
+fillcopy	spaceless // c	0
+copy_folder	spaceless // c	0
+shell	spaceless // c	0
+stop	spaceless // c	0
+spaceless	spaceless // c	1
+if_stmt	spaceless // c	0
+else_if	spaceless // c	0
+setstr_line	spaceless // c	0
+setstr_block	spaceless // c	0
+func_call	spaceless // c	0
+wordrun_prefix	spaceless // c	9
+strlit_prefix	spaceless // c	-1
+import_file	spacelessx	0
+fillcopy	spacelessx	0
+copy_folder	spacelessx	0
+shell	spacelessx	0
+stop	spacelessx	0
+spaceless	spacelessx	0
+if_stmt	spacelessx	0
+else_if	spacelessx	0
+setstr_line	spacelessx	0
+setstr_block	spacelessx	0
+func_call	spacelessx	0
+wordrun_prefix	spacelessx	10
+strlit_prefix	spacelessx	-1
+import_file	call f(x: 1)	0
+fillcopy	call f(x: 1)	0
+copy_folder	call f(x: 1)	0
+shell	call f(x: 1)	0
+stop	call f(x: 1)	0
+spaceless	call f(x: 1)	0
+if_stmt	call f(x: 1)	0
+else_if	call f(x: 1)	0
+setstr_line	call f(x: 1)	0
+setstr_block	call f(x: 1)	0
+func_call	call f(x: 1)	1	fx: 1
+wordrun_prefix	call f(x: 1)	4
+strlit_prefix	call f(x: 1)	-1
+import_file	call f()	0
+fillcopy	call f()	0
+copy_folder	call f()	0
+shell	call f()	0
+stop	call f()	0
+spaceless	call f()	0
+if_stmt	call f()	0
+else_if	call f()	0
+setstr_line	call f()	0
+setstr_block	call f()	0
+func_call	call f()	1	f
+wordrun_prefix	call f()	4
+strlit_prefix	call f()	-1
+import_file	call f	0
+fillcopy	call f	0
+copy_folder	call f	0
+shell	call f	0
+stop	call f	0
+spaceless	call f	0
+if_stmt	call f	0
+else_if	call f	0
+setstr_line	call f	0
+setstr_block	call f	0
+func_call	call f	0
+wordrun_prefix	call f	4
+strlit_prefix	call f	-1
+import_file	fatal-error boom	0
+fillcopy	fatal-error boom	0
+copy_folder	fatal-error boom	0
+shell	fatal-error boom	0
+stop	fatal-error boom	0
+spaceless	fatal-error boom	0
+if_stmt	fatal-error boom	0
+else_if	fatal-error boom	0
+setstr_line	fatal-error boom	0
+setstr_block	fatal-error boom	0
+func_call	fatal-error boom	0
+wordrun_prefix	fatal-error boom	11
+strlit_prefix	fatal-error boom	-1
+import_file	console-log hi	0
+fillcopy	console-log hi	0
+copy_folder	console-log hi	0
+shell	console-log hi	0
+stop	console-log hi	0
+spaceless	console-log hi	0
+if_stmt	console-log hi	0
+else_if	console-log hi	0
+setstr_line	console-log hi	0
+setstr_block	console-log hi	0
+func_call	console-log hi	0
+wordrun_prefix	console-log hi	11
+strlit_prefix	console-log hi	-1
+import_file	announce hi	0
+fillcopy	announce hi	0
+copy_folder	announce hi	0
+shell	announce hi	0
+stop	announce hi	0
+spaceless	announce hi	0
+if_stmt	announce hi	0
+else_if	announce hi	0
+setstr_line	announce hi	0
+setstr_block	announce hi	0
+func_call	announce hi	0
+wordrun_prefix	announce hi	8
+strlit_prefix	announce hi	-1
+import_file	Kafka [type] #tag -- desc	0
+fillcopy	Kafka [type] #tag -- desc	0
+copy_folder	Kafka [type] #tag -- desc	0
+shell	Kafka [type] #tag -- desc	0
+stop	Kafka [type] #tag -- desc	0
+spaceless	Kafka [type] #tag -- desc	0
+if_stmt	Kafka [type] #tag -- desc	0
+else_if	Kafka [type] #tag -- desc	0
+setstr_line	Kafka [type] #tag -- desc	0
+setstr_block	Kafka [type] #tag -- desc	0
+func_call	Kafka [type] #tag -- desc	0
+wordrun_prefix	Kafka [type] #tag -- desc	5
+strlit_prefix	Kafka [type] #tag -- desc	-1
+import_file	Name #a #b	0
+fillcopy	Name #a #b	0
+copy_folder	Name #a #b	0
+shell	Name #a #b	0
+stop	Name #a #b	0
+spaceless	Name #a #b	0
+if_stmt	Name #a #b	0
+else_if	Name #a #b	0
+setstr_line	Name #a #b	0
+setstr_block	Name #a #b	0
+func_call	Name #a #b	0
+wordrun_prefix	Name #a #b	4
+strlit_prefix	Name #a #b	-1
+import_file	Name [type]	0
+fillcopy	Name [type]	0
+copy_folder	Name [type]	0
+shell	Name [type]	0
+stop	Name [type]	0
+spaceless	Name [type]	0
+if_stmt	Name [type]	0
+else_if	Name [type]	0
+setstr_line	Name [type]	0
+setstr_block	Name [type]	0
+func_call	Name [type]	0
+wordrun_prefix	Name [type]	4
+strlit_prefix	Name [type]	-1
+import_file	Name (attr) #t	0
+fillcopy	Name (attr) #t	0
+copy_folder	Name (attr) #t	0
+shell	Name (attr) #t	0
+stop	Name (attr) #t	0
+spaceless	Name (attr) #t	0
+if_stmt	Name (attr) #t	0
+else_if	Name (attr) #t	0
+setstr_line	Name (attr) #t	0
+setstr_block	Name (attr) #t	0
+func_call	Name (attr) #t	0
+wordrun_prefix	Name (attr) #t	4
+strlit_prefix	Name (attr) #t	-1
+import_file	Name // comment	0
+fillcopy	Name // comment	0
+copy_folder	Name // comment	0
+shell	Name // comment	0
+stop	Name // comment	0
+spaceless	Name // comment	0
+if_stmt	Name // comment	0
+else_if	Name // comment	0
+setstr_line	Name // comment	0
+setstr_block	Name // comment	0
+func_call	Name // comment	0
+wordrun_prefix	Name // comment	4
+strlit_prefix	Name // comment	-1
+import_file	Name -- desc	0
+fillcopy	Name -- desc	0
+copy_folder	Name -- desc	0
+shell	Name -- desc	0
+stop	Name -- desc	0
+spaceless	Name -- desc	0
+if_stmt	Name -- desc	0
+else_if	Name -- desc	0
+setstr_line	Name -- desc	0
+setstr_block	Name -- desc	0
+func_call	Name -- desc	0
+wordrun_prefix	Name -- desc	4
+strlit_prefix	Name -- desc	-1
+import_file	Name [type] extra	0
+fillcopy	Name [type] extra	0
+copy_folder	Name [type] extra	0
+shell	Name [type] extra	0
+stop	Name [type] extra	0
+spaceless	Name [type] extra	0
+if_stmt	Name [type] extra	0
+else_if	Name [type] extra	0
+setstr_line	Name [type] extra	0
+setstr_block	Name [type] extra	0
+func_call	Name [type] extra	0
+wordrun_prefix	Name [type] extra	4
+strlit_prefix	Name [type] extra	-1
+import_file	x: Int	0
+fillcopy	x: Int	0
+copy_folder	x: Int	0
+shell	x: Int	0
+stop	x: Int	0
+spaceless	x: Int	0
+if_stmt	x: Int	0
+else_if	x: Int	0
+setstr_line	x: Int	0
+setstr_block	x: Int	0
+func_call	x: Int	0
+wordrun_prefix	x: Int	2
+strlit_prefix	x: Int	-1
+import_file	x:	Int	0
+fillcopy	x:	Int	0
+copy_folder	x:	Int	0
+shell	x:	Int	0
+stop	x:	Int	0
+spaceless	x:	Int	0
+if_stmt	x:	Int	0
+else_if	x:	Int	0
+setstr_line	x:	Int	0
+setstr_block	x:	Int	0
+func_call	x:	Int	0
+wordrun_prefix	x:	Int	2
+strlit_prefix	x:	Int	-1
+import_file	١٢٣	0
+fillcopy	١٢٣	0
+copy_folder	١٢٣	0
+shell	١٢٣	0
+stop	١٢٣	0
+spaceless	١٢٣	0
+if_stmt	١٢٣	0
+else_if	١٢٣	0
+setstr_line	١٢٣	0
+setstr_block	١٢٣	0
+func_call	١٢٣	0
+wordrun_prefix	١٢٣	6
+strlit_prefix	١٢٣	-1
+import_file	x: Int = ١٢٣	0
+fillcopy	x: Int = ١٢٣	0
+copy_folder	x: Int = ١٢٣	0
+shell	x: Int = ١٢٣	0
+stop	x: Int = ١٢٣	0
+spaceless	x: Int = ١٢٣	0
+if_stmt	x: Int = ١٢٣	0
+else_if	x: Int = ١٢٣	0
+setstr_line	x: Int = ١٢٣	0
+setstr_block	x: Int = ١٢٣	0
+func_call	x: Int = ١٢٣	0
+wordrun_prefix	x: Int = ١٢٣	2
+strlit_prefix	x: Int = ١٢٣	-1
+import_file	#café #naïve	0
+fillcopy	#café #naïve	0
+copy_folder	#café #naïve	0
+shell	#café #naïve	0
+stop	#café #naïve	0
+spaceless	#café #naïve	0
+if_stmt	#café #naïve	0
+else_if	#café #naïve	0
+setstr_line	#café #naïve	0
+setstr_block	#café #naïve	0
+func_call	#café #naïve	0
+wordrun_prefix	#café #naïve	6
+strlit_prefix	#café #naïve	-1
+import_file	a b: Int	0
+fillcopy	a b: Int	0
+copy_folder	a b: Int	0
+shell	a b: Int	0
+stop	a b: Int	0
+spaceless	a b: Int	0
+if_stmt	a b: Int	0
+else_if	a b: Int	0
+setstr_line	a b: Int	0
+setstr_block	a b: Int	0
+func_call	a b: Int	0
+wordrun_prefix	a b: Int	1
+strlit_prefix	a b: Int	-1
+import_file	SalesOrder	0
+fillcopy	SalesOrder	0
+copy_folder	SalesOrder	0
+shell	SalesOrder	0
+stop	SalesOrder	0
+spaceless	SalesOrder	0
+if_stmt	SalesOrder	0
+else_if	SalesOrder	0
+setstr_line	SalesOrder	0
+setstr_block	SalesOrder	0
+func_call	SalesOrder	0
+wordrun_prefix	SalesOrder	10
+strlit_prefix	SalesOrder	-1
+import_file	sales order	0
+fillcopy	sales order	0
+copy_folder	sales order	0
+shell	sales order	0
+stop	sales order	0
+spaceless	sales order	0
+if_stmt	sales order	0
+else_if	sales order	0
+setstr_line	sales order	0
+setstr_block	sales order	0
+func_call	sales order	0
+wordrun_prefix	sales order	5
+strlit_prefix	sales order	-1
+import_file	sales-order	0
+fillcopy	sales-order	0
+copy_folder	sales-order	0
+shell	sales-order	0
+stop	sales-order	0
+spaceless	sales-order	0
+if_stmt	sales-order	0
+else_if	sales-order	0
+setstr_line	sales-order	0
+setstr_block	sales-order	0
+func_call	sales-order	0
+wordrun_prefix	sales-order	11
+strlit_prefix	sales-order	-1
+import_file	sales_order	0
+fillcopy	sales_order	0
+copy_folder	sales_order	0
+shell	sales_order	0
+stop	sales_order	0
+spaceless	sales_order	0
+if_stmt	sales_order	0
+else_if	sales_order	0
+setstr_line	sales_order	0
+setstr_block	sales_order	0
+func_call	sales_order	0
+wordrun_prefix	sales_order	11
+strlit_prefix	sales_order	-1
+import_file	Order2Go	0
+fillcopy	Order2Go	0
+copy_folder	Order2Go	0
+shell	Order2Go	0
+stop	Order2Go	0
+spaceless	Order2Go	0
+if_stmt	Order2Go	0
+else_if	Order2Go	0
+setstr_line	Order2Go	0
+setstr_block	Order2Go	0
+func_call	Order2Go	0
+wordrun_prefix	Order2Go	8
+strlit_prefix	Order2Go	-1
+import_file	ABCDef	0
+fillcopy	ABCDef	0
+copy_folder	ABCDef	0
+shell	ABCDef	0
+stop	ABCDef	0
+spaceless	ABCDef	0
+if_stmt	ABCDef	0
+else_if	ABCDef	0
+setstr_line	ABCDef	0
+setstr_block	ABCDef	0
+func_call	ABCDef	0
+wordrun_prefix	ABCDef	6
+strlit_prefix	ABCDef	-1
+import_file	ABC	0
+fillcopy	ABC	0
+copy_folder	ABC	0
+shell	ABC	0
+stop	ABC	0
+spaceless	ABC	0
+if_stmt	ABC	0
+else_if	ABC	0
+setstr_line	ABC	0
+setstr_block	ABC	0
+func_call	ABC	0
+wordrun_prefix	ABC	3
+strlit_prefix	ABC	-1
+import_file	abcDEF	0
+fillcopy	abcDEF	0
+copy_folder	abcDEF	0
+shell	abcDEF	0
+stop	abcDEF	0
+spaceless	abcDEF	0
+if_stmt	abcDEF	0
+else_if	abcDEF	0
+setstr_line	abcDEF	0
+setstr_block	abcDEF	0
+func_call	abcDEF	0
+wordrun_prefix	abcDEF	6
+strlit_prefix	abcDEF	-1
+import_file	a1B2	0
+fillcopy	a1B2	0
+copy_folder	a1B2	0
+shell	a1B2	0
+stop	a1B2	0
+spaceless	a1B2	0
+if_stmt	a1B2	0
+else_if	a1B2	0
+setstr_line	a1B2	0
+setstr_block	a1B2	0
+func_call	a1B2	0
+wordrun_prefix	a1B2	4
+strlit_prefix	a1B2	-1
+import_file	1stItem	0
+fillcopy	1stItem	0
+copy_folder	1stItem	0
+shell	1stItem	0
+stop	1stItem	0
+spaceless	1stItem	0
+if_stmt	1stItem	0
+else_if	1stItem	0
+setstr_line	1stItem	0
+setstr_block	1stItem	0
+func_call	1stItem	0
+wordrun_prefix	1stItem	7
+strlit_prefix	1stItem	-1
+import_file	9lives	0
+fillcopy	9lives	0
+copy_folder	9lives	0
+shell	9lives	0
+stop	9lives	0
+spaceless	9lives	0
+if_stmt	9lives	0
+else_if	9lives	0
+setstr_line	9lives	0
+setstr_block	9lives	0
+func_call	9lives	0
+wordrun_prefix	9lives	6
+strlit_prefix	9lives	-1
+import_file	snake_case_already	0
+fillcopy	snake_case_already	0
+copy_folder	snake_case_already	0
+shell	snake_case_already	0
+stop	snake_case_already	0
+spaceless	snake_case_already	0
+if_stmt	snake_case_already	0
+else_if	snake_case_already	0
+setstr_line	snake_case_already	0
+setstr_block	snake_case_already	0
+func_call	snake_case_already	0
+wordrun_prefix	snake_case_already	18
+strlit_prefix	snake_case_already	-1
+import_file	kebab-case-already	0
+fillcopy	kebab-case-already	0
+copy_folder	kebab-case-already	0
+shell	kebab-case-already	0
+stop	kebab-case-already	0
+spaceless	kebab-case-already	0
+if_stmt	kebab-case-already	0
+else_if	kebab-case-already	0
+setstr_line	kebab-case-already	0
+setstr_block	kebab-case-already	0
+func_call	kebab-case-already	0
+wordrun_prefix	kebab-case-already	18
+strlit_prefix	kebab-case-already	-1
+import_file	with space	0
+fillcopy	with space	0
+copy_folder	with space	0
+shell	with space	0
+stop	with space	0
+spaceless	with space	0
+if_stmt	with space	0
+else_if	with space	0
+setstr_line	with space	0
+setstr_block	with space	0
+func_call	with space	0
+wordrun_prefix	with space	4
+strlit_prefix	with space	-1
+import_file	  lead trail  	0
+fillcopy	  lead trail  	0
+copy_folder	  lead trail  	0
+shell	  lead trail  	0
+stop	  lead trail  	0
+spaceless	  lead trail  	0
+if_stmt	  lead trail  	0
+else_if	  lead trail  	0
+setstr_line	  lead trail  	0
+setstr_block	  lead trail  	0
+func_call	  lead trail  	0
+wordrun_prefix	  lead trail  	-1
+strlit_prefix	  lead trail  	-1
+import_file	under_score	0
+fillcopy	under_score	0
+copy_folder	under_score	0
+shell	under_score	0
+stop	under_score	0
+spaceless	under_score	0
+if_stmt	under_score	0
+else_if	under_score	0
+setstr_line	under_score	0
+setstr_block	under_score	0
+func_call	under_score	0
+wordrun_prefix	under_score	11
+strlit_prefix	under_score	-1
+import_file	dot.name	0
+fillcopy	dot.name	0
+copy_folder	dot.name	0
+shell	dot.name	0
+stop	dot.name	0
+spaceless	dot.name	0
+if_stmt	dot.name	0
+else_if	dot.name	0
+setstr_line	dot.name	0
+setstr_block	dot.name	0
+func_call	dot.name	0
+wordrun_prefix	dot.name	8
+strlit_prefix	dot.name	-1
+import_file	com.example app	0
+fillcopy	com.example app	0
+copy_folder	com.example app	0
+shell	com.example app	0
+stop	com.example app	0
+spaceless	com.example app	0
+if_stmt	com.example app	0
+else_if	com.example app	0
+setstr_line	com.example app	0
+setstr_block	com.example app	0
+func_call	com.example app	0
+wordrun_prefix	com.example app	11
+strlit_prefix	com.example app	-1
+import_file	my/package	0
+fillcopy	my/package	0
+copy_folder	my/package	0
+shell	my/package	0
+stop	my/package	0
+spaceless	my/package	0
+if_stmt	my/package	0
+else_if	my/package	0
+setstr_line	my/package	0
+setstr_block	my/package	0
+func_call	my/package	0
+wordrun_prefix	my/package	10
+strlit_prefix	my/package	-1
+import_file	a--b	0
+fillcopy	a--b	0
+copy_folder	a--b	0
+shell	a--b	0
+stop	a--b	0
+spaceless	a--b	0
+if_stmt	a--b	0
+else_if	a--b	0
+setstr_line	a--b	0
+setstr_block	a--b	0
+func_call	a--b	0
+wordrun_prefix	a--b	4
+strlit_prefix	a--b	-1
+import_file	x!!y	0
+fillcopy	x!!y	0
+copy_folder	x!!y	0
+shell	x!!y	0
+stop	x!!y	0
+spaceless	x!!y	0
+if_stmt	x!!y	0
+else_if	x!!y	0
+setstr_line	x!!y	0
+setstr_block	x!!y	0
+func_call	x!!y	0
+wordrun_prefix	x!!y	4
+strlit_prefix	x!!y	-1
+import_file	XMLHttpRequest	0
+fillcopy	XMLHttpRequest	0
+copy_folder	XMLHttpRequest	0
+shell	XMLHttpRequest	0
+stop	XMLHttpRequest	0
+spaceless	XMLHttpRequest	0
+if_stmt	XMLHttpRequest	0
+else_if	XMLHttpRequest	0
+setstr_line	XMLHttpRequest	0
+setstr_block	XMLHttpRequest	0
+func_call	XMLHttpRequest	0
+wordrun_prefix	XMLHttpRequest	14
+strlit_prefix	XMLHttpRequest	-1
+import_file	version2Final	0
+fillcopy	version2Final	0
+copy_folder	version2Final	0
+shell	version2Final	0
+stop	version2Final	0
+spaceless	version2Final	0
+if_stmt	version2Final	0
+else_if	version2Final	0
+setstr_line	version2Final	0
+setstr_block	version2Final	0
+func_call	version2Final	0
+wordrun_prefix	version2Final	13
+strlit_prefix	version2Final	-1
+import_file	getHTTP2Response	0
+fillcopy	getHTTP2Response	0
+copy_folder	getHTTP2Response	0
+shell	getHTTP2Response	0
+stop	getHTTP2Response	0
+spaceless	getHTTP2Response	0
+if_stmt	getHTTP2Response	0
+else_if	getHTTP2Response	0
+setstr_line	getHTTP2Response	0
+setstr_block	getHTTP2Response	0
+func_call	getHTTP2Response	0
+wordrun_prefix	getHTTP2Response	16
+strlit_prefix	getHTTP2Response	-1
+import_file	simple	0
+fillcopy	simple	0
+copy_folder	simple	0
+shell	simple	0
+stop	simple	0
+spaceless	simple	0
+if_stmt	simple	0
+else_if	simple	0
+setstr_line	simple	0
+setstr_block	simple	0
+func_call	simple	0
+wordrun_prefix	simple	6
+strlit_prefix	simple	-1
+import_file	A	0
+fillcopy	A	0
+copy_folder	A	0
+shell	A	0
+stop	A	0
+spaceless	A	0
+if_stmt	A	0
+else_if	A	0
+setstr_line	A	0
+setstr_block	A	0
+func_call	A	0
+wordrun_prefix	A	1
+strlit_prefix	A	-1
+import_file	z9	0
+fillcopy	z9	0
+copy_folder	z9	0
+shell	z9	0
+stop	z9	0
+spaceless	z9	0
+if_stmt	z9	0
+else_if	z9	0
+setstr_line	z9	0
+setstr_block	z9	0
+func_call	z9	0
+wordrun_prefix	z9	2
+strlit_prefix	z9	-1
+import_file	0	0
+fillcopy	0	0
+copy_folder	0	0
+shell	0	0
+stop	0	0
+spaceless	0	0
+if_stmt	0	0
+else_if	0	0
+setstr_line	0	0
+setstr_block	0	0
+func_call	0	0
+wordrun_prefix	0	1
+strlit_prefix	0	-1
+import_file	99 bottles	0
+fillcopy	99 bottles	0
+copy_folder	99 bottles	0
+shell	99 bottles	0
+stop	99 bottles	0
+spaceless	99 bottles	0
+if_stmt	99 bottles	0
+else_if	99 bottles	0
+setstr_line	99 bottles	0
+setstr_block	99 bottles	0
+func_call	99 bottles	0
+wordrun_prefix	99 bottles	2
+strlit_prefix	99 bottles	-1
+import_file	café au lait	0
+fillcopy	café au lait	0
+copy_folder	café au lait	0
+shell	café au lait	0
+stop	café au lait	0
+spaceless	café au lait	0
+if_stmt	café au lait	0
+else_if	café au lait	0
+setstr_line	café au lait	0
+setstr_block	café au lait	0
+func_call	café au lait	0
+wordrun_prefix	café au lait	5
+strlit_prefix	café au lait	-1
+import_file	naïve	0
+fillcopy	naïve	0
+copy_folder	naïve	0
+shell	naïve	0
+stop	naïve	0
+spaceless	naïve	0
+if_stmt	naïve	0
+else_if	naïve	0
+setstr_line	naïve	0
+setstr_block	naïve	0
+func_call	naïve	0
+wordrun_prefix	naïve	6
+strlit_prefix	naïve	-1
+import_file	order-id-2	0
+fillcopy	order-id-2	0
+copy_folder	order-id-2	0
+shell	order-id-2	0
+stop	order-id-2	0
+spaceless	order-id-2	0
+if_stmt	order-id-2	0
+else_if	order-id-2	0
+setstr_line	order-id-2	0
+setstr_block	order-id-2	0
+func_call	order-id-2	0
+wordrun_prefix	order-id-2	10
+strlit_prefix	order-id-2	-1
+import_file	Sales Order Item	0
+fillcopy	Sales Order Item	0
+copy_folder	Sales Order Item	0
+shell	Sales Order Item	0
+stop	Sales Order Item	0
+spaceless	Sales Order Item	0
+if_stmt	Sales Order Item	0
+else_if	Sales Order Item	0
+setstr_line	Sales Order Item	0
+setstr_block	Sales Order Item	0
+func_call	Sales Order Item	0
+wordrun_prefix	Sales Order Item	5
+strlit_prefix	Sales Order Item	-1
+import_file	sales  double space	0
+fillcopy	sales  double space	0
+copy_folder	sales  double space	0
+shell	sales  double space	0
+stop	sales  double space	0
+spaceless	sales  double space	0
+if_stmt	sales  double space	0
+else_if	sales  double space	0
+setstr_line	sales  double space	0
+setstr_block	sales  double space	0
+func_call	sales  double space	0
+wordrun_prefix	sales  double space	5
+strlit_prefix	sales  double space	-1
+import_file	tab	here	0
+fillcopy	tab	here	0
+copy_folder	tab	here	0
+shell	tab	here	0
+stop	tab	here	0
+spaceless	tab	here	0
+if_stmt	tab	here	0
+else_if	tab	here	0
+setstr_line	tab	here	0
+setstr_block	tab	here	0
+func_call	tab	here	0
+wordrun_prefix	tab	here	3
+strlit_prefix	tab	here	-1
+import_file	under_score_mix ed	0
+fillcopy	under_score_mix ed	0
+copy_folder	under_score_mix ed	0
+shell	under_score_mix ed	0
+stop	under_score_mix ed	0
+spaceless	under_score_mix ed	0
+if_stmt	under_score_mix ed	0
+else_if	under_score_mix ed	0
+setstr_line	under_score_mix ed	0
+setstr_block	under_score_mix ed	0
+func_call	under_score_mix ed	0
+wordrun_prefix	under_score_mix ed	15
+strlit_prefix	under_score_mix ed	-1
+import_file	hyphen-and_underscore mix	0
+fillcopy	hyphen-and_underscore mix	0
+copy_folder	hyphen-and_underscore mix	0
+shell	hyphen-and_underscore mix	0
+stop	hyphen-and_underscore mix	0
+spaceless	hyphen-and_underscore mix	0
+if_stmt	hyphen-and_underscore mix	0
+else_if	hyphen-and_underscore mix	0
+setstr_line	hyphen-and_underscore mix	0
+setstr_block	hyphen-and_underscore mix	0
+func_call	hyphen-and_underscore mix	0
+wordrun_prefix	hyphen-and_underscore mix	21
+strlit_prefix	hyphen-and_underscore mix	-1

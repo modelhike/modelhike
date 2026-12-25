@@ -1,0 +1,269 @@
+namespace modelhike
+
+// Behavioral diff over two semantic IRs under the same finite profile.
+// Pure core: zero ambient effects.
+
+@derive(Copy, Eq, Show)
+pub enum DiffVerdict {
+    Identical,
+    Changed,
+    Unknown,
+    Incomparable,
+}
+
+pub fn DiffVerdict.as_str(v: DiffVerdict) -> str {
+    match v {
+        .Identical => "identical",
+        .Changed => "changed",
+        .Unknown => "unknown",
+        .Incomparable => "incomparable",
+    }
+}
+
+pub struct ChangeReviewQuestion {
+    pub topic: str,
+    pub question: str,
+    pub old_detail: str,
+    pub new_detail: str,
+}
+
+pub struct DiffReport {
+    pub verdict: DiffVerdict,
+    pub witness_actions: Vec<str>,
+    pub witness_detail: str,
+    pub old_states: u64,
+    pub new_states: u64,
+    pub questions: Vec<ChangeReviewQuestion>,
+}
+
+@derive(Copy)
+pub struct BehavioralDiff {}
+
+priv struct DiffSpace {
+    states: Vec<str>,
+    edges: Vec<str>,
+    paths: std.Map<str, Vec<str>>,
+    cutoff: bool,
+    violation_id: str,
+}
+
+priv fn diff_explore(ir: SemanticIr, profile: FiniteProfile) -> DiffSpace {
+    let model = IrVerifyModel { ir: ir.clone(), profile: profile.clone() }
+    let initial = explorer_initial_state(ir)
+    let initial_key = exploration_state_key(initial)
+    let visited = std.Map.new<str, bool>()
+    let state_keys = Vec.new<str>()
+    let edge_keys = Vec.new<str>()
+    let edge_set = std.Map.new<str, bool>()
+    let paths = std.Map.new<str, Vec<str>>()
+    let depths = std.Map.new<str, u64>()
+    let queue = Vec.new<str>()
+    queue.push(initial_key.clone())
+    visited.insert(initial_key.clone(), true)
+    state_keys.push(initial_key.clone())
+    paths.insert(initial_key.clone(), Vec.new<str>())
+    depths.insert(initial_key.clone(), 0u64)
+    let cutoff = false
+    let violation_id = ""
+    let head: u64 = 0
+    while head < queue.len() {
+        let key = queue[head].clone()
+        head += 1
+        let depth = depths.lookup_str(key) ?? 0u64
+        if profile.max_depth > 0 && depth >= profile.max_depth { cutoff = true; continue }
+        let state = exploration_state_decode(key)
+        let broken = Vec.new<verify.FailureId>()
+        ir_verify_failures(model, state, mut broken)
+        if !broken.is_empty() && violation_id.is_empty() { violation_id = broken[0].text() }
+        for action in enumerate_actions_for(ir, state, profile) {
+            if bfs_apply(model, state, action) is .Some(next) {
+                let next_key = exploration_state_key(next)
+                let edge_key = "${key}\n==${action.key}==>\n${next_key}"
+                if edge_set.lookup_str(edge_key) is .None {
+                    edge_set.insert(edge_key.clone(), true)
+                    edge_keys.push(edge_key.clone())
+                }
+                if visited.lookup_str(next_key) is .None {
+                    visited.insert(next_key.clone(), true)
+                    state_keys.push(next_key.clone())
+                    depths.insert(next_key.clone(), depth + 1)
+                    let path = paths.lookup_str(key) ?? Vec.new<str>()
+                    path.push(action.key.clone())
+                    paths.insert(next_key.clone(), path)
+                    queue.push(next_key.clone())
+                    if profile.max_states > 0 && visited.len() >= profile.max_states { cutoff = true }
+                }
+            }
+        }
+        if profile.max_states > 0 && visited.len() >= profile.max_states { cutoff = true; break }
+    }
+    DiffSpace { states: state_keys, edges: edge_keys, paths, cutoff, violation_id }
+}
+
+priv fn diff_state_set(space: DiffSpace) -> std.Map<str, bool> {
+    let out = std.Map.new<str, bool>()
+    for k in space.states { out.insert(k.clone(), true) }
+    out
+}
+
+priv fn diff_edge_set(space: DiffSpace) -> std.Map<str, bool> {
+    let out = std.Map.new<str, bool>()
+    for k in space.edges { out.insert(k.clone(), true) }
+    out
+}
+
+priv fn diff_questions(old_ir: SemanticIr, new_ir: SemanticIr) -> Vec<ChangeReviewQuestion> {
+    let out = Vec.new<ChangeReviewQuestion>()
+    for old_flow in old_ir.flows {
+        for old_t in old_flow.transitions {
+            let found = false
+            for new_flow in new_ir.flows {
+                for new_t in new_flow.transitions {
+                    if new_t.trigger == old_t.trigger {
+                        found = true
+                        if new_t.from_state != old_t.from_state || new_t.to_state != old_t.to_state {
+                            out.push(ChangeReviewQuestion {
+                                topic: "transition:${old_t.trigger}",
+                                question: "Transition '${old_t.trigger}' moved from '${old_t.from_state}->${old_t.to_state}' to '${new_t.from_state}->${new_t.to_state}'. How should in-flight instances in '${old_t.from_state}' be carried forward?",
+                                old_detail: "${old_t.from_state}->${old_t.to_state}",
+                                new_detail: "${new_t.from_state}->${new_t.to_state}",
+                            })
+                        }
+                        if new_t.roles != old_t.roles {
+                            out.push(ChangeReviewQuestion {
+                                topic: "roles:${old_t.trigger}",
+                                question: "Roles permitted for '${old_t.trigger}' changed. Should actors who previously could fire it retain any in-progress work?",
+                                old_detail: "${old_t.roles}",
+                                new_detail: "${new_t.roles}",
+                            })
+                        }
+                    }
+                }
+            }
+            if !found {
+                out.push(ChangeReviewQuestion {
+                    topic: "removed:${old_t.trigger}",
+                    question: "Transition '${old_t.trigger}' no longer exists in the new model. What should happen to instances relying on it?",
+                    old_detail: "${old_t.from_state}->${old_t.to_state}",
+                    new_detail: "<removed>",
+                })
+            }
+        }
+    }
+    for new_flow in new_ir.flows {
+        for new_t in new_flow.transitions {
+            let existed = false
+            for old_flow in old_ir.flows {
+                for old_t in old_flow.transitions {
+                    if old_t.trigger == new_t.trigger { existed = true }
+                }
+            }
+            if !existed {
+                out.push(ChangeReviewQuestion {
+                    topic: "added:${new_t.trigger}",
+                    question: "Transition '${new_t.trigger}' is new. Should existing instances be able to use it immediately?",
+                    old_detail: "<absent>",
+                    new_detail: "${new_t.from_state}->${new_t.to_state}",
+                })
+            }
+        }
+    }
+    for old_entity in old_ir.entities {
+        for new_entity in new_ir.entities {
+            if old_entity.id == new_entity.id {
+                for old_field in old_entity.fields {
+                    for new_field in new_entity.fields {
+                        if old_field.name == new_field.name && old_field.constraints != new_field.constraints {
+                            out.push(ChangeReviewQuestion {
+                                topic: "invariant:${old_field.name}",
+                                question: "Invariants on '${old_field.name}' changed. Are stored values that violate the new invariants acceptable?",
+                                old_detail: "${old_field.constraints.len()} constraint(s)",
+                                new_detail: "${new_field.constraints.len()} constraint(s)",
+                            })
+                        }
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+priv fn diff_trace_key(state_key: str) -> str {
+    // first line of an edge key is the source state; used for witness lookup
+    state_key.clone()
+}
+
+/// Compares old and new model behavior under the same profile. `Identical`
+/// requires exact agreement of the reachable state and edge sets; any
+/// divergence yields `Changed` with a concrete discriminating witness; a
+/// cutoff in either exploration is honestly reported `Unknown`.
+pub fn BehavioralDiff.compare(old_ir: SemanticIr, new_ir: SemanticIr, profile: FiniteProfile) -> DiffReport {
+    let questions = diff_questions(old_ir, new_ir)
+    let old_space = diff_explore(old_ir, profile)
+    let new_space = diff_explore(new_ir, profile)
+    let base = DiffReport {
+        verdict: DiffVerdict.Unknown,
+        witness_actions: Vec.new<str>(),
+        witness_detail: "",
+        old_states: old_space.states.len(),
+        new_states: new_space.states.len(),
+        questions: questions.clone(),
+    }
+    if old_space.cutoff || new_space.cutoff {
+        return DiffReport { verdict: DiffVerdict.Unknown, witness_detail: "exploration cutoff hit; behavioral equivalence cannot be decided within this profile", ..base }
+    }
+    if old_space.violation_id != new_space.violation_id {
+        return DiffReport {
+            verdict: DiffVerdict.Changed,
+            witness_detail: "invariant violation status differs: old='${old_space.violation_id}' new='${new_space.violation_id}'",
+            ..base
+        }
+    }
+    let old_states = diff_state_set(old_space)
+    let new_states = diff_state_set(new_space)
+    // state present in new but not old, or vice versa
+    for k in new_space.states {
+        if old_states.lookup_str(k) is .None {
+            let path = new_space.paths.lookup_str(k) ?? Vec.new<str>()
+            return DiffReport {
+                verdict: DiffVerdict.Changed,
+                witness_actions: path.clone(),
+                witness_detail: "state reachable in NEW model but not in old: ${k}",
+                ..base
+            }
+        }
+    }
+    for k in old_space.states {
+        if new_states.lookup_str(k) is .None {
+            let path = old_space.paths.lookup_str(k) ?? Vec.new<str>()
+            return DiffReport {
+                verdict: DiffVerdict.Changed,
+                witness_actions: path.clone(),
+                witness_detail: "state reachable in OLD model but not in new: ${k}",
+                ..base
+            }
+        }
+    }
+    let old_edges = diff_edge_set(old_space)
+    let new_edges = diff_edge_set(new_space)
+    for e in old_space.edges {
+        if new_edges.lookup_str(e) is .None {
+            return DiffReport {
+                verdict: DiffVerdict.Changed,
+                witness_detail: "transition edge present in OLD model but not in new",
+                ..base
+            }
+        }
+    }
+    for e in new_space.edges {
+        if old_edges.lookup_str(e) is .None {
+            return DiffReport {
+                verdict: DiffVerdict.Changed,
+                witness_detail: "transition edge present in NEW model but not in old",
+                ..base
+            }
+        }
+    }
+    DiffReport { verdict: DiffVerdict.Identical, ..base }
+}

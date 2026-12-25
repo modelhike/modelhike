@@ -1,0 +1,426 @@
+namespace modelhike
+
+fn test_span() -> SourceSpan {
+    SourceSpan.new("test.modelhike", 0, 10, 1, 1, "", 0)
+}
+
+test "property parser handles required markers descriptions defaults values constraints attributes implications and tags" {
+    let p = Property.parse_line("* full Name: String = \"unknown\" <\"draft\", active> {min = 1, @Positive} (backend, unique = true) [indexed] #simple -- display name", test_span()) ?? return assert false
+    assert p.givenname == "full Name"
+    assert p.name == "fullName"
+    assert p.required == .Mandatory
+    assert p.type_info.kind == .String
+    assert p.default_value == .Some("\"unknown\"")
+    assert p.valid_value_set == ["\"draft\"", "active"]
+    assert p.constraints.len() == 1
+    assert p.applied_constraints == ["Positive"]
+    assert p.attributes.len() == 2
+    assert p.technical_implications == ["indexed"]
+    assert p.tags.len() == 1
+    assert p.description == .Some("display name")
+}
+
+test "property parser handles primary optional conditional cardinality and reference targets" {
+    let pk = Property.parse_line("** id: ID", test_span()) ?? return assert false
+    assert pk.required == .PrimaryKey
+    assert pk.is_object_id
+
+    let opt = Property.parse_line("- status: String", test_span()) ?? return assert false
+    assert opt.required == .Optional
+
+    let cond = Property.parse_line("*? score: Int", test_span()) ?? return assert false
+    assert cond.required == .Conditional
+
+    let refs = Property.parse_line("* customer: Reference@Customer.id", test_span()) ?? return assert false
+    if refs.type_info.kind is .Reference(target) {
+        assert target.target_name == "Customer"
+        assert target.field_name == .Some("id")
+    } else {
+        assert false
+    }
+
+    let many = Property.parse_line("* items: Reference@Customer,Order[0..*]", test_span()) ?? return assert false
+    assert many.type_info.is_array
+    assert many.array_multiplicity == .LowerBound(0)
+    if many.type_info.kind is .MultiReference(targets) {
+        assert targets.len() == 2
+    } else {
+        assert false
+    }
+
+    let quoted = Property.parse_line("* owner: Reference@\"Department Lookup\".departmentId", test_span()) ?? return assert false
+    if quoted.type_info.kind is .Reference(target) {
+        assert target.target_name == "Department Lookup"
+        assert target.field_name == .Some("departmentId")
+    } else {
+        assert false
+    }
+}
+
+test "property parser expression default and private marker" {
+    let p = Property.parse_line("* total: Decimal = @CalculateTotal", test_span()) ?? return assert false
+    assert p.applied_default_expression == .Some("CalculateTotal")
+    assert p.default_value is .None
+    let private = Property.parse_line("_ internal Note: String", test_span()) ?? return assert false
+    assert private.required == .PrivateInternal
+}
+
+test "method parser handles parameters direction defaults return metadata attributes and tags" {
+    let m = MethodObject.parse_signature("~ calculate total(order: Order, --> total: Decimal = 0, <--> state: State): Decimal (backend) [db] #fast -- calculate it", test_span()) ?? return assert false
+    assert m.givenname == "calculate total"
+    assert m.name == "calculatetotal"
+    assert m.params.len() == 3
+    assert m.params[1].metadata.is_output
+    assert m.params[1].metadata.required == .Optional
+    assert m.params[1].metadata.default_value == .Some("0")
+    assert m.params[2].metadata.is_output
+    assert m.params[2].metadata.required == .Mandatory
+    assert m.return_type.kind == .Decimal
+    assert m.attributes.len() == 1
+    assert m.technical_implications == ["db"]
+    assert m.tags.len() == 1
+    assert m.description == .Some("calculate it")
+}
+
+test "parameter metadata preserves regex-captured technical implications" {
+    let meta = ParameterMetadata.parse_metadata_line("* amount: Decimal (backend) [db-index] #required -- input amount", test_span()) ?? return assert false
+    assert meta.required == .Mandatory
+    assert meta.attributes.len() == 1
+    assert meta.technical_implications == ["db-index"]
+    assert meta.tags.len() == 1
+    assert meta.description == .Some("input amount")
+}
+
+test "method parser uses paramless regex fallback including whitespace names and metadata" {
+    let m = MethodObject.parse_signature("calculate total: Decimal (backend, unique: true) [db] #fast // trailing", test_span()) ?? return assert false
+    assert m.givenname == "calculate total"
+    assert m.params.len() == 0
+    assert m.return_type.kind == .Decimal
+    assert m.attributes.len() == 2
+    assert m.attributes[1].key == "unique"
+    assert m.attributes[1].value == "true"
+    assert m.technical_implications == ["db"]
+    assert m.tags.len() == 1
+
+    assert MethodObject.parse_signature("9 invalid: Decimal", test_span()) is .None
+}
+
+test "method line predicate uses the regex signature grammar" {
+    assert MethodObject.can_parse_line("save(order: Order): Decimal")
+    assert MethodObject.can_parse_line("~ save(order: Order)")
+    assert MethodObject.can_parse_line("paramless action: Decimal #fast")
+    assert !MethodObject.can_parse_line("save(")
+    assert !MethodObject.can_parse_line("9 invalid: Decimal")
+}
+
+test "domain object headers use whole-line regex and reject fallback names" {
+    let valid_parser = LineParser.new("x", """
+        Customer Account (tier=core) [db] #entity
+        =========================================
+
+        """)
+    let valid = DomainObjectParser.parse(mut valid_parser) ?? return assert false
+    assert valid.givenname == "Customer Account"
+    assert valid.attributes.len() == 1
+    assert valid.technical_implications == ["db"]
+    assert valid.tags.len() == 1
+
+    let invalid_parser = LineParser.new("x", """
+        9Customer
+        =========
+
+        """)
+    assert DomainObjectParser.parse(mut invalid_parser) is .None
+
+    let malformed_attr_parser = LineParser.new("x", """
+        Customer (tier=)
+        ================
+
+        """)
+    assert DomainObjectParser.parse(mut malformed_attr_parser) is .None
+}
+
+test "domain parser reads properties methods annotations and api attached section" {
+    let text = """
+        Customer
+        ========
+        ** id: ID
+        * email: String
+        - status: String
+        ~ find(email: String): Customer
+
+        # APIs ["/customer"]
+        @ apis:: create, list, get-by-id, update, delete
+        ## list by status
+        #
+
+        """
+    let parser = LineParser.new("test.modelhike", text)
+    let obj = DomainObjectParser.parse(mut parser) ?? return assert false
+    assert obj.name == "Customer"
+    assert obj.properties.len() == 3
+    assert obj.methods.len() == 1
+    assert obj.attached_sections.len() == 1
+    let section = obj.attached_sections[0]
+    assert section.name == "APIs"
+    assert section.route_prefix == .Some("/customer")
+    assert section.annotations.len() == 1
+    assert section.annotations[0].values.len() == 5
+    assert section.apis.len() == 1
+    assert section.apis[0].api_type == .CustomList
+    assert section.apis[0].properties == ["status"]
+}
+
+test "dto parser reads derived properties" {
+    let text = """
+        CustomerDto
+        /===/
+        . full Name
+        . email #masked
+
+        """
+    let parser = LineParser.new("test.modelhike", text)
+    let dto = DtoObjectParser.parse(mut parser) ?? return assert false
+    assert dto.name == "CustomerDto"
+    assert dto.derived_properties.len() == 2
+    assert dto.derived_properties[0].name == "fullName"
+    assert dto.derived_properties[1].tags.len() == 1
+}
+
+test "method metadata lines merge prose requirements defaults constraints attributes values and output tags" {
+    let text = """
+        Order
+        =====
+        * id: Id
+        >>> Explains the next method
+        >>> * amount: Decimal = 0 <"NEW", "ACTIVE"> { min = 0 } (source=inherited) #output
+        ~ transfer(amount: Decimal): Decimal
+
+        """
+    let parser = LineParser.new("test.modelhike", text)
+    let obj = DomainObjectParser.parse(mut parser) ?? return assert false
+    assert obj.methods.len() == 1
+    let method = obj.methods[0]
+    assert method.description == .Some("Explains the next method")
+    assert method.params.len() == 1
+    let meta = method.params[0].metadata
+    assert meta.required == .Mandatory
+    assert meta.default_value == .Some("0")
+    assert meta.constraints.len() == 1
+    assert meta.constraints[0].name == "min"
+    assert meta.attributes.len() == 1
+    assert meta.valid_value_set == ["\"NEW\"", "\"ACTIVE\""]
+    assert meta.tags.len() == 1
+    assert meta.is_output
+}
+
+test "method metadata supports optional output inout and multiple parameters" {
+    let text = """
+        Service
+        =======
+        >>> - notes: String = nil
+        >>> --> amount: Float
+        >>> <--> buffer: String
+        ~ fill(notes: String, amount: Float, buffer: String)
+
+        """
+    let parser = LineParser.new("test.modelhike", text)
+    let obj = DomainObjectParser.parse(mut parser) ?? return assert false
+    let method = obj.methods[0]
+    assert method.params.len() == 3
+    assert method.params[0].metadata.required == .Optional
+    assert method.params[0].metadata.default_value == .Some("nil")
+    assert method.params[1].metadata.required == .Optional
+    assert method.params[1].metadata.is_output
+    assert method.params[2].metadata.required == .Mandatory
+    assert method.params[2].metadata.is_output
+}
+
+test "setext method preserves triple metadata" {
+    let text = """
+        Thing
+        =====
+        * id: Id
+        >>> * percent: Float = 0 { min = 0 }
+        applyDiscount(percent: Float): Thing
+        ---------------------------------
+
+        """
+    let parser = LineParser.new("test.modelhike", text)
+    let obj = DomainObjectParser.parse(mut parser) ?? return assert false
+    assert obj.methods.len() == 1
+    assert obj.methods[0].params[0].metadata.required == .Mandatory
+    assert obj.methods[0].params[0].metadata.default_value == .Some("0")
+}
+
+test "predicate constraints are preserved as unnamed expressions" {
+    let p = Property.parse_line("* salary : Int { salary > 0 }", test_span()) ?? return assert false
+    assert p.constraints.len() == 1
+    assert p.constraints[0].name == ""
+    assert p.constraints[0].value == "salary > 0"
+}
+
+test "tilde method uses exact fence after blank lines without consuming next member" {
+    let parser = LineParser.new("test", """
+        Order
+        =====
+        ~ run()
+
+        ````
+        let x = 1
+
+        ```
+        return x
+        ````
+        ~ next()
+        -- next method
+        * name: String
+        """)
+    let obj = DomainObjectParser.parse(mut parser) ?? return assert false
+    assert obj.methods.len() == 2
+    let logic = obj.methods[0].logic ?? return assert false
+    assert logic.statements.len() == 3
+    assert logic.statements[1].text == "```"
+    assert obj.methods[1].logic is .None
+    assert obj.methods[1].description == .Some("next method")
+    assert obj.properties.len() == 1
+}
+
+test "tilde method without closing fence consumes through end of object input" {
+    let parser = LineParser.new("test", """
+        Order
+        =====
+        ~ run()
+        ```
+        let x = 1
+        * name: String
+        """)
+    let obj = DomainObjectParser.parse(mut parser) ?? return assert false
+    assert obj.methods.len() == 1
+    let logic = obj.methods[0].logic ?? return assert false
+    assert logic.statements.len() == 2
+    assert logic.statements[0].kind == .Let
+    assert logic.statements[1].kind == .Unknown
+    assert obj.properties.is_empty()
+}
+
+test "setext methods collect statements until the next member" {
+    let parser = LineParser.new("test", """
+        Order
+        =====
+        execute()
+        ---------
+
+        let x = 1
+        try work
+        while ready
+        notify done
+        ---
+        * name: String
+        """)
+    let obj = DomainObjectParser.parse(mut parser) ?? return assert false
+    assert obj.methods.len() == 1
+    let logic = obj.methods[0].logic ?? return assert false
+    assert logic.statements.len() == 4
+    assert logic.statements[0].kind == .Let
+    assert logic.statements[1].kind == .Try
+    assert logic.statements[2].kind == .While
+    assert logic.statements[3].kind == .Notify
+    assert obj.properties.len() == 1
+}
+
+test "setext closing fence wins over a paramless return signature ambiguity" {
+    let parser = LineParser.new("test", """
+        Order
+        =====
+        execute()
+        ---------
+        let x = 1
+        return x
+        ---
+        ~ next()
+        """)
+    let obj = DomainObjectParser.parse(mut parser) ?? return assert false
+    assert obj.methods.len() == 2
+    assert obj.methods[0].givenname == "execute"
+    let logic = obj.methods[0].logic ?? return assert false
+    assert logic.statements.len() == 2
+    assert logic.statements[0].kind == .Let
+    assert logic.statements[1].kind == .Return
+    assert logic.statements[1].text == "x"
+    assert obj.methods[1].givenname == "next"
+}
+
+test "setext logic treats longer dash runs as content, not closing fences" {
+    let parser = LineParser.new("test", """
+        Order
+        =====
+        execute()
+        ---------
+        return x
+        ----
+        return y
+        ---
+        ~ next()
+        """)
+    let obj = DomainObjectParser.parse(mut parser) ?? return assert false
+    assert obj.methods.len() == 2
+    let logic = obj.methods[0].logic ?? return assert false
+    assert logic.statements.len() == 3
+    assert logic.statements[0].kind == .Return
+    assert logic.statements[1].kind == .Unknown
+    assert logic.statements[2].kind == .Return
+    assert logic.statements[2].text == "y"
+    assert obj.methods[1].givenname == "next"
+}
+
+test "setext logic without closing fence stops before next field member" {
+    let parser = LineParser.new("test", """
+        Order
+        =====
+        execute()
+        ---------
+        return x
+        * name: String
+        - note: String
+        """)
+    let obj = DomainObjectParser.parse(mut parser) ?? return assert false
+    assert obj.methods.len() == 1
+    let logic = obj.methods[0].logic ?? return assert false
+    assert logic.statements.len() == 1
+    assert logic.statements[0].kind == .Return
+    assert logic.statements[0].text == "x"
+    assert obj.properties.len() == 2
+    assert obj.properties[0].givenname == "name"
+    assert obj.properties[1].givenname == "note"
+}
+
+test "entity and dto descriptions attach to the most recent member" {
+    let entity_parser = LineParser.new("test", """
+        Order
+        =====
+        -- entity description
+        * name: String
+        -- property description
+        ~ process()
+        -- method description
+        """)
+    let entity = DomainObjectParser.parse(mut entity_parser) ?? return assert false
+    assert entity.description == .Some("entity description")
+    assert entity.properties[0].description == .Some("property description")
+    assert entity.methods[0].description == .Some("method description")
+
+    let dto_parser = LineParser.new("test", """
+        OrderDto
+        /===/
+        -- dto description
+        . name
+        -- derived description
+        ~ process()
+        -- method description
+        """)
+    let dto = DtoObjectParser.parse(mut dto_parser) ?? return assert false
+    assert dto.description == .Some("dto description")
+    assert dto.derived_properties[0].description == .Some("derived description")
+    assert dto.methods[0].description == .Some("method description")
+}

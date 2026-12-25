@@ -1,0 +1,118 @@
+namespace modelhike
+
+@derive(Eq, Show)
+pub struct ConfigEntry {
+    pub key: str,
+    pub value: str,
+    pub span: SourceSpan,
+}
+
+pub fn ConfigEntry.new(key: str, value: str, move span: SourceSpan) -> ConfigEntry {
+    ConfigEntry { key: key.clone(), value: value.clone(), span }
+}
+
+@derive(Show)
+pub struct ConfigFile {
+    pub identifier: str,
+    pub entries: Vec<ConfigEntry>,
+}
+
+pub fn ConfigFile.new(identifier: str) -> ConfigFile {
+    ConfigFile { identifier: identifier.clone(), entries: Vec.new<ConfigEntry>() }
+}
+
+priv fn config_unquote(value: str) -> str {
+    let t = std.text.trim(value)
+    if t.len() >= 2 && ((t.starts_with("\"") && t.ends_with("\"")) || (t.starts_with("'") && t.ends_with("'"))) {
+        let out = std.text.Builder.new()
+        out.push_str_range(t, 1, t.len() - 2)
+        out.finish()
+    } else {
+        t
+    }
+}
+
+priv fn config_find_byte(line: str, wanted: u8) -> Option<u64> {
+    let bytes = std.bytes.of_str(line)
+    let quote: u8 = 0
+    for i in 0..line.len() {
+        let b = bytes[i]
+        if quote != 0u8 {
+            if b == quote { quote = 0 }
+        } else if b == '"' || b == '\'' {
+            quote = b
+        } else if b == wanted {
+            return .Some(i)
+        }
+    }
+    .None
+}
+
+priv fn config_piece(line: str, from: u64, to: u64) -> str {
+    let out = std.text.Builder.new()
+    out.push_str_range(line, from, to - from)
+    out.finish()
+}
+
+priv fn config_split_at(line: str, wanted: u8) -> Option<(str, str)> {
+    if config_find_byte(line, wanted) is .Some(at) {
+        return .Some((std.text.trim(config_piece(line, 0, at)), config_unquote(config_piece(line, at + 1, line.len()))))
+    }
+    .None
+}
+
+priv fn config_split_key_value(line: str) -> Option<(str, str)> {
+    if config_split_at(line, '=') is .Some(pair) { return .Some(pair) }
+    if config_split_at(line, ':') is .Some(pair) { return .Some(pair) }
+    .None
+}
+
+pub fn ConfigFile.parse(identifier: str, source: str) -> ConfigFile {
+    let parser = LineParser.new(identifier, source)
+    let out = ConfigFile.new(identifier)
+    let in_front_matter = false
+    while parser.lines_remaining() {
+        let line = parser.current_line()
+        let span = parser.current_span(0)
+        parser.skip_line()
+        if LineParser.has_only(line, '-') {
+            in_front_matter = !in_front_matter
+            continue
+        }
+        if line.is_empty() || line.starts_with("//") || line.starts_with("#") { continue }
+        if config_split_key_value(line) is .Some((key, value)) {
+            if !key.is_empty() {
+                out.entries.push(ConfigEntry.new(key, value, move span))
+            }
+        }
+    }
+    out
+}
+
+pub fn ConfigFile.len(c: ConfigFile) -> u64 {
+    c.entries.len()
+}
+
+pub fn ConfigFile.is_empty(c: ConfigFile) -> bool {
+    c.entries.is_empty()
+}
+
+pub fn ConfigFile.get(c: ConfigFile, key: str) -> Option<str> {
+    let wanted = std.text.lower(key)
+    for entry in c.entries {
+        if std.text.lower(entry.key) == wanted { return .Some(entry.value.clone()) }
+    }
+    .None
+}
+
+pub fn ConfigFile.has(c: ConfigFile, key: str) -> bool {
+    c.get(key) is .Some
+}
+
+pub fn ConfigFile.keys(c: ConfigFile) -> Vec<str> {
+    let out = Vec.new<str>()
+    for entry in c.entries {
+        out.push(entry.key.clone())
+    }
+    out
+}

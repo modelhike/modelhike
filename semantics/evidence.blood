@@ -1,0 +1,497 @@
+namespace modelhike
+
+// Schema-conformant evidence, policy, artifacts, and trace models matching
+// `contracts/{evidence,artifacts,policy,trace}.schema.json` exactly, plus the
+// fail-closed strict evaluation gate.
+
+pub fn evidence_is_hash(text: str) -> bool {
+    if text.len() != 64 { return false }
+    for b in std.bytes.of_str(text) {
+        let digit = b >= '0' && b <= '9'
+        let lower = b >= 'a' && b <= 'f'
+        if !digit && !lower { return false }
+    }
+    true
+}
+
+pub fn evidence_kind_valid(kind: str) -> bool {
+    ["model_check", "reachability", "property_test", "conformance", "integration", "independent_acceptance", "translation", "monitor"].to_vec().contains(kind)
+}
+
+pub fn evidence_status_valid(status: str) -> bool {
+    ["exhaustive_finite", "bounded", "reachable", "tested", "violated", "unknown", "unsupported", "not_run", "stale"].to_vec().contains(status)
+}
+
+/// Statuses a kind may pass with under the strict gate: model_check allows
+/// exhaustive_finite (bounded is never an implicit pass — it must be explicitly
+/// present in allowedStatuses AND complete=false per the gate contract), reachability
+/// allows reachable, everything else only tested.
+pub fn evidence_good_statuses(kind: str) -> Vec<str> {
+    if kind == "model_check" { return ["exhaustive_finite", "bounded"].to_vec() }
+    if kind == "reachability" { return ["reachable"].to_vec() }
+    ["tested"].to_vec()
+}
+
+@derive(Eq, Show)
+pub struct EvidenceIdentity {
+    pub source: str,
+    pub ir: str,
+    pub blueprints: str,
+    pub profile: str,
+    pub engine: str,
+    pub blood: str,
+    pub target: str,
+    pub adapter: str,
+    pub environment: str,
+    pub scenarios: str,
+    pub independent_fixtures: str,
+    pub policy: str,
+}
+
+pub fn EvidenceIdentity.all_hashed(id: EvidenceIdentity) -> bool {
+    evidence_is_hash(id.source)
+        && evidence_is_hash(id.ir)
+        && evidence_is_hash(id.blueprints)
+        && evidence_is_hash(id.profile)
+        && evidence_is_hash(id.engine)
+        && evidence_is_hash(id.blood)
+        && evidence_is_hash(id.target)
+        && evidence_is_hash(id.adapter)
+        && evidence_is_hash(id.environment)
+        && evidence_is_hash(id.scenarios)
+        && evidence_is_hash(id.independent_fixtures)
+        && evidence_is_hash(id.policy)
+}
+
+pub fn EvidenceIdentity.to_json_value(id: EvidenceIdentity) -> JsonValue {
+    JsonValue.object([
+        JsonField.new("source", .Str(id.source.clone())),
+        JsonField.new("ir", .Str(id.ir.clone())),
+        JsonField.new("blueprints", .Str(id.blueprints.clone())),
+        JsonField.new("profile", .Str(id.profile.clone())),
+        JsonField.new("engine", .Str(id.engine.clone())),
+        JsonField.new("blood", .Str(id.blood.clone())),
+        JsonField.new("target", .Str(id.target.clone())),
+        JsonField.new("adapter", .Str(id.adapter.clone())),
+        JsonField.new("environment", .Str(id.environment.clone())),
+        JsonField.new("scenarios", .Str(id.scenarios.clone())),
+        JsonField.new("independentFixtures", .Str(id.independent_fixtures.clone())),
+        JsonField.new("policy", .Str(id.policy.clone())),
+    ].to_vec())
+}
+
+@derive(Eq, Show)
+pub struct RawEvidenceFile {
+    pub path: str,
+    pub sha256: str,
+}
+
+pub fn RawEvidenceFile.to_json_value(f: RawEvidenceFile) -> JsonValue {
+    JsonValue.object([
+        JsonField.new("path", .Str(f.path.clone())),
+        JsonField.new("sha256", .Str(f.sha256.clone())),
+    ].to_vec())
+}
+
+@derive(Eq, Show)
+pub struct CheckRecord {
+    pub id: str,
+    pub kind: str,
+    pub status: str,
+    pub scope: str,
+    pub complete: bool,
+    pub initial_states: i64,
+    pub evidence: Vec<RawEvidenceFile>,
+}
+
+pub fn CheckRecord.to_json_value(c: CheckRecord) -> JsonValue {
+    let items = Vec.new<JsonValue>()
+    for f in c.evidence { items.push(f.to_json_value()) }
+    JsonValue.object([
+        JsonField.new("id", .Str(c.id.clone())),
+        JsonField.new("kind", .Str(c.kind.clone())),
+        JsonField.new("status", .Str(c.status.clone())),
+        JsonField.new("scope", .Str(c.scope.clone())),
+        JsonField.new("complete", .Bool(c.complete)),
+        JsonField.new("initialStates", .Int(c.initial_states)),
+        JsonField.new("evidence", .Array(items)),
+    ].to_vec())
+}
+
+@derive(Eq, Show)
+pub struct CoverageRecord {
+    pub id: str,
+    pub supported: bool,
+    pub reason: str,
+    pub source_id: str,
+    pub start_byte: u64,
+    pub end_byte: u64,
+}
+
+pub fn CoverageRecord.to_json_value(c: CoverageRecord) -> JsonValue {
+    JsonValue.object([
+        JsonField.new("id", .Str(c.id.clone())),
+        JsonField.new("supported", .Bool(c.supported)),
+        JsonField.new("reason", .Str(c.reason.clone())),
+        JsonField.new("source", JsonValue.object([
+            JsonField.new("sourceId", .Str(c.source_id.clone())),
+            JsonField.new("startByte", .Int(c.start_byte.to_i64())),
+            JsonField.new("endByte", .Int(c.end_byte.to_i64())),
+        ].to_vec())),
+    ].to_vec())
+}
+
+pub fn CoverageRecord.from_ir_item(item: IrCoverageItem) -> CoverageRecord {
+    CoverageRecord {
+        id: item.id.clone(),
+        supported: item.is_supported(),
+        reason: if item.reason.is_empty() { item.status.as_str() } else { "${item.status.as_str()}: ${item.reason}" },
+        source_id: item.source.source_id.clone(),
+        start_byte: item.source.start_byte,
+        end_byte: item.source.end_byte,
+    }
+}
+
+@derive(Eq, Show)
+pub struct EvidenceBundle {
+    pub identity: EvidenceIdentity,
+    pub results: Vec<CheckRecord>,
+    pub coverage: Vec<CoverageRecord>,
+}
+
+pub fn EvidenceBundle.to_json_value(b: EvidenceBundle) -> JsonValue {
+    let results = Vec.new<JsonValue>()
+    for r in b.results { results.push(r.to_json_value()) }
+    let coverage = Vec.new<JsonValue>()
+    for c in b.coverage { coverage.push(c.to_json_value()) }
+    JsonValue.object([
+        JsonField.new("schemaVersion", .Int(1)),
+        JsonField.new("kind", .Str("strict-evidence")),
+        JsonField.new("identity", b.identity.to_json_value()),
+        JsonField.new("results", .Array(results)),
+        JsonField.new("coverage", .Array(coverage)),
+    ].to_vec())
+}
+
+pub fn EvidenceBundle.canonical_json(b: EvidenceBundle) -> str {
+    b.to_json_value().encode_canonical()
+}
+
+@derive(Eq, Show)
+pub struct PolicyRequirement {
+    pub id: str,
+    pub kind: str,
+    pub allowed_statuses: Vec<str>,
+    pub scope: str,
+}
+
+pub fn PolicyRequirement.to_json_value(r: PolicyRequirement) -> JsonValue {
+    let statuses = Vec.new<JsonValue>()
+    for s in r.allowed_statuses { statuses.push(.Str(s.clone())) }
+    JsonValue.object([
+        JsonField.new("id", .Str(r.id.clone())),
+        JsonField.new("kind", .Str(r.kind.clone())),
+        JsonField.new("allowedStatuses", .Array(statuses)),
+        JsonField.new("scope", .Str(r.scope.clone())),
+    ].to_vec())
+}
+
+@derive(Eq, Show)
+pub struct GatePolicy {
+    pub requirements: Vec<PolicyRequirement>,
+    pub required_coverage: Vec<str>,
+}
+
+pub fn GatePolicy.to_json_value(p: GatePolicy) -> JsonValue {
+    let reqs = Vec.new<JsonValue>()
+    for r in p.requirements { reqs.push(r.to_json_value()) }
+    let cov = Vec.new<JsonValue>()
+    for c in p.required_coverage { cov.push(.Str(c.clone())) }
+    JsonValue.object([
+        JsonField.new("schemaVersion", .Int(1)),
+        JsonField.new("kind", .Str("strict-policy")),
+        JsonField.new("requirements", .Array(reqs)),
+        JsonField.new("requiredCoverage", .Array(cov)),
+    ].to_vec())
+}
+
+pub fn GatePolicy.canonical_json(p: GatePolicy) -> str {
+    p.to_json_value().encode_canonical()
+}
+
+pub fn GatePolicy.digest(p: GatePolicy) -> str {
+    Digest.sha256_str(p.canonical_json())
+}
+
+// ---------- artifacts.schema.json ----------
+
+@derive(Eq, Show)
+pub struct ArtifactFileRecord {
+    pub family: str,
+    pub path: str,
+    pub sha256: str,
+    pub origin_ids: Vec<str>,
+    pub status: str,
+}
+
+pub fn ArtifactFileRecord.to_json_value(f: ArtifactFileRecord) -> JsonValue {
+    let origins = Vec.new<JsonValue>()
+    for o in f.origin_ids { origins.push(.Str(o.clone())) }
+    JsonValue.object([
+        JsonField.new("family", .Str(f.family.clone())),
+        JsonField.new("path", .Str(f.path.clone())),
+        JsonField.new("sha256", .Str(f.sha256.clone())),
+        JsonField.new("originIds", .Array(origins)),
+        JsonField.new("status", .Str(f.status.clone())),
+    ].to_vec())
+}
+
+@derive(Eq, Show)
+pub struct ArtifactsBundle {
+    pub identity: EvidenceIdentity,
+    pub files: Vec<ArtifactFileRecord>,
+}
+
+pub fn ArtifactsBundle.to_json_value(b: ArtifactsBundle) -> JsonValue {
+    let files = Vec.new<JsonValue>()
+    for f in b.files { files.push(f.to_json_value()) }
+    JsonValue.object([
+        JsonField.new("schemaVersion", .Int(1)),
+        JsonField.new("identity", b.identity.to_json_value()),
+        JsonField.new("files", .Array(files)),
+    ].to_vec())
+}
+
+pub fn ArtifactsBundle.canonical_json(b: ArtifactsBundle) -> str {
+    b.to_json_value().encode_canonical()
+}
+
+// ---------- trace.schema.json ----------
+
+@derive(Eq, Show)
+pub struct WitnessStep {
+    pub action_id: str,
+    pub actor: str,
+    pub arguments: JsonValue,
+    pub environment: JsonValue,
+    pub outcome: str,
+    pub before: JsonValue,
+    pub after: JsonValue,
+    pub effects: Vec<JsonValue>,
+    pub origin_id: str,
+    pub origin_start_byte: u64,
+    pub origin_end_byte: u64,
+}
+
+pub fn WitnessStep.to_json_value(s: WitnessStep) -> JsonValue {
+    let effects = Vec.new<JsonValue>()
+    for e in s.effects { effects.push(e.clone()) }
+    JsonValue.object([
+        JsonField.new("actionId", .Str(s.action_id.clone())),
+        JsonField.new("actor", .Str(s.actor.clone())),
+        JsonField.new("arguments", s.arguments.clone()),
+        JsonField.new("environment", s.environment.clone()),
+        JsonField.new("outcome", .Str(s.outcome.clone())),
+        JsonField.new("before", s.before.clone()),
+        JsonField.new("after", s.after.clone()),
+        JsonField.new("effects", .Array(effects)),
+        JsonField.new("origin", JsonValue.object([
+            JsonField.new("sourceId", .Str(s.origin_id.clone())),
+            JsonField.new("startByte", .Int(s.origin_start_byte.to_i64())),
+            JsonField.new("endByte", .Int(s.origin_end_byte.to_i64())),
+        ].to_vec())),
+    ].to_vec())
+}
+
+@derive(Eq, Show)
+pub struct TraceWitness {
+    pub model_digest: str,
+    pub scope_digest: str,
+    pub id: str,
+    pub initial: JsonValue,
+    pub steps: Vec<WitnessStep>,
+    pub complete_observation: bool,
+}
+
+pub fn TraceWitness.to_json_value(t: TraceWitness) -> JsonValue {
+    let steps = Vec.new<JsonValue>()
+    for s in t.steps { steps.push(s.to_json_value()) }
+    JsonValue.object([
+        JsonField.new("schemaVersion", .Int(1)),
+        JsonField.new("modelDigest", .Str(t.model_digest.clone())),
+        JsonField.new("scopeDigest", .Str(t.scope_digest.clone())),
+        JsonField.new("id", .Str(t.id.clone())),
+        JsonField.new("initial", t.initial.clone()),
+        JsonField.new("steps", .Array(steps)),
+        JsonField.new("completeObservation", .Bool(t.complete_observation)),
+    ].to_vec())
+}
+
+pub fn TraceWitness.canonical_json(t: TraceWitness) -> str {
+    t.to_json_value().encode_canonical()
+}
+
+// ---------- fail-closed strict gate ----------
+
+@derive(Copy, Eq, Show)
+pub enum GateVerdict {
+    Allow,
+    Blocked,
+}
+
+pub struct GateDecision {
+    pub verdict: GateVerdict,
+    pub reasons: Vec<str>,
+}
+
+pub fn GateDecision.is_allowed(d: GateDecision) -> bool {
+    d.verdict == .Allow
+}
+
+priv fn gate_reason(mut reasons: Vec<str>, mut seen: std.Map<str, bool>, text: str) {
+    if seen.lookup_str(text) is .None {
+        seen.insert(text.clone(), true)
+        reasons.push(text.clone())
+    }
+}
+
+priv fn gate_path_unsafe(path: str) -> bool {
+    if path.is_empty() { return true }
+    let bytes = std.bytes.of_str(path)
+    if bytes[0] == '/' { return true }
+    if path.len() >= 2 && bytes[0] == '.' && bytes[1] == '.' {
+        if path.len() == 2 || bytes[2] == '/' { return true }
+    }
+    for part in std.text.split(path, "/") {
+        if part == ".." { return true }
+    }
+    false
+}
+
+/// Evidence file verification: lexical
+/// confinement, symlink-free resolution within the root, size cap, exact digest.
+pub fn gate_safe_evidence(root: str, f: RawEvidenceFile) -> bool needs { std.sys.Fs } {
+    if gate_path_unsafe(f.path) { return false }
+    if !evidence_is_hash(f.sha256) { return false }
+    let joined = if root.ends_with("/") { "${root}${f.path}" } else { "${root}/${f.path}" }
+    let root_resolved = try { std.sys.Fs.resolve(root)? } catch { std.sys.IoError { .. } => return false }
+    let target_resolved = try { std.sys.Fs.resolve(joined)? } catch { std.sys.IoError { .. } => return false }
+    if target_resolved != root_resolved && !target_resolved.starts_with("${root_resolved}/") { return false }
+    let bytes = try { std.sys.Fs.read_regular_bounded_nofollow(target_resolved, 10000000u64)? } catch { std.sys.IoError { .. } => return false }
+    Digest.sha256_bytes(bytes) == f.sha256
+}
+
+priv fn gate_key(kind: str, id: str) -> str {
+    "${kind}￨${id}"
+}
+
+/// Fail-closed strict gate. Returns `.Allow` only when
+/// every requirement is satisfied exactly; any deviation blocks with reasons.
+pub fn gate_evaluate(policy: GatePolicy, expected: EvidenceIdentity, bundle: EvidenceBundle, root: str) -> GateDecision needs { std.sys.Fs } {
+    let reasons = Vec.new<str>()
+    let seen = std.Map.new<str, bool>()
+
+    if !expected.all_hashed() { gate_reason(mut reasons, mut seen, "identity") }
+    if !(expected == bundle.identity) { gate_reason(mut reasons, mut seen, "identity") }
+    if expected.policy != GatePolicy.digest(policy) { gate_reason(mut reasons, mut seen, "policy_digest") }
+
+    let wanted = std.Map.new<str, PolicyRequirement>()
+    let req_dup = false
+    for r in policy.requirements {
+        let key = gate_key(r.kind, r.id)
+        if wanted.lookup_str(key) is .Some(_) { req_dup = true }
+        wanted.insert(key, r.clone())
+    }
+    let actual = std.Map.new<str, CheckRecord>()
+    let act_dup = false
+    for row in bundle.results {
+        let key = gate_key(row.kind, row.id)
+        if actual.lookup_str(key) is .Some(_) { act_dup = true }
+        actual.insert(key, row.clone())
+    }
+    if policy.requirements.is_empty() || req_dup || act_dup {
+        gate_reason(mut reasons, mut seen, "empty/duplicate")
+    }
+    if policy.required_coverage.is_empty() {
+        gate_reason(mut reasons, mut seen, "coverage_policy")
+    } else {
+        let covset = std.Map.new<str, bool>()
+        for c in policy.required_coverage {
+            if covset.lookup_str(c) is .Some(_) { gate_reason(mut reasons, mut seen, "coverage_policy") }
+            covset.insert(c.clone(), true)
+        }
+    }
+    let cov = std.Map.new<str, CoverageRecord>()
+    let cov_dup = false
+    for c in bundle.coverage {
+        if cov.lookup_str(c.id) is .Some(_) { cov_dup = true }
+        cov.insert(c.id.clone(), c.clone())
+    }
+    if cov_dup { gate_reason(mut reasons, mut seen, "duplicate_coverage") }
+    for c in policy.required_coverage {
+        match cov.lookup_str(c) {
+            .Some(entry) => {
+                if !entry.supported { gate_reason(mut reasons, mut seen, "coverage:${c}") }
+            },
+            .None => gate_reason(mut reasons, mut seen, "coverage:${c}"),
+        }
+    }
+
+    for r in policy.requirements {
+        let key = gate_key(r.kind, r.id)
+        let label = "(${r.kind}, ${r.id})"
+        match actual.lookup_str(key) {
+            .None => gate_reason(mut reasons, mut seen, "missing:${label}"),
+            .Some(a) => {
+                let good = evidence_good_statuses(r.kind)
+                let allowed_ok = !r.allowed_statuses.is_empty()
+                if !evidence_kind_valid(r.kind) || !allowed_ok {
+                    gate_reason(mut reasons, mut seen, "status:${label}")
+                } else {
+                    for s in r.allowed_statuses {
+                        if !good.contains(s) { gate_reason(mut reasons, mut seen, "status:${label}") }
+                    }
+                    if !r.allowed_statuses.contains(a.status) {
+                        gate_reason(mut reasons, mut seen, "status:${label}")
+                    }
+                }
+                if a.scope != r.scope || !evidence_is_hash(a.scope) {
+                    gate_reason(mut reasons, mut seen, "scope:${label}")
+                }
+                if a.status == "exhaustive_finite" && (!a.complete || a.initial_states <= 0) {
+                    gate_reason(mut reasons, mut seen, "incomplete:${label}")
+                }
+                if a.status == "bounded" && (a.complete || a.initial_states <= 0) {
+                    gate_reason(mut reasons, mut seen, "bad_bound:${label}")
+                }
+                if (r.kind == "conformance" || r.kind == "integration" || r.kind == "independent_acceptance" || r.kind == "translation") && !a.complete {
+                    gate_reason(mut reasons, mut seen, "observation_incomplete:${label}")
+                }
+                if a.evidence.is_empty() {
+                    gate_reason(mut reasons, mut seen, "raw:${label}")
+                } else {
+                    for f in a.evidence {
+                        if !gate_safe_evidence(root, f) {
+                            gate_reason(mut reasons, mut seen, "raw:${label}")
+                            break
+                        }
+                    }
+                }
+            },
+        }
+    }
+    for row in bundle.results {
+        let key = gate_key(row.kind, row.id)
+        if wanted.lookup_str(key) is .None {
+            if row.status == "violated" || row.status == "stale" || row.status == "unknown" || row.status == "unsupported" || row.status == "not_run" {
+                gate_reason(mut reasons, mut seen, "extra_unresolved:(${row.kind}, ${row.id})")
+            }
+        }
+    }
+
+    reasons.sort()
+    GateDecision {
+        verdict: if reasons.is_empty() { GateVerdict.Allow } else { GateVerdict.Blocked },
+        reasons,
+    }
+}

@@ -1,0 +1,263 @@
+namespace modelhike
+
+test "regex builder file statement patterns capture operands and comments" {
+    let rx = (try mh_copy_file_stmt().compile()).ok() ?? return assert false
+    let m = rx.whole_match("copy-file \"a.txt\" as \"b.txt\" // copy it") ?? return assert false
+    assert m.group_owned(1, "copy-file \"a.txt\" as \"b.txt\" // copy it") == .Some("\"a.txt\"")
+    assert m.group_owned(2, "copy-file \"a.txt\" as \"b.txt\" // copy it") == .Some("\"b.txt\"")
+}
+
+test "regex builder set statement patterns capture assignment pieces" {
+    let line = "set name = value | uppercase // comment"
+    let rx = (try mh_set_var_line_stmt().compile()).ok() ?? return assert false
+    let m = rx.whole_match(line) ?? return assert false
+    assert m.group_owned(1, line) == .Some("name")
+    assert m.group_owned(2, line) == .Some("value")
+    assert m.group_owned(3, line) == .Some(" uppercase ")
+}
+
+test "regex builder print expression splitting follows the capture contract" {
+    let line = "name | trim"
+    let rx = (try mh_print_expression_content_regex().compile()).ok() ?? return assert false
+    let m = rx.whole_match(line) ?? return assert false
+    assert m.group_owned(1, line) == .Some("name")
+    assert m.group_owned(2, line) == .Some(" trim")
+
+    let nested = "{{ name | trim }} | lowercase"
+    let nested_match = rx.whole_match(nested) ?? return assert false
+    assert nested_match.group_owned(1, nested) == .Some("{{ name")
+    assert nested_match.group_owned(2, nested) == .Some(" trim }} | lowercase")
+}
+
+test "literal capture patterns expose the choice groups" {
+    let nrx = (try mh_number_literal_capturing().compile()).ok() ?? return assert false
+    let integer = "42"
+    let mi = nrx.whole_match(integer) ?? return assert false
+    assert mi.group_owned(1, integer) is .None
+    assert mi.group_owned(2, integer) == .Some("42")
+    let double = "4.5"
+    let md = nrx.whole_match(double) ?? return assert false
+    assert md.group_owned(1, double) == .Some("4.5")
+    assert md.group_owned(2, double) is .None
+
+    let srx = (try mh_string_literal_capturing().compile()).ok() ?? return assert false
+    let single = "'abc'"
+    let ms = srx.whole_match(single) ?? return assert false
+    assert ms.group_owned(1, single) == .Some("abc")
+    assert ms.group_owned(2, single) is .None
+    let doubleq = "\"abc\""
+    let mdq = srx.whole_match(doubleq) ?? return assert false
+    assert mdq.group_owned(1, doubleq) is .None
+    assert mdq.group_owned(2, doubleq) == .Some("abc")
+}
+
+test "argument regexes enumerate unnamed and named arguments" {
+    let unnamed = "first, 'two words', obj.prop"
+    let urx = (try mh_unnamed_arguments_capturing().compile()).ok() ?? return assert false
+    let um = urx.find_all(unnamed)
+    assert um.len() == 3
+    assert um[0].group_owned(1, unnamed) == .Some("first")
+    assert um[1].group_owned(1, unnamed) == .Some("'two words'")
+    assert um[2].group_owned(1, unnamed) == .Some("obj.prop")
+
+    let comma_inner = "'A,B', 'C'"
+    assert regex_whole_match(mh_unnamed_arguments(), comma_inner) is .Some(_)
+    let comma_items = regex_unnamed_args(comma_inner)
+    assert comma_items.len() == 2
+    assert comma_items[0] == "'A,B'"
+    assert comma_items[1] == "'C'"
+
+    let named_item = "right: 'R'"
+    let named_capture = regex_whole_match(mh_named_argument_capturing(), named_item) ?? return assert false
+    assert named_capture.group_owned(1, named_item) == .Some("right")
+    assert named_capture.group_owned(2, named_item) == .Some("'R'")
+
+    let named = "left : 'L', right: obj.prop"
+    let nrx = (try mh_named_arguments_capturing().compile()).ok() ?? return assert false
+    let nm = nrx.find_all(named)
+    assert nm.len() == 2
+    assert nm[0].group_owned(1, named) == .Some("left")
+    assert nm[0].group_owned(2, named) == .Some("'L'")
+    assert nm[1].group_owned(1, named) == .Some("right")
+    assert nm[1].group_owned(2, named) == .Some("obj.prop")
+}
+
+test "modifier invocation regex captures name and raw arguments" {
+    let text = "replace(\"a\", \"b\")"
+    let rx = (try mh_function_invocation_unnamed_args_capturing().compile()).ok() ?? return assert false
+    let m = rx.whole_match(text) ?? return assert false
+    assert m.group_owned(1, text) == .Some("replace")
+    assert m.group_owned(2, text) == .Some("\"a\", \"b\"")
+    let simple = "uppercase"
+    let frx = (try mh_function_name().compile()).ok() ?? return assert false
+    assert frx.whole_match(simple) is .Some(_)
+}
+
+test "content line regex enumerates text print expressions and raw function calls" {
+    let line = "A={{ call concat() }}=B {{name}} C"
+    let rx = (try mh_content_line_regex().compile()).ok() ?? return assert false
+    let matches = rx.find_all(line)
+    assert matches.len() >= 3
+    assert matches[0].group_owned(1, line) == .Some("A")
+    assert matches[0].group_owned(2, line) == .Some(" call concat() ")
+    assert matches[0].group_owned(3, line) is .None
+    assert matches[1].group_owned(1, line) == .Some("B ")
+    assert matches[1].group_owned(3, line) == .Some("name")
+    assert matches[2].group_owned(1, line) == .Some(" C")
+}
+
+test "function call regex exposes invocation captures in order" {
+    let line = "call concat(left : 'L', right: obj.prop) // go"
+    let rx = (try mh_function_call_stmt().compile()).ok() ?? return assert false
+    let m = rx.whole_match(line) ?? return assert false
+    assert m.group_owned(1, line) == .Some("concat")
+    assert m.group_owned(2, line) == .Some("left : 'L', right: obj.prop")
+}
+
+test "all soupy statement regexes whole-match representative valid lines" {
+    assert regex_whole_match(mh_copy_file_stmt(), "copy-file \"a\" as \"b\"") is .Some(_)
+    assert regex_whole_match(mh_fill_and_copy_file_stmt(), "fill-and-copy-file \"a\" to \"b\"") is .Some(_)
+    assert regex_whole_match(mh_fill_and_copy_file_stmt(), "fill-and-copy-file \"a\" ") is .Some(_)
+    assert regex_whole_match(mh_render_file_stmt(), "render-file \"a\" as \"b\"") is .Some(_)
+    assert regex_whole_match(mh_import_file_stmt(), "import-file \"a\"") is .Some(_)
+    assert regex_whole_match(mh_copy_folder_stmt(), "copy-folder \"a\" to \"b\"") is .Some(_)
+    assert regex_whole_match(mh_render_folder_stmt(), "render-folder \"a\" to \"b\"") is .Some(_)
+    assert regex_whole_match(mh_if_stmt(), "if n == 1") is .Some(_)
+    assert regex_whole_match(mh_else_if_stmt(), "else-if n == 1") is .Some(_)
+    assert regex_whole_match(mh_for_stmt(), "for x in items") is .Some(_)
+    assert regex_whole_match(mh_function_call_stmt(), "call f(x: 'y')") is .Some(_)
+    assert regex_whole_match(mh_set_var_line_stmt(), "set x = 'y'") is .Some(_)
+    assert regex_whole_match(mh_set_str_line_stmt(), "set-str x = {{ y }} | trim") is .Some(_)
+    assert regex_whole_match(mh_set_str_block_stmt(), "set-str x | uppercase") is .Some(_)
+    assert regex_whole_match(mh_spaceless_stmt(), "spaceless") is .Some(_)
+    assert regex_whole_match(mh_run_shell_cmd_stmt(), "run-shell-cmd echo hi") is .Some(_)
+    assert regex_whole_match(mh_announce_stmt(), "announce \"hi\"") is .Some(_)
+    assert regex_whole_match(mh_console_log_stmt(), "console-log \"hi\"") is .Some(_)
+    assert regex_whole_match(mh_throw_error_stmt(), "fatal-error \"bad\"") is .Some(_)
+    assert regex_whole_match(mh_stop_stmt(), "stop-render") is .Some(_)
+}
+
+test "soupy statement regexes reject trailing invalid syntax" {
+    assert regex_whole_match(mh_spaceless_stmt(), "spaceless junk") is .None
+    assert regex_whole_match(mh_import_file_stmt(), "import-file \"a\" junk") is .None
+    assert regex_whole_match(mh_copy_file_stmt(), "copy-file \"a\" to \"b\"") is .None
+    assert regex_whole_match(mh_stop_stmt(), "stop-render now") is .None
+}
+
+test "set-str block regex captures target and modifier chain" {
+    let line = "set-str result | uppercase + trim // comment"
+    let rx = (try mh_set_str_block_stmt().compile()).ok() ?? return assert false
+    let m = rx.whole_match(line) ?? return assert false
+    assert m.group_owned(1, line) == .Some("result")
+    assert m.group_owned(2, line) is .Some(_)
+}
+
+test "mustache-aware set-str extension keeps inner pipes in the value capture" {
+    let line = "set-str y = {{ name | trim }} | lowercase"
+    let rx = (try mh_set_str_line_stmt_extended().compile()).ok() ?? return assert false
+    let m = rx.whole_match(line) ?? return assert false
+    assert m.group_owned(1, line) == .Some("y")
+    assert m.group_owned(2, line) == .Some("{{ name | trim }}")
+    assert m.group_owned(3, line) == .Some(" lowercase")
+}
+
+test "tag item regex captures empty parentheses as an empty argument" {
+    let line = "#ok(arg) #empty() tail"
+    let rx = (try mh_tag_item_capturing().compile()).ok() ?? return assert false
+    let matches = rx.find_all(line)
+    assert matches.len() == 2
+    assert matches[0].group_owned(1, line) == .Some("ok")
+    assert matches[0].group_owned(2, line) == .Some("arg")
+    assert matches[1].group_owned(1, line) == .Some("empty")
+    assert matches[1].group_owned(2, line) == .Some("")
+}
+
+test "copy-file regex keeps comment delimiters inside quoted source" {
+    let line = "copy-file \"a//b.teso\" as \"copied\" // trailing comment"
+    let m = regex_whole_match(mh_copy_file_stmt(), line) ?? return assert false
+    assert m.group_owned(1, line) == .Some("\"a//b.teso\"")
+    assert m.group_owned(2, line) == .Some("\"copied\"")
+}
+
+test "render-file regex accepts trailing comments" {
+    let line = "render-file \"plain.teso\" as \"rendered\" // trailing comment"
+    let m = regex_whole_match(mh_render_file_stmt(), line) ?? return assert false
+    assert m.group_owned(1, line) == .Some("\"plain.teso\"")
+    assert m.group_owned(2, line) == .Some("\"rendered\"")
+}
+
+test "comments primitive accepts trailing comments" {
+    assert regex_whole_match(mh_comments(), " // x") is .Some(_)
+    assert regex_whole_match(mh_comments(), "") is .Some(_)
+    assert regex_whole_match(mh_string_literal_capturing(), "\"a//b\"") is .Some(_)
+}
+
+test "copy-file regex accepts a line without trailing comments" {
+    let line = "copy-file \"a/b.teso\" as \"copied\""
+    assert regex_whole_match(mh_copy_file_stmt(), line) is .Some(_)
+}
+
+test "render-file regex accepts representative lines with and without comments" {
+    assert regex_whole_match(mh_render_file_stmt(), "render-file \"plain.teso\" as \"rendered\"") is .Some(_)
+    assert regex_whole_match(mh_render_file_stmt(), "render-file \"plain.teso\" as \"rendered\" // trailing comment") is .Some(_)
+}
+
+test "function declaration statement kind requires the regex-valid signature" {
+    assert statement_kind_for_line("func pair(left, right)") == .Function
+    assert statement_kind_for_line("func broken(") != .Function
+    assert regex_whole_match(mh_function_declaration_stmt(), "func pair(left, right) // comment") is .Some(_)
+}
+
+test "statement regex captures exclude trailing comments" {
+    let shell_line = "run-shell-cmd echo hi // trailing"
+    let shell = regex_whole_match(mh_run_shell_cmd_stmt(), shell_line) ?? return assert false
+    assert shell.group_owned(1, shell_line) == .Some("echo hi")
+
+    let announce_line = "announce \"hello\" // trailing"
+    let announce = regex_whole_match(mh_announce_stmt(), announce_line) ?? return assert false
+    assert announce.group_owned(1, announce_line) == .Some("\"hello\"")
+
+    let console_line = "console-log value // trailing"
+    let console = regex_whole_match(mh_console_log_stmt(), console_line) ?? return assert false
+    assert console.group_owned(1, console_line) == .Some("value")
+
+    let error_line = "fatal-error broken // trailing"
+    let error = regex_whole_match(mh_throw_error_stmt(), error_line) ?? return assert false
+    assert error.group_owned(1, error_line) == .Some("broken")
+
+    let if_line = "if count == 1 // trailing"
+    let if_match = regex_whole_match(mh_if_stmt(), if_line) ?? return assert false
+    assert if_match.group_owned(1, if_line) == .Some("count == 1")
+
+    let else_if_line = "else-if count == 2 // trailing"
+    let else_if = regex_whole_match(mh_else_if_stmt(), else_if_line) ?? return assert false
+    assert else_if.group_owned(1, else_if_line) == .Some("count == 2")
+
+    let for_line = "for item in order.lines // trailing"
+    let for_match = regex_whole_match(mh_for_stmt(), for_line) ?? return assert false
+    assert for_match.group_owned(1, for_line) == .Some("item")
+    assert for_match.group_owned(2, for_line) == .Some("order.lines")
+
+    let set_line = "set-str text = hello // trailing"
+    let set_match = regex_whole_match(mh_set_str_line_stmt(), set_line) ?? return assert false
+    assert set_match.group_owned(1, set_line) == .Some("text")
+    assert set_match.group_owned(2, set_line) == .Some("hello")
+}
+
+test "extended statement regexes preserve extension captures" {
+    let shell_line = "run-shell-cmd echo hi // trailing"
+    let shell = regex_whole_match(mh_run_shell_cmd_stmt_extended(), shell_line) ?? return assert false
+    assert shell.group_owned(1, shell_line) == .Some("echo hi")
+    let bare = regex_whole_match(mh_run_shell_cmd_stmt_extended(), "run-shell-cmd") ?? return assert false
+    assert bare.group_owned(1, "run-shell-cmd") is .None
+
+    let for_line = "for item in [1, 2] // trailing"
+    let for_match = regex_whole_match(mh_for_stmt_expression_extended(), for_line) ?? return assert false
+    assert for_match.group_owned(1, for_line) == .Some("item")
+    assert for_match.group_owned(2, for_line) == .Some("[1, 2]")
+
+    let call_line = "call pair('L', right: 'R') // trailing"
+    let call = regex_whole_match(mh_function_call_any_args_stmt(), call_line) ?? return assert false
+    assert call.group_owned(1, call_line) == .Some("pair")
+    assert call.group_owned(2, call_line) == .Some("'L', right: 'R'")
+}

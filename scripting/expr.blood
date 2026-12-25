@@ -1,0 +1,824 @@
+namespace modelhike
+
+@derive(Copy, Eq, Show)
+pub enum ExpressionTokenKind {
+    Value,
+    OpenParen,
+    CloseParen,
+    Comma,
+    Colon,
+    Pipe,
+    Plus,
+    Minus,
+    Star,
+    Slash,
+    Bang,
+}
+
+@derive(Copy, Eq, Show)
+pub enum OperatorKind {
+    And,
+    Or,
+    Eq,
+    NotEq,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+    In,
+    NotIn,
+    Contains,
+    StartsWith,
+    EndsWith,
+    Matches,
+    Add,
+    Sub,
+    Mul,
+    Div,
+    Not,
+}
+
+pub fn OperatorKind.parse(text0: str) -> Option<OperatorKind> {
+    let text = std.text.lower(text0)
+    if text == "and" || text == "&&" { return .Some(.And) }
+    if text == "or" || text == "||" { return .Some(.Or) }
+    if text == "==" { return .Some(.Eq) }
+    if text == "!=" { return .Some(.NotEq) }
+    if text == "<" { return .Some(.Lt) }
+    if text == "<=" { return .Some(.Le) }
+    if text == ">" { return .Some(.Gt) }
+    if text == ">=" { return .Some(.Ge) }
+    if text == "in" { return .Some(.In) }
+    if text == "not-in" { return .Some(.NotIn) }
+    if text == "contains" { return .Some(.Contains) }
+    if text == "starts-with" { return .Some(.StartsWith) }
+    if text == "ends-with" { return .Some(.EndsWith) }
+    if text == "matches" { return .Some(.Matches) }
+    if text == "+" { return .Some(.Add) }
+    if text == "-" { return .Some(.Sub) }
+    if text == "*" { return .Some(.Mul) }
+    if text == "/" { return .Some(.Div) }
+    if text == "not" || text == "!" { return .Some(.Not) }
+    .None
+}
+
+pub struct ExpressionToken {
+    pub kind: ExpressionTokenKind,
+    pub text: str,
+}
+
+pub fn ExpressionToken.new(kind: ExpressionTokenKind, text: str) -> ExpressionToken {
+    ExpressionToken { kind, text: text.clone() }
+}
+
+
+/// Compiles a regex-builder pattern, collapsing construction/engine failures
+/// to `.None` for parser call sites that treat a bad regex as a non-match.
+pub fn regex_compile_or_none(pat: regex_builder.Pat) -> Option<regex_builder.Regex> {
+    (try pat.compile()).ok()
+}
+
+/// Compiles `pat` and returns its whole-input match.
+pub fn regex_whole_match(pat: regex_builder.Pat, text: str) -> Option<regex_builder.Match> {
+    let rx = regex_compile_or_none(pat) ?? return .None
+    rx.whole_match(text)
+}
+
+/// Compiles `pat` and returns its prefix match.
+pub fn regex_prefix_match(pat: regex_builder.Pat, text: str) -> Option<regex_builder.Match> {
+    let rx = (try pat.compile_prefix()).ok() ?? return .None
+    rx.prefix_match(text)
+}
+
+/// Regex-backed evaluator token pattern used by the scanner for
+/// unquoted word runs. Kept public so conformance tests can assert the exact
+/// tokenizer contract without depending on evaluator internals.
+pub fn expression_word_run_pattern() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.one_or_more { q =>
+            q.negated_char_class { cc =>
+                cc.any_of("()[]\"'")
+                cc.whitespace()
+            }
+        }
+    }
+}
+
+priv fn ex_slice(s: str, from: u64, to: u64) -> str {
+    let out = std.text.Builder.new()
+    if from < to { out.push_str_range(s, from, to - from) }
+    out.finish()
+}
+
+priv fn ex_space(b: u8) -> bool { b == ' ' || b == '\t' || b == '\r' || b == '\n' }
+priv fn ex_identish(b: u8) -> bool {
+    (b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z') || (b >= '0' && b <= '9') || b == '_' || b == '.' || b == '@' || b == '#'
+}
+
+priv fn ex_consume_balanced_array(text: str, start: u64) -> u64 {
+    let bytes = std.bytes.of_str(text)
+    let i = start + 1
+    let depth: u64 = 1
+    let quote: u8 = 0
+    while i < text.len() && depth > 0 {
+        let b = bytes[i]
+        if quote != 0u8 {
+            if b == quote { quote = 0 }
+            i += 1
+            continue
+        }
+        if b == '\'' || b == '"' {
+            quote = b
+            i += 1
+            continue
+        }
+        if b == '[' { depth += 1 }
+        if b == ']' { depth -= 1 }
+        i += 1
+    }
+    i
+}
+
+/// Splits one regex-matched word run into the extended operator tokens
+/// understood by the evaluator. The base evaluator only needs word/value tokens; the
+/// additional symbolic splitting is a Blood evaluator extension layered after
+/// the regex prefix match.
+priv fn ex_emit_word_segment(segment: str, mut tokens: Vec<ExpressionToken>) {
+    let bytes = std.bytes.of_str(segment)
+    let i: u64 = 0
+    while i < segment.len() {
+        let b = bytes[i]
+        if b == ',' { tokens.push(ExpressionToken.new(.Comma, ",")); i += 1; continue }
+        if b == ':' { tokens.push(ExpressionToken.new(.Colon, ":")); i += 1; continue }
+        if b == '|' {
+            if i + 1 < segment.len() && bytes[i + 1] == '|' {
+                tokens.push(ExpressionToken.new(.Value, "||")); i += 2
+            } else {
+                tokens.push(ExpressionToken.new(.Pipe, "|")); i += 1
+            }
+            continue
+        }
+        if b == '+' { tokens.push(ExpressionToken.new(.Plus, "+")); i += 1; continue }
+        if b == '*' { tokens.push(ExpressionToken.new(.Star, "*")); i += 1; continue }
+        if b == '/' { tokens.push(ExpressionToken.new(.Slash, "/")); i += 1; continue }
+        if b == '!' {
+            if i + 1 < segment.len() && bytes[i + 1] == '=' {
+                tokens.push(ExpressionToken.new(.Value, "!=")); i += 2
+            } else {
+                tokens.push(ExpressionToken.new(.Bang, "!")); i += 1
+            }
+            continue
+        }
+        if b == '=' && i + 1 < segment.len() && bytes[i + 1] == '=' {
+            tokens.push(ExpressionToken.new(.Value, "==")); i += 2; continue
+        }
+        if b == '<' || b == '>' {
+            if i + 1 < segment.len() && bytes[i + 1] == '=' {
+                tokens.push(ExpressionToken.new(.Value, ex_slice(segment, i, i + 2))); i += 2
+            } else {
+                tokens.push(ExpressionToken.new(.Value, ex_slice(segment, i, i + 1))); i += 1
+            }
+            continue
+        }
+        if b == '&' && i + 1 < segment.len() && bytes[i + 1] == '&' {
+            tokens.push(ExpressionToken.new(.Value, "&&")); i += 2; continue
+        }
+        if b == '-' && !(i + 1 < segment.len() && bytes[i + 1] >= '0' && bytes[i + 1] <= '9') {
+            let prev_ident = i > 0 && ex_identish(bytes[i - 1])
+            let next_ident = i + 1 < segment.len() && ex_identish(bytes[i + 1])
+            if prev_ident && next_ident {
+                // Hyphen inside a template identifier/operator word.
+            } else {
+                tokens.push(ExpressionToken.new(.Minus, "-")); i += 1; continue
+            }
+        }
+        let start = i
+        while i < segment.len() {
+            let c = bytes[i]
+            if c == ',' || c == ':' || c == '|' || c == '+' || c == '*' || c == '/' || c == '!' || c == '<' || c == '>' || c == '&' { break }
+            if c == '-' {
+                let prev_ident = i > start && ex_identish(bytes[i - 1])
+                let next_ident = i + 1 < segment.len() && ex_identish(bytes[i + 1])
+                if !prev_ident || !next_ident { break }
+            }
+            i += 1
+        }
+        if i == start { i += 1 } else { tokens.push(ExpressionToken.new(.Value, ex_slice(segment, start, i))) }
+    }
+}
+
+/// Tokenizes expressions with the template delimiter contract. Parentheses,
+/// quoted string literals, and unquoted word runs are consumed through the
+/// regex prefix patterns. Balanced square brackets remain a scanner
+/// because a flat regular expression cannot match arbitrarily nested brackets.
+pub fn tokenize_expression(expression: str) -> Vec<ExpressionToken> {
+    let open_rx = (try regex_builder.lit("(").compile_prefix()).ok()
+    let close_rx = (try regex_builder.lit(")").compile_prefix()).ok()
+    let string_rx = (try mh_string_literal().compile_prefix()).ok()
+    let word_rx = (try expression_word_run_pattern().compile_prefix()).ok()
+    let tokens = Vec.new<ExpressionToken>()
+    let bytes = std.bytes.of_str(expression)
+    let i: u64 = 0
+    while i < expression.len() {
+        let b = bytes[i]
+        if ex_space(b) { i += 1; continue }
+        let rest = ex_slice(expression, i, expression.len())
+        if b == '(' && open_rx is .Some(rx) && rx.prefix_match(rest) is .Some(m) {
+            tokens.push(ExpressionToken.new(.OpenParen, "("))
+            i += m.span().hi
+            continue
+        }
+        if b == ')' && close_rx is .Some(rx) && rx.prefix_match(rest) is .Some(m) {
+            tokens.push(ExpressionToken.new(.CloseParen, ")"))
+            i += m.span().hi
+            continue
+        }
+        if (b == '\'' || b == '"') && string_rx is .Some(rx) {
+            if rx.prefix_match(rest) is .Some(m) {
+                tokens.push(ExpressionToken.new(.Value, ex_slice(expression, i, i + m.span().hi)))
+                i += m.span().hi
+                continue
+            }
+        }
+        if b == '[' {
+            let end = ex_consume_balanced_array(expression, i)
+            tokens.push(ExpressionToken.new(.Value, ex_slice(expression, i, end)))
+            i = end
+            continue
+        }
+        if word_rx is .Some(rx) && rx.prefix_match(rest) is .Some(m) {
+            ex_emit_word_segment(ex_slice(expression, i, i + m.span().hi), mut tokens)
+            i += m.span().hi
+            continue
+        }
+        i += 1
+    }
+    tokens
+}
+
+pub struct ExpressionParser {
+    pub tokens: Vec<ExpressionToken>,
+    pub pos: u64,
+}
+
+pub fn ExpressionParser.new(move tokens: Vec<ExpressionToken>) -> ExpressionParser {
+    ExpressionParser { tokens, pos: 0 }
+}
+
+pub fn ExpressionParser.peek(p: ExpressionParser) -> Option<ExpressionToken> {
+    if p.pos >= p.tokens.len() { .None } else { .Some(p.tokens[p.pos].clone()) }
+}
+
+pub fn ExpressionParser.take(mut p: ExpressionParser) -> Option<ExpressionToken> {
+    if p.pos >= p.tokens.len() { return .None }
+    let t = p.tokens[p.pos].clone()
+    p.pos += 1
+    .Some(t)
+}
+
+priv fn ex_is_op_token(t: ExpressionToken, op: str) -> bool {
+    t.kind == .Value && std.text.lower(t.text) == std.text.lower(op)
+}
+
+priv fn ex_precedence(op: OperatorKind) -> u64 {
+    if op == .Or { return 1 }
+    if op == .And { return 2 }
+    if op == .Eq || op == .NotEq { return 3 }
+    if op == .Lt || op == .Le || op == .Gt || op == .Ge || op == .In || op == .NotIn || op == .Contains || op == .StartsWith || op == .EndsWith || op == .Matches { return 4 }
+    0
+}
+
+priv fn ex_operand_is_numeric(v: TemplateValue) -> bool {
+    v is .Int(_) || v is .Float(_)
+}
+
+/// True when both operands are numeric (`Int` or `Float` in any mix).
+priv fn ex_numeric_pair(lhs: TemplateValue, rhs: TemplateValue) -> bool {
+    ex_operand_is_numeric(lhs) && ex_operand_is_numeric(rhs)
+}
+
+/// Emits the strict operand-type diagnostic for an operator misuse.
+priv fn ex_infix_type_error(op: OperatorKind, lhs: TemplateValue, rhs: TemplateValue, mut ctx: GenerationContext) {
+    let name = OperatorKind.as_str(op)
+    let lhs_num = ex_operand_is_numeric(lhs)
+    let rhs_num = ex_operand_is_numeric(rhs)
+    if !lhs_num && !rhs_num {
+        ctx.diagnostics.push("Operator '${name}' cannot be applied to (${lhs.type_name()}, ${rhs.type_name()}). Expected one of: (Int, Int), (Double, Double).")
+        return
+    }
+    if !lhs_num {
+        ctx.diagnostics.push("Operator '${name}' cannot be applied: left-hand side has unexpected type '${lhs.type_name()}'.")
+        return
+    }
+    ctx.diagnostics.push("Operator '${name}' cannot be applied: right-hand side has unexpected type '${rhs.type_name()}'.")
+}
+
+/// True when two values may be compared with `==`/`!=`: matching scalar
+/// types, any numeric mix, or either side nil.
+priv fn ex_equality_compatible(lhs: TemplateValue, rhs: TemplateValue) -> bool {
+    if lhs is .Null || rhs is .Null { return true }
+    if ex_operand_is_numeric(lhs) && ex_operand_is_numeric(rhs) { return true }
+    if lhs is .Str(_) && rhs is .Str(_) { return true }
+    if lhs is .Bool(_) && rhs is .Bool(_) { return true }
+    if lhs is .List(_) && rhs is .List(_) { return true }
+    if lhs is .Map(_) && rhs is .Map(_) { return true }
+    false
+}
+
+priv fn ex_apply_infix(op: OperatorKind, move lhs: TemplateValue, move rhs: TemplateValue, mut ctx: GenerationContext) -> TemplateValue {
+    if op == .Contains || op == .StartsWith || op == .EndsWith || op == .Matches {
+        if !(lhs is .Str(_)) {
+            ctx.diagnostics.push("Operator '${OperatorKind.as_str(op)}' cannot be applied: left-hand side has unexpected type '${lhs.type_name()}'.")
+            return .Bool(false)
+        }
+        if !(rhs is .Str(_)) {
+            ctx.diagnostics.push("Operator '${OperatorKind.as_str(op)}' cannot be applied: right-hand side has unexpected type '${rhs.type_name()}'.")
+            return .Bool(false)
+        }
+    }
+    if op == .Add || op == .Sub || op == .Mul || op == .Div {
+        let lhs_num = ex_operand_is_numeric(lhs)
+        let rhs_num = ex_operand_is_numeric(rhs)
+        if !lhs_num && !rhs_num {
+            ctx.diagnostics.push("Operator '${OperatorKind.as_str(op)}' cannot be applied to (${lhs.type_name()}, ${rhs.type_name()}). Expected one of: (Int, Int), (Double, Double).")
+            return .Null
+        }
+        if !lhs_num {
+            ctx.diagnostics.push("Operator '${OperatorKind.as_str(op)}' cannot be applied: left-hand side has unexpected type '${lhs.type_name()}'.")
+            return .Null
+        }
+        if !rhs_num {
+            ctx.diagnostics.push("Operator '${OperatorKind.as_str(op)}' cannot be applied: right-hand side has unexpected type '${rhs.type_name()}'.")
+            return .Null
+        }
+    }
+    if op == .And || op == .Or {
+        if !(lhs is .Bool(_)) {
+            ctx.diagnostics.push("Operator '${OperatorKind.as_str(op)}' cannot be applied: left-hand side has unexpected type '${lhs.type_name()}'.")
+            return .Bool(false)
+        }
+        if !(rhs is .Bool(_)) {
+            ctx.diagnostics.push("Operator '${OperatorKind.as_str(op)}' cannot be applied: right-hand side has unexpected type '${rhs.type_name()}'.")
+            return .Bool(false)
+        }
+        if op == .And { return .Bool(lhs.is_truthy() && rhs.is_truthy()) }
+        return .Bool(lhs.is_truthy() || rhs.is_truthy())
+    }
+    if op == .Eq || op == .NotEq {
+        if !ex_equality_compatible(lhs, rhs) {
+            ctx.diagnostics.push("Operator '${OperatorKind.as_str(op)}' cannot be applied to (${lhs.type_name()}, ${rhs.type_name()}).")
+            return .Bool(false)
+        }
+        return .Bool(if op == .Eq { lhs.equals(rhs) } else { !lhs.equals(rhs) })
+    }
+    if op == .Lt || op == .Le || op == .Gt || op == .Ge {
+        if !ex_numeric_pair(lhs, rhs) {
+            ex_infix_type_error(op, lhs, rhs, mut ctx)
+            return .Bool(false)
+        }
+        let a = lhs.as_float() ?? 0.0
+        let b = rhs.as_float() ?? 0.0
+        if op == .Lt { return .Bool(a < b) }
+        if op == .Le { return .Bool(a <= b) }
+        if op == .Gt { return .Bool(a > b) }
+        return .Bool(a >= b)
+    }
+    if op == .In || op == .NotIn {
+        if !(rhs is .List(_)) {
+            ctx.diagnostics.push("Operator '${OperatorKind.as_str(op)}' cannot be applied: right-hand side has unexpected type '${rhs.type_name()}'.")
+            return .Bool(false)
+        }
+        if rhs is .List(items) {
+            let scalar_kinds = Vec.new<str>()
+            for item in items {
+                if item is .Str(_) { if !scalar_kinds.contains("str") { scalar_kinds.push("str") }
+                } else if item is .Int(_) || item is .Float(_) { if !scalar_kinds.contains("num") { scalar_kinds.push("num") }
+                } else if item is .Bool(_) { if !scalar_kinds.contains("bool") { scalar_kinds.push("bool") } }
+            }
+            if scalar_kinds.len() == 1 && !items.is_empty() {
+                let lhs_kind = if lhs is .Str(_) { "str" } else if lhs is .Int(_) || lhs is .Float(_) { "num" } else if lhs is .Bool(_) { "bool" } else { "other" }
+                if lhs_kind != "other" && lhs_kind != scalar_kinds[0] {
+                    ctx.diagnostics.push("Operator '${OperatorKind.as_str(op)}' cannot be applied: left-hand side has unexpected type '${lhs.type_name()}'.")
+                    return .Bool(false)
+                }
+            }
+            let hit = false
+            for item in items { if lhs.equals(item) { hit = true } }
+            return .Bool(if op == .In { hit } else { !hit })
+        }
+        return .Bool(false)
+    }
+    if op == .Contains { return .Bool(lhs.to_display_str().contains(rhs.to_display_str())) }
+    if op == .StartsWith { return .Bool(lhs.to_display_str().starts_with(rhs.to_display_str())) }
+    if op == .EndsWith { return .Bool(lhs.to_display_str().ends_with(rhs.to_display_str())) }
+    if op == .Matches {
+        if (try regex_builder.raw(rhs.to_display_str()).compile()).ok() is .Some(rx) {
+            return .Bool(!rx.find_all(lhs.to_display_str()).is_empty())
+        }
+        return .Bool(false)
+    }
+    if op == .Add {
+        if lhs is .Float(_) || rhs is .Float(_) { return .Float((lhs.as_float() ?? 0.0) + (rhs.as_float() ?? 0.0)) }
+        return .Int((lhs.as_int() ?? 0) + (rhs.as_int() ?? 0))
+    }
+    if op == .Sub {
+        if lhs is .Float(_) || rhs is .Float(_) { return .Float((lhs.as_float() ?? 0.0) - (rhs.as_float() ?? 0.0)) }
+        return .Int((lhs.as_int() ?? 0) - (rhs.as_int() ?? 0))
+    }
+    if op == .Mul {
+        if lhs is .Float(_) || rhs is .Float(_) { return .Float((lhs.as_float() ?? 0.0) * (rhs.as_float() ?? 0.0)) }
+        return .Int((lhs.as_int() ?? 0) * (rhs.as_int() ?? 0))
+    }
+    if op == .Div {
+        if lhs is .Float(_) || rhs is .Float(_) {
+            let d = rhs.as_float() ?? 0.0
+            return .Float(if d == 0.0 { 0.0 } else { (lhs.as_float() ?? 0.0) / d })
+        }
+        let d = rhs.as_int() ?? 0
+        return .Int(if d == 0 { 0 } else { (lhs.as_int() ?? 0) / d })
+    }
+    .Null
+}
+
+priv fn ex_parse_string_literal(text: str) -> Option<TemplateValue> {
+    if regex_whole_match(mh_string_literal_capturing(), text) is .Some(m) {
+        if m.group_owned(1, text) is .Some(single) { return .Some(.Str(single)) }
+        if m.group_owned(2, text) is .Some(double) { return .Some(.Str(double)) }
+        return .Some(.Str(""))
+    }
+    .None
+}
+
+/// Parses numeric operands with the whole-match choice regex:
+/// the first capture is a Double literal and the second an Int literal.
+priv fn ex_parse_number(text: str) -> Option<TemplateValue> {
+    if regex_whole_match(mh_number_literal_capturing(), text) is .Some(m) {
+        if m.group_owned(1, text) is .Some(raw_double) {
+            if (try std.num.parse_f64(raw_double)).ok() is .Some(x) { return .Some(.Float(x)) }
+        }
+        if m.group_owned(2, text) is .Some(raw_int) {
+            if (try std.text.parse_i64(raw_int)).ok() is .Some(i) { return .Some(.Int(i)) }
+        }
+    }
+    .None
+}
+
+priv fn ex_unquote(text: str) -> str {
+    if text.len() >= 2 {
+        let bytes = std.bytes.of_str(text)
+        if (bytes[0] == '\'' && bytes[text.len() - 1] == '\'') || (bytes[0] == '"' && bytes[text.len() - 1] == '"') {
+            return ex_slice(text, 1, text.len() - 1)
+        }
+    }
+    text.clone()
+}
+
+priv fn ex_split_array_items(inner: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    let bytes = std.bytes.of_str(inner)
+    let start: u64 = 0
+    let depth: u64 = 0
+    let quote: u8 = 0
+    for i in 0..inner.len() {
+        let b = bytes[i]
+        if quote != 0u8 {
+            if b == quote { quote = 0 }
+        } else if b == '\'' || b == '"' { quote = b
+        } else if b == '[' || b == '(' { depth += 1
+        } else if b == ']' || b == ')' { if depth > 0 { depth -= 1 }
+        } else if b == ',' && depth == 0 {
+            out.push(std.text.trim(ex_slice(inner, start, i)))
+            start = i + 1
+        }
+    }
+    let tail = std.text.trim(ex_slice(inner, start, inner.len()))
+    if !tail.is_empty() { out.push(tail) }
+    out
+}
+
+/// Regex-backed unnamed-argument enumeration.
+pub fn regex_unnamed_args(text: str) -> Vec<str> {
+    let out = Vec.new<str>()
+    if regex_compile_or_none(mh_unnamed_arguments_capturing()) is .Some(rx) {
+        for m in rx.find_all(text) {
+            if m.group_owned(1, text) is .Some(arg) { out.push(arg) }
+        }
+    }
+    out
+}
+
+/// Regex-backed named-argument enumeration.
+pub fn regex_named_args(text: str) -> Vec<(str, str)> {
+    let out = Vec.new<(str, str)>()
+    if regex_compile_or_none(mh_named_arguments_capturing()) is .Some(rx) {
+        for m in rx.find_all(text) {
+            if m.group_owned(1, text) is .Some(name) {
+                let value = m.group_owned(2, text) ?? ""
+                out.push((name, value))
+            }
+        }
+    }
+    out
+}
+
+priv fn ex_eval_array_literal(text: str, ms: ModelSpace, mut ctx: GenerationContext) -> TemplateValue {
+    if text.len() < 2 { return .List(Vec.new<TemplateValue>()) }
+    let inner = ex_slice(text, 1, text.len() - 1)
+    let items = Vec.new<TemplateValue>()
+    for part0 in ex_split_array_items(inner) {
+        let part = std.text.trim(part0)
+        if part.len() >= 2 && (part.starts_with("'") || part.starts_with("\"")) {
+            items.push(.Str(ex_unquote(part)))
+            continue
+        }
+        if ex_parse_number(part) is .Some(n) {
+            items.push(move n)
+            continue
+        }
+        let lower = std.text.lower(part)
+        if lower == "true" { items.push(.Bool(true)); continue }
+        if lower == "false" { items.push(.Bool(false)); continue }
+        if part.starts_with("[") {
+            items.push(ex_eval_array_literal(part, ms, mut ctx))
+            continue
+        }
+        if ctx.get(part) is .Some(v) {
+            items.push(move v)
+            continue
+        }
+        if !part.contains(" ") {
+            // Bare unquoted identifiers inside array literals are string items,
+            // never lookup errors.
+            items.push(.Str(part.clone()))
+            continue
+        }
+        items.push(evaluate_expression(part, ms, mut ctx))
+    }
+    .List(items)
+}
+
+priv fn ex_lookup_root(root: str, ms: ModelSpace, mut ctx: GenerationContext) -> TemplateValue {
+    if root == "@mock" { return .MockData }
+    if ctx.get(root) is .Some(value) { return move value }
+    .Null
+}
+
+pub fn resolve_variable_path(path: str, ms: ModelSpace, mut ctx: GenerationContext) -> TemplateValue {
+    if std.text.trim(path).is_empty() { return .Null }
+    if ctx.get(path) is .Some(direct) { return move direct }
+    let pieces = std.text.split(path, ".")
+    if pieces.is_empty() { return .Null }
+    let current = ex_lookup_root(pieces[0], ms, mut ctx)
+    if current is .Null {
+        let candidates = ctx.memory.keys()
+        let root = Suggestions.lookup_query_root(path)
+        ctx.diagnostics.push(Suggestions.lookup_failure_message("Variable or property '${path}' not found. Check spelling and scope.", root, candidates, .Some("variables in scope")))
+        return .Null
+    }
+    for i in 1..pieces.len() {
+        let next = current.resolve_member(pieces[i], ms, ctx) ?? {
+            ctx.diagnostics.push(Suggestions.lookup_failure_message("Invalid property: '${pieces[i]}'", pieces[i], current.member_candidates(ms), .Some("available properties")))
+            return .Null
+        }
+        current = next
+    }
+    current
+}
+
+priv fn ex_parse_modifier_call(mut p: ExpressionParser, ms: ModelSpace, mut ctx: GenerationContext, move input: TemplateValue) -> TemplateValue {
+    if p.take() is .Some(name_token) {
+        let name = name_token.text
+        let args = Vec.new<TemplateValue>()
+        let has_parens = false
+        if p.peek() is .Some(next) && next.kind == .OpenParen {
+            has_parens = true
+            let _ = p.take()
+            let first = true
+            while p.pos < p.tokens.len() {
+                if p.peek() is .Some(peek) && peek.kind == .CloseParen {
+                    let _ = p.take()
+                    break
+                }
+                if !first {
+                    if p.peek() is .Some(comma) && comma.kind == .Comma { let _ = p.take() } else { break }
+                }
+                // Named modifier arguments use `name : expression`; only the value is positional for modifiers.
+                if p.pos + 1 < p.tokens.len() && p.tokens[p.pos + 1].kind == .Colon {
+                    let _ = p.take()
+                    let _ = p.take()
+                }
+                args.push(ex_parse_expr(mut p, 0, ms, mut ctx))
+                first = false
+            }
+        }
+        return apply_modifier_checked(move input, name, move args, has_parens, ms, mut ctx)
+    }
+    input
+}
+
+pub fn ex_parse_primary(mut p: ExpressionParser, ms: ModelSpace, mut ctx: GenerationContext) -> TemplateValue {
+    let token = p.take() ?? return .Null
+    if token.kind == .OpenParen {
+        let value = ex_parse_expr(mut p, 0, ms, mut ctx)
+        if p.peek() is .Some(close) && close.kind == .CloseParen { let _ = p.take() }
+        return value
+    }
+    if token.kind == .Bang || ex_is_op_token(token, "not") {
+        let value = ex_parse_primary(mut p, ms, mut ctx)
+        return .Bool(!value.is_truthy())
+    }
+    if token.kind == .Minus {
+        let value = ex_parse_primary(mut p, ms, mut ctx)
+        if value is .Float(x) { return .Float(0.0 - x) }
+        return .Int(0 - (value.as_int() ?? 0))
+    }
+    let text = token.text
+    if ex_parse_string_literal(text) is .Some(literal) { return move literal }
+    if text.starts_with("[") { return ex_eval_array_literal(text, ms, mut ctx) }
+    let lower = std.text.lower(text)
+    if lower == "true" { return .Bool(true) }
+    if lower == "false" { return .Bool(false) }
+    if lower == "null" || lower == "nil" { return .Null }
+    if ex_parse_number(text) is .Some(n) { return move n }
+    // Inline template-function call: `fn-name(arg, named : value)`. Function
+    // bodies remain data in the generation context and are executed by the
+    // TemplateSoup evaluator; the pure evaluator only bridges the value boundary.
+    if p.peek() is .Some(next) && next.kind == .OpenParen && ctx.functions.get_view(text) is .Some(_) {
+        let _ = p.take()
+        // Preserve the raw argument tokens (quotes and named-argument colons
+        // included) and let the TemplateSoup function invoker perform
+        // named/positional binding and variable restoration.
+        let raw = std.text.Builder.new()
+        let depth: u64 = 1
+        while p.pos < p.tokens.len() && depth > 0 {
+            let part = p.take() ?? break
+            if part.kind == .OpenParen { depth += 1 }
+            if part.kind == .CloseParen {
+                depth -= 1
+                if depth == 0 { break }
+            }
+            if raw.len() > 0 { raw.push_str(" ") }
+            raw.push_str(part.text)
+        }
+        return .Str(ts_execute_function_call("${text}(${raw.finish()})", ms, mut ctx))
+    }
+    if regex_whole_match(mh_variable_or_object_property(), text) is .Some(_) {
+        return resolve_variable_path(text, ms, mut ctx)
+    }
+    .Null
+}
+
+/// Postfix pipe modifiers bind directly to their preceding primary, so they
+/// can appear inside binary expressions: `a | lowercase == "foo"`. `+` after a
+/// modifier is the multi-modifier separator, not arithmetic.
+pub fn ex_parse_postfix(mut p: ExpressionParser, ms: ModelSpace, mut ctx: GenerationContext) -> TemplateValue {
+    let left = ex_parse_primary(mut p, ms, mut ctx)
+    while p.peek() is .Some(t) && t.kind == .Pipe {
+        let _ = p.take()
+        left = ex_parse_modifier_call(mut p, ms, mut ctx, move left)
+        while p.peek() is .Some(plus) && plus.kind == .Plus {
+            let _ = p.take()
+            left = ex_parse_modifier_call(mut p, ms, mut ctx, move left)
+        }
+    }
+    left
+}
+
+pub fn ex_parse_mul(mut p: ExpressionParser, ms: ModelSpace, mut ctx: GenerationContext) -> TemplateValue {
+    let left = ex_parse_postfix(mut p, ms, mut ctx)
+    while p.peek() is .Some(t) && (t.kind == .Star || t.kind == .Slash) {
+        let op = p.take() ?? ExpressionToken.new(.Value, "")
+        let right = ex_parse_postfix(mut p, ms, mut ctx)
+        left = ex_apply_infix(if op.kind == .Star { .Mul } else { .Div }, move left, move right, mut ctx)
+    }
+    left
+}
+
+pub fn ex_parse_add(mut p: ExpressionParser, ms: ModelSpace, mut ctx: GenerationContext) -> TemplateValue {
+    let left = ex_parse_mul(mut p, ms, mut ctx)
+    while p.peek() is .Some(t) && (t.kind == .Plus || t.kind == .Minus) {
+        let op = p.take() ?? ExpressionToken.new(.Value, "")
+        let right = ex_parse_mul(mut p, ms, mut ctx)
+        left = ex_apply_infix(if op.kind == .Plus { .Add } else { .Sub }, move left, move right, mut ctx)
+    }
+    left
+}
+
+pub fn ex_parse_binary(mut p: ExpressionParser, min_prec: u64, ms: ModelSpace, mut ctx: GenerationContext) -> TemplateValue {
+    let left = ex_parse_add(mut p, ms, mut ctx)
+    while p.peek() is .Some(t) && t.kind == .Value {
+        if OperatorKind.parse(t.text) is .None {
+            // Any word in infix position is an operator candidate;
+            // an unknown one is `E215` with did-you-mean diagnostics.
+            ctx.diagnostics.push(Suggestions.lookup_failure_message("Operator '${t.text}' not found.", t.text, OperatorKind.all_names(), .Some("available operators")))
+            break
+        }
+        let op = OperatorKind.parse(t.text) ?? break
+        let prec = ex_precedence(op)
+        if prec == 0 || prec < min_prec { break }
+        let _ = p.take()
+        let right = ex_parse_binary(mut p, prec + 1, ms, mut ctx)
+        left = ex_apply_infix(op, move left, move right, mut ctx)
+    }
+    left
+}
+
+pub fn ex_parse_expr(mut p: ExpressionParser, min_prec: u64, ms: ModelSpace, mut ctx: GenerationContext) -> TemplateValue {
+    ex_parse_binary(mut p, min_prec, ms, mut ctx)
+}
+
+/// Evaluates a TemplateSoup/SoupyScript expression in the deterministic pure core.
+pub fn evaluate_expression(expression: str, ms: ModelSpace, mut ctx: GenerationContext) -> TemplateValue {
+    let tokens = tokenize_expression(expression)
+    if tokens.is_empty() { return .Null }
+    let parser = ExpressionParser.new(move tokens)
+    ex_parse_expr(mut parser, 0, ms, mut ctx)
+}
+
+pub fn evaluate_condition(expression: str, ms: ModelSpace, mut ctx: GenerationContext) -> bool {
+    let diagnostics_before = ctx.diagnostics.len()
+    // Leading `not` inverts the whole condition at the lowest precedence.
+    let negated = false
+    let inner_expr = std.text.trim(expression)
+    let lower_full = std.text.lower(inner_expr)
+    if lower_full.starts_with("not ") || lower_full.starts_with("not\t") {
+        negated = true
+        inner_expr = std.text.trim(ex_slice(inner_expr, 3, inner_expr.len()))
+    }
+    let val = evaluate_expression(inner_expr, ms, mut ctx)
+    if val is .Null {
+        // A nil condition is a warning, not a rendering failure: drop the
+        // variable/property lookup errors the evaluation just recorded.
+        while ctx.diagnostics.len() > diagnostics_before {
+            let last = ctx.diagnostics[ctx.diagnostics.len() - 1]
+            if last.starts_with("Variable or property '") || last.starts_with("Invalid property: '") {
+                let _ = ctx.diagnostics.pop() ?? ""
+            } else { break }
+        }
+        let trimmed = std.text.trim(expression)
+        let lower = std.text.lower(trimmed)
+        if !trimmed.is_empty() && lower != "null" && lower != "nil" {
+            let suggestions = if !trimmed.contains(" ") && !trimmed.contains(".") {
+                Suggestions.lookup_suggestions(trimmed, ctx.memory.keys(), .Some("variables in scope"))
+            } else { Vec.new<DiagnosticSuggestion>() }
+            ctx.warnings.push(Diagnostic.new(.Warning, .Some(DIAGNOSTIC_W201), "Condition '${expression}' resolved to nil — treating as false. Check for typos in variable or property names.", .None, suggestions))
+        }
+        return false
+    }
+    let b = val.is_truthy()
+    if negated { !b } else { b }
+}
+
+/// Splits a print expression into base expression and modifier chain using
+/// the regex whole print-expression pattern.
+/// In particular, the pipe split is regex-defined rather than quote/paren
+/// aware; that preserves the template language's documented modifier contract.
+pub fn split_expression_modifiers(text0: str) -> (str, Vec<str>) {
+    let text = std.text.trim(text0)
+    if regex_whole_match(mh_print_expression_content_regex(), text) is .Some(m) {
+        let base = std.text.trim(m.group_owned(1, text) ?? "")
+        if m.group_owned(2, text) is .Some(chain_text) {
+            return (base, split_modifier_chain(std.text.trim(chain_text)))
+        }
+        return (base, Vec.new<str>())
+    }
+    (text, Vec.new<str>())
+}
+
+/// Applies an already-split modifier chain. Each component is recognized with
+/// the regex whole modifier patterns: a bare `mh_function_name()`, or
+/// `mh_function_invocation_unnamed_args_capturing()` for calls.
+pub fn apply_modifier_chain(move value: TemplateValue, chain: Vec<str>, ms: ModelSpace, mut ctx: GenerationContext) -> TemplateValue {
+    for component0 in chain {
+        let component = std.text.trim(component0)
+        if component.is_empty() { continue }
+        if regex_whole_match(mh_function_name(), component) is .Some(_) {
+            value = apply_modifier_checked(move value, component, Vec.new<TemplateValue>(), false, ms, mut ctx)
+            continue
+        }
+        if regex_whole_match(mh_function_invocation_unnamed_args_capturing(), component) is .Some(m) {
+            let name = m.group_owned(1, component) ?? ""
+            let raw_args = m.group_owned(2, component) ?? ""
+            let args = Vec.new<TemplateValue>()
+            // Split the regex-captured argument text on commas. These
+            // values are then interpreted by each modifier; the Blood evaluator
+            // evaluates them at the value boundary.
+            for raw_arg in std.text.split(raw_args, ",") {
+                let arg_expr = std.text.trim(raw_arg)
+                if !arg_expr.is_empty() { args.push(evaluate_expression(arg_expr, ms, mut ctx)) }
+            }
+            value = apply_modifier_checked(move value, name, move args, true, ms, mut ctx)
+            continue
+        }
+        // Malformed modifier text is still surfaced through the ordinary
+        // unknown/modifier validation path rather than being silently dropped.
+        value = apply_modifier_checked(move value, component, Vec.new<TemplateValue>(), false, ms, mut ctx)
+    }
+    value
+}
+
+pub fn evaluate_with_modifier_chain(text: str, ms: ModelSpace, mut ctx: GenerationContext) -> TemplateValue {
+    let (base, chain) = split_expression_modifiers(text)
+    let value = evaluate_expression(base, ms, mut ctx)
+    if chain.is_empty() { value } else { apply_modifier_chain(move value, chain, ms, mut ctx) }
+}

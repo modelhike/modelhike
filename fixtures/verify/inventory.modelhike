@@ -1,0 +1,32 @@
+===
+InventoryApp
+====
++ Inventory
+
+=== Inventory ===
+
+InventoryItem
+=============
+** id: ID
+- stock: Int { stock >= 0 }
+
+Inventory Flow
+>>>>>>>>>>
+state IN_STOCK
+state DEPLETED
+state RESTOCKED
+[*] --> IN_STOCK
+\__ IN_STOCK -> DEPLETED : deplete [any]
+\__ DEPLETED -> RESTOCKED : restock [any]
+\__ RESTOCKED -> IN_STOCK : sell [any]
+
+Stock Rules
+???????????
+@ input:: stock: Int
+@ output:: status: String
+rule positive stock
+| when stock > 0
+| then available
+constraint non negative stock
+| when stock < 0
+| reject negative stock

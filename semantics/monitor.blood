@@ -1,0 +1,498 @@
+namespace modelhike
+
+// Runtime event monitor. Pure core: deduplication by event id, bounded
+// out-of-order buffering, explicit gap detection, invariant/transition
+// violation witnesses, and deterministic checkpoint serialization.
+
+pub struct MonitorEvent {
+    pub event_id: str,
+    pub seq: u64,
+    pub actor_role: str,
+    pub action: str,
+    pub input_names: Vec<str>,
+    pub input_values: Vec<i64>,
+    pub redacted_fields: Vec<str>,
+}
+
+@derive(Eq, Show)
+pub enum MonitorStatus {
+    Applied,
+    Duplicate,
+    Buffered,
+    UnknownGap { expected_seq: u64, observed_seq: u64 },
+    Violation { detail: str },
+}
+
+pub struct RuntimeMonitor {
+    pub ir: SemanticIr,
+    pub state: DomainState,
+    pub next_seq: u64,
+    pub seen_ids: Vec<str>,
+    pub buffer_seqs: Vec<u64>,
+    pub buffer_events: Vec<MonitorEvent>,
+    pub violations: Vec<str>,
+    pub max_buffer: u64,
+}
+
+pub fn RuntimeMonitor.new(ir: SemanticIr) -> RuntimeMonitor {
+    RuntimeMonitor {
+        ir: ir.clone(),
+        state: explorer_initial_state(ir),
+        next_seq: 0,
+        seen_ids: Vec.new<str>(),
+        buffer_seqs: Vec.new<u64>(),
+        buffer_events: Vec.new<MonitorEvent>(),
+        violations: Vec.new<str>(),
+        max_buffer: 64,
+    }
+}
+
+priv fn mon_apply(mut mon: RuntimeMonitor, event: MonitorEvent) -> MonitorStatus {
+    let cmd = Command.new(event.action)
+    for i in 0..event.input_names.len() {
+        if !event.redacted_fields.contains(event.input_names[i]) {
+            cmd.args.insert(event.input_names[i].clone(), .Int(event.input_values[i]))
+        }
+    }
+    let outcome = Interpreter.step(mon.ir, mon.state, cmd, StepEnv.new(event.actor_role))
+    mon.next_seq = event.seq + 1
+    match outcome {
+        .Accepted { next_state, .. } => {
+            mon.state = next_state.clone()
+            MonitorStatus.Applied
+        },
+        .InvariantViolated { invariant_id, next_state, .. } => {
+            mon.state = next_state.clone()
+            let detail = "invariant violated at seq ${event.seq}: ${invariant_id}"
+            mon.violations.push(detail.clone())
+            MonitorStatus.Violation { detail }
+        },
+        .Rejected { code, reason } => {
+            let detail = "rejected at seq ${event.seq}: ${code} (${reason})"
+            mon.violations.push(detail.clone())
+            MonitorStatus.Violation { detail }
+        },
+        .Unsupported { item_id, reason } => {
+            let detail = "unsupported at seq ${event.seq}: ${item_id} (${reason})"
+            mon.violations.push(detail.clone())
+            MonitorStatus.Violation { detail }
+        },
+    }
+}
+
+priv fn mon_drain(mut mon: RuntimeMonitor) {
+    let progressed = true
+    while progressed {
+        progressed = false
+        for i in 0..mon.buffer_seqs.len() {
+            if mon.buffer_seqs[i] == mon.next_seq {
+                let ev = mon.buffer_events[i].clone()
+                let removed = try {
+                    let removed_seq = mon.buffer_seqs.remove(i)?
+                    let removed_ev = mon.buffer_events.remove(i)?
+                    removed_seq == ev.seq && removed_ev.seq == ev.seq
+                } catch {
+                    std.NotFound => false,
+                }
+                if !removed {
+                    // entries missing in one vec but present in the other would
+                    // desynchronize the buffer; surface as violation instead of silence
+                    mon.violations.push("monitor buffer desynchronized at seq ${ev.seq}")
+                }
+                mon_apply(mut mon, ev)
+                progressed = true
+                break
+            }
+        }
+    }
+}
+
+/// Ingests one runtime event. Duplicate event ids are idempotently skipped;
+/// out-of-order events are buffered and applied once the contiguous prefix
+/// arrives; a forward jump in sequence is explicitly surfaced as
+/// `UnknownGap` and the event stays buffered — gaps are never silently applied.
+pub fn RuntimeMonitor.ingest(mut mon: RuntimeMonitor, event: MonitorEvent) -> MonitorStatus {
+    if mon.seen_ids.contains(event.event_id) { return MonitorStatus.Duplicate }
+    mon.seen_ids.push(event.event_id.clone())
+    if event.seq < mon.next_seq { return MonitorStatus.Duplicate }
+    if event.seq == mon.next_seq {
+        let status = mon_apply(mut mon, event)
+        mon_drain(mut mon)
+        return status
+    }
+    let gap = MonitorStatus.UnknownGap { expected_seq: mon.next_seq, observed_seq: event.seq }
+    if mon.buffer_seqs.len() < mon.max_buffer && !mon.buffer_seqs.contains(event.seq) {
+        mon.buffer_seqs.push(event.seq)
+        mon.buffer_events.push(event.clone())
+    }
+    gap
+}
+
+priv fn json_escape_text(text: str) -> str {
+    let out = std.text.Builder.new()
+    out.push_str("\"")
+    out.push_str(std.text.replace(std.text.replace(text, "\\", "\\\\"), "\"", "\\\""))
+    out.push_str("\"")
+    out.finish()
+}
+
+/// Deterministic checkpoint: sorted seen ids, sorted buffered events, the
+/// canonical state key, and the next expected sequence.
+pub fn RuntimeMonitor.to_checkpoint_json(mon: RuntimeMonitor) -> str {
+    let out = std.text.Builder.new()
+    out.push_str("{")
+    out.push_str("\"buffered\":[")
+    let idx = mon.buffer_seqs.clone()
+    let order = Vec.new<u64>()
+    for i in 0..idx.len() { order.push(i) }
+    // sort indices by seq
+    for i in 0..order.len() {
+        for j in (i + 1)..order.len() {
+            if mon.buffer_seqs[order[j]] < mon.buffer_seqs[order[i]] {
+                let tmp = order[i]
+                order[i] = order[j]
+                order[j] = tmp
+            }
+        }
+    }
+    for k in 0..order.len() {
+        if k > 0 { out.push_str(",") }
+        let ev = mon.buffer_events[order[k]].clone()
+        out.push_str("{")
+        out.push_str("\"action\":")
+        out.push_str(json_escape_text(ev.action))
+        out.push_str(",")
+        out.push_str("\"eventId\":")
+        out.push_str(json_escape_text(ev.event_id))
+        out.push_str(",")
+        out.push_str("\"redacted\":[")
+        for ri in 0..ev.redacted_fields.len() {
+            if ri > 0 { out.push_str(",") }
+            out.push_str(json_escape_text(ev.redacted_fields[ri]))
+        }
+        out.push_str("]")
+        out.push_str(",")
+        out.push_str("\"role\":")
+        out.push_str(json_escape_text(ev.actor_role))
+        out.push_str(",")
+        out.push_str("\"seq\":")
+        out.push_u64(ev.seq)
+        out.push_str(",")
+        out.push_str("\"inputNames\":[")
+        for ni in 0..ev.input_names.len() {
+            if ni > 0 { out.push_str(",") }
+            out.push_str(json_escape_text(ev.input_names[ni]))
+        }
+        out.push_str("]")
+        out.push_str(",")
+        out.push_str("\"inputValues\":[")
+        for vi in 0..ev.input_values.len() {
+            if vi > 0 { out.push_str(",") }
+            out.push_i64(ev.input_values[vi])
+        }
+        out.push_str("]")
+        out.push_str("}")
+    }
+    out.push_str("]")
+    out.push_str(",")
+    out.push_str("\"nextSeq\":")
+    out.push_u64(mon.next_seq)
+    let ids = mon.seen_ids.clone()
+    ids.sort()
+    out.push_str(",")
+    out.push_str("\"seenIds\":[")
+    for i in 0..ids.len() {
+        if i > 0 { out.push_str(",") }
+        out.push_str(json_escape_text(ids[i]))
+    }
+    out.push_str("]")
+    out.push_str(",")
+    out.push_str("\"state\":")
+    out.push_str(json_escape_text(exploration_state_key(mon.state)))
+    out.push_str(",")
+    out.push_str("\"violations\":[")
+    for i in 0..mon.violations.len() {
+        if i > 0 { out.push_str(",") }
+        out.push_str(json_escape_text(mon.violations[i]))
+    }
+    out.push_str("]")
+    out.push_str("}")
+    out.finish()
+}
+
+priv fn mon_json_string(raw: str, key: str) -> str {
+    let needle = "\"${key}\":\""
+    if !raw.contains(needle) { return "" }
+    let bytes = std.bytes.of_str(raw)
+    let nb = std.bytes.of_str(needle)
+    let start = raw.len()
+    for i in 0..raw.len() {
+        if i + needle.len() <= raw.len() {
+            let matched = for j in 0..needle.len() {
+                if bytes[i + j] != nb[j] { break false }
+            } else { true }
+            if matched { start = i + needle.len(); break }
+        }
+    }
+    if start >= raw.len() { return "" }
+    let end = start
+    while end < raw.len() && bytes[end] != '"' { end += 1 }
+    let out = std.text.Builder.new()
+    out.push_str_range(raw, start, end - start)
+    out.finish()
+}
+
+priv fn mon_json_u64(raw: str, key: str) -> u64 {
+    let needle = "\"${key}\":"
+    if !raw.contains(needle) { return 0 }
+    let bytes = std.bytes.of_str(raw)
+    let nb = std.bytes.of_str(needle)
+    let start = raw.len()
+    for i in 0..raw.len() {
+        if i + needle.len() <= raw.len() {
+            let matched = for j in 0..needle.len() {
+                if bytes[i + j] != nb[j] { break false }
+            } else { true }
+            if matched { start = i + needle.len(); break }
+        }
+    }
+    if start >= raw.len() { return 0 }
+    let value: u64 = 0
+    let cursor = start
+    while cursor < raw.len() && bytes[cursor] >= '0' && bytes[cursor] <= '9' {
+        value = value * 10 + (bytes[cursor] - '0').to_u64()
+        cursor += 1
+    }
+    value
+}
+
+
+// Minimal JSON parser covering exactly what `to_checkpoint_json` emits:
+// objects, arrays, strings (with escapes), integers, and booleans.
+
+priv enum MonJson {
+    JNull,
+    JStr { s: str },
+    JInt { i: i64 },
+    JArr { items: Vec<MonJson> },
+    JObj { keys: Vec<str>, vals: Vec<MonJson> },
+}
+
+@derive(Copy)
+priv struct MonJsonCursor {
+    pub bytes: [u8],
+    pub pos: u64,
+}
+
+priv fn mon_json_ws(mut c: MonJsonCursor) {
+    while c.pos < c.bytes.len() {
+        let b = c.bytes[c.pos]
+        if b == ' ' || b == '\t' || b == '\n' || b == '\r' {
+            c.pos = c.pos + 1
+        } else {
+            break
+        }
+    }
+}
+
+priv fn mon_json_push_scalar(mut out: std.text.Builder, cp: u32) {
+    if cp < 128 {
+        out.push_byte(cp.to_u8())
+    } else if cp < 2048 {
+        out.push_byte((192 + (cp >> 6)).to_u8())
+        out.push_byte((128 + (cp & 63)).to_u8())
+    } else if cp < 65536 {
+        out.push_byte((224 + (cp >> 12)).to_u8())
+        out.push_byte((128 + ((cp >> 6) & 63)).to_u8())
+        out.push_byte((128 + (cp & 63)).to_u8())
+    } else {
+        out.push_byte((240 + (cp >> 18)).to_u8())
+        out.push_byte((128 + ((cp >> 12) & 63)).to_u8())
+        out.push_byte((128 + ((cp >> 6) & 63)).to_u8())
+        out.push_byte((128 + (cp & 63)).to_u8())
+    }
+}
+
+priv fn mon_json_hex4(mut c: MonJsonCursor) -> u32 {
+    let v: u32 = 0
+    for k in 0..4 {
+        if c.pos >= c.bytes.len() { break }
+        let b = c.bytes[c.pos]
+        c.pos = c.pos + 1
+        let d: u32 = if b >= '0' && b <= '9' {
+            (b - '0').to_u32()
+        } else if b >= 'a' && b <= 'f' {
+            (b - 'a').to_u32() + 10
+        } else if b >= 'A' && b <= 'F' {
+            (b - 'A').to_u32() + 10
+        } else {
+            0
+        }
+        v = v * 16 + d
+    }
+    v
+}
+
+priv fn mon_json_string_at(mut c: MonJsonCursor) -> str {
+    let out = std.text.Builder.new()
+    if c.pos >= c.bytes.len() || c.bytes[c.pos] != '"' { return "" }
+    c.pos = c.pos + 1
+    while c.pos < c.bytes.len() {
+        let b = c.bytes[c.pos]
+        c.pos = c.pos + 1
+        if b == '"' { break }
+        if b == '\\' && c.pos < c.bytes.len() {
+            let e = c.bytes[c.pos]
+            c.pos = c.pos + 1
+            if e == 'n' {
+                out.push_byte('\n')
+            } else if e == 't' {
+                out.push_byte('\t')
+            } else if e == 'r' {
+                out.push_byte('\r')
+            } else if e == 'u' {
+                mon_json_push_scalar(mut out, mon_json_hex4(mut c))
+            } else {
+                out.push_byte(e)
+            }
+        } else {
+            out.push_byte(b)
+        }
+    }
+    out.finish()
+}
+
+priv fn mon_json_value(mut c: MonJsonCursor) -> MonJson {
+    mon_json_ws(mut c)
+    if c.pos >= c.bytes.len() { return MonJson.JNull }
+    let b = c.bytes[c.pos]
+    if b == '"' {
+        return MonJson.JStr { s: mon_json_string_at(mut c) }
+    }
+    if b == '{' {
+        c.pos = c.pos + 1
+        let keys = Vec.new<str>()
+        let vals = Vec.new<MonJson>()
+        mon_json_ws(mut c)
+        if c.pos < c.bytes.len() && c.bytes[c.pos] == '}' {
+            c.pos = c.pos + 1
+            return MonJson.JObj { keys, vals }
+        }
+        loop {
+            mon_json_ws(mut c)
+            keys.push(mon_json_string_at(mut c))
+            mon_json_ws(mut c)
+            if c.pos < c.bytes.len() && c.bytes[c.pos] == ':' { c.pos = c.pos + 1 }
+            vals.push(mon_json_value(mut c))
+            mon_json_ws(mut c)
+            if c.pos < c.bytes.len() && c.bytes[c.pos] == ',' {
+                c.pos = c.pos + 1
+            } else {
+                break
+            }
+        }
+        mon_json_ws(mut c)
+        if c.pos < c.bytes.len() && c.bytes[c.pos] == '}' { c.pos = c.pos + 1 }
+        return MonJson.JObj { keys, vals }
+    }
+    if b == '[' {
+        c.pos = c.pos + 1
+        let items = Vec.new<MonJson>()
+        mon_json_ws(mut c)
+        if c.pos < c.bytes.len() && c.bytes[c.pos] == ']' {
+            c.pos = c.pos + 1
+            return MonJson.JArr { items }
+        }
+        loop {
+            items.push(mon_json_value(mut c))
+            mon_json_ws(mut c)
+            if c.pos < c.bytes.len() && c.bytes[c.pos] == ',' {
+                c.pos = c.pos + 1
+            } else {
+                break
+            }
+        }
+        mon_json_ws(mut c)
+        if c.pos < c.bytes.len() && c.bytes[c.pos] == ']' { c.pos = c.pos + 1 }
+        return MonJson.JArr { items }
+    }
+    // integer (possibly negative)
+    let neg = b == '-'
+    if neg { c.pos = c.pos + 1 }
+    let v: i64 = 0
+    while c.pos < c.bytes.len() {
+        let d = c.bytes[c.pos]
+        if d >= '0' && d <= '9' {
+            v = v * 10 + (d - '0').to_i64()
+            c.pos = c.pos + 1
+        } else {
+            break
+        }
+    }
+    if neg { MonJson.JInt { i: 0 - v } } else { MonJson.JInt { i: v } }
+}
+
+priv fn mon_json_get(v: MonJson, key: str) -> MonJson {
+    if v is .JObj { keys, vals } {
+        for i in 0..keys.len() {
+            if keys[i] == key { return vals[i].clone() }
+        }
+    }
+    MonJson.JNull
+}
+
+priv fn mon_json_as_str(v: MonJson) -> str {
+    if v is .JStr { s } { return s.clone() }
+    ""
+}
+
+priv fn mon_json_as_i64(v: MonJson) -> i64 {
+    if v is .JInt { i } { return i }
+    0
+}
+
+priv fn mon_json_items(v: MonJson) -> Vec<MonJson> {
+    if v is .JArr { items } { return items.clone() }
+    Vec.new<MonJson>()
+}
+
+/// Restores a monitor from a checkpoint produced by `to_checkpoint_json`,
+/// including the full pending out-of-order buffered event payloads
+/// (restoring state, sequence cursor, violations, seen ids and buffer).
+pub fn RuntimeMonitor.from_checkpoint(ir: SemanticIr, raw: str) -> RuntimeMonitor {
+    let mon = RuntimeMonitor.new(ir)
+    let cursor = MonJsonCursor { bytes: std.bytes.of_str(raw), pos: 0 }
+    let root = mon_json_value(mut cursor)
+    mon.next_seq = mon_json_as_i64(mon_json_get(root, "nextSeq")).to_u64()
+    let state_key = mon_json_as_str(mon_json_get(root, "state"))
+    if !state_key.is_empty() { mon.state = exploration_state_decode(state_key) }
+    for idv in mon_json_items(mon_json_get(root, "seenIds")) {
+        mon.seen_ids.push(mon_json_as_str(idv))
+    }
+    for vv in mon_json_items(mon_json_get(root, "violations")) {
+        mon.violations.push(mon_json_as_str(vv))
+    }
+    for ev in mon_json_items(mon_json_get(root, "buffered")) {
+        let restored = MonitorEvent {
+            event_id: mon_json_as_str(mon_json_get(ev, "eventId")),
+            seq: mon_json_as_i64(mon_json_get(ev, "seq")).to_u64(),
+            actor_role: mon_json_as_str(mon_json_get(ev, "role")),
+            action: mon_json_as_str(mon_json_get(ev, "action")),
+            input_names: Vec.new<str>(),
+            input_values: Vec.new<i64>(),
+            redacted_fields: Vec.new<str>(),
+        }
+        for nv in mon_json_items(mon_json_get(ev, "inputNames")) {
+            restored.input_names.push(mon_json_as_str(nv))
+        }
+        for iv in mon_json_items(mon_json_get(ev, "inputValues")) {
+            restored.input_values.push(mon_json_as_i64(iv))
+        }
+        for rv in mon_json_items(mon_json_get(ev, "redacted")) {
+            restored.redacted_fields.push(mon_json_as_str(rv))
+        }
+        mon.buffer_seqs.push(restored.seq)
+        mon.buffer_events.push(restored)
+    }
+    mon
+}

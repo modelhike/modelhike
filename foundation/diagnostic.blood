@@ -1,0 +1,244 @@
+namespace modelhike
+
+pub const DIAGNOSTIC_W301: str = "W301"
+pub const DIAGNOSTIC_W302: str = "W302"
+pub const DIAGNOSTIC_W303: str = "W303"
+pub const DIAGNOSTIC_W304: str = "W304"
+pub const DIAGNOSTIC_W305: str = "W305"
+pub const DIAGNOSTIC_W306: str = "W306"
+pub const DIAGNOSTIC_W201: str = "W201"
+pub const DIAGNOSTIC_W202: str = "W202"
+pub const DIAGNOSTIC_W620: str = "W620"
+pub const DIAGNOSTIC_W621: str = "W621"
+pub const DIAGNOSTIC_W307: str = "W307"
+pub const DIAGNOSTIC_W308: str = "W308"
+pub const DIAGNOSTIC_E101: str = "E101"
+pub const DIAGNOSTIC_E605: str = "E605"
+pub const DIAGNOSTIC_E606: str = "E606"
+pub const DIAGNOSTIC_E607: str = "E607"
+pub const DIAGNOSTIC_E618: str = "E618"
+pub const DIAGNOSTIC_E603: str = "E603"
+pub const DIAGNOSTIC_E615: str = "E615"
+pub const DIAGNOSTIC_E620: str = "E620"
+pub const DIAGNOSTIC_E621: str = "E621"
+
+@derive(Eq, Ord, Hash, Show, Copy, std.Json)
+pub enum DiagnosticSeverity {
+    Error,
+    Warning,
+    Info,
+    Hint,
+}
+
+pub fn DiagnosticSeverity.as_str(s: DiagnosticSeverity) -> str {
+    match s {
+        .Error => "error",
+        .Warning => "warning",
+        .Info => "info",
+        .Hint => "hint",
+    }
+}
+
+@derive(Eq, Ord, Hash, Show, Copy, std.Json)
+pub enum SuggestionKind {
+    DidYouMean,
+    AvailableOptions,
+    Note,
+}
+
+pub fn SuggestionKind.as_str(s: SuggestionKind) -> str {
+    match s {
+        .DidYouMean => "didYouMean",
+        .AvailableOptions => "availableOptions",
+        .Note => "note",
+    }
+}
+
+@derive(Eq, Ord, Hash, Show, std.Json)
+pub struct DiagnosticSuggestion {
+    pub kind: SuggestionKind,
+    pub message: str,
+    pub replacement: Option<str>,
+    pub options: Vec<str>,
+}
+
+pub fn DiagnosticSuggestion.new(kind: SuggestionKind, message: str, replacement: Option<str>, options: Vec<str>) -> DiagnosticSuggestion {
+    DiagnosticSuggestion { kind, message: message.clone(), replacement: replacement.clone(), options: options.clone() }
+}
+
+@derive(Eq, Ord, Hash, Show, std.Json)
+pub struct Diagnostic {
+    pub severity: DiagnosticSeverity,
+    pub code: Option<str>,
+    pub message: str,
+    pub source: Option<SourceSpan>,
+    pub suggestions: Vec<DiagnosticSuggestion>,
+}
+
+pub fn Diagnostic.new(severity: DiagnosticSeverity, code: Option<str>, message: str, source: Option<SourceSpan>, suggestions: Vec<DiagnosticSuggestion>) -> Diagnostic {
+    Diagnostic { severity, code: code.clone(), message: message.clone(), source: source.clone(), suggestions: suggestions.clone() }
+}
+
+@derive(Copy)
+pub struct Suggestions {}
+
+priv fn suggestion_min3(a: u64, b: u64, c: u64) -> u64 {
+    let m = if a < b { a } else { b }
+    if m < c { m } else { c }
+}
+
+/// Decodes UTF-8 bytes into Unicode scalar values (codepoints), matching
+/// Precomposed-string element semantics: one element per
+/// scalar rather than per byte.
+priv fn utf8_scalars(s: str) -> Vec<u32> {
+    let bytes = std.bytes.of_str(s)
+    let out = Vec.new<u32>()
+    let i: u64 = 0
+    while i < bytes.len() {
+        let b0 = bytes[i]
+        if b0 < 128u8 {
+            out.push(b0.to_u32())
+            i = i + 1
+        } else if b0 >= 194u8 && b0 < 224u8 && i + 1 < bytes.len() {
+            let b1 = bytes[i + 1]
+            out.push(((b0.to_u32() & 31) << 6) | (b1.to_u32() & 63))
+            i = i + 2
+        } else if b0 >= 224u8 && b0 < 240u8 && i + 2 < bytes.len() {
+            let b1 = bytes[i + 1]
+            let b2 = bytes[i + 2]
+            out.push(((b0.to_u32() & 15) << 12) | ((b1.to_u32() & 63) << 6) | (b2.to_u32() & 63))
+            i = i + 3
+        } else if b0 >= 240u8 && b0 < 245u8 && i + 3 < bytes.len() {
+            let b1 = bytes[i + 1]
+            let b2 = bytes[i + 2]
+            let b3 = bytes[i + 3]
+            out.push(((b0.to_u32() & 7) << 18) | ((b1.to_u32() & 63) << 12) | ((b2.to_u32() & 63) << 6) | (b3.to_u32() & 63))
+            i = i + 4
+        } else {
+            out.push(65533)
+            i = i + 1
+        }
+    }
+    out
+}
+
+pub fn Suggestions.levenshtein(a: str, b: str) -> u64 {
+    let ab = utf8_scalars(a)
+    let bb = utf8_scalars(b)
+    let rows = ab.len() + 1
+    let cols = bb.len() + 1
+    let dp = Vec.new<u64>()
+    for i in 0..rows {
+        for j in 0..cols {
+            if i == 0 {
+                dp.push(j)
+            } else if j == 0 {
+                dp.push(i)
+            } else {
+                let above = dp[(i - 1) * cols + j]
+                let left = dp[i * cols + j - 1]
+                let diag = dp[(i - 1) * cols + j - 1]
+                let cost = if ab[i - 1] == bb[j - 1] { 0 } else { 1 }
+                dp.push(suggestion_min3(above + 1, left + 1, diag + cost))
+            }
+        }
+    }
+    dp[rows * cols - 1]
+}
+
+priv struct ScoredSuggestion {
+    candidate: str,
+    distance: u64,
+}
+
+pub fn Suggestions.closest_matches(target: str, candidates: [str], max_distance: u64) -> Vec<str> {
+    let scored = Vec.new<ScoredSuggestion>()
+    for candidate in candidates {
+        let distance = Suggestions.levenshtein(std.text.lower(target), std.text.lower(candidate))
+        if distance <= max_distance {
+            scored.push(ScoredSuggestion { candidate: candidate.clone(), distance })
+        }
+    }
+    scored.sort_by(|a: ScoredSuggestion, b: ScoredSuggestion| -> std.Ordering { a.distance.cmp(b.distance) })
+    let out = Vec.new<str>()
+    for item in scored {
+        if out.len() >= 3 { break }
+        out.push(item.candidate.clone())
+    }
+    out
+}
+
+pub fn Suggestions.did_you_mean(target: str, candidates: [str], max_distance: u64) -> Option<DiagnosticSuggestion> {
+    let matches = Suggestions.closest_matches(target, candidates, max_distance)
+    if matches.is_empty() {
+        return .None
+    }
+    if matches.len() == 1 {
+        let one = matches[0].clone()
+        return .Some(DiagnosticSuggestion.new(.DidYouMean, "did you mean '${one}'?", .Some(one.clone()), [one]))
+    }
+    let quoted = std.bytes.Bytes.new()
+    for i in 0..matches.len() {
+        if i > 0 { quoted.push_str(", ") }
+        quoted.push_str("'${matches[i]}'")
+    }
+    let message = "did you mean one of: ${quoted.to_str() ?? ""}?"
+    .Some(DiagnosticSuggestion.new(.DidYouMean, message, .None, matches))
+}
+
+/// Splits a lookup query before the first `.` — for nested lookups like
+/// `user.nmae` suggestion quality is better comparing only the root symbol.
+pub fn Suggestions.lookup_query_root(query: str) -> str {
+    let parts = std.text.split(query, ".")
+    if parts.len() > 0 { return parts[0].clone() }
+    query.clone()
+}
+
+/// Formats the available-options note: sorted, at most 8 previewed,
+/// then `… (+N more)`.
+pub fn Suggestions.available_options_text(options: [str], label: str) -> str {
+    let sorted = Vec.new<str>()
+    for o in options { sorted.push(o.clone()) }
+    sorted.sort()
+    if sorted.is_empty() { return "${label}: (none)" }
+    if sorted.len() <= 8 { return "${label}: ${std.text.join(sorted, ", ")}" }
+    let preview = Vec.new<str>()
+    for i in 0..8 { preview.push(sorted[i].clone()) }
+    "${label}: ${std.text.join(preview, ", ")} … (+${sorted.len() - 8} more)"
+}
+
+/// Compact inline message suffix:
+/// ` — did you mean 'x'?` / `. <label>: a, b` / both combined, or empty.
+pub fn Suggestions.lookup_message_suffix(query: str, candidates: [str], available_label: Option<str>) -> str {
+    let hint = Suggestions.did_you_mean(query, candidates, 2)
+    if hint is .Some(h) {
+        if available_label is .Some(label) {
+            return " — ${h.message}. ${Suggestions.available_options_text(candidates, label)}"
+        }
+        return " — ${h.message}"
+    }
+    if available_label is .Some(label) {
+        return ". ${Suggestions.available_options_text(candidates, label)}"
+    }
+    ""
+}
+
+/// Structured suggestion list for a failed lookup: did-you-mean when close
+/// candidates exist, plus the available-options note.
+pub fn Suggestions.lookup_suggestions(query: str, candidates: [str], available_label: Option<str>) -> Vec<DiagnosticSuggestion> {
+    let out = Vec.new<DiagnosticSuggestion>()
+    if Suggestions.did_you_mean(query, candidates, 2) is .Some(hint) { out.push(move hint) }
+    if available_label is .Some(label) {
+        let options = Vec.new<str>()
+        for c in candidates { options.push(c.clone()) }
+        options.sort()
+        out.push(DiagnosticSuggestion.new(.AvailableOptions, Suggestions.available_options_text(candidates, label), .None, options))
+    }
+    out
+}
+
+/// Complete lookup failure message: caller-provided base sentence plus the
+/// compact suggestion suffix.
+pub fn Suggestions.lookup_failure_message(base: str, query: str, candidates: [str], available_label: Option<str>) -> str {
+    "${base}${Suggestions.lookup_message_suffix(query, candidates, available_label)}"
+}

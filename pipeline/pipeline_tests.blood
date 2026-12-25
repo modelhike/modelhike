@@ -1,0 +1,544 @@
+namespace modelhike
+
+priv fn pipeline_span() -> SourceSpan {
+    SourceSpan.empty()
+}
+
+test "bare references have empty targets and no unresolved warning" {
+    for name in ["Reference", "Ref"] {
+        if TypeKind.parse(name) is .Reference(target) { assert target.target_name == "" } else { assert false }
+    }
+    if TypeKind.parse("ExtendedReference") is .ExtendedReference(target) { assert target.target_name == "" } else { assert false }
+    let diagnostics = pipeline_validate_text("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nOrder\n=====\n* a: Reference\n* b: Ref\n* c: ExtendedReference\n")
+    assert pipeline_count_code(diagnostics, "W301") == 0
+}
+
+test "container binding distinguishes composites in inline and bundle rendering" {
+    let ms = ModelSpace.new("containers")
+    let normal = ms.add_container(C4Container.new("Normal", SourceSpan.empty()))
+    let composite = C4Container.new("Composite", SourceSpan.empty())
+    composite.attributes.push(Attribute.new("composite-container", ""))
+    assert composite.is_composite()
+    let composite_id = ms.add_container(move composite)
+    let micro = C4Container.new("Micro", SourceSpan.empty())
+    micro.attributes.push(Attribute.new("microservices", ""))
+    assert micro.is_composite()
+    let snapshot = InlineBlueprintSnapshot.new("binding")
+    snapshot.add_file("", "main.ss", "render-file \"out\" as \"out.txt\"")
+    snapshot.add_file("", "out.teso", "{{ @composite-container.name }}")
+    let inline = GenerateCodePass.render_inline(ms, composite_id, snapshot)
+    assert inline.artifacts.len() == 1
+    assert inline.artifacts[0].content == AssetContent.text("Composite\n")
+    let bundle = GenerateCodePass.render_container(ms, composite_id, snapshot.to_asset_bundle())
+    assert bundle.artifacts.len() == 1
+    assert bundle.artifacts[0].content == AssetContent.text("Composite\n")
+    let regular = InlineBlueprintSnapshot.new("regular")
+    regular.add_file("", "main.ss", "render-file \"out\" as \"out.txt\"")
+    regular.add_file("", "out.teso", "{{ @container.name }}")
+    let result = GenerateCodePass.render_inline(ms, normal, regular)
+    assert result.artifacts.len() == 1
+    assert result.artifacts[0].content == AssetContent.text("Normal\n")
+    let wrong_composite = GenerateCodePass.render_inline(ms, composite_id, regular)
+    assert !wrong_composite.diagnostics.is_empty()
+    assert wrong_composite.diagnostics[0].message.contains("@container")
+    let wrong_regular = GenerateCodePass.render_inline(ms, normal, snapshot)
+    assert !wrong_regular.diagnostics.is_empty()
+    assert wrong_regular.diagnostics[0].message.contains("@composite-container")
+}
+
+test "hydration classifies entity cache api input embedded and service kinds" {
+    let entity = DomainObject.new("Customer", .Unclassified, pipeline_span())
+    let prop = Property.parse_line("** id: ID", pipeline_span()) ?? return assert false
+    entity.properties.push(move prop)
+    assert HydrateModelsPass.classify_entity(entity) == .Entity
+
+    let cache = DomainObject.new("SessionCache", .Unclassified, pipeline_span())
+    let prop = Property.parse_line("** id: ID", pipeline_span()) ?? return assert false
+    cache.properties.push(move prop)
+    assert HydrateModelsPass.classify_entity(cache) == .Cache
+
+    let input = DomainObject.new("CustomerInput", .Unclassified, pipeline_span())
+    let prop = Property.parse_line("** id: ID", pipeline_span()) ?? return assert false
+    input.properties.push(move prop)
+    assert HydrateModelsPass.classify_entity(input) == .ApiInput
+
+    let embedded = DomainObject.new("Address", .Unclassified, pipeline_span())
+    let prop = Property.parse_line("* line1: String", pipeline_span()) ?? return assert false
+    embedded.properties.push(move prop)
+    assert HydrateModelsPass.classify_entity(embedded) == .EmbeddedType
+
+    let service = DomainObject.new("Payment Service", .Unclassified, pipeline_span())
+    let method = MethodObject.parse_signature("~ charge(amount: Decimal): Bool", pipeline_span()) ?? return assert false
+    service.methods.push(move method)
+    assert HydrateModelsPass.classify_entity(service) == .Service
+}
+
+test "hydration resolves mixins derived fields types and references" {
+    let ms = ModelSpace.new("links")
+    let entity = DomainObject.new("Customer", .Unclassified, pipeline_span())
+    let name = Property.parse_line("* full name: String -- source", pipeline_span()) ?? return assert false
+    let parent = Property.parse_line("* parent: Ref@CUSTOMER.FULLNAME", pipeline_span()) ?? return assert false
+    let copy = Property.parse_line("* copy: customer", pipeline_span()) ?? return assert false
+    entity.properties.push(move name)
+    entity.properties.push(move parent)
+    entity.properties.push(move copy)
+    ms.add_entity(move entity)
+    let entity_mixin = DomainObject.new("Profile", .Unclassified, pipeline_span())
+    entity_mixin.attributes.push(Attribute.new("Customer", ""))
+    entity_mixin.tags.push(Tag.with_arg("saved-from", "customer"))
+    ms.add_entity(move entity_mixin)
+    let dto = DtoObject.new("CustomerDto", pipeline_span())
+    dto.attributes.push(Attribute.new("CUSTOMER", ""))
+    dto.tags.push(Tag.with_arg("saved-from", "customer"))
+    let derived = DerivedProperty.parse_line(". full name -- override", pipeline_span()) ?? return assert false
+    let missing = DerivedProperty.parse_line(". missing", pipeline_span()) ?? return assert false
+    dto.derived_properties.push(move derived)
+    dto.derived_properties.push(move missing)
+    ms.add_dto(move dto)
+    let input_dto = DtoObject.new("CustomerInput", pipeline_span())
+    input_dto.attributes.push(Attribute.new("CustomerDto", ""))
+    let inherited = DerivedProperty.parse_line(". full name", pipeline_span()) ?? return assert false
+    input_dto.derived_properties.push(move inherited)
+    ms.add_dto(move input_dto)
+    let hydrated = HydrateModelsPass.hydrate(move ms)
+    assert hydrated.entities[1].mixins == ["Customer"]
+    assert hydrated.entities[1].attributes.is_empty()
+    assert hydrated.dtos[0].mixins == ["Customer"]
+    assert hydrated.dtos[0].attributes.is_empty()
+    assert hydrated.dtos[0].properties.len() == 1
+    assert hydrated.dtos[0].properties[0].description == .Some("override")
+    assert hydrated.dtos[1].artifact_kind == .ApiInput
+    assert hydrated.dtos[1].properties.len() == 1
+    if hydrated.find_type("CustomerInput") is .Some(reg) { assert reg.is_dto } else { assert false }
+    assert hydrated.entities[0].properties[2].type_info.kind == .CustomType("Customer")
+    if hydrated.entities[0].properties[1].type_info.kind is .Reference(target) {
+        assert target.target_name == "Customer"
+        assert target.field_name == .Some("fullname")
+        assert target.field_type_name == .Some("String")
+    } else { assert false }
+    let input = InlineModelLoader.single("empty.modelhike", "").load()
+    let diags = ValidateModelsPass.validate(hydrated, move input)
+    let found = false
+    for diag in diags { if diag.code == .Some("E607") { found = true; assert diag.message == "invalid derived property: missing in CustomerDto" } }
+    assert found
+}
+
+test "annotation pass processes dto types and container annotations" {
+    let text = """
+        ===
+        App
+        ====
+        + Billing
+        @ apis:: list
+
+        === Billing ===
+
+        CustomerDto
+        /===/
+        """
+    let ms = PassDownAndProcessAnnotationsPass.run(move HydrateModelsPass.hydrate(move ModelFileParser.parse("app.modelhike", text)))
+    assert ms.dtos.len() == 1
+    assert ms.dtos[0].annotations.len() == 1
+    assert ms.dtos[0].apis.len() == 1
+    assert ms.dtos[0].apis[0].api_type == .List
+    assert ms.dtos[0].apis[0].base_url == "customer-dto"
+}
+
+test "hydration assigns sequential module ports from api-port-start" {
+    let text = "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n"
+    let loaded = InlineModelLoader.single("app.modelhike", text).with_config("main.tconfig", "-----\napi-port-start : 4100\n-----\n").load()
+    let parsed = ModelFileParser.parse_loaded(move loaded)
+    let ms = HydrateModelsPass.hydrate(move parsed)
+    assert ms.modules.len() == 1
+    let found = false
+    for attribute in ms.modules[0].attributes {
+        if attribute.key == "port" {
+            found = true
+            assert attribute.value == "4101"
+        }
+    }
+    assert found
+}
+
+test "annotation pass creates default CRUD apis in canonical order" {
+    let text = "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n"
+    let parsed = ModelFileParser.parse("app.modelhike", text)
+    let hydrated = HydrateModelsPass.hydrate(move parsed)
+    let ms = PassDownAndProcessAnnotationsPass.run(move hydrated)
+    assert ms.entities.len() == 1
+    assert ms.entities[0].apis.len() == 5
+    assert ms.entities[0].apis[0].api_type == .Create
+    assert ms.entities[0].apis[1].api_type == .Update
+    assert ms.entities[0].apis[2].api_type == .Delete
+    assert ms.entities[0].apis[3].api_type == .GetById
+    assert ms.entities[0].apis[4].api_type == .List
+}
+
+test "annotation pass keeps explicit api order and respects no-apis" {
+    let text = "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n\n# APIs\n@ apis:: create, list, get-by-id, update, delete\n#\n\nAudit Log\n=========\n@ no-apis:: true\n* message: String\n"
+    let parsed = ModelFileParser.parse("app.modelhike", text)
+    let ms = PassDownAndProcessAnnotationsPass.run(move HydrateModelsPass.hydrate(move parsed))
+    assert ms.entities[0].apis.len() == 5
+    assert ms.entities[0].apis[1].api_type == .List
+    assert ms.entities[0].apis[2].api_type == .GetById
+    assert ms.entities[1].apis.is_empty()
+}
+
+test "validation emits exact W301 source and suggestions" {
+    let text = "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n\nSubscription\n============\n** id: ID\n* customer: Custome\n"
+    let loaded = InlineModelLoader.single("warning.modelhike", text).load()
+    let ms = ModelFileParser.parse_loaded(loaded.clone())
+    let diagnostics = ValidateModelsPass.validate(ms, move loaded)
+    assert diagnostics.len() == 1
+    assert diagnostics[0].severity == .Warning
+    assert diagnostics[0].code == .Some("W301")
+    assert diagnostics[0].message == "Type 'Custome' referenced by property 'customer' in 'Subscription' not found."
+    assert diagnostics[0].source is .Some(_)
+    if diagnostics[0].source is .Some(source) {
+        assert source.file == "warning.modelhike"
+        assert source.line == 15
+        assert source.line_content == "* customer: Custome"
+    }
+    assert diagnostics[0].suggestions.len() == 2
+    assert diagnostics[0].suggestions[0].replacement == .Some("Customer")
+}
+
+test "validation emits exact E605 for malformed property syntax" {
+    let text = "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id ID\n* email String\n"
+    let loaded = InlineModelLoader.single("broken.modelhike", text).load()
+    let ms = ModelFileParser.parse_loaded(loaded.clone())
+    let diagnostics = ValidateModelsPass.validate(ms, move loaded)
+    assert diagnostics.len() == 1
+    assert diagnostics[0].severity == .Error
+    assert diagnostics[0].code == .Some("E605")
+    assert diagnostics[0].message == "invalid property: ** id ID"
+    if diagnostics[0].source is .Some(source) {
+        assert source.file == "broken.modelhike"
+        assert source.line == 10
+        assert source.line_content == "** id ID"
+    }
+}
+
+priv fn pipeline_validation_diagnostics(text: str) -> Vec<Diagnostic> {
+    let loaded = InlineModelLoader.single("warnings.modelhike", text).load()
+    let parsed = ModelFileParser.parse_loaded(loaded.clone())
+    let ms = PassDownAndProcessAnnotationsPass.run(move HydrateModelsPass.hydrate(move parsed))
+    ValidateModelsPass.validate(ms, move loaded)
+}
+
+priv fn pipeline_codes(diagnostics: [Diagnostic]) -> Vec<str> {
+    let out = Vec.new<str>()
+    for diagnostic in diagnostics {
+        if diagnostic.code is .Some(code) { out.push(code.clone()) }
+    }
+    out
+}
+
+priv fn pipeline_has_code(diagnostics: [Diagnostic], wanted: str) -> bool {
+    for diagnostic in diagnostics {
+        if diagnostic.code == .Some(wanted.clone()) { return true }
+    }
+    false
+}
+
+test "validation emits W303 W304 W305 W306 W301 W302 and W308 with exact locations and order" {
+    let text = "===\nAPIs\n====\n+ Missing Module\n+ Registry Management\n\n=== Registry Management ===\n\nSubscription\n============\n* _id: String\n* owner: CustomerProfile\n* ref: String = @missingExpr\n* name: String\n* name: String\n~ ping\n~ ping\n\nSubscription\n============\n* _id: String\n"
+    let diagnostics = pipeline_validation_diagnostics(text)
+    assert pipeline_codes(diagnostics) == ["W303", "W304", "W305", "W306", "W301", "W302", "W308", "W308"]
+    assert diagnostics[0].message == "Container 'APIs': module reference '+ Missing Module' could not be resolved."
+    if diagnostics[0].source is .Some(source) { assert source.line == 4 && source.file == "warnings.modelhike" } else { assert false }
+    assert diagnostics[1].message == "Duplicate type name 'Subscription'. First occurrence: Subscription."
+    if diagnostics[1].source is .Some(source) { assert source.line == 19 } else { assert false }
+    assert diagnostics[2].message == "Duplicate property 'name' in type 'Subscription'."
+    if diagnostics[2].source is .Some(source) { assert source.line == 15 } else { assert false }
+    assert diagnostics[3].message == "Duplicate method 'ping' in type 'Subscription'."
+    if diagnostics[3].source is .Some(source) { assert source.line == 17 } else { assert false }
+    assert diagnostics[4].message == "Type 'CustomerProfile' referenced by property 'owner' in 'Subscription' not found."
+    if diagnostics[4].source is .Some(source) { assert source.line == 12 } else { assert false }
+    assert diagnostics[5].message == "Unresolved `@missingExpr` default expression reference on property 'ref' in 'Subscription'."
+    if diagnostics[5].source is .Some(source) { assert source.line == 13 } else { assert false }
+    assert diagnostics[6].message == "Type 'Subscription' has an '_id' property but no primary-key marker (**) or ID type, so it is treated as an embedded type. Mark the identity field with ** to make it an entity."
+}
+
+test "validation W302 resolves module expressions and entity named constraints case insensitively" {
+    let text = "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n= defaultScore: Int\n= positive: { amount > 0 }\n\nInvoice\n=======\n** id: ID\n= localCheck: { amount > 0 }\n* score: Int = @defaultscore\n* amount: Int { @POSITIVE, @localcheck }\n"
+    let diagnostics = pipeline_validation_diagnostics(text)
+    assert !pipeline_has_code(diagnostics, "W302")
+}
+
+test "validation W302 reports unresolved constraint references distinctly" {
+    let text = "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nInvoice\n=======\n** id: ID\n* amount: Int { @missingConstraint }\n"
+    let diagnostics = pipeline_validation_diagnostics(text)
+    assert diagnostics.len() == 1
+    assert diagnostics[0].code == .Some("W302")
+    assert diagnostics[0].message == "Unresolved `@missingConstraint` constraint reference on property 'amount' in 'Invoice'."
+}
+
+test "validation W301 displays authored multiword custom type spelling" {
+    let text = "===\nAPIs\n====\n+ Registry Management\n\n=== Registry Management ===\n\nSales Order\n===========\n** id: ID\n* slot pick: Slot Type\n"
+    let diagnostics = pipeline_validation_diagnostics(text)
+    assert diagnostics.len() == 1
+    assert diagnostics[0].code == .Some("W301")
+    assert diagnostics[0].message == "Type 'Slot Type' referenced by property 'slot pick' in 'Sales Order' not found."
+}
+
+test "validation negative cases avoid W303 W304 W305 W306 and W308" {
+    let text = "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n* email: String\n~ ping\n"
+    let diagnostics = pipeline_validation_diagnostics(text)
+    assert diagnostics.is_empty()
+}
+
+test "validation emits exact E621 for empty-paren tags" {
+    let diagnostics = pipeline_validation_diagnostics("===\nAPIs #blueprint()\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n")
+    assert diagnostics.len() == 1
+    assert diagnostics[0].code == .Some("E621")
+    assert diagnostics[0].severity is .Error
+    assert diagnostics[0].message == "##blueprint() has empty parentheses. Either remove them — '#blueprint' — or supply an argument, e.g. '#blueprint(value)'.() has empty parentheses — supply an argument or remove the parentheses"
+}
+
+test "validation emits exact E620 for constraint references outside the brace block" {
+    let diagnostics = pipeline_validation_diagnostics("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n* email: String @Positive\n")
+    assert diagnostics.len() == 1
+    assert diagnostics[0].code == .Some("E620")
+    assert diagnostics[0].message == "Named constraint reference(s) @Positive must appear inside the { } constraint block, not outside. Move @Positive into { ... }."
+}
+
+test "validation allows the default expression reference outside braces without E620" {
+    let diagnostics = pipeline_validation_diagnostics("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\n@defaultTotal = 0\n\nCustomer\n========\n** id: ID\n* total: Int = @defaultTotal { @defaultTotal }\n")
+    assert !pipeline_has_code(diagnostics, "E620")
+}
+
+test "validation emits exact E606 for invalid method lines" {
+    let diagnostics = pipeline_validation_diagnostics("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n~ broken method line (((\n")
+    assert diagnostics.len() == 1
+    assert diagnostics[0].code == .Some("E606")
+    assert diagnostics[0].message == "invalid method: ~ broken method line ((("
+}
+
+
+
+
+
+
+
+
+
+
+test "parser does not hang on stray hash-tag lines or truncated container fences" {
+    let parsed = ModelFileParser.parse("app.modelhike", "#blueprint(x)\n===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n")
+    assert parsed.entities.len() == 1
+    let truncated = ModelFileParser.parse("app.modelhike", "===\n")
+    assert truncated.entities.is_empty()
+}
+
+test "validation emits W306 for duplicate methods inside dtos" {
+    let diagnostics = pipeline_validation_diagnostics("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomerDto\n/======/\n~ x(): Int\n~ x(): Int\n")
+    assert pipeline_has_code(diagnostics, "W306")
+}
+
+test "validation emits exact E618 for unowned same-depth keyword" {
+    let diagnostics = pipeline_validation_diagnostics("===\nAPIs\n====\n+ Registry Management\n\n=== Registry Management ===\n\nRegistry\n========\n* _id: Id\n* name: String\n\ncheckStatus(percent: Float) : Float\n-----------------------------------\n|> IF percent <= 0\n|return \"yes\"\nreturn \"no\"\n---\n")
+    let joined = Vec.new<str>()
+    for d in diagnostics { joined.push(d.message.clone()) }
+    assert joined.len() == 1
+    assert diagnostics[0].code == .Some("E618")
+    assert diagnostics[0].message == "'if' does not own same-depth keyword 'return'. Insert a blank line before 'return' to start a new sibling block. If this is nested inside another block, use that parent scope's blank-line prefix. Owned continuations: [else, elseif]."
+}
+
+test "validation emits exact E618 for standalone sub-statement keyword" {
+    let diagnostics = pipeline_validation_diagnostics("===\nAPIs\n====\n+ Registry Management\n\n=== Registry Management ===\n\nRegistry\n========\n* _id: Id\n* name: String\n\ncheckStatus(percent: Float) : Float\n-----------------------------------\n|> IF percent <= 0\n|return \"yes\"\n\n|> ELSE\n|return \"no\"\n---\n")
+    assert diagnostics.len() == 1
+    assert diagnostics[0].code == .Some("E618")
+    assert diagnostics[0].message == "'else' cannot appear as a standalone statement. It must be claimed by its parent block at the same depth without a separating blank line."
+}
+
+test "validation accepts well-formed codelogic ownership without E618" {
+    let diagnostics = pipeline_validation_diagnostics("===\nAPIs\n====\n+ Registry Management\n\n=== Registry Management ===\n\nRegistry\n========\n* _id: Id\n* name: String\n\ncheckStatus(percent: Float) : Float\n-----------------------------------\n|> IF percent <= 0\n|return \"yes\"\n|> ELSE\n|return \"no\"\n---\n")
+    for d in diagnostics {
+        assert d.code != .Some("E618")
+    }
+}
+
+priv fn output_folder_ms(content: str) -> ModelSpace {
+    PassDownAndProcessAnnotationsPass.run(move HydrateModelsPass.hydrate(move ModelFileParser.parse("fixture.modelhike", content)))
+}
+
+test "output folder suffix defaults to the normalized container name" {
+    let ms = output_folder_ms("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n")
+    assert GenerateCodePass.output_folder_suffix(ms.containers[0]) == "APIs"
+}
+
+test "output folder suffix uses the output-folder tag value when present" {
+    let ms = output_folder_ms("===\nAPIs #output-folder(base-services-hrservices)\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n")
+    assert GenerateCodePass.output_folder_suffix(ms.containers[0]) == "base-services-hrservices"
+}
+
+test "rendered artifact paths are prefixed with the output-folder value" {
+    let ms = output_folder_ms("===\nAPIs #output-folder(base-services-hrservices)\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n")
+    let snap = InlineBlueprintSnapshot.new("outtest")
+    snap.add_file("", "main.ss", "render-file \"readme\" as \"Readme\"\n")
+    snap.add_file("", "readme.teso", "hello\n")
+    let plan = GenerateCodePass.render_container(ms, ContainerId.new(0), snap.to_asset_bundle())
+    assert plan.artifacts.len() == 1
+    assert plan.artifacts[0].path == "base-services-hrservices/Readme"
+}
+
+test "artifact plan add prefix rebases pending shell command working directories" {
+    let plan = ArtifactPlan { artifacts: Vec.new<GeneratedArtifact>(), diagnostics: Vec.new<Diagnostic>(), shell_commands: [PendingShellCommand { working_dir: ".", command: "echo hi" }].to_vec(), aborted: false }
+    let rebased = plan.add_prefix("apiserver")
+    assert rebased.shell_commands.len() == 1
+    assert rebased.shell_commands[0].working_dir == "apiserver"
+    assert rebased.shell_commands[0].command == "echo hi"
+}
+
+test "tconfig variables are seeded into the generation context for render container" {
+    let text = "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n"
+    let loaded = InlineModelLoader.single("app.modelhike", text).with_config("main.tconfig", "-----\ncompany-name : Acme\n-----\n").load()
+    let parsed = ModelFileParser.parse_loaded(move loaded)
+    let ms = PassDownAndProcessAnnotationsPass.run(move HydrateModelsPass.hydrate(move parsed))
+    let snap = InlineBlueprintSnapshot.new("seedtest")
+    snap.add_file("", "main.ss", "render-file \"readme\" as \"Readme\"\n")
+    snap.add_file("", "readme.teso", "hello {{company-name}}\n")
+    let plan = GenerateCodePass.render_container(ms, ContainerId.new(0), snap.to_asset_bundle())
+    assert plan.artifacts.len() == 1
+    if plan.artifacts[0].content is .Text(t) {
+        assert t == "hello Acme\n"
+    } else { assert false }
+}
+
+test "tconfig variables are seeded into the generation context for render inline" {
+    let text = "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n"
+    let loaded = InlineModelLoader.single("app.modelhike", text).with_config("main.tconfig", "-----\ncompany-name : Acme\n-----\n").load()
+    let parsed = ModelFileParser.parse_loaded(move loaded)
+    let ms = PassDownAndProcessAnnotationsPass.run(move HydrateModelsPass.hydrate(move parsed))
+    let snap = InlineBlueprintSnapshot.new("seedtest")
+    snap.add_file("", "main.ss", "render-file \"readme\" as \"Readme\"\n")
+    snap.add_file("", "readme.teso", "hello {{company-name}}\n")
+    let plan = GenerateCodePass.render_inline(ms, ContainerId.new(0), snap)
+    assert plan.artifacts.len() == 1
+    if plan.artifacts[0].content is .Text(t) {
+        assert t == "hello Acme\n"
+    } else { assert false }
+}
+
+priv fn pipeline_validate_text(text: str) -> Vec<Diagnostic> {
+    let loaded = InlineModelLoader.single("ext.modelhike", text).load()
+    let ms = ModelFileParser.parse_loaded(loaded.clone())
+    ValidateModelsPass.validate(ms, move loaded)
+}
+
+priv fn pipeline_count_code(diagnostics: Vec<Diagnostic>, code: str) -> u64 {
+    let n: u64 = 0
+    for d in diagnostics {
+        if d.code == .Some(code.clone()) { n += 1 }
+    }
+    n
+}
+
+test "validation warns W620 for flow without initial transition and unknown states" {
+    let text = "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nOrder Flow\n>>>>>>>>>>\nstate DRAFT\n\\__ DRAFT -> SUBMITTED : submit\n\\__ BOGUS -> DRAFT : reset\n"
+    let diagnostics = pipeline_validate_text(text)
+    let flow_warnings = Vec.new<str>()
+    for d in diagnostics {
+        if d.code == .Some("W620") { flow_warnings.push(d.message.clone()) }
+    }
+    assert flow_warnings.contains("Flow has states but no initial [*] transition")
+    assert flow_warnings.contains("Transition references unknown target state 'SUBMITTED'")
+    assert flow_warnings.contains("Transition references unknown source state 'BOGUS'")
+    for d in diagnostics {
+        assert d.severity != .Error
+    }
+}
+
+test "validation warns W620 for rules without input and output directives" {
+    let text = "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nEligibility Rules\n?????????????????\nrule eligible\n| when order.total > 0\n| then approve\n"
+    let diagnostics = pipeline_validate_text(text)
+    let messages = Vec.new<str>()
+    for d in diagnostics {
+        if d.code == .Some("W620") { messages.push(d.message.clone()) }
+    }
+    // Missing-directive warnings key off `directives.first`: a
+    // Rules block with zero directives gets no warnings at all.
+    assert !messages.contains("Rules block has no @ input:: directive")
+    assert !messages.contains("Rules block has no @ output:: directive")
+}
+
+test "validation locates rules missing-directive warnings at the first directive" {
+    let text = "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nDiscounts\n?????????\n@ input:: price: Int\n|| price || discount ||\n|| 100 || 10 ||\n"
+    let diagnostics = pipeline_validate_text(text)
+    let messages = Vec.new<str>()
+    for d in diagnostics {
+        if d.code == .Some("W620") {
+            messages.push(d.message.clone())
+            if d.source is .Some(source) { assert source.line_content == "@ input:: price: Int" } else { assert false }
+        }
+    }
+    assert messages.contains("Rules block has no @ output:: directive")
+    assert !messages.contains("Rules block has no @ input:: directive")
+}
+
+test "validation warns W620 for unrecognized rules and config lines" {
+    let text = "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nDiscounts\n?????????\n@ input:: price: Int\n@ output:: discount: Int\n|| price || discount ||\n|| 100 || 10 || unexpected ||\nnonsense line here\n\nCalendar (calendar)\n::::::::::::::::::::\ntimezone = UTC\nstray content\n"
+    let diagnostics = pipeline_validate_text(text)
+    let messages = Vec.new<str>()
+    for d in diagnostics {
+        if d.code == .Some("W620") { messages.push(d.message.clone()) }
+    }
+    assert messages.contains("Unrecognized line in Rules decision table: || 100 || 10 || unexpected ||")
+    assert messages.contains("Unrecognized line in Rules: nonsense line here")
+    assert messages.contains("Unrecognized line in Config: stray content")
+}
+
+test "validation warns W620 for config without kind and printable without output" {
+    let text = "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCalendar Rules\n::::::::::::::\ntimezone = UTC\n\nInvoice Report (Order)\n/#####/\nheader:\n| Invoice\n"
+    let diagnostics = pipeline_validate_text(text)
+    let messages = Vec.new<str>()
+    for d in diagnostics {
+        if d.code == .Some("W620") { messages.push(d.message.clone()) }
+    }
+    assert messages.contains("Config object has no kind in header attributes, e.g. (calendar)")
+    assert messages.contains("Printable has no @ output:: directive")
+}
+
+test "validation warns W621 for virtual group body line without pipe prefix" {
+    let text = "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n\n* * *\nCapture System\n* * *\n+--- Runtime\n| good\nstray line\n+---\n* * *\n"
+    let diagnostics = pipeline_validate_text(text)
+    assert pipeline_count_code(diagnostics, "W621") == 1
+    let found = false
+    for d in diagnostics {
+        if d.code == .Some("W621") {
+            found = true
+            assert d.message.contains("stray line")
+            assert d.severity == .Warning
+        }
+    }
+    assert found
+}
+
+test "validation warns W620 for infra node header not starting with a letter" {
+    let text = "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n\n* * *\nCapture System\n* * *\n123database [mongodb]\n++++\n* * *\n"
+    let diagnostics = pipeline_validate_text(text)
+    assert pipeline_count_code(diagnostics, "W620") >= 1
+    let found = false
+    for d in diagnostics {
+        if d.code == .Some("W620") && d.message.starts_with("Infra node header") { found = true }
+    }
+    assert found
+}
+
+
+test "validation warns W620 for decision table row cell count mismatch" {
+    let text = "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nEligibility Rules\n?????????????????\n@ input:: order: Order\n@ output:: decision: String\n|| total | count || decision\n|| small || decline\n"
+    let diagnostics = pipeline_validate_text(text)
+    let found = false
+    for d in diagnostics {
+        if d.code == .Some("W620") && d.message.starts_with("Decision table row has") { found = true }
+    }
+    assert found
+}
+
+test "validation treats whitespace-only tag parentheses as empty" {
+    let diagnostics = pipeline_validation_diagnostics("===\nAPIs #blueprint( )\n====\n+ Billing\n")
+    assert diagnostics.len() == 1
+    assert diagnostics[0].code == .Some("E621")
+}

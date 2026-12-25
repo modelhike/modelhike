@@ -1,0 +1,36 @@
+===
+ShopApp
+====
++ Shop
+
+=== Shop ===
+
+Order
+=====
+** id: ID
+- total: Int
+
+Order Flow
+>>>>>>>>>>
+state OPEN
+state PLACED
+state PAID
+state FULFILLED
+state CANCELLED
+[*] --> OPEN
+\__ OPEN -> PLACED : place [customer]
+\__ PLACED -> PAID : pay [customer]
+\__ PAID -> FULFILLED : fulfill [staff]
+\__ OPEN -> CANCELLED : cancel [customer]
+\__ PLACED -> CANCELLED : cancel [customer]
+
+Payment Rules
+?????????????
+@ input:: total: Int
+@ output:: charge: String
+rule chargeable
+| when total > 0
+| then charge
+constraint positive total
+| when total < 0
+| reject negative total

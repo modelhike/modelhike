@@ -1,0 +1,24 @@
+namespace modelhike
+
+test "foundation JsonValue canonical sorted compact encoding" {
+    let value = JsonObject.new()
+        .field_str("zed", "α/\\\"")
+        .field_int("alpha", 1)
+        .field_bool("flag", true)
+        .build()
+    assert value.encode_canonical() == "{\"alpha\":1,\"flag\":true,\"zed\":\"α/\\\\\\\"\"}"
+    let nested = JsonValue.object([
+        JsonField.new("items", .Array([.Str("b"), .Null, .Int(2)]))
+    ])
+    assert nested.encode_canonical() == "{\"items\":[\"b\",null,2]}"
+}
+
+test "foundation JsonValue pretty encoding" {
+    let value = JsonValue.object([
+        JsonField.new("blueprints", .Array([JsonValue.object([JsonField.new("name", .Str("x"))])])),
+        JsonField.new("diagnostics", .Array([])),
+    ])
+    assert value.encode_pretty() == "{\n  \"blueprints\" : [\n    {\n      \"name\" : \"x\"\n    }\n  ],\n  \"diagnostics\" : [\n\n  ]\n}"
+    let slash = JsonValue.object([JsonField.new("path", .Str("a/b"))])
+    assert slash.encode_pretty().contains("a\\/b")
+}

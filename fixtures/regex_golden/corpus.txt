@@ -1,0 +1,249 @@
+amount: Decimal
+* amount: Decimal = 0.0
+name: String // trailing
+items: Int[]
+order-id: Id { unique = true } (backend) [indexed] #required
+price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2
+title: String = "a // b"
+x: Int = 5 // comment
+bad line without colon
+process()
+process(x: Int, y: String) : Bool
+compute total() : Float [] (backend) [db] #fast
+~ tick
+ Orders Module (microservices) [/api] #blueprint(main)
+Kafka Events [message-broker] #async
+PostgreSQL [database]
+list by name and created[]
+list by status or priority
+list by title
+LIST BY Name AND Created
+copy-file "a.txt" as "b.txt" // copy it
+render-file "x.teso"
+import-file "a" junk
+run-shell-cmd echo hi // trailing
+for x in items
+for x in [1, 2]
+if n == 1
+set x = 'y' | trim
+set-str x = {{ y }} | trim
+call f(x: 'y')
+stop-render
+spaceless
+spaceless junk
+A={{ call concat() }}=B {{name}} C
+{{ expr | filter }}
+{{name}}only
+hello world
+={{ call f() }}=
+'abc'
+"def"
+123
+12.34
+@user.name-9
+user_name
+first, 'two words', obj.prop
+left : 'L', right: obj.prop
+fn(a, 'b c')
+fn2(left: 1)
+amount: Decimal 
+ amount: Decimal
+amount: Decimal	
+  amount: Decimal
+amount:  Decimal
+process(x: Int, y: String) : Bool 
+ process(x: Int, y: String) : Bool
+process(x: Int, y: String) : Bool	
+  process(x: Int, y: String) : Bool
+process(x:  Int, y: String) : Bool
+list by name and created[] 
+ list by name and created[]
+list by name and created[]	
+  list by name and created[]
+list  by name and created[]
+copy-file "a.txt" as "b.txt" 
+ copy-file "a.txt" as "b.txt"
+copy-file "a.txt" as "b.txt"	
+  copy-file "a.txt" as "b.txt"
+copy-file  "a.txt" as "b.txt"
+for x in items 
+ for x in items
+for x in items	
+  for x in items
+for  x in items
+set x = 'y' | trim 
+ set x = 'y' | trim
+set x = 'y' | trim	
+  set x = 'y' | trim
+set  x = 'y' | trim
+(
+)
+'
+"
+#
+{{
+}}
+={{
+}}=
+x{{
+{{x
+a}}b
+{{}}
+{{ }}
+{{x}}{{y}}
+={{ }}=
+a{{b}}c{{d}}e
+x}}
+={{ call f() }}=tail
+pre={{ call f() }}=
+{{a|b}}c
+naïve: String
+café: Int
+: String
+x١٢٣
+#café
+for x in cafés
+#a #b
+#a()
+#a( )
+#a(1) #b(2)
+#tier=data #critical
+#a(1,2)
+#a(1, 2) #b
+#single
+#a #b #c #d
+a,,b
+,
+a,
+ x : 1 
+'it''s'
+fn(a)
+fn(  a  ,  b  )
+fn('x')
+fn()
+fn( )
+a: 1, b: 2
+a:1,b:2
+_x: Int
+x:
+: Int
+x : Int
+x:  Int
+x:Int
+0x: Int
+x-y z: Int
+x: Int []
+x: Int[*]
+x: Int[1..*]
+x: Int = 
+x: Int =<1>
+x: Int = a b c
+x: Int { a = 1, b = 2 }
+x: Int (a: 1, b)
+x: Int [n1] [n2] #t
+x: Int #
+x: Int (
+x: Int <1,2,3>
+x: Int < 'a b', c >
+m()
+m( )
+m() : T
+m(): T
+m(a: Int)
+m(a: Int,)
+m(a: Int , b: T[])
+m : T
+m(a: Int) junk
+m(a: Int) // c
+my method() : R
+list by a and b or c
+list by and or
+list by  a  and  b
+list by a AND b
+list by a and b[]
+list by a or b[]
+list by
+list by 
+copy-file "a"
+copy-file x
+copy-file "a" as
+copy-file "a" as "b" extra
+render-file "a" to "b"
+import-file "a"
+run-shell-cmd
+run-shell-cmd 
+run-shell-cmd echo // x
+if
+if 
+if x
+if x // c
+set x = 
+set x = y
+set x = y // c
+set x = y | f | g
+set-str x
+set-str x = y
+set-str x = a | b
+for x in
+for in y
+for x in y z
+for obj.prop in items
+stop-render x
+spaceless // c
+spacelessx
+call f(x: 1)
+call f()
+call f
+fatal-error boom
+console-log hi
+announce hi
+Kafka [type] #tag -- desc
+Name #a #b
+Name [type]
+Name (attr) #t
+Name // comment
+Name -- desc
+Name [type] extra
+x: Int
+x:	Int
+١٢٣
+x: Int = ١٢٣
+#café #naïve
+a b: Int
+SalesOrder
+sales order
+sales-order
+sales_order
+Order2Go
+ABCDef
+ABC
+abcDEF
+a1B2
+1stItem
+9lives
+snake_case_already
+kebab-case-already
+with space
+  lead trail  
+under_score
+dot.name
+com.example app
+my/package
+a--b
+x!!y
+XMLHttpRequest
+version2Final
+getHTTP2Response
+simple
+A
+z9
+0
+99 bottles
+café au lait
+naïve
+order-id-2
+Sales Order Item
+sales  double space
+tab	here
+under_score_mix ed
+hyphen-and_underscore mix

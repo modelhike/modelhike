@@ -1,0 +1,74 @@
+namespace modelhike
+
+// Built-in common type definitions. When a model references the `Reference`,
+// `CodedValue` or `ExtendedReference` types without defining them, the
+// matching definition is injected into a synthetic `Commons` module so type
+// resolution succeeds exactly as if the user had written them.
+
+@derive(Copy)
+pub struct BuiltinCommonTypes {}
+
+priv fn builtin_reference_dsl() -> str {
+    "Reference\n=========\n* ref: String\n- type: String\n* display: String\n"
+}
+
+priv fn builtin_coded_value_dsl() -> str {
+    "CodedValue\n==========\n* vsRef: String\n* code: String\n* display: String\n"
+}
+
+priv fn builtin_extended_reference_dsl() -> str {
+    "ExtendedReference\n=================\n* ref: String\n- type: String\n* display: String\n- info: Any\n- infoType: String\n- avatar: String\n- linkRef: String\n- linkType: String\n"
+}
+
+priv fn builtin_mark_property_types(kind: TypeKind, mut used: Vec<str>) {
+    match kind {
+        .Reference(_) | .MultiReference(_) => if !used.contains("Reference") { used.push("Reference") },
+        .ExtendedReference(_) | .MultiExtendedReference(_) => if !used.contains("ExtendedReference") { used.push("ExtendedReference") },
+        .CodedValue(_) => if !used.contains("CodedValue") { used.push("CodedValue") },
+        _ => { },
+    }
+}
+
+/// Injects the built-in common type definitions for every referenced type
+/// that the model does not already define itself.
+pub fn BuiltinCommonTypes.append_used(mut ms: ModelSpace) {
+    let defined = Vec.new<str>()
+    for entity in ms.entities {
+        defined.push(entity.givenname.clone())
+        defined.push(entity.name.clone())
+    }
+    for dto in ms.dtos {
+        defined.push(dto.givenname.clone())
+        defined.push(dto.name.clone())
+    }
+    let used = Vec.new<str>()
+    for entity in ms.entities {
+        for prop in entity.properties { builtin_mark_property_types(prop.type_info.kind, mut used) }
+    }
+    for dto in ms.dtos {
+        // Derived properties carry no declared type; any reference-type usage
+        // can only appear inside the raw declaration text.
+        for prop in dto.derived_properties {
+            if prop.raw_line.contains("ExtendedReference@") {
+                if !used.contains("ExtendedReference") { used.push("ExtendedReference") }
+            } else if prop.raw_line.contains("Reference@") {
+                if !used.contains("Reference") { used.push("Reference") }
+            }
+        }
+    }
+    if used.contains("Reference") && !defined.contains("Reference") {
+        ModelFileParser.parse_into_space(mut ms, "builtin-Reference.modelhike", "=== Commons ===\n\n${builtin_reference_dsl()}\n")
+    }
+    if used.contains("CodedValue") && !defined.contains("CodedValue") {
+        ModelFileParser.parse_into_space(mut ms, "builtin-CodedValue.modelhike", "=== Commons ===\n\n${builtin_coded_value_dsl()}\n")
+    }
+    if used.contains("ExtendedReference") && !defined.contains("ExtendedReference") {
+        ModelFileParser.parse_into_space(mut ms, "builtin-ExtendedReference.modelhike", "=== Commons ===\n\n${builtin_extended_reference_dsl()}\n")
+    }
+}
+
+/// Recognizes the shared common-type model files: user-authored
+/// `common.modelhike` and the auto-injected `builtin-*.modelhike` sources.
+pub fn is_common_model_file(file: str) -> bool {
+    file == "common.modelhike" || file.ends_with("/common.modelhike") || (file.starts_with("builtin-") && file.ends_with(".modelhike"))
+}

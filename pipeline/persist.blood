@@ -1,0 +1,192 @@
+namespace modelhike
+
+@derive(Eq, Show)
+pub enum PublishError {
+    InvalidPath(str),
+    IoFailure(str),
+}
+
+/// Transactional artifact publisher. Artifact paths are always relative to the
+/// selected output root; host filesystem access is isolated to this boundary.
+pub struct Publisher {
+    pub output_root: str,
+    pub dry_run: bool,
+    pub written_paths: Vec<str>,
+}
+
+pub fn Publisher.new(output_root: str, dry_run: bool) -> Publisher {
+    Publisher { output_root: output_root.clone(), dry_run, written_paths: Vec.new<str>() }
+}
+
+priv fn pub_has_nul(path: str) -> bool {
+    for b in std.bytes.of_str(path) { if b == 0u8 { return true } }
+    false
+}
+
+/// Lexical artifact-path validation. Blueprint-root slashes are normalized
+/// away before artifacts reach the publisher, so a leading slash here is a
+/// host-absolute path and is rejected.
+pub fn Publisher.valid_artifact_path(path: str) -> bool {
+    if path.is_empty() || path.starts_with("/") || pub_has_nul(path) { return false }
+    for part in std.text.split(path, "/") {
+        if part.is_empty() || part == "." || part == ".." { return false }
+    }
+    true
+}
+
+priv fn pub_join(root: str, rel: str) -> str {
+    if root.ends_with("/") { "${root}${rel}" } else { "${root}/${rel}" }
+}
+
+priv fn pub_parent(path: str) -> str {
+    let bytes = std.bytes.of_str(path)
+    let end = path.len()
+    while end > 0 {
+        if bytes[end - 1] == '/' { break }
+        end -= 1
+    }
+    if end <= 1 { return "" }
+    let out = std.text.Builder.new()
+    out.push_str_range(path, 0, end - 1)
+    out.finish()
+}
+
+priv fn pub_remove_quiet(path: str) -> bool needs { std.sys.Fs } {
+    try {
+        std.sys.Fs.remove_tree(path)?
+        true
+    } catch {
+        std.sys.IoError { .. } => false,
+    }
+}
+
+priv fn pub_write_one(target: str, content: AssetContent) -> bool needs { std.sys.Fs } {
+    let parent = pub_parent(target)
+    if !parent.is_empty() {
+        let made = try {
+            std.sys.Fs.make_dir_all(parent)?
+            true
+        } catch {
+            std.sys.IoError { .. } => false,
+        }
+        if !made { return false }
+    }
+    let file = try {
+        std.sys.AtomicFile.create(target, 0o644u32)?
+    } catch {
+        std.sys.IoError { .. } => return false,
+    }
+    let bytes = match content {
+        .Text(text) => std.bytes.of_str(text),
+        .Binary(binary) => binary.clone(),
+    }
+    let wrote = try {
+        std.sys.AtomicFile.write_all(file, bytes)?
+        true
+    } catch {
+        std.sys.IoError { .. } => false,
+    }
+    if !wrote {
+        std.sys.AtomicFile.abort(move file)
+        return false
+    }
+    try {
+        std.sys.AtomicFile.commit(move file)?
+        true
+    } catch {
+        std.sys.IoError { .. } => false,
+    }
+}
+
+/// Resolves the output target and verifies containment after symlink folding.
+/// Missing trailing path components are allowed so new output trees can be
+/// created, while symlinked existing prefixes cannot escape the output root.
+pub fn Publisher.resolve_target(publisher: Publisher, rel: str) -> Option<str> needs { std.sys.Fs } {
+    if !Publisher.valid_artifact_path(rel) { return .None }
+    let root = std.text.trim(publisher.output_root)
+    if root.is_empty() || pub_has_nul(root) { return .None }
+    let unresolved = pub_join(root, rel)
+    let resolved_root = try {
+        Option<str>.Some(std.sys.Fs.resolve(root)?)
+    } catch {
+        std.sys.IoError { .. } => .None,
+    }
+    let resolved_target = try {
+        Option<str>.Some(std.sys.Fs.resolve(unresolved)?)
+    } catch {
+        std.sys.IoError { .. } => .None,
+    }
+    if resolved_root is .Some(root_resolved) && resolved_target is .Some(target) {
+        let root_prefix = "${root_resolved}/"
+        if target.starts_with(root_prefix) { return .Some(target) }
+    }
+    .None
+}
+
+priv fn publish_invalid(rel: str) -> PublishError {
+    .InvalidPath(rel.clone())
+}
+
+/// Publishes a plan atomically file-by-file and rolls back files written by
+/// this invocation if a later write fails. Dry-run performs path validation
+/// only and is a strict zero-write operation.
+pub fn Publisher.publish(mut publisher: Publisher, plan: ArtifactPlan) -> u64 needs { std.sys.Fs } fails { PublishError } {
+    for artifact in plan.artifacts {
+        if !Publisher.valid_artifact_path(artifact.path) { fail publish_invalid(artifact.path) }
+    }
+    if publisher.dry_run { return 0 }
+    let count: u64 = 0
+    for artifact in plan.sorted_artifacts() {
+        if Publisher.resolve_target(publisher, artifact.path) is .Some(target) {
+            if pub_write_one(target, artifact.content) {
+                publisher.written_paths.push(target)
+                count += 1
+            } else {
+                for written in publisher.written_paths { let _ = pub_remove_quiet(written) }
+                fail .IoFailure(artifact.path.clone())
+            }
+        } else {
+            for written in publisher.written_paths { let _ = pub_remove_quiet(written) }
+            fail publish_invalid(artifact.path)
+        }
+    }
+    count
+}
+
+@derive(Eq, Show)
+pub struct ShellCommandResult {
+    pub command: str,
+    pub working_dir: str,
+    pub exit_code: i32,
+    pub stdout: str,
+    pub stderr: str,
+}
+
+@derive(Copy)
+pub struct PersistArtifactsPass {}
+
+/// Host-side shell execution for recorded `run-shell-cmd` statements. Runs
+/// each pending command through `/bin/sh` inside `<output_root>/<working_dir>`
+/// after creating that directory, capturing stdout, stderr, and the exit code.
+pub fn PersistArtifactsPass.run_shell_commands(plan: ArtifactPlan, output_root: str) -> Vec<ShellCommandResult> needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    let results = Vec.new<ShellCommandResult>()
+    for pending in plan.shell_commands {
+        let dir = if pending.working_dir.is_empty() || pending.working_dir == "." { normalize_artifact_path(output_root) } else { normalize_artifact_path("${output_root}/${pending.working_dir}") }
+        std.sys.Fs.make_dir_all(dir)?
+        let cmd = std.sys.command("/bin/sh")
+        cmd.args.push("-c")
+        cmd.args.push(pending.command.clone())
+        cmd.cwd = dir.clone()
+        let outputs = std.sys.run_capture_batch([cmd].to_vec(), 0)?
+        if outputs.len() != 1 { continue }
+        let output = outputs[0]
+        let stdout = output.stdout.to_str() ?? ""
+        let stderr = output.stderr.to_str() ?? ""
+        let exit_code: i32 = match output.status {
+            .Code(c) => c.to_i32(),
+            _ => 1,
+        }
+        results.push(ShellCommandResult { command: pending.command.clone(), working_dir: dir.clone(), exit_code, stdout, stderr })
+    }
+    results
+}

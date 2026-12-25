@@ -1,0 +1,9 @@
+-----
+Product-name : Capture Product
+Company-name : Capture Company
+allowed-cors-url : http://localhost:4200
+api-port-start : 4100
+db-uri : mongodb://localhost:27017/capture
+company-pkg-prefix : com.capture
+api-base-path : /api/v1
+-----

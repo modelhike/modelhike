@@ -1,0 +1,162 @@
+namespace modelhike
+
+priv fn persist_plan(move artifacts: Vec<GeneratedArtifact>) -> ArtifactPlan {
+    ArtifactPlan { artifacts, diagnostics: Vec.new<Diagnostic>(), shell_commands: Vec.new<PendingShellCommand>(), aborted: false }
+}
+
+priv fn persist_text_artifact(path: str, content: str) -> GeneratedArtifact {
+    GeneratedArtifact.text(path, content)
+}
+
+test "publisher rejects traversal absolute empty and nul artifact paths" {
+    assert !Publisher.valid_artifact_path("../escape.txt")
+    assert !Publisher.valid_artifact_path("/etc/passwd")
+    assert !Publisher.valid_artifact_path("")
+    assert !Publisher.valid_artifact_path("a//b.txt")
+    assert !Publisher.valid_artifact_path("a/./b.txt")
+    assert Publisher.valid_artifact_path("a/b.txt")
+
+    let plan = persist_plan([persist_text_artifact("../escape.txt", "bad")])
+    provide { std.sys.MemFs } {
+        std.sys.Fs.create_dir("/out")?
+        let failed = try {
+            let publisher = Publisher.new("/out", false)
+            let _ = publisher.publish(plan)?
+            false
+        } catch {
+            PublishError.InvalidPath(_) => true,
+            _ => ?,
+        }
+        assert failed
+        assert !std.sys.Fs.exists("/out/escape.txt")?
+    }
+}
+
+test "publisher dry run validates paths but writes nothing" {
+    let plan = persist_plan([persist_text_artifact("dir/file.txt", "hello")])
+    provide { std.sys.MemFs } {
+        std.sys.Fs.create_dir("/out")?
+        let publisher = Publisher.new("/out", true)
+        let count = publisher.publish(plan)?
+        assert count == 0
+        assert !std.sys.Fs.exists("/out/dir/file.txt")?
+        assert !std.sys.Fs.exists("/out/dir")?
+    }
+}
+
+test "publisher writes exact binary bytes with default non-executable mode" {
+    let bytes = Vec.new<u8>()
+    bytes.push(0u8)
+    bytes.push(159u8)
+    bytes.push(255u8)
+    bytes.push(10u8)
+    let artifact = GeneratedArtifact {
+        path: "bin/blob.bin",
+        content: AssetContent.binary(move bytes),
+        mode: 0o755u32,
+        template_name: .None,
+        object_name: .None,
+    }
+    let plan = persist_plan([artifact])
+    provide { std.sys.Host } {
+        let temp = std.test.TempDir.with_prefix("modelhike-publish")?
+        defer std.test.TempDir.close_quiet(move temp)
+        let root = temp.path()
+        let publisher = Publisher.new(root, false)
+        let count = publisher.publish(plan)?
+        assert count == 1
+        let target = temp.join("bin/blob.bin")?
+        let read = std.sys.Fs.read_regular_bounded(target, 100)?
+        assert read.len() == 4
+        assert read.byte(0) == 0u8
+        assert read.byte(1) == 159u8
+        assert read.byte(2) == 255u8
+        assert read.byte(3) == 10u8
+        let stat = std.sys.Fs.lstat(target)?
+        assert (stat.mode.to_u32() & 0o111u32) == 0u32
+    }
+}
+
+test "publisher rolls back files written before a later write failure" {
+    let plan = persist_plan([
+        persist_text_artifact("a-first.txt", "first"),
+        persist_text_artifact("z-block/child.txt", "second"),
+    ])
+    provide { std.sys.MemFs } {
+        std.sys.Fs.create_dir("/out")?
+        std.sys.write_text("/out/z-block", "not a directory")?
+        let failed = try {
+            let publisher = Publisher.new("/out", false)
+            let _ = publisher.publish(plan)?
+            false
+        } catch {
+            PublishError.InvalidPath(_) => true,
+            _ => ?,
+        }
+        assert failed
+        assert !std.sys.Fs.exists("/out/a-first.txt")?
+        assert std.sys.Fs.exists("/out/z-block")?
+    }
+}
+
+test "publisher rejects symlink escapes before writing" {
+    let plan = persist_plan([persist_text_artifact("link/escape.txt", "bad")])
+    provide { std.sys.Host } {
+        let temp = std.test.TempDir.with_prefix("modelhike-symlink")?
+        defer std.test.TempDir.close_quiet(move temp)
+        let root = temp.join("root")?
+        let outside = temp.join("outside")?
+        std.sys.Fs.make_dir_all(root)?
+        std.sys.Fs.make_dir_all(outside)?
+        std.test.make_dir_link(temp.join("root/link")?, outside)?
+        let publisher = Publisher.new(root, false)
+        let failed = try {
+            let _ = publisher.publish(plan)?
+            false
+        } catch {
+            PublishError.InvalidPath(_) => true,
+            _ => ?,
+        }
+        assert failed
+        assert !std.sys.Fs.exists(temp.join("outside/escape.txt")?)?
+    }
+}
+
+test "run shell commands executes in the working directory and captures output" {
+    provide { std.sys.Host } {
+        let temp = std.test.TempDir.with_prefix("modelhike-shell-run")?
+        defer std.test.TempDir.close_quiet(move temp)
+        let root = temp.path()
+        let plan = ArtifactPlan { artifacts: Vec.new<GeneratedArtifact>(), diagnostics: Vec.new<Diagnostic>(), shell_commands: [PendingShellCommand { working_dir: ".", command: "echo hello-shell" }].to_vec(), aborted: false }
+        let results = PersistArtifactsPass.run_shell_commands(plan, root)?
+        assert results.len() == 1
+        assert results[0].exit_code == 0
+        assert results[0].stdout.contains("hello-shell")
+    }
+}
+
+test "run shell commands reports nonzero exit codes" {
+    provide { std.sys.Host } {
+        let temp = std.test.TempDir.with_prefix("modelhike-shell-exit")?
+        defer std.test.TempDir.close_quiet(move temp)
+        let root = temp.path()
+        let plan = ArtifactPlan { artifacts: Vec.new<GeneratedArtifact>(), diagnostics: Vec.new<Diagnostic>(), shell_commands: [PendingShellCommand { working_dir: ".", command: "exit 3" }].to_vec(), aborted: false }
+        let results = PersistArtifactsPass.run_shell_commands(plan, root)?
+        assert results.len() == 1
+        assert results[0].exit_code == 3
+    }
+}
+
+test "run shell commands creates nested working directories before executing" {
+    provide { std.sys.Host } {
+        let temp = std.test.TempDir.with_prefix("modelhike-shell-nested")?
+        defer std.test.TempDir.close_quiet(move temp)
+        let root = temp.path()
+        let plan = ArtifactPlan { artifacts: Vec.new<GeneratedArtifact>(), diagnostics: Vec.new<Diagnostic>(), shell_commands: [PendingShellCommand { working_dir: "apiserver", command: "echo nested-ok" }].to_vec(), aborted: false }
+        let results = PersistArtifactsPass.run_shell_commands(plan, root)?
+        assert results.len() == 1
+        assert results[0].exit_code == 0
+        assert results[0].stdout.contains("nested-ok")
+        assert std.sys.Fs.exists(results[0].working_dir)?
+    }
+}

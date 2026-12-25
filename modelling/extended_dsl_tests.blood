@@ -1,0 +1,431 @@
+namespace modelhike
+
+test "flow and printable recognize scoped conditional branches" {
+    let flow_parser = LineParser.new("flow", """
+        Checkout
+        >>>>>>>>
+        |> IF ready
+        |> ELSEIF retry
+        |> ELSE
+        | |> IF nested
+        """)
+    let flow = FlowParser.parse(mut flow_parser) ?? return assert false
+    assert flow.branches.len() == 4
+    assert flow.branches[0].keyword == "if"
+    assert flow.branches[1].keyword == "elseif"
+    assert flow.branches[2].keyword == "else"
+    assert flow.branches[3].depth == 1
+    let printable_parser = LineParser.new("printable", """
+        Invoice
+        /#####/
+        |> IF ready
+        | |> IF nested
+        """)
+    let printable = PrintableParser.parse(mut printable_parser) ?? return assert false
+    assert printable.conditionals.len() == 2
+    assert printable.conditionals[0].condition == "ready"
+    assert printable.conditionals[1].condition == "nested"
+}
+
+test "pending descriptions attach to extended objects and module members" {
+    let text = """
+        === Billing ===
+        >>> flow description
+        Order Flow
+        >>>>>>>>>>
+        state DRAFT
+        >>> rules description
+        Eligibility Rules
+        ?????????????????
+        rule eligible
+        >>> view description
+        Order Screen
+        /;;;;;/
+        * title: String
+        >>> printable description
+        Invoice Report
+        /#####/
+        @ output:: pdf
+        >>> config description
+        Calendar Rules (calendar)
+        ::::::::
+        timezone = UTC
+        >>> agent description
+        === Support Agent (agent) ===
+        ~~~~~~
+        === Other ===
+        = total: Int
+        -- total description
+        ~ compute()
+        -- method description
+        """
+    let ms = ModelFileParser.parse("descriptions", text)
+    assert ms.flows[0].description == .Some("flow description")
+    assert ms.rules[0].description == .Some("rules description")
+    assert ms.ui_views[0].description == .Some("view description")
+    assert ms.printables[0].description == .Some("printable description")
+    assert ms.configs[0].description == .Some("config description")
+    assert ms.agents[0].description == .Some("agent description")
+    assert ms.modules[2].expressions[0].description == .Some("total description")
+    assert ms.modules[2].methods[0].description == .Some("method description")
+}
+
+test "flow parser captures lifecycle states transitions guards roles participants waits and calls" {
+    let text = """
+        Order Flow
+        >>>>>>>>>>
+        state DRAFT
+        [*] --> DRAFT
+        \\__ DRAFT -> SUBMITTED : submit {items.count > 0} [any]
+        [Underwriter] as human
+        wait Underwriter : review(application) -> decision
+        run @"Credit Check" with (order) -> credit
+
+        """
+    let parser = LineParser.new("flow.modelhike", text)
+    assert FlowParser.can_parse(parser)
+    let flow = FlowParser.parse(mut parser) ?? return assert false
+    assert flow.name == "OrderFlow"
+    assert flow.states.len() == 1
+    assert flow.transitions.len() == 2
+    assert flow.transitions[1].from == "DRAFT"
+    assert flow.transitions[1].to == "SUBMITTED"
+    assert flow.transitions[1].event == .Some("submit")
+    assert flow.transitions[1].guard_expression == .Some("items.count > 0")
+    assert flow.transitions[1].roles == ["any"]
+    assert flow.participants.len() == 1
+    assert flow.waits.len() == 1
+    assert flow.calls.len() == 1
+}
+
+test "rules parser captures conditional rules directives formulas constraints and tree rows" {
+    let text = """
+        Eligibility Rules
+        ?????????????????
+        @ input:: order: Order
+        @ output:: decision: String
+        rule eligible
+        | when order.total > 0
+        | then approve
+        constraint positive total
+        | when order.total <= 0
+        | reject total must be positive
+        = score: Float
+        | order.total / 10
+        ├──[total > 100]
+
+        """
+    let parser = LineParser.new("rules.modelhike", text)
+    assert RulesParser.can_parse(parser)
+    let rules = RulesParser.parse(mut parser) ?? return assert false
+    assert rules.inputs.len() == 1
+    assert rules.outputs.len() == 1
+    assert rules.rules.len() == 1
+    assert rules.rules[0].when_clauses == ["order.total > 0"]
+    assert rules.rules[0].then_clauses == ["approve"]
+    assert rules.constraints.len() == 1
+    assert rules.constraints[0].reject_clauses.len() == 1
+    assert rules.formulas.len() == 1
+    assert rules.decision_tree.len() == 1
+}
+
+test "ui view parser captures bindings sections slots and actions" {
+    let text = """
+        Order Screen
+        /;;;;;/
+        * title: String
+        Customer:
+        * name: String
+        * owner: @"Order Owner"
+        # Actions
+        ## tap save
+        | run @"Save Flow"
+        #
+
+        """
+    let parser = LineParser.new("ui.modelhike", text)
+    assert UiViewParser.can_parse(parser)
+    let view = UiViewParser.parse(mut parser) ?? return assert false
+    assert view.bindings.len() == 1
+    assert view.sections.len() == 1
+    assert view.sections[0].controls.len() == 1
+    assert view.slots.len() == 1
+    assert view.actions.len() == 1
+    assert view.actions[0].lines.len() == 1
+}
+
+test "printable parser captures output directives sections tables and page breaks" {
+    let text = """
+        Invoice Report (Order)
+        /#####/
+        @ output:: pdf, html
+        header:
+        | Invoice
+        section Summary:
+        | total
+        | table: lines
+        | column: Title -> title
+        pageBreak: before totals
+
+        """
+    let parser = LineParser.new("printable.modelhike", text)
+    assert PrintableParser.can_parse(parser)
+    let printable = PrintableParser.parse(mut parser) ?? return assert false
+    assert printable.output_formats == ["pdf", "html"]
+    assert printable.header_rows.len() == 1
+    assert printable.sections.len() == 1
+    assert printable.sections[0].rows.len() == 1
+    assert printable.sections[0].tables.len() == 1
+    assert printable.sections[0].tables[0].columns.len() == 1
+    assert printable.page_breaks.len() == 1
+}
+
+test "config object parser captures kind properties and nested groups" {
+    let text = """
+        Calendar Rules (calendar)
+        ::::::::
+        timezone = UTC
+        working days:
+        | monday = true
+        | friday = true
+
+        """
+    let parser = LineParser.new("config.modelhike", text)
+    assert ConfigObjectParser.can_parse(parser)
+    let config = ConfigObjectParser.parse(mut parser) ?? return assert false
+    assert config.config_kind == .Some("calendar")
+    assert config.properties.len() == 1
+    assert config.groups.len() == 1
+    assert config.groups[0].properties.len() == 2
+}
+
+test "hierarchy parser captures operations nested directives and descriptions" {
+    let hierarchy = HierarchyObject.new("Order", "Hierarchy", SourceSpan.empty())
+    assert HierarchyParser.parse_body_line(mut hierarchy, "ancestors:", SourceSpan.empty())
+    assert HierarchyParser.parse_body_line(mut hierarchy, "| direction: up", SourceSpan.empty())
+    assert HierarchyParser.parse_body_line(mut hierarchy, "| include-self: true", SourceSpan.empty())
+    assert HierarchyParser.parse_body_line(mut hierarchy, "-- parent chain", SourceSpan.empty())
+    assert hierarchy.operations.len() == 1
+    assert hierarchy.operations[0].directives.len() == 2
+    assert hierarchy.operations[0].description_lines == ["parent chain"]
+}
+
+test "agent parser captures prompts tools methods and delegations" {
+    let text = """
+        === Support Agent (agent, model=claude) ===
+        ~~~~~~
+        ```system-prompt
+        Be helpful.
+        ```
+        Get Order
+        =========
+        -- Retrieve an order.
+        ~ getOrder(orderId: Id) : Order
+        | run @"Order Flow" with (order)
+
+        === Billing ===
+
+        """
+    let parser = LineParser.new("agent.modelhike", text)
+    assert AgentParser.can_parse_agent(parser)
+    let agent = AgentParser.parse(mut parser) ?? return assert false
+    assert agent.component_kind == .Agent
+    assert agent.prompts.len() == 1
+    assert agent.prompts[0].kind == "system-prompt"
+    assert agent.prompts[0].body == ["Be helpful."]
+    assert agent.tools.len() == 1
+    assert agent.tools[0].description_lines.len() == 1
+    assert agent.tools[0].method is .Some(_)
+    assert agent.tools[0].delegations.len() == 1
+}
+
+test "extended parsers retain scoped and multiline details" {
+    let parser = LineParser.new("agent", "=== Helper (agent) ===\n~~~~~~\n```skill-prompt\nBe brief\n```\nLookup (tool)\n=============\nrun @\"Ignored\" with (x) -> y\n| run @\"Flow\" with (id) -> result\n>>> method details\nlookup()\n--------\n# Guardrails\n| safe\n#\n# Slash Commands\n| help\n#\n")
+    let agent = AgentParser.parse(mut parser) ?? return assert false
+    assert agent.prompts[0].kind == "skill-prompt"
+    assert agent.tools.len() == 1
+    assert agent.tools[0].delegations.len() == 1
+    assert agent.tools[0].delegations[0].arguments == .Some("(id)")
+    assert agent.tools[0].delegations[0].result == .Some("result")
+    if agent.tools[0].method is .Some(method) { assert method.description == .Some("method details") } else { assert false }
+    assert agent.sections.len() == 2
+    assert agent.sections[0].name == "Guardrails"
+    assert agent.sections[1].name == "Slash Commands"
+    let rule_parser = LineParser.new("rules", "Decide\n??????\n├── root\n│   ├── child\n│   │   └── grandchild\n")
+    let rules = RulesParser.parse(mut rule_parser) ?? return assert false
+    assert rules.decision_tree.len() == 3
+    assert rules.decision_tree[0].depth == 0
+    assert rules.decision_tree[1].depth == 1
+    assert rules.decision_tree[2].depth == 2
+    let ui_parser = LineParser.new("ui", "Screen\n/;;;;/\n-- first\n-- second\n* slot: @\"Card\"\nrender compact\n")
+    let view = UiViewParser.parse(mut ui_parser) ?? return assert false
+    assert view.description == .Some("first\nsecond")
+    assert view.slots.len() == 1
+    assert view.slots[0].directives.len() == 1
+    assert view.slots[0].directives[0].text == "render compact"
+    let hierarchy = HierarchyParser.parse("Order", "Tree", SourceSpan.empty(), ["children:", "| filter: url == \"https://example.com\"", "| as: foo:bar"].to_vec())
+    assert hierarchy.operations[0].directives[0].value == "url == \"https://example.com\""
+    assert hierarchy.operations[0].directives[1].value == "foo:bar"
+}
+
+test "model file parser wires extended dsl objects into model space arenas" {
+    let text = """
+        Order Flow
+        >>>>>>>>>>
+        state DRAFT
+
+        Eligibility Rules
+        ?????????????????
+        rule eligible
+
+        Order Screen
+        /;;;;;/
+        * title: String
+
+        Invoice Report
+        /#####/
+        @ output:: pdf
+
+        Calendar Rules (calendar)
+        ::::::::
+        timezone = UTC
+
+        """
+    let ms = ModelFileParser.parse("extended.modelhike", text)
+    assert ms.flows.len() == 1
+    assert ms.rules.len() == 1
+    assert ms.ui_views.len() == 1
+    assert ms.printables.len() == 1
+    assert ms.configs.len() == 1
+}
+
+test "extended dsl can-parse rejects mismatched fences" {
+    assert !FlowParser.can_parse(LineParser.new("x", """
+        Thing
+        ???????
+
+        """))
+    assert !RulesParser.can_parse(LineParser.new("x", """
+        Thing
+        >>>>>>>>
+
+        """))
+    assert !UiViewParser.can_parse(LineParser.new("x", """
+        Thing
+        /#####/
+
+        """))
+    assert !PrintableParser.can_parse(LineParser.new("x", """
+        Thing
+        /;;;;;/
+
+        """))
+    assert !ConfigObjectParser.can_parse(LineParser.new("x", """
+        Thing
+        ========
+
+        """))
+}
+
+test "extended dsl headers use whole-line regex instead of manual fallbacks" {
+    let valid = LineParser.new("flow.modelhike", """
+        Order Flow (owner=payments) [async] #workflow
+        >>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>
+        state DRAFT
+
+        """)
+    let flow = FlowParser.parse(mut valid) ?? return assert false
+    assert flow.givenname == "Order Flow"
+    assert flow.attributes.len() == 1
+    assert flow.technical_implications == ["async"]
+    assert flow.tags.len() == 1
+
+    let malformed_attr = LineParser.new("flow.modelhike", """
+        Order Flow (owner=)
+        >>>>>>>>>>>>>>>>>>>
+
+        """)
+    assert FlowParser.parse(mut malformed_attr) is .None
+
+    let digit_start = LineParser.new("flow.modelhike", """
+        9Order Flow
+        >>>>>>>>>>>
+
+        """)
+    assert FlowParser.parse(mut digit_start) is .None
+}
+
+test "agent headers and tool resources use regex metadata captures" {
+    let malformed = LineParser.new("agent.modelhike", """
+        === Support Agent (agent=) ===
+        ~~~~~~
+
+        """)
+    assert !AgentParser.can_parse_agent(malformed)
+
+    let parser = LineParser.new("agent.modelhike", """
+        === Support Agent (agent) ===
+        ~~~~~~
+        Lookup (skill)
+        ==============
+        -- Lookup details.
+
+        """)
+    assert AgentParser.can_parse_agent(parser)
+    let agent = AgentParser.parse(mut parser) ?? return assert false
+    assert agent.tools.len() == 1
+    assert agent.tools[0].name == "Lookup"
+    assert agent.tools[0].resource_kind == .Skill
+}
+
+test "agent and tool headers strip inline descriptions before regex matching" {
+    let parser = LineParser.new("agent.modelhike", """
+        === Support Agent (agent) -- inline agent summary ===
+        ~~~~~~
+        Lookup (skill) -- finds things
+        ==============
+
+        """)
+    assert AgentParser.can_parse_agent(parser)
+    let agent = AgentParser.parse(mut parser) ?? return assert false
+    assert agent.givenname == "Support Agent"
+    assert agent.description == .Some("inline agent summary")
+    assert agent.tools.len() == 1
+    assert agent.tools[0].name == "Lookup"
+    assert agent.tools[0].resource_kind == .Skill
+}
+
+test "agent method detection is generic signature plus underline validation" {
+    let parser = LineParser.new("agent", """
+        === Helper (agent) ===
+        ~~~~~~
+        Lookup (tool)
+        =============
+        lookup
+        --------
+        """)
+    let agent = AgentParser.parse(mut parser) ?? return assert false
+    assert agent.tools.len() == 1
+    if agent.tools[0].method is .Some(method) {
+        assert method.name == "lookup"
+        assert method.params.is_empty()
+    } else { assert false }
+}
+
+test "agent parser does not treat knowledge config objects as tools by name" {
+    let parser = LineParser.new("agent", """
+        === Helper (agent) ===
+        ~~~~~~
+        Lookup (tool)
+        =============
+        lookup()
+        --------
+        Support Knowledge Base (knowledge, vector-store)
+        ::::::::::::::::::::::::::::::::::::::::::::::::
+        provider = pinecone
+        """)
+    let agent = AgentParser.parse(mut parser) ?? return assert false
+    assert agent.tools.len() == 1
+    assert agent.tools[0].name == "Lookup"
+    assert agent.tools[0].method is .Some(_)
+}

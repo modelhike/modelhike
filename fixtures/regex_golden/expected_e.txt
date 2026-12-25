@@ -1,0 +1,1245 @@
+nvar	amount: Decimal	amount_Decimal
+npkg	amount: Decimal	amount_.Decimal
+nfolder	amount: Decimal	amount-Decimal
+snake	amount: Decimal	amount: decimal
+kebab	amount: Decimal	amount: decimal
+nvar	* amount: Decimal = 0.0	_amount_Decimal_0_0
+npkg	* amount: Decimal = 0.0	_.amount_.Decimal._.0.0
+nfolder	* amount: Decimal = 0.0	-amount-Decimal-0-0
+snake	* amount: Decimal = 0.0	* amount: decimal = 0.0
+kebab	* amount: Decimal = 0.0	* amount: decimal = 0.0
+nvar	name: String // trailing	name_String_trailing
+npkg	name: String // trailing	name_.String._.trailing
+nfolder	name: String // trailing	name-String-trailing
+snake	name: String // trailing	name: string // trailing
+kebab	name: String // trailing	name: string // trailing
+nvar	items: Int[]	items_Int_
+npkg	items: Int[]	items_.Int_
+nfolder	items: Int[]	items-Int-
+snake	items: Int[]	items: int[]
+kebab	items: Int[]	items: int[]
+nvar	order-id: Id { unique = true } (backend) [indexed] #required	order_id_Id_unique_true_backend_indexed_required
+npkg	order-id: Id { unique = true } (backend) [indexed] #required	order_id_.Id._.unique._.true._._backend_._indexed_._required
+nfolder	order-id: Id { unique = true } (backend) [indexed] #required	order-id-Id-unique-true-backend-indexed-required
+snake	order-id: Id { unique = true } (backend) [indexed] #required	order-id: id { unique = true } (backend) [indexed] #required
+kebab	order-id: Id { unique = true } (backend) [indexed] #required	order-id: id { unique = true } (backend) [indexed] #required
+nvar	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	price_Float_high_low_high_min_1_backend_note_t1_t2
+npkg	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	price_.Float._._high_._low_.high_._.min._.1._._backend_._note_._t1._t2
+nfolder	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	price-Float-high-low-high-min-1-backend-note-t1-t2
+snake	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	price: float = 'high' <low, high> { min = 1 } (backend) [note] #t_1 #t_2
+kebab	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	price: float = 'high' <low, high> { min = 1 } (backend) [note] #t-1 #t-2
+nvar	title: String = "a // b"	title_String_a_b_
+npkg	title: String = "a // b"	title_.String._._a._.b_
+nfolder	title: String = "a // b"	title-String-a-b-
+snake	title: String = "a // b"	title: string = "a // b"
+kebab	title: String = "a // b"	title: string = "a // b"
+nvar	x: Int = 5 // comment	x_Int_5_comment
+npkg	x: Int = 5 // comment	x_.Int._.5._.comment
+nfolder	x: Int = 5 // comment	x-Int-5-comment
+snake	x: Int = 5 // comment	x: int = 5 // comment
+kebab	x: Int = 5 // comment	x: int = 5 // comment
+nvar	bad line without colon	badlinewithoutcolon
+npkg	bad line without colon	bad.line.without.colon
+nfolder	bad line without colon	bad-line-without-colon
+snake	bad line without colon	bad line without colon
+kebab	bad line without colon	bad line without colon
+nvar	process()	process_
+npkg	process()	process_
+nfolder	process()	process-
+snake	process()	process()
+kebab	process()	process()
+nvar	process(x: Int, y: String) : Bool	process_x_Int_y_String_Bool
+npkg	process(x: Int, y: String) : Bool	process_x_.Int_.y_.String_._.Bool
+nfolder	process(x: Int, y: String) : Bool	process-x-Int-y-String-Bool
+snake	process(x: Int, y: String) : Bool	process(x: int, y: string) : bool
+kebab	process(x: Int, y: String) : Bool	process(x: int, y: string) : bool
+nvar	compute total() : Float [] (backend) [db] #fast	computetotal_Float_backend_db_fast
+npkg	compute total() : Float [] (backend) [db] #fast	compute.total_._.Float._._backend_._db_._fast
+nfolder	compute total() : Float [] (backend) [db] #fast	compute-total-Float-backend-db-fast
+snake	compute total() : Float [] (backend) [db] #fast	compute total() : float [] (backend) [db] #fast
+kebab	compute total() : Float [] (backend) [db] #fast	compute total() : float [] (backend) [db] #fast
+nvar	~ tick	_tick
+npkg	~ tick	_.tick
+nfolder	~ tick	-tick
+snake	~ tick	~ tick
+kebab	~ tick	~ tick
+nvar	 Orders Module (microservices) [/api] #blueprint(main)	OrdersModule_microservices_api_blueprint_main_
+npkg	 Orders Module (microservices) [/api] #blueprint(main)	.Orders.Module._microservices_._api_._blueprint_main_
+nfolder	 Orders Module (microservices) [/api] #blueprint(main)	-Orders-Module-microservices-api-blueprint-main-
+snake	 Orders Module (microservices) [/api] #blueprint(main)	 orders module (microservices) [/api] #blueprint(main)
+kebab	 Orders Module (microservices) [/api] #blueprint(main)	 orders module (microservices) [/api] #blueprint(main)
+nvar	Kafka Events [message-broker] #async	KafkaEvents_message_broker_async
+npkg	Kafka Events [message-broker] #async	Kafka.Events._message_broker_._async
+nfolder	Kafka Events [message-broker] #async	Kafka-Events-message-broker-async
+snake	Kafka Events [message-broker] #async	kafka events [message-broker] #async
+kebab	Kafka Events [message-broker] #async	kafka events [message-broker] #async
+nvar	PostgreSQL [database]	PostgreSQL_database_
+npkg	PostgreSQL [database]	PostgreSQL._database_
+nfolder	PostgreSQL [database]	PostgreSQL-database-
+snake	PostgreSQL [database]	postgre_sql [database]
+kebab	PostgreSQL [database]	postgre-sql [database]
+nvar	list by name and created[]	listbynameandcreated_
+npkg	list by name and created[]	list.by.name.and.created_
+nfolder	list by name and created[]	list-by-name-and-created-
+snake	list by name and created[]	list by name and created[]
+kebab	list by name and created[]	list by name and created[]
+nvar	list by status or priority	listbystatusorpriority
+npkg	list by status or priority	list.by.status.or.priority
+nfolder	list by status or priority	list-by-status-or-priority
+snake	list by status or priority	list by status or priority
+kebab	list by status or priority	list by status or priority
+nvar	list by title	listbytitle
+npkg	list by title	list.by.title
+nfolder	list by title	list-by-title
+snake	list by title	list by title
+kebab	list by title	list by title
+nvar	LIST BY Name AND Created	LISTBYNameANDCreated
+npkg	LIST BY Name AND Created	LIST.BY.Name.AND.Created
+nfolder	LIST BY Name AND Created	LIST-BY-Name-AND-Created
+snake	LIST BY Name AND Created	list by name and created
+kebab	LIST BY Name AND Created	list by name and created
+nvar	copy-file "a.txt" as "b.txt" // copy it	copy_file_a_txt_as_b_txt_copyit
+npkg	copy-file "a.txt" as "b.txt" // copy it	copy_file._a.txt_.as._b.txt_._.copy.it
+nfolder	copy-file "a.txt" as "b.txt" // copy it	copy-file-a-txt-as-b-txt-copy-it
+snake	copy-file "a.txt" as "b.txt" // copy it	copy-file "a.txt" as "b.txt" // copy it
+kebab	copy-file "a.txt" as "b.txt" // copy it	copy-file "a.txt" as "b.txt" // copy it
+nvar	render-file "x.teso"	render_file_x_teso_
+npkg	render-file "x.teso"	render_file._x.teso_
+nfolder	render-file "x.teso"	render-file-x-teso-
+snake	render-file "x.teso"	render-file "x.teso"
+kebab	render-file "x.teso"	render-file "x.teso"
+nvar	import-file "a" junk	import_file_a_junk
+npkg	import-file "a" junk	import_file._a_.junk
+nfolder	import-file "a" junk	import-file-a-junk
+snake	import-file "a" junk	import-file "a" junk
+kebab	import-file "a" junk	import-file "a" junk
+nvar	run-shell-cmd echo hi // trailing	run_shell_cmdechohi_trailing
+npkg	run-shell-cmd echo hi // trailing	run_shell_cmd.echo.hi._.trailing
+nfolder	run-shell-cmd echo hi // trailing	run-shell-cmd-echo-hi-trailing
+snake	run-shell-cmd echo hi // trailing	run-shell-cmd echo hi // trailing
+kebab	run-shell-cmd echo hi // trailing	run-shell-cmd echo hi // trailing
+nvar	for x in items	forxinitems
+npkg	for x in items	for.x.in.items
+nfolder	for x in items	for-x-in-items
+snake	for x in items	for x in items
+kebab	for x in items	for x in items
+nvar	for x in [1, 2]	forxin_1_2_
+npkg	for x in [1, 2]	for.x.in._1_.2_
+nfolder	for x in [1, 2]	for-x-in-1-2-
+snake	for x in [1, 2]	for x in [1, 2]
+kebab	for x in [1, 2]	for x in [1, 2]
+nvar	if n == 1	ifn_1
+npkg	if n == 1	if.n._.1
+nfolder	if n == 1	if-n-1
+snake	if n == 1	if n == 1
+kebab	if n == 1	if n == 1
+nvar	set x = 'y' | trim	setx_y_trim
+npkg	set x = 'y' | trim	set.x._._y_._.trim
+nfolder	set x = 'y' | trim	set-x-y-trim
+snake	set x = 'y' | trim	set x = 'y' | trim
+kebab	set x = 'y' | trim	set x = 'y' | trim
+nvar	set-str x = {{ y }} | trim	set_strx_y_trim
+npkg	set-str x = {{ y }} | trim	set_str.x._._.y._._.trim
+nfolder	set-str x = {{ y }} | trim	set-str-x-y-trim
+snake	set-str x = {{ y }} | trim	set-str x = {{ y }} | trim
+kebab	set-str x = {{ y }} | trim	set-str x = {{ y }} | trim
+nvar	call f(x: 'y')	callf_x_y_
+npkg	call f(x: 'y')	call.f_x_._y_
+nfolder	call f(x: 'y')	call-f-x-y-
+snake	call f(x: 'y')	call f(x: 'y')
+kebab	call f(x: 'y')	call f(x: 'y')
+nvar	stop-render	stop_render
+npkg	stop-render	stop_render
+nfolder	stop-render	stop-render
+snake	stop-render	stop-render
+kebab	stop-render	stop-render
+nvar	spaceless	spaceless
+npkg	spaceless	spaceless
+nfolder	spaceless	spaceless
+snake	spaceless	spaceless
+kebab	spaceless	spaceless
+nvar	spaceless junk	spacelessjunk
+npkg	spaceless junk	spaceless.junk
+nfolder	spaceless junk	spaceless-junk
+snake	spaceless junk	spaceless junk
+kebab	spaceless junk	spaceless junk
+nvar	A={{ call concat() }}=B {{name}} C	A_callconcat_B_name_C
+npkg	A={{ call concat() }}=B {{name}} C	A_.call.concat_._B._name_.C
+nfolder	A={{ call concat() }}=B {{name}} C	A-call-concat-B-name-C
+snake	A={{ call concat() }}=B {{name}} C	a={{ call concat() }}=b {{name}} c
+kebab	A={{ call concat() }}=B {{name}} C	a={{ call concat() }}=b {{name}} c
+nvar	{{ expr | filter }}	_expr_filter_
+npkg	{{ expr | filter }}	_.expr._.filter._
+nfolder	{{ expr | filter }}	-expr-filter-
+snake	{{ expr | filter }}	{{ expr | filter }}
+kebab	{{ expr | filter }}	{{ expr | filter }}
+nvar	{{name}}only	_name_only
+npkg	{{name}}only	_name_only
+nfolder	{{name}}only	-name-only
+snake	{{name}}only	{{name}}only
+kebab	{{name}}only	{{name}}only
+nvar	hello world	helloworld
+npkg	hello world	hello.world
+nfolder	hello world	hello-world
+snake	hello world	hello world
+kebab	hello world	hello world
+nvar	={{ call f() }}=	_callf_
+npkg	={{ call f() }}=	_.call.f_._
+nfolder	={{ call f() }}=	-call-f-
+snake	={{ call f() }}=	={{ call f() }}=
+kebab	={{ call f() }}=	={{ call f() }}=
+nvar	'abc'	_abc_
+npkg	'abc'	_abc_
+nfolder	'abc'	-abc-
+snake	'abc'	'abc'
+kebab	'abc'	'abc'
+nvar	"def"	_def_
+npkg	"def"	_def_
+nfolder	"def"	-def-
+snake	"def"	"def"
+kebab	"def"	"def"
+nvar	123	value123
+npkg	123	value123
+nfolder	123	123
+snake	123	123
+kebab	123	123
+nvar	12.34	value12_34
+npkg	12.34	value12.34
+nfolder	12.34	12-34
+snake	12.34	12.34
+kebab	12.34	12.34
+nvar	@user.name-9	_user_name_9
+npkg	@user.name-9	_user.name_9
+nfolder	@user.name-9	-user-name-9
+snake	@user.name-9	@user.name-9
+kebab	@user.name-9	@user.name-9
+nvar	user_name	user_name
+npkg	user_name	user_name
+nfolder	user_name	user-name
+snake	user_name	user_name
+kebab	user_name	user_name
+nvar	first, 'two words', obj.prop	first_twowords_obj_prop
+npkg	first, 'two words', obj.prop	first_._two.words_.obj.prop
+nfolder	first, 'two words', obj.prop	first-two-words-obj-prop
+snake	first, 'two words', obj.prop	first, 'two words', obj.prop
+kebab	first, 'two words', obj.prop	first, 'two words', obj.prop
+nvar	left : 'L', right: obj.prop	left_L_right_obj_prop
+npkg	left : 'L', right: obj.prop	left._._L_.right_.obj.prop
+nfolder	left : 'L', right: obj.prop	left-L-right-obj-prop
+snake	left : 'L', right: obj.prop	left : 'l', right: obj.prop
+kebab	left : 'L', right: obj.prop	left : 'l', right: obj.prop
+nvar	fn(a, 'b c')	fn_a_bc_
+npkg	fn(a, 'b c')	fn_a_._b.c_
+nfolder	fn(a, 'b c')	fn-a-b-c-
+snake	fn(a, 'b c')	fn(a, 'b c')
+kebab	fn(a, 'b c')	fn(a, 'b c')
+nvar	fn2(left: 1)	fn2_left_1_
+npkg	fn2(left: 1)	fn2_left_.1_
+nfolder	fn2(left: 1)	fn2-left-1-
+snake	fn2(left: 1)	fn_2(left: 1)
+kebab	fn2(left: 1)	fn-2(left: 1)
+nvar	amount: Decimal 	amount_Decimal
+npkg	amount: Decimal 	amount_.Decimal.
+nfolder	amount: Decimal 	amount-Decimal-
+snake	amount: Decimal 	amount: decimal 
+kebab	amount: Decimal 	amount: decimal 
+nvar	 amount: Decimal	amount_Decimal
+npkg	 amount: Decimal	.amount_.Decimal
+nfolder	 amount: Decimal	-amount-Decimal
+snake	 amount: Decimal	 amount: decimal
+kebab	 amount: Decimal	 amount: decimal
+nvar	amount: Decimal		amount_Decimal_
+npkg	amount: Decimal		amount_.Decimal_
+nfolder	amount: Decimal		amount-Decimal-
+snake	amount: Decimal		amount: decimal	
+kebab	amount: Decimal		amount: decimal	
+nvar	  amount: Decimal	amount_Decimal
+npkg	  amount: Decimal	..amount_.Decimal
+nfolder	  amount: Decimal	-amount-Decimal
+snake	  amount: Decimal	  amount: decimal
+kebab	  amount: Decimal	  amount: decimal
+nvar	amount:  Decimal	amount_Decimal
+npkg	amount:  Decimal	amount_..Decimal
+nfolder	amount:  Decimal	amount-Decimal
+snake	amount:  Decimal	amount:  decimal
+kebab	amount:  Decimal	amount:  decimal
+nvar	process(x: Int, y: String) : Bool 	process_x_Int_y_String_Bool
+npkg	process(x: Int, y: String) : Bool 	process_x_.Int_.y_.String_._.Bool.
+nfolder	process(x: Int, y: String) : Bool 	process-x-Int-y-String-Bool-
+snake	process(x: Int, y: String) : Bool 	process(x: int, y: string) : bool 
+kebab	process(x: Int, y: String) : Bool 	process(x: int, y: string) : bool 
+nvar	 process(x: Int, y: String) : Bool	process_x_Int_y_String_Bool
+npkg	 process(x: Int, y: String) : Bool	.process_x_.Int_.y_.String_._.Bool
+nfolder	 process(x: Int, y: String) : Bool	-process-x-Int-y-String-Bool
+snake	 process(x: Int, y: String) : Bool	 process(x: int, y: string) : bool
+kebab	 process(x: Int, y: String) : Bool	 process(x: int, y: string) : bool
+nvar	process(x: Int, y: String) : Bool		process_x_Int_y_String_Bool_
+npkg	process(x: Int, y: String) : Bool		process_x_.Int_.y_.String_._.Bool_
+nfolder	process(x: Int, y: String) : Bool		process-x-Int-y-String-Bool-
+snake	process(x: Int, y: String) : Bool		process(x: int, y: string) : bool	
+kebab	process(x: Int, y: String) : Bool		process(x: int, y: string) : bool	
+nvar	  process(x: Int, y: String) : Bool	process_x_Int_y_String_Bool
+npkg	  process(x: Int, y: String) : Bool	..process_x_.Int_.y_.String_._.Bool
+nfolder	  process(x: Int, y: String) : Bool	-process-x-Int-y-String-Bool
+snake	  process(x: Int, y: String) : Bool	  process(x: int, y: string) : bool
+kebab	  process(x: Int, y: String) : Bool	  process(x: int, y: string) : bool
+nvar	process(x:  Int, y: String) : Bool	process_x_Int_y_String_Bool
+npkg	process(x:  Int, y: String) : Bool	process_x_..Int_.y_.String_._.Bool
+nfolder	process(x:  Int, y: String) : Bool	process-x-Int-y-String-Bool
+snake	process(x:  Int, y: String) : Bool	process(x:  int, y: string) : bool
+kebab	process(x:  Int, y: String) : Bool	process(x:  int, y: string) : bool
+nvar	list by name and created[] 	listbynameandcreated_
+npkg	list by name and created[] 	list.by.name.and.created_.
+nfolder	list by name and created[] 	list-by-name-and-created-
+snake	list by name and created[] 	list by name and created[] 
+kebab	list by name and created[] 	list by name and created[] 
+nvar	 list by name and created[]	listbynameandcreated_
+npkg	 list by name and created[]	.list.by.name.and.created_
+nfolder	 list by name and created[]	-list-by-name-and-created-
+snake	 list by name and created[]	 list by name and created[]
+kebab	 list by name and created[]	 list by name and created[]
+nvar	list by name and created[]		listbynameandcreated_
+npkg	list by name and created[]		list.by.name.and.created_
+nfolder	list by name and created[]		list-by-name-and-created-
+snake	list by name and created[]		list by name and created[]	
+kebab	list by name and created[]		list by name and created[]	
+nvar	  list by name and created[]	listbynameandcreated_
+npkg	  list by name and created[]	..list.by.name.and.created_
+nfolder	  list by name and created[]	-list-by-name-and-created-
+snake	  list by name and created[]	  list by name and created[]
+kebab	  list by name and created[]	  list by name and created[]
+nvar	list  by name and created[]	listbynameandcreated_
+npkg	list  by name and created[]	list..by.name.and.created_
+nfolder	list  by name and created[]	list-by-name-and-created-
+snake	list  by name and created[]	list  by name and created[]
+kebab	list  by name and created[]	list  by name and created[]
+nvar	copy-file "a.txt" as "b.txt" 	copy_file_a_txt_as_b_txt_
+npkg	copy-file "a.txt" as "b.txt" 	copy_file._a.txt_.as._b.txt_.
+nfolder	copy-file "a.txt" as "b.txt" 	copy-file-a-txt-as-b-txt-
+snake	copy-file "a.txt" as "b.txt" 	copy-file "a.txt" as "b.txt" 
+kebab	copy-file "a.txt" as "b.txt" 	copy-file "a.txt" as "b.txt" 
+nvar	 copy-file "a.txt" as "b.txt"	copy_file_a_txt_as_b_txt_
+npkg	 copy-file "a.txt" as "b.txt"	.copy_file._a.txt_.as._b.txt_
+nfolder	 copy-file "a.txt" as "b.txt"	-copy-file-a-txt-as-b-txt-
+snake	 copy-file "a.txt" as "b.txt"	 copy-file "a.txt" as "b.txt"
+kebab	 copy-file "a.txt" as "b.txt"	 copy-file "a.txt" as "b.txt"
+nvar	copy-file "a.txt" as "b.txt"		copy_file_a_txt_as_b_txt_
+npkg	copy-file "a.txt" as "b.txt"		copy_file._a.txt_.as._b.txt_
+nfolder	copy-file "a.txt" as "b.txt"		copy-file-a-txt-as-b-txt-
+snake	copy-file "a.txt" as "b.txt"		copy-file "a.txt" as "b.txt"	
+kebab	copy-file "a.txt" as "b.txt"		copy-file "a.txt" as "b.txt"	
+nvar	  copy-file "a.txt" as "b.txt"	copy_file_a_txt_as_b_txt_
+npkg	  copy-file "a.txt" as "b.txt"	..copy_file._a.txt_.as._b.txt_
+nfolder	  copy-file "a.txt" as "b.txt"	-copy-file-a-txt-as-b-txt-
+snake	  copy-file "a.txt" as "b.txt"	  copy-file "a.txt" as "b.txt"
+kebab	  copy-file "a.txt" as "b.txt"	  copy-file "a.txt" as "b.txt"
+nvar	copy-file  "a.txt" as "b.txt"	copy_file_a_txt_as_b_txt_
+npkg	copy-file  "a.txt" as "b.txt"	copy_file.._a.txt_.as._b.txt_
+nfolder	copy-file  "a.txt" as "b.txt"	copy-file-a-txt-as-b-txt-
+snake	copy-file  "a.txt" as "b.txt"	copy-file  "a.txt" as "b.txt"
+kebab	copy-file  "a.txt" as "b.txt"	copy-file  "a.txt" as "b.txt"
+nvar	for x in items 	forxinitems
+npkg	for x in items 	for.x.in.items.
+nfolder	for x in items 	for-x-in-items-
+snake	for x in items 	for x in items 
+kebab	for x in items 	for x in items 
+nvar	 for x in items	forxinitems
+npkg	 for x in items	.for.x.in.items
+nfolder	 for x in items	-for-x-in-items
+snake	 for x in items	 for x in items
+kebab	 for x in items	 for x in items
+nvar	for x in items		forxinitems_
+npkg	for x in items		for.x.in.items_
+nfolder	for x in items		for-x-in-items-
+snake	for x in items		for x in items	
+kebab	for x in items		for x in items	
+nvar	  for x in items	forxinitems
+npkg	  for x in items	..for.x.in.items
+nfolder	  for x in items	-for-x-in-items
+snake	  for x in items	  for x in items
+kebab	  for x in items	  for x in items
+nvar	for  x in items	forxinitems
+npkg	for  x in items	for..x.in.items
+nfolder	for  x in items	for-x-in-items
+snake	for  x in items	for  x in items
+kebab	for  x in items	for  x in items
+nvar	set x = 'y' | trim 	setx_y_trim
+npkg	set x = 'y' | trim 	set.x._._y_._.trim.
+nfolder	set x = 'y' | trim 	set-x-y-trim-
+snake	set x = 'y' | trim 	set x = 'y' | trim 
+kebab	set x = 'y' | trim 	set x = 'y' | trim 
+nvar	 set x = 'y' | trim	setx_y_trim
+npkg	 set x = 'y' | trim	.set.x._._y_._.trim
+nfolder	 set x = 'y' | trim	-set-x-y-trim
+snake	 set x = 'y' | trim	 set x = 'y' | trim
+kebab	 set x = 'y' | trim	 set x = 'y' | trim
+nvar	set x = 'y' | trim		setx_y_trim_
+npkg	set x = 'y' | trim		set.x._._y_._.trim_
+nfolder	set x = 'y' | trim		set-x-y-trim-
+snake	set x = 'y' | trim		set x = 'y' | trim	
+kebab	set x = 'y' | trim		set x = 'y' | trim	
+nvar	  set x = 'y' | trim	setx_y_trim
+npkg	  set x = 'y' | trim	..set.x._._y_._.trim
+nfolder	  set x = 'y' | trim	-set-x-y-trim
+snake	  set x = 'y' | trim	  set x = 'y' | trim
+kebab	  set x = 'y' | trim	  set x = 'y' | trim
+nvar	set  x = 'y' | trim	setx_y_trim
+npkg	set  x = 'y' | trim	set..x._._y_._.trim
+nfolder	set  x = 'y' | trim	set-x-y-trim
+snake	set  x = 'y' | trim	set  x = 'y' | trim
+kebab	set  x = 'y' | trim	set  x = 'y' | trim
+nvar	(	_
+npkg	(	_
+nfolder	(	-
+snake	(	(
+kebab	(	(
+nvar	)	_
+npkg	)	_
+nfolder	)	-
+snake	)	)
+kebab	)	)
+nvar	'	_
+npkg	'	_
+nfolder	'	-
+snake	'	'
+kebab	'	'
+nvar	"	_
+npkg	"	_
+nfolder	"	-
+snake	"	"
+kebab	"	"
+nvar	#	_
+npkg	#	_
+nfolder	#	-
+snake	#	#
+kebab	#	#
+nvar	{{	_
+npkg	{{	_
+nfolder	{{	-
+snake	{{	{{
+kebab	{{	{{
+nvar	}}	_
+npkg	}}	_
+nfolder	}}	-
+snake	}}	}}
+kebab	}}	}}
+nvar	={{	_
+npkg	={{	_
+nfolder	={{	-
+snake	={{	={{
+kebab	={{	={{
+nvar	}}=	_
+npkg	}}=	_
+nfolder	}}=	-
+snake	}}=	}}=
+kebab	}}=	}}=
+nvar	x{{	x_
+npkg	x{{	x_
+nfolder	x{{	x-
+snake	x{{	x{{
+kebab	x{{	x{{
+nvar	{{x	_x
+npkg	{{x	_x
+nfolder	{{x	-x
+snake	{{x	{{x
+kebab	{{x	{{x
+nvar	a}}b	a_b
+npkg	a}}b	a_b
+nfolder	a}}b	a-b
+snake	a}}b	a}}b
+kebab	a}}b	a}}b
+nvar	{{}}	_
+npkg	{{}}	_
+nfolder	{{}}	-
+snake	{{}}	{{}}
+kebab	{{}}	{{}}
+nvar	{{ }}	_
+npkg	{{ }}	_._
+nfolder	{{ }}	-
+snake	{{ }}	{{ }}
+kebab	{{ }}	{{ }}
+nvar	{{x}}{{y}}	_x_y_
+npkg	{{x}}{{y}}	_x_y_
+nfolder	{{x}}{{y}}	-x-y-
+snake	{{x}}{{y}}	{{x}}{{y}}
+kebab	{{x}}{{y}}	{{x}}{{y}}
+nvar	={{ }}=	_
+npkg	={{ }}=	_._
+nfolder	={{ }}=	-
+snake	={{ }}=	={{ }}=
+kebab	={{ }}=	={{ }}=
+nvar	a{{b}}c{{d}}e	a_b_c_d_e
+npkg	a{{b}}c{{d}}e	a_b_c_d_e
+nfolder	a{{b}}c{{d}}e	a-b-c-d-e
+snake	a{{b}}c{{d}}e	a{{b}}c{{d}}e
+kebab	a{{b}}c{{d}}e	a{{b}}c{{d}}e
+nvar	x}}	x_
+npkg	x}}	x_
+nfolder	x}}	x-
+snake	x}}	x}}
+kebab	x}}	x}}
+nvar	={{ call f() }}=tail	_callf_tail
+npkg	={{ call f() }}=tail	_.call.f_._tail
+nfolder	={{ call f() }}=tail	-call-f-tail
+snake	={{ call f() }}=tail	={{ call f() }}=tail
+kebab	={{ call f() }}=tail	={{ call f() }}=tail
+nvar	pre={{ call f() }}=	pre_callf_
+npkg	pre={{ call f() }}=	pre_.call.f_._
+nfolder	pre={{ call f() }}=	pre-call-f-
+snake	pre={{ call f() }}=	pre={{ call f() }}=
+kebab	pre={{ call f() }}=	pre={{ call f() }}=
+nvar	{{a|b}}c	_a_b_c
+npkg	{{a|b}}c	_a_b_c
+nfolder	{{a|b}}c	-a-b-c
+snake	{{a|b}}c	{{a|b}}c
+kebab	{{a|b}}c	{{a|b}}c
+nvar	naïve: String	na_ve_String
+npkg	naïve: String	na_ve_.String
+nfolder	naïve: String	na-ve-String
+snake	naïve: String	naïve: string
+kebab	naïve: String	naïve: string
+nvar	café: Int	caf_Int
+npkg	café: Int	caf_.Int
+nfolder	café: Int	caf-Int
+snake	café: Int	café: int
+kebab	café: Int	café: int
+nvar	: String	_String
+npkg	: String	_.String
+nfolder	: String	-String
+snake	: String	: string
+kebab	: String	: string
+nvar	x١٢٣	x_
+npkg	x١٢٣	x_
+nfolder	x١٢٣	x-
+snake	x١٢٣	x١٢٣
+kebab	x١٢٣	x١٢٣
+nvar	#café	_caf_
+npkg	#café	_caf_
+nfolder	#café	-caf-
+snake	#café	#café
+kebab	#café	#café
+nvar	for x in cafés	forxincaf_s
+npkg	for x in cafés	for.x.in.caf_s
+nfolder	for x in cafés	for-x-in-caf-s
+snake	for x in cafés	for x in cafés
+kebab	for x in cafés	for x in cafés
+nvar	#a #b	_a_b
+npkg	#a #b	_a._b
+nfolder	#a #b	-a-b
+snake	#a #b	#a #b
+kebab	#a #b	#a #b
+nvar	#a()	_a_
+npkg	#a()	_a_
+nfolder	#a()	-a-
+snake	#a()	#a()
+kebab	#a()	#a()
+nvar	#a( )	_a_
+npkg	#a( )	_a_._
+nfolder	#a( )	-a-
+snake	#a( )	#a( )
+kebab	#a( )	#a( )
+nvar	#a(1) #b(2)	_a_1_b_2_
+npkg	#a(1) #b(2)	_a_1_._b_2_
+nfolder	#a(1) #b(2)	-a-1-b-2-
+snake	#a(1) #b(2)	#a(1) #b(2)
+kebab	#a(1) #b(2)	#a(1) #b(2)
+nvar	#tier=data #critical	_tier_data_critical
+npkg	#tier=data #critical	_tier_data._critical
+nfolder	#tier=data #critical	-tier-data-critical
+snake	#tier=data #critical	#tier=data #critical
+kebab	#tier=data #critical	#tier=data #critical
+nvar	#a(1,2)	_a_1_2_
+npkg	#a(1,2)	_a_1_2_
+nfolder	#a(1,2)	-a-1-2-
+snake	#a(1,2)	#a(1,2)
+kebab	#a(1,2)	#a(1,2)
+nvar	#a(1, 2) #b	_a_1_2_b
+npkg	#a(1, 2) #b	_a_1_.2_._b
+nfolder	#a(1, 2) #b	-a-1-2-b
+snake	#a(1, 2) #b	#a(1, 2) #b
+kebab	#a(1, 2) #b	#a(1, 2) #b
+nvar	#single	_single
+npkg	#single	_single
+nfolder	#single	-single
+snake	#single	#single
+kebab	#single	#single
+nvar	#a #b #c #d	_a_b_c_d
+npkg	#a #b #c #d	_a._b._c._d
+nfolder	#a #b #c #d	-a-b-c-d
+snake	#a #b #c #d	#a #b #c #d
+kebab	#a #b #c #d	#a #b #c #d
+nvar	a,,b	a_b
+npkg	a,,b	a_b
+nfolder	a,,b	a-b
+snake	a,,b	a,,b
+kebab	a,,b	a,,b
+nvar	,	_
+npkg	,	_
+nfolder	,	-
+snake	,	,
+kebab	,	,
+nvar	a,	a_
+npkg	a,	a_
+nfolder	a,	a-
+snake	a,	a,
+kebab	a,	a,
+nvar	 x : 1 	x_1
+npkg	 x : 1 	.x._.1.
+nfolder	 x : 1 	-x-1-
+snake	 x : 1 	 x : 1 
+kebab	 x : 1 	 x : 1 
+nvar	'it''s'	_it_s_
+npkg	'it''s'	_it_s_
+nfolder	'it''s'	-it-s-
+snake	'it''s'	'it''s'
+kebab	'it''s'	'it''s'
+nvar	fn(a)	fn_a_
+npkg	fn(a)	fn_a_
+nfolder	fn(a)	fn-a-
+snake	fn(a)	fn(a)
+kebab	fn(a)	fn(a)
+nvar	fn(  a  ,  b  )	fn_a_b_
+npkg	fn(  a  ,  b  )	fn_..a.._..b.._
+nfolder	fn(  a  ,  b  )	fn-a-b-
+snake	fn(  a  ,  b  )	fn(  a  ,  b  )
+kebab	fn(  a  ,  b  )	fn(  a  ,  b  )
+nvar	fn('x')	fn_x_
+npkg	fn('x')	fn_x_
+nfolder	fn('x')	fn-x-
+snake	fn('x')	fn('x')
+kebab	fn('x')	fn('x')
+nvar	fn()	fn_
+npkg	fn()	fn_
+nfolder	fn()	fn-
+snake	fn()	fn()
+kebab	fn()	fn()
+nvar	fn( )	fn_
+npkg	fn( )	fn_._
+nfolder	fn( )	fn-
+snake	fn( )	fn( )
+kebab	fn( )	fn( )
+nvar	a: 1, b: 2	a_1_b_2
+npkg	a: 1, b: 2	a_.1_.b_.2
+nfolder	a: 1, b: 2	a-1-b-2
+snake	a: 1, b: 2	a: 1, b: 2
+kebab	a: 1, b: 2	a: 1, b: 2
+nvar	a:1,b:2	a_1_b_2
+npkg	a:1,b:2	a_1_b_2
+nfolder	a:1,b:2	a-1-b-2
+snake	a:1,b:2	a:1,b:2
+kebab	a:1,b:2	a:1,b:2
+nvar	_x: Int	_x_Int
+npkg	_x: Int	_x_.Int
+nfolder	_x: Int	-x-Int
+snake	_x: Int	_x: int
+kebab	_x: Int	_x: int
+nvar	x:	x_
+npkg	x:	x_
+nfolder	x:	x-
+snake	x:	x:
+kebab	x:	x:
+nvar	: Int	_Int
+npkg	: Int	_.Int
+nfolder	: Int	-Int
+snake	: Int	: int
+kebab	: Int	: int
+nvar	x : Int	x_Int
+npkg	x : Int	x._.Int
+nfolder	x : Int	x-Int
+snake	x : Int	x : int
+kebab	x : Int	x : int
+nvar	x:  Int	x_Int
+npkg	x:  Int	x_..Int
+nfolder	x:  Int	x-Int
+snake	x:  Int	x:  int
+kebab	x:  Int	x:  int
+nvar	x:Int	x_Int
+npkg	x:Int	x_Int
+nfolder	x:Int	x-Int
+snake	x:Int	x:int
+kebab	x:Int	x:int
+nvar	0x: Int	value0x_Int
+npkg	0x: Int	value0x_.Int
+nfolder	0x: Int	0x-Int
+snake	0x: Int	0x: int
+kebab	0x: Int	0x: int
+nvar	x-y z: Int	x_yz_Int
+npkg	x-y z: Int	x_y.z_.Int
+nfolder	x-y z: Int	x-y-z-Int
+snake	x-y z: Int	x-y z: int
+kebab	x-y z: Int	x-y z: int
+nvar	x: Int []	x_Int_
+npkg	x: Int []	x_.Int._
+nfolder	x: Int []	x-Int-
+snake	x: Int []	x: int []
+kebab	x: Int []	x: int []
+nvar	x: Int[*]	x_Int_
+npkg	x: Int[*]	x_.Int_
+nfolder	x: Int[*]	x-Int-
+snake	x: Int[*]	x: int[*]
+kebab	x: Int[*]	x: int[*]
+nvar	x: Int[1..*]	x_Int_1_
+npkg	x: Int[1..*]	x_.Int_1.._
+nfolder	x: Int[1..*]	x-Int-1-
+snake	x: Int[1..*]	x: int[1..*]
+kebab	x: Int[1..*]	x: int[1..*]
+nvar	x: Int = 	x_Int_
+npkg	x: Int = 	x_.Int._.
+nfolder	x: Int = 	x-Int-
+snake	x: Int = 	x: int = 
+kebab	x: Int = 	x: int = 
+nvar	x: Int =<1>	x_Int_1_
+npkg	x: Int =<1>	x_.Int._1_
+nfolder	x: Int =<1>	x-Int-1-
+snake	x: Int =<1>	x: int =<1>
+kebab	x: Int =<1>	x: int =<1>
+nvar	x: Int = a b c	x_Int_abc
+npkg	x: Int = a b c	x_.Int._.a.b.c
+nfolder	x: Int = a b c	x-Int-a-b-c
+snake	x: Int = a b c	x: int = a b c
+kebab	x: Int = a b c	x: int = a b c
+nvar	x: Int { a = 1, b = 2 }	x_Int_a_1_b_2_
+npkg	x: Int { a = 1, b = 2 }	x_.Int._.a._.1_.b._.2._
+nfolder	x: Int { a = 1, b = 2 }	x-Int-a-1-b-2-
+snake	x: Int { a = 1, b = 2 }	x: int { a = 1, b = 2 }
+kebab	x: Int { a = 1, b = 2 }	x: int { a = 1, b = 2 }
+nvar	x: Int (a: 1, b)	x_Int_a_1_b_
+npkg	x: Int (a: 1, b)	x_.Int._a_.1_.b_
+nfolder	x: Int (a: 1, b)	x-Int-a-1-b-
+snake	x: Int (a: 1, b)	x: int (a: 1, b)
+kebab	x: Int (a: 1, b)	x: int (a: 1, b)
+nvar	x: Int [n1] [n2] #t	x_Int_n1_n2_t
+npkg	x: Int [n1] [n2] #t	x_.Int._n1_._n2_._t
+nfolder	x: Int [n1] [n2] #t	x-Int-n1-n2-t
+snake	x: Int [n1] [n2] #t	x: int [n_1] [n_2] #t
+kebab	x: Int [n1] [n2] #t	x: int [n-1] [n-2] #t
+nvar	x: Int #	x_Int_
+npkg	x: Int #	x_.Int._
+nfolder	x: Int #	x-Int-
+snake	x: Int #	x: int #
+kebab	x: Int #	x: int #
+nvar	x: Int (	x_Int_
+npkg	x: Int (	x_.Int._
+nfolder	x: Int (	x-Int-
+snake	x: Int (	x: int (
+kebab	x: Int (	x: int (
+nvar	x: Int <1,2,3>	x_Int_1_2_3_
+npkg	x: Int <1,2,3>	x_.Int._1_2_3_
+nfolder	x: Int <1,2,3>	x-Int-1-2-3-
+snake	x: Int <1,2,3>	x: int <1,2,3>
+kebab	x: Int <1,2,3>	x: int <1,2,3>
+nvar	x: Int < 'a b', c >	x_Int_ab_c_
+npkg	x: Int < 'a b', c >	x_.Int._._a.b_.c._
+nfolder	x: Int < 'a b', c >	x-Int-a-b-c-
+snake	x: Int < 'a b', c >	x: int < 'a b', c >
+kebab	x: Int < 'a b', c >	x: int < 'a b', c >
+nvar	m()	m_
+npkg	m()	m_
+nfolder	m()	m-
+snake	m()	m()
+kebab	m()	m()
+nvar	m( )	m_
+npkg	m( )	m_._
+nfolder	m( )	m-
+snake	m( )	m( )
+kebab	m( )	m( )
+nvar	m() : T	m_T
+npkg	m() : T	m_._.T
+nfolder	m() : T	m-T
+snake	m() : T	m() : t
+kebab	m() : T	m() : t
+nvar	m(): T	m_T
+npkg	m(): T	m_.T
+nfolder	m(): T	m-T
+snake	m(): T	m(): t
+kebab	m(): T	m(): t
+nvar	m(a: Int)	m_a_Int_
+npkg	m(a: Int)	m_a_.Int_
+nfolder	m(a: Int)	m-a-Int-
+snake	m(a: Int)	m(a: int)
+kebab	m(a: Int)	m(a: int)
+nvar	m(a: Int,)	m_a_Int_
+npkg	m(a: Int,)	m_a_.Int_
+nfolder	m(a: Int,)	m-a-Int-
+snake	m(a: Int,)	m(a: int,)
+kebab	m(a: Int,)	m(a: int,)
+nvar	m(a: Int , b: T[])	m_a_Int_b_T_
+npkg	m(a: Int , b: T[])	m_a_.Int._.b_.T_
+nfolder	m(a: Int , b: T[])	m-a-Int-b-T-
+snake	m(a: Int , b: T[])	m(a: int , b: t[])
+kebab	m(a: Int , b: T[])	m(a: int , b: t[])
+nvar	m : T	m_T
+npkg	m : T	m._.T
+nfolder	m : T	m-T
+snake	m : T	m : t
+kebab	m : T	m : t
+nvar	m(a: Int) junk	m_a_Int_junk
+npkg	m(a: Int) junk	m_a_.Int_.junk
+nfolder	m(a: Int) junk	m-a-Int-junk
+snake	m(a: Int) junk	m(a: int) junk
+kebab	m(a: Int) junk	m(a: int) junk
+nvar	m(a: Int) // c	m_a_Int_c
+npkg	m(a: Int) // c	m_a_.Int_._.c
+nfolder	m(a: Int) // c	m-a-Int-c
+snake	m(a: Int) // c	m(a: int) // c
+kebab	m(a: Int) // c	m(a: int) // c
+nvar	my method() : R	mymethod_R
+npkg	my method() : R	my.method_._.R
+nfolder	my method() : R	my-method-R
+snake	my method() : R	my method() : r
+kebab	my method() : R	my method() : r
+nvar	list by a and b or c	listbyaandborc
+npkg	list by a and b or c	list.by.a.and.b.or.c
+nfolder	list by a and b or c	list-by-a-and-b-or-c
+snake	list by a and b or c	list by a and b or c
+kebab	list by a and b or c	list by a and b or c
+nvar	list by and or	listbyandor
+npkg	list by and or	list.by.and.or
+nfolder	list by and or	list-by-and-or
+snake	list by and or	list by and or
+kebab	list by and or	list by and or
+nvar	list by  a  and  b	listbyaandb
+npkg	list by  a  and  b	list.by..a..and..b
+nfolder	list by  a  and  b	list-by-a-and-b
+snake	list by  a  and  b	list by  a  and  b
+kebab	list by  a  and  b	list by  a  and  b
+nvar	list by a AND b	listbyaANDb
+npkg	list by a AND b	list.by.a.AND.b
+nfolder	list by a AND b	list-by-a-AND-b
+snake	list by a AND b	list by a and b
+kebab	list by a AND b	list by a and b
+nvar	list by a and b[]	listbyaandb_
+npkg	list by a and b[]	list.by.a.and.b_
+nfolder	list by a and b[]	list-by-a-and-b-
+snake	list by a and b[]	list by a and b[]
+kebab	list by a and b[]	list by a and b[]
+nvar	list by a or b[]	listbyaorb_
+npkg	list by a or b[]	list.by.a.or.b_
+nfolder	list by a or b[]	list-by-a-or-b-
+snake	list by a or b[]	list by a or b[]
+kebab	list by a or b[]	list by a or b[]
+nvar	list by	listby
+npkg	list by	list.by
+nfolder	list by	list-by
+snake	list by	list by
+kebab	list by	list by
+nvar	list by 	listby
+npkg	list by 	list.by.
+nfolder	list by 	list-by-
+snake	list by 	list by 
+kebab	list by 	list by 
+nvar	copy-file "a"	copy_file_a_
+npkg	copy-file "a"	copy_file._a_
+nfolder	copy-file "a"	copy-file-a-
+snake	copy-file "a"	copy-file "a"
+kebab	copy-file "a"	copy-file "a"
+nvar	copy-file x	copy_filex
+npkg	copy-file x	copy_file.x
+nfolder	copy-file x	copy-file-x
+snake	copy-file x	copy-file x
+kebab	copy-file x	copy-file x
+nvar	copy-file "a" as	copy_file_a_as
+npkg	copy-file "a" as	copy_file._a_.as
+nfolder	copy-file "a" as	copy-file-a-as
+snake	copy-file "a" as	copy-file "a" as
+kebab	copy-file "a" as	copy-file "a" as
+nvar	copy-file "a" as "b" extra	copy_file_a_as_b_extra
+npkg	copy-file "a" as "b" extra	copy_file._a_.as._b_.extra
+nfolder	copy-file "a" as "b" extra	copy-file-a-as-b-extra
+snake	copy-file "a" as "b" extra	copy-file "a" as "b" extra
+kebab	copy-file "a" as "b" extra	copy-file "a" as "b" extra
+nvar	render-file "a" to "b"	render_file_a_to_b_
+npkg	render-file "a" to "b"	render_file._a_.to._b_
+nfolder	render-file "a" to "b"	render-file-a-to-b-
+snake	render-file "a" to "b"	render-file "a" to "b"
+kebab	render-file "a" to "b"	render-file "a" to "b"
+nvar	import-file "a"	import_file_a_
+npkg	import-file "a"	import_file._a_
+nfolder	import-file "a"	import-file-a-
+snake	import-file "a"	import-file "a"
+kebab	import-file "a"	import-file "a"
+nvar	run-shell-cmd	run_shell_cmd
+npkg	run-shell-cmd	run_shell_cmd
+nfolder	run-shell-cmd	run-shell-cmd
+snake	run-shell-cmd	run-shell-cmd
+kebab	run-shell-cmd	run-shell-cmd
+nvar	run-shell-cmd 	run_shell_cmd
+npkg	run-shell-cmd 	run_shell_cmd.
+nfolder	run-shell-cmd 	run-shell-cmd-
+snake	run-shell-cmd 	run-shell-cmd 
+kebab	run-shell-cmd 	run-shell-cmd 
+nvar	run-shell-cmd echo // x	run_shell_cmdecho_x
+npkg	run-shell-cmd echo // x	run_shell_cmd.echo._.x
+nfolder	run-shell-cmd echo // x	run-shell-cmd-echo-x
+snake	run-shell-cmd echo // x	run-shell-cmd echo // x
+kebab	run-shell-cmd echo // x	run-shell-cmd echo // x
+nvar	if	if
+npkg	if	if
+nfolder	if	if
+snake	if	if
+kebab	if	if
+nvar	if 	if
+npkg	if 	if.
+nfolder	if 	if-
+snake	if 	if 
+kebab	if 	if 
+nvar	if x	ifx
+npkg	if x	if.x
+nfolder	if x	if-x
+snake	if x	if x
+kebab	if x	if x
+nvar	if x // c	ifx_c
+npkg	if x // c	if.x._.c
+nfolder	if x // c	if-x-c
+snake	if x // c	if x // c
+kebab	if x // c	if x // c
+nvar	set x = 	setx_
+npkg	set x = 	set.x._.
+nfolder	set x = 	set-x-
+snake	set x = 	set x = 
+kebab	set x = 	set x = 
+nvar	set x = y	setx_y
+npkg	set x = y	set.x._.y
+nfolder	set x = y	set-x-y
+snake	set x = y	set x = y
+kebab	set x = y	set x = y
+nvar	set x = y // c	setx_y_c
+npkg	set x = y // c	set.x._.y._.c
+nfolder	set x = y // c	set-x-y-c
+snake	set x = y // c	set x = y // c
+kebab	set x = y // c	set x = y // c
+nvar	set x = y | f | g	setx_y_f_g
+npkg	set x = y | f | g	set.x._.y._.f._.g
+nfolder	set x = y | f | g	set-x-y-f-g
+snake	set x = y | f | g	set x = y | f | g
+kebab	set x = y | f | g	set x = y | f | g
+nvar	set-str x	set_strx
+npkg	set-str x	set_str.x
+nfolder	set-str x	set-str-x
+snake	set-str x	set-str x
+kebab	set-str x	set-str x
+nvar	set-str x = y	set_strx_y
+npkg	set-str x = y	set_str.x._.y
+nfolder	set-str x = y	set-str-x-y
+snake	set-str x = y	set-str x = y
+kebab	set-str x = y	set-str x = y
+nvar	set-str x = a | b	set_strx_a_b
+npkg	set-str x = a | b	set_str.x._.a._.b
+nfolder	set-str x = a | b	set-str-x-a-b
+snake	set-str x = a | b	set-str x = a | b
+kebab	set-str x = a | b	set-str x = a | b
+nvar	for x in	forxin
+npkg	for x in	for.x.in
+nfolder	for x in	for-x-in
+snake	for x in	for x in
+kebab	for x in	for x in
+nvar	for in y	foriny
+npkg	for in y	for.in.y
+nfolder	for in y	for-in-y
+snake	for in y	for in y
+kebab	for in y	for in y
+nvar	for x in y z	forxinyz
+npkg	for x in y z	for.x.in.y.z
+nfolder	for x in y z	for-x-in-y-z
+snake	for x in y z	for x in y z
+kebab	for x in y z	for x in y z
+nvar	for obj.prop in items	forobj_propinitems
+npkg	for obj.prop in items	for.obj.prop.in.items
+nfolder	for obj.prop in items	for-obj-prop-in-items
+snake	for obj.prop in items	for obj.prop in items
+kebab	for obj.prop in items	for obj.prop in items
+nvar	stop-render x	stop_renderx
+npkg	stop-render x	stop_render.x
+nfolder	stop-render x	stop-render-x
+snake	stop-render x	stop-render x
+kebab	stop-render x	stop-render x
+nvar	spaceless // c	spaceless_c
+npkg	spaceless // c	spaceless._.c
+nfolder	spaceless // c	spaceless-c
+snake	spaceless // c	spaceless // c
+kebab	spaceless // c	spaceless // c
+nvar	spacelessx	spacelessx
+npkg	spacelessx	spacelessx
+nfolder	spacelessx	spacelessx
+snake	spacelessx	spacelessx
+kebab	spacelessx	spacelessx
+nvar	call f(x: 1)	callf_x_1_
+npkg	call f(x: 1)	call.f_x_.1_
+nfolder	call f(x: 1)	call-f-x-1-
+snake	call f(x: 1)	call f(x: 1)
+kebab	call f(x: 1)	call f(x: 1)
+nvar	call f()	callf_
+npkg	call f()	call.f_
+nfolder	call f()	call-f-
+snake	call f()	call f()
+kebab	call f()	call f()
+nvar	call f	callf
+npkg	call f	call.f
+nfolder	call f	call-f
+snake	call f	call f
+kebab	call f	call f
+nvar	fatal-error boom	fatal_errorboom
+npkg	fatal-error boom	fatal_error.boom
+nfolder	fatal-error boom	fatal-error-boom
+snake	fatal-error boom	fatal-error boom
+kebab	fatal-error boom	fatal-error boom
+nvar	console-log hi	console_loghi
+npkg	console-log hi	console_log.hi
+nfolder	console-log hi	console-log-hi
+snake	console-log hi	console-log hi
+kebab	console-log hi	console-log hi
+nvar	announce hi	announcehi
+npkg	announce hi	announce.hi
+nfolder	announce hi	announce-hi
+snake	announce hi	announce hi
+kebab	announce hi	announce hi
+nvar	Kafka [type] #tag -- desc	Kafka_type_tag_desc
+npkg	Kafka [type] #tag -- desc	Kafka._type_._tag._.desc
+nfolder	Kafka [type] #tag -- desc	Kafka-type-tag-desc
+snake	Kafka [type] #tag -- desc	kafka [type] #tag -- desc
+kebab	Kafka [type] #tag -- desc	kafka [type] #tag -- desc
+nvar	Name #a #b	Name_a_b
+npkg	Name #a #b	Name._a._b
+nfolder	Name #a #b	Name-a-b
+snake	Name #a #b	name #a #b
+kebab	Name #a #b	name #a #b
+nvar	Name [type]	Name_type_
+npkg	Name [type]	Name._type_
+nfolder	Name [type]	Name-type-
+snake	Name [type]	name [type]
+kebab	Name [type]	name [type]
+nvar	Name (attr) #t	Name_attr_t
+npkg	Name (attr) #t	Name._attr_._t
+nfolder	Name (attr) #t	Name-attr-t
+snake	Name (attr) #t	name (attr) #t
+kebab	Name (attr) #t	name (attr) #t
+nvar	Name // comment	Name_comment
+npkg	Name // comment	Name._.comment
+nfolder	Name // comment	Name-comment
+snake	Name // comment	name // comment
+kebab	Name // comment	name // comment
+nvar	Name -- desc	Name_desc
+npkg	Name -- desc	Name._.desc
+nfolder	Name -- desc	Name-desc
+snake	Name -- desc	name -- desc
+kebab	Name -- desc	name -- desc
+nvar	Name [type] extra	Name_type_extra
+npkg	Name [type] extra	Name._type_.extra
+nfolder	Name [type] extra	Name-type-extra
+snake	Name [type] extra	name [type] extra
+kebab	Name [type] extra	name [type] extra
+nvar	x: Int	x_Int
+npkg	x: Int	x_Int
+nfolder	x: Int	x-Int
+snake	x: Int	x: int
+kebab	x: Int	x: int
+nvar	x:	Int	x_Int
+npkg	x:	Int	x_Int
+nfolder	x:	Int	x-Int
+snake	x:	Int	x:	int
+kebab	x:	Int	x:	int
+nvar	١٢٣	_
+npkg	١٢٣	_
+nfolder	١٢٣	-
+snake	١٢٣	١٢٣
+kebab	١٢٣	١٢٣
+nvar	x: Int = ١٢٣	x_Int_
+npkg	x: Int = ١٢٣	x_.Int._._
+nfolder	x: Int = ١٢٣	x-Int-
+snake	x: Int = ١٢٣	x: int = ١٢٣
+kebab	x: Int = ١٢٣	x: int = ١٢٣
+nvar	#café #naïve	_caf_na_ve
+npkg	#café #naïve	_caf_._na_ve
+nfolder	#café #naïve	-caf-na-ve
+snake	#café #naïve	#café #naïve
+kebab	#café #naïve	#café #naïve
+nvar	a b: Int	a_b_Int
+npkg	a b: Int	a_b_.Int
+nfolder	a b: Int	a-b-Int
+snake	a b: Int	a b: int
+kebab	a b: Int	a b: int
+nvar	SalesOrder	SalesOrder
+npkg	SalesOrder	SalesOrder
+nfolder	SalesOrder	SalesOrder
+snake	SalesOrder	sales_order
+kebab	SalesOrder	sales-order
+nvar	sales order	salesorder
+npkg	sales order	sales.order
+nfolder	sales order	sales-order
+snake	sales order	sales order
+kebab	sales order	sales order
+nvar	sales-order	sales_order
+npkg	sales-order	sales_order
+nfolder	sales-order	sales-order
+snake	sales-order	sales-order
+kebab	sales-order	sales-order
+nvar	sales_order	sales_order
+npkg	sales_order	sales_order
+nfolder	sales_order	sales-order
+snake	sales_order	sales_order
+kebab	sales_order	sales_order
+nvar	Order2Go	Order2Go
+npkg	Order2Go	Order2Go
+nfolder	Order2Go	Order2Go
+snake	Order2Go	order_2_go
+kebab	Order2Go	order-2-go
+nvar	ABCDef	ABCDef
+npkg	ABCDef	ABCDef
+nfolder	ABCDef	ABCDef
+snake	ABCDef	abc_def
+kebab	ABCDef	abc-def
+nvar	ABC	ABC
+npkg	ABC	ABC
+nfolder	ABC	ABC
+snake	ABC	abc
+kebab	ABC	abc
+nvar	abcDEF	abcDEF
+npkg	abcDEF	abcDEF
+nfolder	abcDEF	abcDEF
+snake	abcDEF	abc_def
+kebab	abcDEF	abc-def
+nvar	a1B2	a1B2
+npkg	a1B2	a1B2
+nfolder	a1B2	a1B2
+snake	a1B2	a_1_b_2
+kebab	a1B2	a-1-b-2
+nvar	1stItem	value1stItem
+npkg	1stItem	value1stItem
+nfolder	1stItem	1stItem
+snake	1stItem	1st_item
+kebab	1stItem	1st-item
+nvar	9lives	value9lives
+npkg	9lives	value9lives
+nfolder	9lives	9lives
+snake	9lives	9lives
+kebab	9lives	9lives
+nvar	snake_case_already	snake_case_already
+npkg	snake_case_already	snake_case_already
+nfolder	snake_case_already	snake-case-already
+snake	snake_case_already	snake_case_already
+kebab	snake_case_already	snake_case_already
+nvar	kebab-case-already	kebab_case_already
+npkg	kebab-case-already	kebab_case_already
+nfolder	kebab-case-already	kebab-case-already
+snake	kebab-case-already	kebab-case-already
+kebab	kebab-case-already	kebab-case-already
+nvar	with space	withspace
+npkg	with space	with.space
+nfolder	with space	with-space
+snake	with space	with space
+kebab	with space	with space
+nvar	  lead trail  	leadtrail
+npkg	  lead trail  	..lead.trail..
+nfolder	  lead trail  	-lead-trail-
+snake	  lead trail  	  lead trail  
+kebab	  lead trail  	  lead trail  
+nvar	under_score	under_score
+npkg	under_score	under_score
+nfolder	under_score	under-score
+snake	under_score	under_score
+kebab	under_score	under_score
+nvar	dot.name	dot_name
+npkg	dot.name	dot.name
+nfolder	dot.name	dot-name
+snake	dot.name	dot.name
+kebab	dot.name	dot.name
+nvar	com.example app	com_exampleapp
+npkg	com.example app	com.example.app
+nfolder	com.example app	com-example-app
+snake	com.example app	com.example app
+kebab	com.example app	com.example app
+nvar	my/package	my_package
+npkg	my/package	my_package
+nfolder	my/package	my-package
+snake	my/package	my/package
+kebab	my/package	my/package
+nvar	a--b	a_b
+npkg	a--b	a_b
+nfolder	a--b	a-b
+snake	a--b	a--b
+kebab	a--b	a--b
+nvar	x!!y	x_y
+npkg	x!!y	x_y
+nfolder	x!!y	x-y
+snake	x!!y	x!!y
+kebab	x!!y	x!!y
+nvar	XMLHttpRequest	XMLHttpRequest
+npkg	XMLHttpRequest	XMLHttpRequest
+nfolder	XMLHttpRequest	XMLHttpRequest
+snake	XMLHttpRequest	xml_http_request
+kebab	XMLHttpRequest	xml-http-request
+nvar	version2Final	version2Final
+npkg	version2Final	version2Final
+nfolder	version2Final	version2Final
+snake	version2Final	version_2_final
+kebab	version2Final	version-2-final
+nvar	getHTTP2Response	getHTTP2Response
+npkg	getHTTP2Response	getHTTP2Response
+nfolder	getHTTP2Response	getHTTP2Response
+snake	getHTTP2Response	get_http_2_response
+kebab	getHTTP2Response	get-http-2-response
+nvar	simple	simple
+npkg	simple	simple
+nfolder	simple	simple
+snake	simple	simple
+kebab	simple	simple
+nvar	A	A
+npkg	A	A
+nfolder	A	A
+snake	A	a
+kebab	A	a
+nvar	z9	z9
+npkg	z9	z9
+nfolder	z9	z9
+snake	z9	z_9
+kebab	z9	z-9
+nvar	0	value0
+npkg	0	value0
+nfolder	0	0
+snake	0	0
+kebab	0	0
+nvar	99 bottles	value99bottles
+npkg	99 bottles	value99.bottles
+nfolder	99 bottles	99-bottles
+snake	99 bottles	99 bottles
+kebab	99 bottles	99 bottles
+nvar	café au lait	caf_aulait
+npkg	café au lait	caf_.au.lait
+nfolder	café au lait	caf-au-lait
+snake	café au lait	café au lait
+kebab	café au lait	café au lait
+nvar	naïve	na_ve
+npkg	naïve	na_ve
+nfolder	naïve	na-ve
+snake	naïve	naïve
+kebab	naïve	naïve
+nvar	order-id-2	order_id_2
+npkg	order-id-2	order_id_2
+nfolder	order-id-2	order-id-2
+snake	order-id-2	order-id-2
+kebab	order-id-2	order-id-2
+nvar	Sales Order Item	SalesOrderItem
+npkg	Sales Order Item	Sales.Order.Item
+nfolder	Sales Order Item	Sales-Order-Item
+snake	Sales Order Item	sales order item
+kebab	Sales Order Item	sales order item
+nvar	sales  double space	salesdoublespace
+npkg	sales  double space	sales..double.space
+nfolder	sales  double space	sales-double-space
+snake	sales  double space	sales  double space
+kebab	sales  double space	sales  double space
+nvar	tab	here	tab_here
+npkg	tab	here	tab_here
+nfolder	tab	here	tab-here
+snake	tab	here	tab	here
+kebab	tab	here	tab	here
+nvar	under_score_mix ed	under_score_mixed
+npkg	under_score_mix ed	under_score_mix.ed
+nfolder	under_score_mix ed	under-score-mix-ed
+snake	under_score_mix ed	under_score_mix ed
+kebab	under_score_mix ed	under_score_mix ed
+nvar	hyphen-and_underscore mix	hyphen_and_underscoremix
+npkg	hyphen-and_underscore mix	hyphen_and_underscore.mix
+nfolder	hyphen-and_underscore mix	hyphen-and-underscore-mix
+snake	hyphen-and_underscore mix	hyphen-and_underscore mix
+kebab	hyphen-and_underscore mix	hyphen-and_underscore mix

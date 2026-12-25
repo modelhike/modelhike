@@ -1,0 +1,43 @@
+namespace modelhike
+
+test "good orchestration model is exhaustive finite with no violations" {
+    let found = verify.spec<GoodOrchestrationModel, OrchState, OrchAction>(GoodOrchestrationModel {}).try_explore(.{ name: "orchestration-good" })
+    assert found.space.is_exhausted()
+    if found.verdict is verify.Proof.Proved { stats: verify.ProofStats.Graph { states, edges, .. } } {
+        assert states > 1
+        assert edges > states
+    } else {
+        assert false
+    }
+}
+
+test "mutant orchestration model violates with a replayable witness" {
+    let found = verify.spec<BadOrchestrationModel, OrchState, OrchAction>(BadOrchestrationModel {}).try_explore(.{ name: "orchestration-bad" })
+    if found.verdict is verify.Proof.Violated { id, witness, .. } {
+        let failure = id.text()
+        assert failure.contains("published-with-stale-proof") || failure.contains("dry-run-wrote-artifacts") || failure.contains("crash-without-rollback")
+        if witness is verify.Witness.Trace { steps: trace, .. } {
+            assert trace.len() > 0
+            match orch_replay_bad(trace) {
+                .Some(end) => {
+                    let broken = Vec.new<verify.FailureId>()
+                    orch_check(end, mut broken)
+                    assert !broken.is_empty()
+                },
+                .None => assert false,
+            }
+        } else {
+            assert false
+        }
+    } else {
+        assert false
+    }
+}
+
+test "good orchestration rejects publish without authorization freshness and dry-run" {
+    let base = OrchState { phase: OrchPhase.Authorized, proof_fresh: true, writes: false, dry_run: false, rolled_back: false }
+    assert orch_step_good(base, OrchAction.Publish) is .Some(_)
+    assert orch_step_good(OrchState { proof_fresh: false, ..base }, OrchAction.Publish) is .None
+    assert orch_step_good(OrchState { dry_run: true, ..base }, OrchAction.Publish) is .None
+    assert orch_step_good(OrchState { phase: OrchPhase.Verified, ..base }, OrchAction.Publish) is .None
+}

@@ -1,0 +1,61 @@
+namespace modelhike
+
+test "parser util normalizes names and extracts inline descriptions exactly" {
+    assert ParserUtil.normalize_for_variable_name("full Name") == "fullName"
+    assert ParserUtil.normalize_for_variable_name("1st Layer") == "value1stLayer"
+    assert ParserUtil.normalize_for_variable_name("sales-region") == "sales_region"
+    assert ParserUtil.normalize_for_variable_name("-foo-") == "_foo_"
+    assert ParserUtil.normalize_for_variable_name("a//b  c") == "a_bc"
+    let (line, desc) = ParserUtil.extract_inline_description("name: String -- greeting -- text")
+    assert line == "name: String"
+    assert desc == .Some("greeting -- text")
+}
+
+test "parser util parses tags attributes constraints technical implications and valid values" {
+    let tags = ParserUtil.parse_tags("#simple #blueprint(api-nestjs-monorepo)")
+    assert tags.len() == 2
+    assert tags[0].name == "simple"
+    assert tags[1].arg == .Some("api-nestjs-monorepo")
+
+    let attrs = ParserUtil.parse_attributes("backend, unique = true")
+    assert attrs.len() == 2
+    assert attrs[0].key == "backend"
+    assert attrs[0].value == "backend"
+    assert attrs[1].key == "unique"
+    assert attrs[1].value == "true"
+
+    let constraints = ParserUtil.parse_constraints("min = 1, max = 10")
+    assert constraints.len() == 2
+    assert constraints[1].name == "max"
+
+    let tech = ParserUtil.parse_technical_implications(" [indexed] [\"/customer\"]")
+    assert tech == ["indexed", "\"/customer\""]
+    assert ParserUtil.api_route_prefix(tech) == .Some("/customer")
+
+    assert ParserUtil.parse_valid_value_set("\"draft\", active, 'archived'") == ["\"draft\"", "active", "'archived'"]
+}
+
+test "parser util extracts at references without confusing type references or annotations" {
+    let refs = ParserUtil.extract_at_references("{@Positive, @Small} Reference@Customer = @Default @ key:: value")
+    assert refs == ["Positive", "Small", "Default"]
+}
+
+test "parser util metadata helpers use regex captures rather than comma splitting" {
+    let attrs = ParserUtil.parse_attributes("backend, unique: true, tier = 'core service', retries=3")
+    assert attrs.len() == 4
+    assert attrs[1].key == "unique"
+    assert attrs[1].value == "true"
+    assert attrs[2].key == "tier"
+    assert attrs[2].value == "'core service'"
+    assert attrs[3].key == "retries"
+    assert attrs[3].value == "3"
+
+    let tags = ParserUtil.parse_tags("#alpha(one,two) #beta #gamma('x y')")
+    assert tags.len() == 3
+    assert tags[0].arg == .Some("one,two")
+    assert tags[1].arg is .None
+    assert tags[2].arg == .Some("'x y'")
+
+    assert ParserUtil.parse_valid_value_set("@order.total, customer, 42, 3.5") == ["@order.total", "customer", "42", "3.5"]
+    assert ParserUtil.parse_technical_implications("[/api] [review-db]") == ["/api", "review-db"]
+}

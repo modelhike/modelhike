@@ -1,0 +1,103 @@
+namespace modelhike
+
+@derive(Eq, Show)
+pub struct HierarchyDirective {
+    pub name: str,
+    pub value: str,
+    pub depth: u64,
+    pub span: SourceSpan,
+}
+
+@derive(Eq, Show)
+pub struct HierarchyOperation {
+    pub name: str,
+    pub description_lines: Vec<str>,
+    pub directives: Vec<HierarchyDirective>,
+    pub span: SourceSpan,
+}
+
+@derive(Eq, Show)
+pub struct HierarchyObject {
+    pub givenname: str,
+    pub name: str,
+    pub owner_name: str,
+    pub section_name: str,
+    pub operations: Vec<HierarchyOperation>,
+    pub raw_lines: Vec<str>,
+    pub span: SourceSpan,
+}
+
+pub fn HierarchyObject.new(owner_name: str, section_name: str, move span: SourceSpan) -> HierarchyObject {
+    let given = "${owner_name} ${section_name}"
+    HierarchyObject {
+        givenname: given.clone(),
+        name: ParserUtil.normalize_for_variable_name(given),
+        owner_name: owner_name.clone(),
+        section_name: section_name.clone(),
+        operations: Vec.new<HierarchyOperation>(),
+        raw_lines: Vec.new<str>(),
+        span,
+    }
+}
+
+priv fn hierarchy_directive_name(name: str) -> bool {
+    name == "action" || name == "aggregate" || name == "as" || name == "direction" || name == "filter" || name == "format" || name == "group-by" || name == "include-self" || name == "max-depth" || name == "multiply" || name == "order-by" || name == "returns" || name == "validate"
+}
+
+/// Mirrors the attached-line hierarchy grammar: lines it
+/// rejects throw `E614 invalid hierarchy: <line>`.
+pub fn HierarchyParser.is_valid_body_line(line0: str) -> bool {
+    let (depth, text) = ExtendedDsl.scope_depth_and_text(line0)
+    if text.is_empty() { return true }
+    if text.starts_with("--") && !LineParser.has_only(text, '-') { return true }
+    if depth == 0 {
+        if !text.ends_with(":") { return false }
+        let out = std.text.Builder.new()
+        out.push_str_range(text, 0, text.len() - 1)
+        return !std.text.trim(out.finish()).is_empty()
+    }
+    let parts = std.text.split(text, ":")
+    if parts.len() < 2 { return false }
+    let name = std.text.trim(parts[0])
+    let value_parts = Vec.new<str>()
+    for i in 1..parts.len() { value_parts.push(parts[i].clone()) }
+    let value = std.text.trim(std.text.join(value_parts, ":"))
+    hierarchy_directive_name(name) && !value.is_empty()
+}
+
+pub fn HierarchyParser.parse_body_line(mut hierarchy: HierarchyObject, line0: str, move span: SourceSpan) -> bool {
+    let (depth, text) = ExtendedDsl.scope_depth_and_text(line0)
+    if text.is_empty() { return false }
+    hierarchy.raw_lines.push(line0.clone())
+    if text.starts_with("--") && !LineParser.has_only(text, '-') {
+        if !hierarchy.operations.is_empty() {
+            hierarchy.operations[hierarchy.operations.len() - 1].description_lines.push(std.text.trim(ParserUtil.drop_first_word(text)))
+        }
+        return true
+    }
+    if depth == 0 {
+        if !text.ends_with(":") { return false }
+        let out = std.text.Builder.new()
+        out.push_str_range(text, 0, text.len() - 1)
+        let name = std.text.trim(out.finish())
+        if name.is_empty() { return false }
+        hierarchy.operations.push(HierarchyOperation { name, description_lines: Vec.new<str>(), directives: Vec.new<HierarchyDirective>(), span })
+        return true
+    }
+    let parts = std.text.split(text, ":")
+    if parts.len() < 2 { return false }
+    let name = std.text.trim(parts[0])
+    let value = std.text.trim(std.text.join(parts[1..].to_vec(), ":"))
+    if !hierarchy_directive_name(name) || value.is_empty() { return false }
+    if hierarchy.operations.is_empty() { return false }
+    hierarchy.operations[hierarchy.operations.len() - 1].directives.push(HierarchyDirective { name, value, depth, span })
+    true
+}
+
+pub fn HierarchyParser.parse(owner_name: str, section_name: str, move span: SourceSpan, lines: Vec<str>) -> HierarchyObject {
+    let hierarchy = HierarchyObject.new(owner_name, section_name, move span)
+    for line in lines {
+        let _ = HierarchyParser.parse_body_line(mut hierarchy, line, SourceSpan.empty())
+    }
+    hierarchy
+}

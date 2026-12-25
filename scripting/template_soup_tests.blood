@@ -1,0 +1,393 @@
+namespace modelhike
+
+priv fn ts_test_ms() -> ModelSpace {
+    ModelFileParser.parse("fixture.modelhike", "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n* name: String\n")
+}
+
+test "front matter parses variables symbols and include-if" {
+    let source = "-----\nProduct-name : Example Product\nsymbols-to-load : typescript, mongodb_typescript\n/include-if : true\n-----\nbody"
+    let ms = ModelSpace.new("empty")
+    let ctx = GenerationContext.new()
+    let (fm, include) = process_front_matter(source, ms, mut ctx)
+    assert include
+    assert fm.get("Product-name") == .Some("Example Product")
+    assert (ctx.get("Product-name") ?? .Str("")).to_display_str() == "Example Product"
+    assert ctx.loaded_symbols.contains("typescript")
+    assert ctx.loaded_symbols.contains("mongodb_typescript")
+}
+
+test "template renders inline expressions content lines and empty statement lines" {
+    let ms = ts_test_ms()
+    let ctx = GenerationContext.new()
+    ctx.set_str("name", "Customer")
+    let rendered = render_template_source("Hello {{name}}\n:\nbye", ms, mut ctx)
+    assert rendered == "Hello Customer\n\nbye\n"
+}
+
+test "multiline expression expansion reindents continuation lines" {
+    let ms = ts_test_ms()
+    let ctx = GenerationContext.new()
+    ctx.set_str("block", "one\ntwo")
+    assert render_inline_expressions("  {{block}}", ms, mut ctx) == "  one\n  two"
+}
+
+test "for loop exposes loop first last and flat memory variables" {
+    let ms = ts_test_ms()
+    let ctx = GenerationContext.new()
+    ctx.set("items", .List([.Str("a"), .Str("b")]))
+    // Script mode is line oriented; use template mode for expression output.
+    let template = ": for x in items\n{{x}}
+: if @loop.first\n!\n: end-if\n: end-for"
+    let rendered = render_template_source(template, ms, mut ctx)
+    assert rendered == "a\n!\nb\n"
+    assert (ctx.get("x") ?? .Str("")).to_display_str() == "b"
+}
+
+test "if else-if else chooses the first true branch" {
+    let ms = ts_test_ms()
+    let ctx = GenerationContext.new()
+    ctx.set("n", .Int(2))
+    let template = ": if n == 1\none\n: else-if n == 2\ntwo\n: else\nother\n: end-if"
+    assert render_template_source(template, ms, mut ctx) == "two\n"
+}
+
+test "set-var set-str block function and call execute in template order" {
+    let ms = ts_test_ms()
+    let ctx = GenerationContext.new()
+    let template = ": set x = 'A'\n: set-str y\n> hello {{x}}\n: end-set\n: func wrap(v)\n[{{v}}]\n: end-func\n{{y}}\n: call wrap(v : y)"
+    let rendered = render_template_source(template, ms, mut ctx)
+    assert rendered == "hello A\n[hello A]\n"
+    assert (ctx.get("x") ?? .Str("")).to_display_str() == "A"
+}
+
+test "spaceless removes whitespace except fire-marker spaces and stop terminates rendering" {
+    let ms = ts_test_ms()
+    let ctx = GenerationContext.new()
+    let template = ": spaceless\na b\n:\n: end-spaceless\n: stop-render\nb"
+    // `stop-render` discards the current file.
+    assert render_template_source(template, ms, mut ctx) == ""
+    let ctx2 = GenerationContext.new()
+    let spaced = ": spaceless\na b\n:\n: end-spaceless\nb"
+    assert render_template_source(spaced, ms, mut ctx2) == "abb\n"
+}
+
+test "statement inventory contains exactly seventeen executable statement kinds" {
+    assert statement_inventory().len() == 17
+    assert statement_kind_for_line("for x in xs") == .For
+    assert statement_kind_for_line("render-file \"a\" as \"b\"") == .RenderFile
+    assert statement_kind_for_line("set-str x") == .SetStr
+    assert statement_kind_for_line("spaceless") == .Spaceless
+}
+
+test "inline function delimiters and direct function expressions bind named args" {
+    let ms = ts_test_ms()
+    let ctx = GenerationContext.new()
+    let template = ": func concat(left, right)\n{{left}}|{{right}}\n: end-func\nA={{ call concat(right : 'R', left : 'L') }}=B\n{{concat(right : 'r', left : 'l')}}"
+    let rendered = render_template_source(template, ms, mut ctx)
+    assert rendered == "AL|RB\nl|r\n\n"
+}
+
+
+test "multiline expression expansion does not add source indentation" {
+    let ms = ts_test_ms()
+    let ctx = GenerationContext.new()
+    ctx.set("v", .Str("a\nb"))
+    let rendered = render_template_source("  text {{v}} end", ms, mut ctx)
+    assert rendered == "  text a\nb end\n"
+}
+
+test "whitespace-only template lines are suppressed" {
+    let ms = ts_test_ms()
+    let ctx = GenerationContext.new()
+    assert render_template_source("   \n\t\nvalue", ms, mut ctx) == "value\n"
+}
+
+
+test "set-str block applies modifiers declared on the target line" {
+    let ms = ts_test_ms()
+    let ctx = GenerationContext.new()
+    let rendered = render_template_source(": set-str x | uppercase\n> abc\n: end-set\n{{x}}", ms, mut ctx)
+    assert rendered == "ABC\n"
+}
+
+test "single line set-str applies outer modifiers and preserves inner pipes" {
+    let ms = ts_test_ms()
+    let ctx = GenerationContext.new()
+    ctx.set_str("name", "  Alice  ")
+    let rendered = render_template_source("""
+        : set-str x = {{ name }} | uppercase
+        : set-str y = {{ name | trim }} | lowercase
+        {{x}}|{{y}}
+        """, ms, mut ctx)
+    assert rendered == "  ALICE  |alice\n"
+}
+
+test "render file and fill and copy honor inclusion and drop empty renders" {
+    let ms = ts_test_ms()
+    let ctx = GenerationContext.new()
+    let snap = InlineBlueprintSnapshot.new("include-test")
+    snap.add_file("", "excluded.teso", "-----\n/include-if : false\n-----\nno\n")
+    snap.add_file("", "included.teso", "-----\n/include-if : true\n-----\nyes\n")
+    snap.add_file("", "empty.teso", "-----\n/include-if : true\n-----\n")
+    prepare_blueprint_context(mut ctx, snap.to_asset_bundle())
+    let _ = execute_script_source("""
+        render-file "excluded.teso" as "excluded"
+        render-file "included.teso" as "included"
+        render-file "empty.teso" as "empty"
+        fill-and-copy-file "excluded.teso" to "copy-excluded"
+        fill-and-copy-file "included.teso" to "copy-included"
+        """, ms, mut ctx)
+    assert ctx.artifacts.len() == 2
+    assert ctx.artifacts[0].path == "included"
+    assert ctx.artifacts[0].content == AssetContent.text("yes\n")
+    assert ctx.artifacts[1].path == "copy-included"
+    assert ctx.artifacts[1].content == AssetContent.text("yes\n")
+}
+
+test "template call accepts positional and named arguments" {
+    let ms = ts_test_ms()
+    let ctx = GenerationContext.new()
+    let rendered = render_template_source("""
+        : func pair(left, right)
+        {{left}}-{{right}}
+        : end-func
+        : call pair('A', 'B')
+        : call pair(right: 'D', left: 'C')
+        : call pair('A,B', 'C')
+        : call pair('D', right: 'E')
+        """, ms, mut ctx)
+    assert rendered == "A-B\nC-D\nA,B-C\nD-E\n"
+}
+
+
+test "for loop variables use flat memory semantics" {
+    let ms = ModelSpace.new("loop-test")
+    let ctx = GenerationContext.new()
+    ctx.set("items", .List([.Str("a"), .Str("b")]))
+    let rendered = render_template_source(":for x in items\n: if x == \"a\"\n: set seen = \"yes\"\nA\n: end-if\n: if x == \"b\"\n: if seen == \"yes\"\nBAD\n: else\nGOOD\n: end-if\n: end-if\n:end-for\n", ms, mut ctx)
+    assert rendered == "A\nBAD\n"
+    assert (ctx.get("x") ?? .Str("")).to_display_str() == "b"
+    assert (ctx.get("seen") ?? .Str("")).to_display_str() == "yes"
+}
+
+
+test "trimmed template comment lines are omitted while generated content survives" {
+    let ms = ModelSpace.new("comments")
+    let ctx = GenerationContext.new()
+    let rendered = render_template_source("// blueprint note\n  // indented blueprint note\nvisible\n  // generated comments are template comments too\nafter\n", ms, mut ctx)
+    assert rendered == "visible\nafter\n"
+}
+
+test "run-shell-cmd disabled by default records nothing" {
+    let ms = ts_test_ms()
+    let ctx = GenerationContext.new()
+    let _ = render_template_source(": run-shell-cmd echo hi", ms, mut ctx)
+    assert ctx.shell_commands.is_empty()
+    assert ctx.diagnostics.len() == 1
+    assert ctx.diagnostics[0] == "run-shell-cmd disabled"
+}
+
+test "run-shell-cmd opt-in records pending command and strips hash comment" {
+    let ms = ts_test_ms()
+    let ctx = GenerationContext.new()
+    ctx.shell_enabled = true
+    ctx.set_str("working_dir", "apiserver")
+    let _ = render_template_source(": run-shell-cmd echo hello-shell # build step", ms, mut ctx)
+    assert ctx.diagnostics.is_empty()
+    assert ctx.shell_commands.len() == 1
+    assert ctx.shell_commands[0].working_dir == "apiserver"
+    assert ctx.shell_commands[0].command == "echo hello-shell"
+}
+
+test "run-shell-cmd without working directory reports missing working directory" {
+    let ms = ts_test_ms()
+    let ctx = GenerationContext.new()
+    ctx.shell_enabled = true
+    let _ = render_template_source(": run-shell-cmd echo hi", ms, mut ctx)
+    assert ctx.shell_commands.is_empty()
+    assert ctx.diagnostics.len() == 1
+    assert ctx.diagnostics[0] == "Working directory is not set for run-shell-cmd."
+}
+
+test "run-shell-cmd with empty command is a no-op" {
+    let ms = ts_test_ms()
+    let ctx = GenerationContext.new()
+    ctx.shell_enabled = true
+    ctx.set_str("working_dir", "apiserver")
+    let _ = render_template_source(": run-shell-cmd", ms, mut ctx)
+    assert ctx.shell_commands.is_empty()
+    assert ctx.diagnostics.is_empty()
+}
+
+test "if condition on undefined variable warns W201 instead of failing" {
+    let ms = ts_test_ms()
+    let ctx = GenerationContext.new()
+    ctx.set_str("username", "acme")
+    let rendered = render_template_source(": if usernme\nyes\n: else\nno\n: end-if", ms, mut ctx)
+    assert rendered == "no\n"
+    assert ctx.diagnostics.is_empty()
+    assert ctx.warnings.len() == 1
+    assert ctx.warnings[0].code == .Some("W201")
+    assert ctx.warnings[0].severity == .Warning
+    assert ctx.warnings[0].message.contains("resolved to nil")
+    let kinds = Vec.new<str>()
+    for s in ctx.warnings[0].suggestions {
+        if s.kind == .DidYouMean { kinds.push("dym") }
+        if s.kind == .AvailableOptions { kinds.push("opts") }
+    }
+    assert kinds.contains("dym")
+    assert kinds.contains("opts")
+    assert ctx.warnings[0].suggestions[0].options.contains("username")
+}
+
+test "if condition on defined variable stays silent" {
+    let ms = ts_test_ms()
+    let ctx = GenerationContext.new()
+    ctx.set_str("username", "acme")
+    let rendered = render_template_source(": if username\nyes\n: end-if", ms, mut ctx)
+    assert rendered == "yes\n"
+    assert ctx.warnings.is_empty()
+    assert ctx.diagnostics.is_empty()
+}
+
+test "set variable cleared by nil expression warns W202" {
+    let ms = ts_test_ms()
+    let ctx = GenerationContext.new()
+    ctx.set_str("target", "filled")
+    let _ = render_template_source(": set target = missing_thing", ms, mut ctx)
+    assert ctx.warnings.len() == 1
+    assert ctx.warnings[0].code == .Some("W202")
+    assert ctx.warnings[0].message.contains("Variable 'target' cleared")
+}
+
+test "set variable with resolvable expression stays silent" {
+    let ms = ts_test_ms()
+    let ctx = GenerationContext.new()
+    ctx.set_str("target", "filled")
+    ctx.set_str("source", "value")
+    let _ = render_template_source(": set target = source", ms, mut ctx)
+    assert ctx.warnings.is_empty()
+}
+
+test "set variable to nil removes the key from memory" {
+    let ms = ts_test_ms()
+    let ctx = GenerationContext.new()
+    ctx.set_str("target", "filled")
+    assert ctx.memory.has("target") == true
+    let _ = render_template_source(": set target = missing_thing", ms, mut ctx)
+    assert ctx.memory.has("target") == false
+    assert !ctx.memory.keys().contains("target")
+}
+
+test "set variable to nil removes dotted path leaf" {
+    let ms = ts_test_ms()
+    let ctx = GenerationContext.new()
+    ctx.set("obj.field", .Str("filled"))
+    let _ = render_template_source(": set obj.field = missing_thing", ms, mut ctx)
+    assert ctx.get("obj.field") is .None
+}
+
+test "set variable with a value still stores normally" {
+    let ms = ts_test_ms()
+    let ctx = GenerationContext.new()
+    ctx.set_str("source", "value")
+    let _ = render_template_source(": set target = source", ms, mut ctx)
+    assert ctx.memory.has("target") == true
+    assert (ctx.get("target") ?? .Null).as_str() == .Some("value")
+}
+
+test "nested for loops restore outer loop state" {
+    let ms = ts_test_ms()
+    let ctx = GenerationContext.new()
+    let script = ": for a in [1, 2]\n: if @loop.first\nouter-first\n: end-if\n: for b in [10, 20]\ninner\n: end-for\n: if @loop.first\nrestored-first\n: end-if\n: end-for\n"
+    let out = render_template_source(script, ms, mut ctx)
+    assert out.contains("outer-first")
+    assert out.contains("inner")
+    assert out.contains("restored-first")
+    assert std.text.split(out, "restored-first").len() == 2
+    assert !ctx.memory.has("@loop")
+}
+
+test "for loop leaves no loop state behind" {
+    let ms = ts_test_ms()
+    let ctx = GenerationContext.new()
+    let _ = render_template_source(": for x in [1]\n{{x}}\n: end-for\n", ms, mut ctx)
+    assert !ctx.memory.has("@loop")
+}
+
+test "indented lines reindent multiline substitutions" {
+    let ms = ts_test_ms()
+    let ctx = GenerationContext.new()
+    ctx.set("payload", .Str("one\ntwo\nthree"))
+    let rendered = render_inline_expressions("    {{ payload }}", ms, mut ctx)
+    assert rendered == "    one\n    two\n    three"
+    let tabbed = render_inline_expressions("\t{{ payload }}", ms, mut ctx)
+    assert tabbed == "\tone\n\ttwo\n\tthree"
+}
+
+test "lines without leading whitespace stay flat" {
+    let ms = ts_test_ms()
+    let ctx = GenerationContext.new()
+    ctx.set("payload", .Str("one\ntwo"))
+    let rendered = render_inline_expressions("x = {{ payload }}", ms, mut ctx)
+    assert rendered == "x = one\ntwo"
+    let plain = render_inline_expressions("{{ payload }}", ms, mut ctx)
+    assert plain == "one\ntwo"
+}
+
+test "mixed prefix before expression does not reindent" {
+    let ms = ts_test_ms()
+    let ctx = GenerationContext.new()
+    ctx.set("payload", .Str("one\ntwo"))
+    let rendered = render_inline_expressions("  x {{ payload }}", ms, mut ctx)
+    assert rendered == "  x one\ntwo"
+}
+
+test "unknown symbols-to-load token aborts and reports diagnostic" {
+    let source = "-----\nsymbols-to-load : nosuchlang\n/include-if : true\n-----\nbody"
+    let ms = ModelSpace.new("empty")
+    let ctx = GenerationContext.new()
+    let (fm, include) = process_front_matter(source, ms, mut ctx)
+    assert include
+    assert ctx.aborted
+    assert ctx.diagnostics.len() == 1
+    assert ctx.diagnostics[0] == "Unknown blueprint symbol 'nosuchlang' in main.ss front matter.. available blueprint symbols: java, mongodb_typescript, noMocking, typescript"
+}
+
+test "content regex decomposition handles adjacent inline expressions" {
+    let ms = ts_test_ms()
+    let ctx = GenerationContext.new()
+    ctx.set_str("a", "A")
+    ctx.set_str("b", "B")
+    assert render_template_source("{{a}}{{b}}", ms, mut ctx) == "AB\n"
+}
+
+test "statement regexes accept comments and preserve slashes inside quoted operands" {
+    let ms = ts_test_ms()
+    let ctx = GenerationContext.new()
+    let snap = InlineBlueprintSnapshot.new("regex-statements")
+    snap.add_file("", "a//b.teso", "slash\n")
+    snap.add_file("", "plain.teso", "body\n")
+    prepare_blueprint_context(mut ctx, snap.to_asset_bundle())
+    let _ = execute_script_source("""
+        copy-file "a//b.teso" as "copied" // trailing comment
+        render-file "plain.teso" as "rendered" // trailing comment
+        """, ms, mut ctx)
+    assert !ctx.aborted
+    assert ctx.artifacts.len() == 2
+    assert ctx.artifacts[0].path == "copied"
+    assert ctx.artifacts[0].content == AssetContent.text("slash\n")
+    assert ctx.artifacts[1].path == "rendered"
+    assert ctx.artifacts[1].content == AssetContent.text("body\n")
+}
+
+test "malformed keyword statement is rejected instead of executed manually" {
+    let ms = ts_test_ms()
+    let ctx = GenerationContext.new()
+    let snap = InlineBlueprintSnapshot.new("regex-invalid")
+    snap.add_file("", "plain.teso", "body\n")
+    prepare_blueprint_context(mut ctx, snap.to_asset_bundle())
+    let _ = execute_script_source("copy-file \"plain.teso\" to", ms, mut ctx)
+    assert ctx.aborted
+    assert ctx.artifacts.is_empty()
+}

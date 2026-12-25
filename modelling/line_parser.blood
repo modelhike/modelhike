@@ -1,0 +1,177 @@
+namespace modelhike
+
+@derive(Eq, Show)
+pub struct SourceLine {
+    pub raw: str,
+    pub start_byte: u64,
+    pub end_byte: u64,
+    pub line: u64,
+}
+
+pub fn SourceLine.new(raw: str, start_byte: u64, end_byte: u64, line: u64) -> SourceLine {
+    SourceLine { raw: raw.clone(), start_byte, end_byte, line }
+}
+
+pub struct LineParser {
+    pub file: str,
+    pub lines: Vec<SourceLine>,
+    pub cursor: u64,
+}
+
+priv fn line_slice(s: str, from: u64, to: u64) -> str {
+    let out = std.text.Builder.new()
+    out.push_str_range(s, from, to - from)
+    out.finish()
+}
+
+priv fn line_split_source(source: str) -> Vec<SourceLine> {
+    let bytes = std.bytes.of_str(source)
+    let out = Vec.new<SourceLine>()
+    let start: u64 = if source.len() >= 3 && bytes[0] == 0xefu8 && bytes[1] == 0xbbu8 && bytes[2] == 0xbfu8 { 3 } else { 0 }
+    let i = start
+    let line_no: u64 = 1
+    while i < source.len() {
+        if bytes[i] == '\n' || bytes[i] == '\r' {
+            out.push(SourceLine.new(line_slice(source, start, i), start, i, line_no))
+            if bytes[i] == '\r' && i + 1 < source.len() && bytes[i + 1] == '\n' {
+                i += 2
+            } else {
+                i += 1
+            }
+            start = i
+            line_no += 1
+        } else {
+            i += 1
+        }
+    }
+    if start < source.len() {
+        out.push(SourceLine.new(line_slice(source, start, source.len()), start, source.len(), line_no))
+    } else if source.len() == 0 {
+        out.push(SourceLine.new("", 0, 0, 1))
+    } else if start == source.len() {
+        out.push(SourceLine.new("", start, start, line_no))
+    }
+    out
+}
+
+pub fn LineParser.new(file: str, source: str) -> LineParser {
+    LineParser { file: file.clone(), lines: line_split_source(source), cursor: 0 }
+}
+
+pub fn LineParser.line_count(p: LineParser) -> u64 {
+    p.lines.len()
+}
+
+pub fn LineParser.is_eof(p: LineParser) -> bool {
+    p.cursor >= p.lines.len()
+}
+
+pub fn LineParser.lines_remaining(p: LineParser) -> bool {
+    !p.is_eof()
+}
+
+pub fn LineParser.position(p: LineParser) -> u64 {
+    p.cursor
+}
+
+pub fn LineParser.current_raw(p: LineParser) -> str {
+    if p.is_eof() { return "" }
+    p.lines[p.cursor].raw.clone()
+}
+
+pub fn LineParser.current_line(p: LineParser) -> str {
+    std.text.trim(p.current_raw())
+}
+
+pub fn LineParser.current_line_trim_trailing(p: LineParser) -> str {
+    std.text.trim_end(p.current_raw())
+}
+
+pub fn LineParser.lookahead_raw(p: LineParser, by: u64) -> str {
+    let at = p.cursor + by
+    if at >= p.lines.len() { return "" }
+    p.lines[at].raw.clone()
+}
+
+pub fn LineParser.lookahead_line(p: LineParser, by: u64) -> str {
+    std.text.trim(p.lookahead_raw(by))
+}
+
+pub fn LineParser.peek_line(p: LineParser) -> str {
+    p.lookahead_line(1)
+}
+
+pub fn LineParser.lookahead_non_empty(p: LineParser) -> str {
+    let at = p.cursor + 1
+    while at < p.lines.len() {
+        let line = std.text.trim(p.lines[at].raw)
+        if line.len() > 0 && !line.starts_with("//") { return line }
+        at += 1
+    }
+    ""
+}
+
+pub fn LineParser.skip_line(mut p: LineParser) {
+    if p.cursor < p.lines.len() { p.cursor += 1 }
+}
+
+pub fn LineParser.skip_lines(mut p: LineParser, count: u64) {
+    for _ in 0..count {
+        p.skip_line()
+    }
+}
+
+pub fn LineParser.reset(mut p: LineParser) {
+    p.cursor = 0
+}
+
+pub fn LineParser.is_comment_line(line: str) -> bool {
+    std.text.trim(line).starts_with("//")
+}
+
+pub fn LineParser.is_current_line_empty_or_commented(p: LineParser) -> bool {
+    let line = p.current_line()
+    line.is_empty() || LineParser.is_comment_line(line)
+}
+
+pub fn LineParser.has_only(line: str, ch: u8) -> bool {
+    let t = std.text.trim(line)
+    if t.is_empty() { return false }
+    for b in std.bytes.of_str(t) {
+        if b != ch { return false }
+    }
+    true
+}
+
+pub fn LineParser.current_span(p: LineParser, level: u64) -> SourceSpan {
+    if p.is_eof() {
+        return SourceSpan { file: p.file.clone(), start_byte: 0, end_byte: 0, line: 0, col: 0, line_content: "", level }
+    }
+    let item = p.lines[p.cursor]
+    let raw = item.raw.clone()
+    let bytes = std.bytes.of_str(raw)
+    let col: u64 = 1
+    while col <= raw.len() && (bytes[col - 1] == ' ' || bytes[col - 1] == '\t') {
+        col += 1
+    }
+    SourceSpan {
+        file: p.file.clone(),
+        start_byte: item.start_byte,
+        end_byte: item.end_byte,
+        line: item.line,
+        col,
+        line_content: raw,
+        level,
+    }
+}
+
+pub fn LineParser.remaining_text(p: LineParser) -> str {
+    let out = std.text.Builder.new()
+    let i = p.cursor
+    while i < p.lines.len() {
+        if i > p.cursor { out.push_byte('\n') }
+        out.push_str(p.lines[i].raw)
+        i += 1
+    }
+    out.finish()
+}

@@ -1,0 +1,99 @@
+namespace modelhike
+
+// Content-addressed incremental cache + artifact manifest builder.
+// Pure core: zero ambient effects; persistence is the caller's business.
+
+pub struct CacheKey {
+    pub source_digest: str,
+    pub semantic_digest: str,
+    pub blueprint_digest: str,
+    pub profile_digest: str,
+    pub engine_digest: str,
+    pub policy_digest: str,
+}
+
+pub fn CacheKey.digest(k: CacheKey) -> str {
+    let out = std.text.Builder.new()
+    out.push_str("source:")
+    out.push_str(k.source_digest)
+    out.push_str("\nsemantic:")
+    out.push_str(k.semantic_digest)
+    out.push_str("\nblueprint:")
+    out.push_str(k.blueprint_digest)
+    out.push_str("\nprofile:")
+    out.push_str(k.profile_digest)
+    out.push_str("\nengine:")
+    out.push_str(k.engine_digest)
+    out.push_str("\npolicy:")
+    out.push_str(k.policy_digest)
+    out.push_str("\n")
+    Digest.sha256_str(out.finish())
+}
+
+pub struct CacheEntry {
+    pub payload: str,
+    pub payload_digest: str,
+}
+
+pub struct IncrementalCache {
+    pub entries: std.Map<str, CacheEntry>,
+}
+
+pub fn IncrementalCache.new() -> IncrementalCache {
+    IncrementalCache { entries: std.Map.new<str, CacheEntry>() }
+}
+
+pub fn IncrementalCache.store(mut c: IncrementalCache, key: CacheKey, payload: str) {
+    c.entries.insert(CacheKey.digest(key), CacheEntry { payload: payload.clone(), payload_digest: Digest.sha256_str(payload) })
+}
+
+/// Lookup re-hashes the cached payload before trusting it: corrupted entries
+/// are evicted and reported as a miss so callers safely recompute.
+pub fn IncrementalCache.lookup(mut c: IncrementalCache, key: CacheKey) -> Option<str> {
+    let k = CacheKey.digest(key)
+    if c.entries.lookup_str(k) is .Some(entry) {
+        if Digest.sha256_str(entry.payload) == entry.payload_digest {
+            return .Some(entry.payload.clone())
+        }
+        c.entries.remove(k)
+    }
+    .None
+}
+
+/// Counts live entries (for invalidation tests).
+pub fn IncrementalCache.len(c: IncrementalCache) -> u64 {
+    c.entries.len()
+}
+
+// ---------- artifact manifest ----------
+
+pub fn manifest_families() -> Vec<str> {
+    ["reference", "exploration", "target", "scenarios", "property", "conformance", "monitor", "business-doc", "report", "diff"].to_vec()
+}
+
+pub struct ArtifactManifestBuilder {
+    pub files: Vec<ArtifactFileRecord>,
+}
+
+pub fn ArtifactManifestBuilder.new() -> ArtifactManifestBuilder {
+    ArtifactManifestBuilder { files: Vec.new<ArtifactFileRecord>() }
+}
+
+pub fn ArtifactManifestBuilder.add(mut b: ArtifactManifestBuilder, family: str, path: str, sha256: str) {
+    b.files.push(ArtifactFileRecord { family: family.clone(), path: path.clone(), sha256: sha256.clone(), origin_ids: Vec.new<str>(), status: "generated" })
+}
+
+pub fn ArtifactManifestBuilder.families_present(b: ArtifactManifestBuilder) -> Vec<str> {
+    let out = Vec.new<str>()
+    for family in manifest_families() {
+        for f in b.files {
+            if f.family == family && !out.contains(family) { out.push(family.clone()) }
+        }
+    }
+    out
+}
+
+/// Emits a schema-shaped canonical JSON artifacts bundle for the given identity.
+pub fn ArtifactManifestBuilder.build(b: ArtifactManifestBuilder, identity: EvidenceIdentity) -> ArtifactsBundle {
+    ArtifactsBundle { identity: identity.clone(), files: b.files.clone() }
+}

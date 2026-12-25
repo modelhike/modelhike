@@ -1,0 +1,117 @@
+namespace modelhike
+
+@derive(Eq, Show)
+pub struct ModelSourceFile {
+    pub identifier: str,
+    pub content: str,
+}
+
+pub fn ModelSourceFile.new(identifier: str, content: str) -> ModelSourceFile {
+    ModelSourceFile { identifier: identifier.clone(), content: content.clone() }
+}
+
+@derive(Show)
+pub struct LoadedInput {
+    pub domain_files: Vec<ModelSourceFile>,
+    pub common_model: Option<ModelSourceFile>,
+    pub generation_config: Option<ModelSourceFile>,
+}
+
+pub fn LoadedInput.empty() -> LoadedInput {
+    LoadedInput { domain_files: Vec.new<ModelSourceFile>(), common_model: .None, generation_config: .None }
+}
+
+pub fn LoadedInput.has_domain_files(input: LoadedInput) -> bool {
+    !input.domain_files.is_empty()
+}
+
+pub fn LoadedInput.config_file(input: LoadedInput) -> ConfigFile {
+    if input.generation_config is .Some(config) {
+        return ConfigFile.parse(config.identifier, config.content)
+    }
+    ConfigFile.new("")
+}
+
+@derive(Show)
+pub struct InlineModelLoader {
+    pub input: LoadedInput,
+}
+
+pub fn InlineModelLoader.new(move input: LoadedInput) -> InlineModelLoader {
+    InlineModelLoader { input }
+}
+
+pub fn InlineModelLoader.single(identifier: str, content: str) -> InlineModelLoader {
+    let input = LoadedInput.empty()
+    input.domain_files.push(ModelSourceFile.new(identifier, content))
+    InlineModelLoader.new(move input)
+}
+
+pub fn InlineModelLoader.with_common(move loader: InlineModelLoader, identifier: str, content: str) -> InlineModelLoader {
+    let input = move loader.input
+    input.common_model = .Some(ModelSourceFile.new(identifier, content))
+    InlineModelLoader { input }
+}
+
+pub fn InlineModelLoader.with_config(move loader: InlineModelLoader, identifier: str, content: str) -> InlineModelLoader {
+    let input = move loader.input
+    input.generation_config = .Some(ModelSourceFile.new(identifier, content))
+    InlineModelLoader { input }
+}
+
+pub fn InlineModelLoader.load(move loader: InlineModelLoader) -> LoadedInput {
+    loader.input
+}
+
+priv fn loader_join(dir: str, leaf: str) -> str {
+    if dir.is_empty() || dir == "." { return leaf.clone() }
+    if dir.ends_with("/") { "${dir}${leaf}" } else { "${dir}/${leaf}" }
+}
+
+priv fn loader_dirname(path: str) -> str {
+    let bytes = std.bytes.of_str(path)
+    let i = path.len()
+    while i > 0 {
+        i -= 1
+        if bytes[i] == '/' {
+            if i == 0 { return "/" }
+            let out = std.text.Builder.new()
+            out.push_str_range(path, 0, i)
+            return out.finish()
+        }
+    }
+    "."
+}
+
+priv fn loader_read_if_exists(path: str) -> Option<ModelSourceFile> needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    if std.sys.Fs.exists(path)? {
+        return .Some(ModelSourceFile.new(path, std.sys.Fs.read_text(path)?))
+    }
+    .None
+}
+
+pub fn InputResolver.load_file_or_directory(path: str) -> LoadedInput needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let input = LoadedInput.empty()
+    let stat = std.sys.Fs.stat(path)?
+    if stat.kind == std.sys.FileKind.Dir {
+        let common_path = loader_join(path, "common.modelhike")
+        let config_path = loader_join(path, "main.tconfig")
+        input.common_model = loader_read_if_exists(common_path)?
+        input.generation_config = loader_read_if_exists(config_path)?
+        let entries = std.sys.Fs.list(path)?
+        for entry in entries {
+            if entry.kind == std.sys.FileKind.File && entry.name.ends_with(".modelhike") && entry.name != "common.modelhike" {
+                let file_path = loader_join(path, entry.name)
+                input.domain_files.push(ModelSourceFile.new(file_path, std.sys.Fs.read_text(file_path)?))
+            }
+        }
+        input.domain_files.sort_by(|a: ModelSourceFile, b: ModelSourceFile| -> std.Ordering { a.identifier.cmp(b.identifier) })
+        return input
+    }
+
+    input.domain_files.push(ModelSourceFile.new(path, std.sys.Fs.read_text(path)?))
+    let dir = loader_dirname(path)
+    input.common_model = loader_read_if_exists(loader_join(dir, "common.modelhike"))?
+    input.generation_config = loader_read_if_exists(loader_join(dir, "main.tconfig"))?
+    input
+}

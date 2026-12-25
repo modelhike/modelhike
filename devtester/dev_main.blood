@@ -1,0 +1,226 @@
+namespace modelhike
+
+// Local dev runner for the core `modelhike` package — a lightweight
+// harness for local experiments (tweak inputs, run the
+// pipeline locally, inspect the summary).
+
+pub struct CoreDevReport {
+    pub containers: u64,
+    pub modules: u64,
+    pub entities: u64,
+    pub apis: u64,
+    pub diagnostic_count: u64,
+    pub ir_entities: u64,
+    pub ir_flows: u64,
+    pub verify_states: u64,
+    pub verify_edges: u64,
+    pub verify_exhausted: bool,
+    pub verify_violation: str,
+}
+
+@derive(Copy)
+pub struct CoreDevTester {}
+
+pub fn CoreDevTester.registry_domain_text() -> str {
+    """
+===
+APIs
+====
++ Registry Management
+
+
+=== Registry Management ===
+
+Registry
+========
+* _id: Id
+* name: String
+- desc: String
+* status: CodedValue
+* condition: CodedValue[1..*]
+* speciality: CodedValue
+- author: Reference@StaffRole
+- audit: Audit (backend)
+"""
+}
+
+pub fn CoreDevTester.registry_common_text() -> str {
+    """
+=== Commons ===
+
+CodedValue
+==========
+* vsRef: String
+* code: String
+* display: String
+
+Reference
+=========
+* ref: String
+- type: String
+* display: String
+
+ExtendedReference
+=================
+* ref: String
+- type: String
+* display: String
+- info: Any
+- infoType: String
+- avatar: String
+- linkRef: String
+- linkType: String
+
+Audit
+========
+- ver: String
+- crBy: Reference
+- crDt: Date
+- upDt: Date
+- upBy: Reference
+- srcId: String
+- srcApp: String
+- del: Bool
+
+StaffRole
+=========
+* _id: Id
+* name: String
+"""
+}
+
+/// The classic inline Registry Management + Commons dev fixture, as a
+/// loaded two-part input.
+pub fn CoreDevTester.inline_registry_model() -> LoadedInput {
+    InlineModelLoader.single("registry.modelhike", CoreDevTester.registry_domain_text())
+        .with_common("common.modelhike", CoreDevTester.registry_common_text())
+        .load()
+}
+
+pub fn CoreDevTester.leave_workflow_text() -> str {
+    """
+===
+LeaveApp
+====
++ Leave
+
+=== Leave ===
+
+LeaveRequest
+============
+** id: ID
+- note: String
+
+Leave Flow
+>>>>>>>>>>
+state DRAFT
+state SUBMITTED
+state APPROVED
+state REJECTED
+state CANCELLED
+[*] --> DRAFT
+\\__ DRAFT -> SUBMITTED : submit [employee]
+\\__ SUBMITTED -> APPROVED : approve [manager]
+\\__ SUBMITTED -> REJECTED : reject [manager]
+\\__ DRAFT -> CANCELLED : cancel [employee]
+\\__ SUBMITTED -> CANCELLED : cancel [employee]
+"""
+}
+
+priv fn devtester_verify_profile() -> FiniteProfile {
+    FiniteProfile {
+        max_states: 64,
+        max_depth: 12,
+        domain_bounds: Vec.new<DomainBound>(),
+        roles: ["any", "employee", "manager", "customer", "staff"].to_vec(),
+        profile_id: "devtester-bounded",
+    }
+}
+
+/// Runs parse -> hydrate -> annotations -> validate on `input`, then lowers
+/// the built-in `leave` workflow to Canonical IR and runs the bounded
+/// verifier — the standard local smoke flow.
+pub fn CoreDevTester.run_smoke(move input: LoadedInput) -> CoreDevReport {
+    let ms = PassDownAndProcessAnnotationsPass.run(move HydrateModelsPass.hydrate(move ModelFileParser.parse_loaded(input.clone())))
+    let diagnostics = ValidateModelsPass.validate(ms, move input)
+    let apis: u64 = 0
+    for entity in ms.entities { apis += entity.apis.len() }
+
+    let leave_loaded = InlineModelLoader.single("leave.modelhike", CoreDevTester.leave_workflow_text()).load()
+    let leave_ms = HydrateModelsPass.hydrate(ModelFileParser.parse_loaded(leave_loaded.clone()))
+    let ir = SemanticLowerer.lower(leave_ms, move leave_loaded)
+    let verification = BfsExplorer.explore(ir, devtester_verify_profile())
+
+    CoreDevReport {
+        containers: ms.containers.len(),
+        modules: ms.modules.len(),
+        entities: ms.entities.len(),
+        apis,
+        diagnostic_count: diagnostics.len(),
+        ir_entities: ir.entities.len(),
+        ir_flows: ir.flows.len(),
+        verify_states: verification.states,
+        verify_edges: verification.edges,
+        verify_exhausted: verification.exhausted,
+        verify_violation: verification.violation_id.clone(),
+    }
+}
+
+pub fn CoreDevReport.format_human(r: CoreDevReport) -> str {
+    let out = std.text.Builder.new()
+    out.push_str("modelhike core devtester\n")
+    out.push_str("containers: ${r.containers}\n")
+    out.push_str("modules: ${r.modules}\n")
+    out.push_str("entities: ${r.entities}\n")
+    out.push_str("apis: ${r.apis}\n")
+    out.push_str("diagnostics: ${r.diagnostic_count}\n")
+    out.push_str("ir: ${r.ir_entities} entities, ${r.ir_flows} flows\n")
+    out.push_str("template statements: ${statement_inventory().len()} kinds\n")
+    out.push_str("verify (leave, bounded): ${r.verify_states} states, ${r.verify_edges} edges")
+    if r.verify_exhausted { out.push_str(", exhausted") }
+    if !r.verify_violation.is_empty() { out.push_str(", violation: ${r.verify_violation}") }
+    out.push_str("\n")
+    out.finish()
+}
+
+priv fn devtester_errprint(s: str) needs { std.os.Libc } {
+    let written = try {
+        std.os.eprint(s)?
+        std.os.eprint("\n")?
+        true
+    } catch {
+        std.os.Errno { .. } => false,
+    }
+    if !written { std.os.exit(1u8) }
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.os.Libc } {
+    let args = std.os.args()
+    let input = if devtester_option(args, "--input") is .Some(path) {
+        let text = try { std.sys.Fs.read_text(path)? } catch {
+            std.sys.IoError { .. } | std.Malformed { .. } => {
+                devtester_errprint("devtester: cannot read input file")
+                return 1u8
+            },
+        }
+        InlineModelLoader.single("input.modelhike", text).load()
+    } else {
+        CoreDevTester.inline_registry_model()
+    }
+    let report = CoreDevTester.run_smoke(move input)
+    try {
+        std.os.print(CoreDevReport.format_human(report))?
+        0u8
+    } catch {
+        std.os.Errno { .. } => 1u8,
+    }
+}
+
+priv fn devtester_option(args: Vec<str>, name: str) -> Option<str> {
+    let i: u64 = 0
+    while i + 1 < args.len() {
+        if args[i] == name { return .Some(args[i + 1].clone()) }
+        i += 1
+    }
+    .None
+}

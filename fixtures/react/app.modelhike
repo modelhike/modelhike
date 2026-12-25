@@ -1,0 +1,28 @@
+===
+APIs #blueprint(web-react-app)
+====
++ Billing
+
+=== Billing ===
+
+Customer
+========
+** id: ID
+* email: String
+* full Name: String
+- status: String
+
+# APIs ["/customer"]
+@ apis:: create, list, get-by-id, update, delete
+#
+
+Subscription
+============
+** id: ID
+* customer: Reference@Customer
+* plan Code: String
+- status: String
+
+# APIs ["/subscription"]
+@ apis:: create, list, get-by-id, update, delete
+#

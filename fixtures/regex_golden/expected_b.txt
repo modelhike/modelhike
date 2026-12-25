@@ -1,0 +1,1494 @@
+property	amount: Decimal	1	amountDecimal<nil><nil><nil><nil><nil><nil><nil>
+derived	amount: Decimal	0
+method	amount: Decimal	0
+method_paramless	amount: Decimal	1	amountDecimal<nil><nil><nil>
+container_member	amount: Decimal	0
+infra_header	amount: Decimal	1	amount: Decimal<nil><nil>
+property	* amount: Decimal = 0.0	0
+derived	* amount: Decimal = 0.0	0
+method	* amount: Decimal = 0.0	0
+method_paramless	* amount: Decimal = 0.0	0
+container_member	* amount: Decimal = 0.0	0
+infra_header	* amount: Decimal = 0.0	1	* amount: Decimal = 0.0<nil><nil>
+property	name: String // trailing	1	nameString <nil><nil><nil><nil><nil><nil><nil>
+derived	name: String // trailing	0
+method	name: String // trailing	0
+method_paramless	name: String // trailing	1	nameString <nil><nil><nil>
+container_member	name: String // trailing	0
+infra_header	name: String // trailing	1	name: String<nil><nil>
+property	items: Int[]	1	itemsInt<nil><nil><nil><nil><nil>[]<nil>
+derived	items: Int[]	0
+method	items: Int[]	0
+method_paramless	items: Int[]	1	itemsInt[]<nil><nil><nil>
+container_member	items: Int[]	0
+infra_header	items: Int[]	0
+property	order-id: Id { unique = true } (backend) [indexed] #required	1	order-idId <nil><nil><nil> unique = true backend[indexed] #required
+derived	order-id: Id { unique = true } (backend) [indexed] #required	0
+method	order-id: Id { unique = true } (backend) [indexed] #required	0
+method_paramless	order-id: Id { unique = true } (backend) [indexed] #required	0
+container_member	order-id: Id { unique = true } (backend) [indexed] #required	0
+infra_header	order-id: Id { unique = true } (backend) [indexed] #required	0
+property	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	1	priceFloat <nil>'high'low, high min = 1 backend[note] #t1 #t2
+derived	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	0
+method	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	0
+method_paramless	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	0
+container_member	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	0
+infra_header	price: Float = 'high' <low, high> { min = 1 } (backend) [note] #t1 #t2	0
+property	title: String = "a // b"	1	titleString <nil>"a // b"<nil><nil><nil><nil><nil>
+derived	title: String = "a // b"	0
+method	title: String = "a // b"	0
+method_paramless	title: String = "a // b"	0
+container_member	title: String = "a // b"	0
+infra_header	title: String = "a // b"	1	title: String = "a<nil><nil>
+property	x: Int = 5 // comment	1	xInt <nil>5<nil><nil><nil><nil><nil>
+derived	x: Int = 5 // comment	0
+method	x: Int = 5 // comment	0
+method_paramless	x: Int = 5 // comment	0
+container_member	x: Int = 5 // comment	0
+infra_header	x: Int = 5 // comment	1	x: Int = 5<nil><nil>
+property	bad line without colon	0
+derived	bad line without colon	1	bad line without colon<nil><nil><nil>
+method	bad line without colon	0
+method_paramless	bad line without colon	1	bad line without colon<nil><nil><nil><nil>
+container_member	bad line without colon	1	bad line without colon<nil><nil><nil>
+infra_header	bad line without colon	1	bad line without colon<nil><nil>
+property	process()	0
+derived	process()	1	process<nil><nil>
+method	process()	1	process<nil><nil><nil><nil>
+method_paramless	process()	1	process<nil><nil><nil>
+container_member	process()	1	process<nil><nil>
+infra_header	process()	0
+property	process(x: Int, y: String) : Bool	0
+derived	process(x: Int, y: String) : Bool	0
+method	process(x: Int, y: String) : Bool	1	processx: Int, y: StringBool<nil><nil><nil>
+method_paramless	process(x: Int, y: String) : Bool	0
+container_member	process(x: Int, y: String) : Bool	0
+infra_header	process(x: Int, y: String) : Bool	0
+property	compute total() : Float [] (backend) [db] #fast	0
+derived	compute total() : Float [] (backend) [db] #fast	0
+method	compute total() : Float [] (backend) [db] #fast	1	compute totalFloat []backend[db]#fast
+method_paramless	compute total() : Float [] (backend) [db] #fast	0
+container_member	compute total() : Float [] (backend) [db] #fast	0
+infra_header	compute total() : Float [] (backend) [db] #fast	0
+property	~ tick	0
+derived	~ tick	0
+method	~ tick	0
+method_paramless	~ tick	0
+container_member	~ tick	0
+infra_header	~ tick	1	~ tick<nil><nil>
+property	 Orders Module (microservices) [/api] #blueprint(main)	0
+derived	 Orders Module (microservices) [/api] #blueprint(main)	0
+method	 Orders Module (microservices) [/api] #blueprint(main)	0
+method_paramless	 Orders Module (microservices) [/api] #blueprint(main)	0
+container_member	 Orders Module (microservices) [/api] #blueprint(main)	0
+infra_header	 Orders Module (microservices) [/api] #blueprint(main)	0
+property	Kafka Events [message-broker] #async	0
+derived	Kafka Events [message-broker] #async	1	Kafka Events <nil>[message-broker] #async
+method	Kafka Events [message-broker] #async	0
+method_paramless	Kafka Events [message-broker] #async	1	Kafka Events <nil><nil>[message-broker]#async
+container_member	Kafka Events [message-broker] #async	1	Kafka Events <nil>[message-broker] #async
+infra_header	Kafka Events [message-broker] #async	1	Kafka Eventsmessage-broker #async
+property	PostgreSQL [database]	0
+derived	PostgreSQL [database]	1	PostgreSQL <nil>[database]<nil>
+method	PostgreSQL [database]	0
+method_paramless	PostgreSQL [database]	1	PostgreSQL <nil><nil>[database]<nil>
+container_member	PostgreSQL [database]	1	PostgreSQL <nil>[database]<nil>
+infra_header	PostgreSQL [database]	1	PostgreSQLdatabase<nil>
+property	list by name and created[]	0
+derived	list by name and created[]	1	list by name and created<nil>[]<nil>
+method	list by name and created[]	0
+method_paramless	list by name and created[]	1	list by name and created<nil><nil>[]<nil>
+container_member	list by name and created[]	1	list by name and created<nil>[]<nil>
+infra_header	list by name and created[]	0
+property	list by status or priority	0
+derived	list by status or priority	1	list by status or priority<nil><nil><nil>
+method	list by status or priority	0
+method_paramless	list by status or priority	1	list by status or priority<nil><nil><nil><nil>
+container_member	list by status or priority	1	list by status or priority<nil><nil><nil>
+infra_header	list by status or priority	1	list by status or priority<nil><nil>
+property	list by title	0
+derived	list by title	1	list by title<nil><nil><nil>
+method	list by title	0
+method_paramless	list by title	1	list by title<nil><nil><nil><nil>
+container_member	list by title	1	list by title<nil><nil><nil>
+infra_header	list by title	1	list by title<nil><nil>
+property	LIST BY Name AND Created	0
+derived	LIST BY Name AND Created	1	LIST BY Name AND Created<nil><nil><nil>
+method	LIST BY Name AND Created	0
+method_paramless	LIST BY Name AND Created	1	LIST BY Name AND Created<nil><nil><nil><nil>
+container_member	LIST BY Name AND Created	1	LIST BY Name AND Created<nil><nil><nil>
+infra_header	LIST BY Name AND Created	1	LIST BY Name AND Created<nil><nil>
+property	copy-file "a.txt" as "b.txt" // copy it	0
+derived	copy-file "a.txt" as "b.txt" // copy it	0
+method	copy-file "a.txt" as "b.txt" // copy it	0
+method_paramless	copy-file "a.txt" as "b.txt" // copy it	0
+container_member	copy-file "a.txt" as "b.txt" // copy it	0
+infra_header	copy-file "a.txt" as "b.txt" // copy it	1	copy-file "a.txt" as "b.txt"<nil><nil>
+property	render-file "x.teso"	0
+derived	render-file "x.teso"	0
+method	render-file "x.teso"	0
+method_paramless	render-file "x.teso"	0
+container_member	render-file "x.teso"	0
+infra_header	render-file "x.teso"	1	render-file "x.teso"<nil><nil>
+property	import-file "a" junk	0
+derived	import-file "a" junk	0
+method	import-file "a" junk	0
+method_paramless	import-file "a" junk	0
+container_member	import-file "a" junk	0
+infra_header	import-file "a" junk	1	import-file "a" junk<nil><nil>
+property	run-shell-cmd echo hi // trailing	0
+derived	run-shell-cmd echo hi // trailing	1	run-shell-cmd echo hi <nil><nil><nil>
+method	run-shell-cmd echo hi // trailing	0
+method_paramless	run-shell-cmd echo hi // trailing	1	run-shell-cmd echo hi <nil><nil><nil><nil>
+container_member	run-shell-cmd echo hi // trailing	1	run-shell-cmd echo hi <nil><nil><nil>
+infra_header	run-shell-cmd echo hi // trailing	1	run-shell-cmd echo hi<nil><nil>
+property	for x in items	0
+derived	for x in items	1	for x in items<nil><nil><nil>
+method	for x in items	0
+method_paramless	for x in items	1	for x in items<nil><nil><nil><nil>
+container_member	for x in items	1	for x in items<nil><nil><nil>
+infra_header	for x in items	1	for x in items<nil><nil>
+property	for x in [1, 2]	0
+derived	for x in [1, 2]	1	for x in <nil>[1, 2]<nil>
+method	for x in [1, 2]	0
+method_paramless	for x in [1, 2]	1	for x in <nil><nil>[1, 2]<nil>
+container_member	for x in [1, 2]	1	for x in <nil>[1, 2]<nil>
+infra_header	for x in [1, 2]	1	for x in1, 2<nil>
+property	if n == 1	0
+derived	if n == 1	0
+method	if n == 1	0
+method_paramless	if n == 1	0
+container_member	if n == 1	0
+infra_header	if n == 1	1	if n == 1<nil><nil>
+property	set x = 'y' | trim	0
+derived	set x = 'y' | trim	0
+method	set x = 'y' | trim	0
+method_paramless	set x = 'y' | trim	0
+container_member	set x = 'y' | trim	0
+infra_header	set x = 'y' | trim	1	set x = 'y' | trim<nil><nil>
+property	set-str x = {{ y }} | trim	0
+derived	set-str x = {{ y }} | trim	0
+method	set-str x = {{ y }} | trim	0
+method_paramless	set-str x = {{ y }} | trim	0
+container_member	set-str x = {{ y }} | trim	0
+infra_header	set-str x = {{ y }} | trim	1	set-str x = {{ y }} | trim<nil><nil>
+property	call f(x: 'y')	0
+derived	call f(x: 'y')	1	call fx: 'y'<nil><nil>
+method	call f(x: 'y')	1	call fx: 'y'<nil><nil><nil><nil>
+method_paramless	call f(x: 'y')	1	call f<nil>x: 'y'<nil><nil>
+container_member	call f(x: 'y')	1	call fx: 'y'<nil><nil>
+infra_header	call f(x: 'y')	0
+property	stop-render	0
+derived	stop-render	1	stop-render<nil><nil><nil>
+method	stop-render	0
+method_paramless	stop-render	1	stop-render<nil><nil><nil><nil>
+container_member	stop-render	1	stop-render<nil><nil><nil>
+infra_header	stop-render	1	stop-render<nil><nil>
+property	spaceless	0
+derived	spaceless	1	spaceless<nil><nil><nil>
+method	spaceless	0
+method_paramless	spaceless	1	spaceless<nil><nil><nil><nil>
+container_member	spaceless	1	spaceless<nil><nil><nil>
+infra_header	spaceless	1	spaceless<nil><nil>
+property	spaceless junk	0
+derived	spaceless junk	1	spaceless junk<nil><nil><nil>
+method	spaceless junk	0
+method_paramless	spaceless junk	1	spaceless junk<nil><nil><nil><nil>
+container_member	spaceless junk	1	spaceless junk<nil><nil><nil>
+infra_header	spaceless junk	1	spaceless junk<nil><nil>
+property	A={{ call concat() }}=B {{name}} C	0
+derived	A={{ call concat() }}=B {{name}} C	0
+method	A={{ call concat() }}=B {{name}} C	0
+method_paramless	A={{ call concat() }}=B {{name}} C	0
+container_member	A={{ call concat() }}=B {{name}} C	0
+infra_header	A={{ call concat() }}=B {{name}} C	0
+property	{{ expr | filter }}	0
+derived	{{ expr | filter }}	0
+method	{{ expr | filter }}	0
+method_paramless	{{ expr | filter }}	0
+container_member	{{ expr | filter }}	0
+infra_header	{{ expr | filter }}	1	{{ expr | filter }}<nil><nil>
+property	{{name}}only	0
+derived	{{name}}only	0
+method	{{name}}only	0
+method_paramless	{{name}}only	0
+container_member	{{name}}only	0
+infra_header	{{name}}only	1	{{name}}only<nil><nil>
+property	hello world	0
+derived	hello world	1	hello world<nil><nil><nil>
+method	hello world	0
+method_paramless	hello world	1	hello world<nil><nil><nil><nil>
+container_member	hello world	1	hello world<nil><nil><nil>
+infra_header	hello world	1	hello world<nil><nil>
+property	={{ call f() }}=	0
+derived	={{ call f() }}=	0
+method	={{ call f() }}=	0
+method_paramless	={{ call f() }}=	0
+container_member	={{ call f() }}=	0
+infra_header	={{ call f() }}=	0
+property	'abc'	0
+derived	'abc'	0
+method	'abc'	0
+method_paramless	'abc'	0
+container_member	'abc'	0
+infra_header	'abc'	1	'abc'<nil><nil>
+property	"def"	0
+derived	"def"	0
+method	"def"	0
+method_paramless	"def"	0
+container_member	"def"	0
+infra_header	"def"	1	"def"<nil><nil>
+property	123	0
+derived	123	0
+method	123	0
+method_paramless	123	0
+container_member	123	0
+infra_header	123	1	123<nil><nil>
+property	12.34	0
+derived	12.34	0
+method	12.34	0
+method_paramless	12.34	0
+container_member	12.34	0
+infra_header	12.34	1	12.34<nil><nil>
+property	@user.name-9	0
+derived	@user.name-9	0
+method	@user.name-9	0
+method_paramless	@user.name-9	0
+container_member	@user.name-9	0
+infra_header	@user.name-9	1	@user.name-9<nil><nil>
+property	user_name	0
+derived	user_name	1	user_name<nil><nil><nil>
+method	user_name	0
+method_paramless	user_name	1	user_name<nil><nil><nil><nil>
+container_member	user_name	1	user_name<nil><nil><nil>
+infra_header	user_name	1	user_name<nil><nil>
+property	first, 'two words', obj.prop	0
+derived	first, 'two words', obj.prop	0
+method	first, 'two words', obj.prop	0
+method_paramless	first, 'two words', obj.prop	0
+container_member	first, 'two words', obj.prop	0
+infra_header	first, 'two words', obj.prop	1	first, 'two words', obj.prop<nil><nil>
+property	left : 'L', right: obj.prop	0
+derived	left : 'L', right: obj.prop	0
+method	left : 'L', right: obj.prop	0
+method_paramless	left : 'L', right: obj.prop	0
+container_member	left : 'L', right: obj.prop	0
+infra_header	left : 'L', right: obj.prop	1	left : 'L', right: obj.prop<nil><nil>
+property	fn(a, 'b c')	0
+derived	fn(a, 'b c')	0
+method	fn(a, 'b c')	1	fna, 'b c'<nil><nil><nil><nil>
+method_paramless	fn(a, 'b c')	0
+container_member	fn(a, 'b c')	0
+infra_header	fn(a, 'b c')	0
+property	fn2(left: 1)	0
+derived	fn2(left: 1)	1	fn2left: 1<nil><nil>
+method	fn2(left: 1)	1	fn2left: 1<nil><nil><nil><nil>
+method_paramless	fn2(left: 1)	1	fn2<nil>left: 1<nil><nil>
+container_member	fn2(left: 1)	1	fn2left: 1<nil><nil>
+infra_header	fn2(left: 1)	0
+property	amount: Decimal 	1	amountDecimal <nil><nil><nil><nil><nil><nil><nil>
+derived	amount: Decimal 	0
+method	amount: Decimal 	0
+method_paramless	amount: Decimal 	1	amountDecimal <nil><nil><nil>
+container_member	amount: Decimal 	0
+infra_header	amount: Decimal 	1	amount: Decimal<nil><nil>
+property	 amount: Decimal	0
+derived	 amount: Decimal	0
+method	 amount: Decimal	0
+method_paramless	 amount: Decimal	0
+container_member	 amount: Decimal	0
+infra_header	 amount: Decimal	1	amount: Decimal<nil><nil>
+property	amount: Decimal		1	amountDecimal<nil><nil><nil><nil><nil><nil><nil>
+derived	amount: Decimal		0
+method	amount: Decimal		0
+method_paramless	amount: Decimal		1	amountDecimal<nil><nil><nil>
+container_member	amount: Decimal		0
+infra_header	amount: Decimal		1	amount: Decimal<nil><nil>
+property	  amount: Decimal	0
+derived	  amount: Decimal	0
+method	  amount: Decimal	0
+method_paramless	  amount: Decimal	0
+container_member	  amount: Decimal	0
+infra_header	  amount: Decimal	1	amount: Decimal<nil><nil>
+property	amount:  Decimal	1	amountDecimal<nil><nil><nil><nil><nil><nil><nil>
+derived	amount:  Decimal	0
+method	amount:  Decimal	0
+method_paramless	amount:  Decimal	1	amountDecimal<nil><nil><nil>
+container_member	amount:  Decimal	0
+infra_header	amount:  Decimal	1	amount:  Decimal<nil><nil>
+property	process(x: Int, y: String) : Bool 	0
+derived	process(x: Int, y: String) : Bool 	0
+method	process(x: Int, y: String) : Bool 	1	processx: Int, y: StringBool <nil><nil><nil>
+method_paramless	process(x: Int, y: String) : Bool 	0
+container_member	process(x: Int, y: String) : Bool 	0
+infra_header	process(x: Int, y: String) : Bool 	0
+property	 process(x: Int, y: String) : Bool	0
+derived	 process(x: Int, y: String) : Bool	0
+method	 process(x: Int, y: String) : Bool	0
+method_paramless	 process(x: Int, y: String) : Bool	0
+container_member	 process(x: Int, y: String) : Bool	0
+infra_header	 process(x: Int, y: String) : Bool	0
+property	process(x: Int, y: String) : Bool		0
+derived	process(x: Int, y: String) : Bool		0
+method	process(x: Int, y: String) : Bool		1	processx: Int, y: StringBool<nil><nil><nil>
+method_paramless	process(x: Int, y: String) : Bool		0
+container_member	process(x: Int, y: String) : Bool		0
+infra_header	process(x: Int, y: String) : Bool		0
+property	  process(x: Int, y: String) : Bool	0
+derived	  process(x: Int, y: String) : Bool	0
+method	  process(x: Int, y: String) : Bool	0
+method_paramless	  process(x: Int, y: String) : Bool	0
+container_member	  process(x: Int, y: String) : Bool	0
+infra_header	  process(x: Int, y: String) : Bool	0
+property	process(x:  Int, y: String) : Bool	0
+derived	process(x:  Int, y: String) : Bool	0
+method	process(x:  Int, y: String) : Bool	1	processx:  Int, y: StringBool<nil><nil><nil>
+method_paramless	process(x:  Int, y: String) : Bool	0
+container_member	process(x:  Int, y: String) : Bool	0
+infra_header	process(x:  Int, y: String) : Bool	0
+property	list by name and created[] 	0
+derived	list by name and created[] 	1	list by name and created<nil>[]<nil>
+method	list by name and created[] 	0
+method_paramless	list by name and created[] 	1	list by name and created<nil><nil>[]<nil>
+container_member	list by name and created[] 	1	list by name and created<nil>[]<nil>
+infra_header	list by name and created[] 	0
+property	 list by name and created[]	0
+derived	 list by name and created[]	0
+method	 list by name and created[]	0
+method_paramless	 list by name and created[]	0
+container_member	 list by name and created[]	0
+infra_header	 list by name and created[]	0
+property	list by name and created[]		0
+derived	list by name and created[]		1	list by name and created<nil>[]<nil>
+method	list by name and created[]		0
+method_paramless	list by name and created[]		1	list by name and created<nil><nil>[]<nil>
+container_member	list by name and created[]		1	list by name and created<nil>[]<nil>
+infra_header	list by name and created[]		0
+property	  list by name and created[]	0
+derived	  list by name and created[]	0
+method	  list by name and created[]	0
+method_paramless	  list by name and created[]	0
+container_member	  list by name and created[]	0
+infra_header	  list by name and created[]	0
+property	list  by name and created[]	0
+derived	list  by name and created[]	1	list  by name and created<nil>[]<nil>
+method	list  by name and created[]	0
+method_paramless	list  by name and created[]	1	list  by name and created<nil><nil>[]<nil>
+container_member	list  by name and created[]	1	list  by name and created<nil>[]<nil>
+infra_header	list  by name and created[]	0
+property	copy-file "a.txt" as "b.txt" 	0
+derived	copy-file "a.txt" as "b.txt" 	0
+method	copy-file "a.txt" as "b.txt" 	0
+method_paramless	copy-file "a.txt" as "b.txt" 	0
+container_member	copy-file "a.txt" as "b.txt" 	0
+infra_header	copy-file "a.txt" as "b.txt" 	1	copy-file "a.txt" as "b.txt"<nil><nil>
+property	 copy-file "a.txt" as "b.txt"	0
+derived	 copy-file "a.txt" as "b.txt"	0
+method	 copy-file "a.txt" as "b.txt"	0
+method_paramless	 copy-file "a.txt" as "b.txt"	0
+container_member	 copy-file "a.txt" as "b.txt"	0
+infra_header	 copy-file "a.txt" as "b.txt"	1	copy-file "a.txt" as "b.txt"<nil><nil>
+property	copy-file "a.txt" as "b.txt"		0
+derived	copy-file "a.txt" as "b.txt"		0
+method	copy-file "a.txt" as "b.txt"		0
+method_paramless	copy-file "a.txt" as "b.txt"		0
+container_member	copy-file "a.txt" as "b.txt"		0
+infra_header	copy-file "a.txt" as "b.txt"		1	copy-file "a.txt" as "b.txt"<nil><nil>
+property	  copy-file "a.txt" as "b.txt"	0
+derived	  copy-file "a.txt" as "b.txt"	0
+method	  copy-file "a.txt" as "b.txt"	0
+method_paramless	  copy-file "a.txt" as "b.txt"	0
+container_member	  copy-file "a.txt" as "b.txt"	0
+infra_header	  copy-file "a.txt" as "b.txt"	1	copy-file "a.txt" as "b.txt"<nil><nil>
+property	copy-file  "a.txt" as "b.txt"	0
+derived	copy-file  "a.txt" as "b.txt"	0
+method	copy-file  "a.txt" as "b.txt"	0
+method_paramless	copy-file  "a.txt" as "b.txt"	0
+container_member	copy-file  "a.txt" as "b.txt"	0
+infra_header	copy-file  "a.txt" as "b.txt"	1	copy-file  "a.txt" as "b.txt"<nil><nil>
+property	for x in items 	0
+derived	for x in items 	1	for x in items <nil><nil><nil>
+method	for x in items 	0
+method_paramless	for x in items 	1	for x in items <nil><nil><nil><nil>
+container_member	for x in items 	1	for x in items <nil><nil><nil>
+infra_header	for x in items 	1	for x in items<nil><nil>
+property	 for x in items	0
+derived	 for x in items	0
+method	 for x in items	0
+method_paramless	 for x in items	0
+container_member	 for x in items	0
+infra_header	 for x in items	1	for x in items<nil><nil>
+property	for x in items		0
+derived	for x in items		1	for x in items<nil><nil><nil>
+method	for x in items		0
+method_paramless	for x in items		1	for x in items<nil><nil><nil><nil>
+container_member	for x in items		1	for x in items<nil><nil><nil>
+infra_header	for x in items		1	for x in items<nil><nil>
+property	  for x in items	0
+derived	  for x in items	0
+method	  for x in items	0
+method_paramless	  for x in items	0
+container_member	  for x in items	0
+infra_header	  for x in items	1	for x in items<nil><nil>
+property	for  x in items	0
+derived	for  x in items	1	for  x in items<nil><nil><nil>
+method	for  x in items	0
+method_paramless	for  x in items	1	for  x in items<nil><nil><nil><nil>
+container_member	for  x in items	1	for  x in items<nil><nil><nil>
+infra_header	for  x in items	1	for  x in items<nil><nil>
+property	set x = 'y' | trim 	0
+derived	set x = 'y' | trim 	0
+method	set x = 'y' | trim 	0
+method_paramless	set x = 'y' | trim 	0
+container_member	set x = 'y' | trim 	0
+infra_header	set x = 'y' | trim 	1	set x = 'y' | trim<nil><nil>
+property	 set x = 'y' | trim	0
+derived	 set x = 'y' | trim	0
+method	 set x = 'y' | trim	0
+method_paramless	 set x = 'y' | trim	0
+container_member	 set x = 'y' | trim	0
+infra_header	 set x = 'y' | trim	1	set x = 'y' | trim<nil><nil>
+property	set x = 'y' | trim		0
+derived	set x = 'y' | trim		0
+method	set x = 'y' | trim		0
+method_paramless	set x = 'y' | trim		0
+container_member	set x = 'y' | trim		0
+infra_header	set x = 'y' | trim		1	set x = 'y' | trim<nil><nil>
+property	  set x = 'y' | trim	0
+derived	  set x = 'y' | trim	0
+method	  set x = 'y' | trim	0
+method_paramless	  set x = 'y' | trim	0
+container_member	  set x = 'y' | trim	0
+infra_header	  set x = 'y' | trim	1	set x = 'y' | trim<nil><nil>
+property	set  x = 'y' | trim	0
+derived	set  x = 'y' | trim	0
+method	set  x = 'y' | trim	0
+method_paramless	set  x = 'y' | trim	0
+container_member	set  x = 'y' | trim	0
+infra_header	set  x = 'y' | trim	1	set  x = 'y' | trim<nil><nil>
+property	(	0
+derived	(	0
+method	(	0
+method_paramless	(	0
+container_member	(	0
+infra_header	(	0
+property	)	0
+derived	)	0
+method	)	0
+method_paramless	)	0
+container_member	)	0
+infra_header	)	1	)<nil><nil>
+property	'	0
+derived	'	0
+method	'	0
+method_paramless	'	0
+container_member	'	0
+infra_header	'	1	'<nil><nil>
+property	"	0
+derived	"	0
+method	"	0
+method_paramless	"	0
+container_member	"	0
+infra_header	"	1	"<nil><nil>
+property	#	0
+derived	#	0
+method	#	0
+method_paramless	#	0
+container_member	#	0
+infra_header	#	0
+property	{{	0
+derived	{{	0
+method	{{	0
+method_paramless	{{	0
+container_member	{{	0
+infra_header	{{	1	{{<nil><nil>
+property	}}	0
+derived	}}	0
+method	}}	0
+method_paramless	}}	0
+container_member	}}	0
+infra_header	}}	1	}}<nil><nil>
+property	={{	0
+derived	={{	0
+method	={{	0
+method_paramless	={{	0
+container_member	={{	0
+infra_header	={{	1	={{<nil><nil>
+property	}}=	0
+derived	}}=	0
+method	}}=	0
+method_paramless	}}=	0
+container_member	}}=	0
+infra_header	}}=	1	}}=<nil><nil>
+property	x{{	0
+derived	x{{	0
+method	x{{	0
+method_paramless	x{{	0
+container_member	x{{	0
+infra_header	x{{	1	x{{<nil><nil>
+property	{{x	0
+derived	{{x	0
+method	{{x	0
+method_paramless	{{x	0
+container_member	{{x	0
+infra_header	{{x	1	{{x<nil><nil>
+property	a}}b	0
+derived	a}}b	0
+method	a}}b	0
+method_paramless	a}}b	0
+container_member	a}}b	0
+infra_header	a}}b	1	a}}b<nil><nil>
+property	{{}}	0
+derived	{{}}	0
+method	{{}}	0
+method_paramless	{{}}	0
+container_member	{{}}	0
+infra_header	{{}}	1	{{}}<nil><nil>
+property	{{ }}	0
+derived	{{ }}	0
+method	{{ }}	0
+method_paramless	{{ }}	0
+container_member	{{ }}	0
+infra_header	{{ }}	1	{{ }}<nil><nil>
+property	{{x}}{{y}}	0
+derived	{{x}}{{y}}	0
+method	{{x}}{{y}}	0
+method_paramless	{{x}}{{y}}	0
+container_member	{{x}}{{y}}	0
+infra_header	{{x}}{{y}}	1	{{x}}{{y}}<nil><nil>
+property	={{ }}=	0
+derived	={{ }}=	0
+method	={{ }}=	0
+method_paramless	={{ }}=	0
+container_member	={{ }}=	0
+infra_header	={{ }}=	1	={{ }}=<nil><nil>
+property	a{{b}}c{{d}}e	0
+derived	a{{b}}c{{d}}e	0
+method	a{{b}}c{{d}}e	0
+method_paramless	a{{b}}c{{d}}e	0
+container_member	a{{b}}c{{d}}e	0
+infra_header	a{{b}}c{{d}}e	1	a{{b}}c{{d}}e<nil><nil>
+property	x}}	0
+derived	x}}	0
+method	x}}	0
+method_paramless	x}}	0
+container_member	x}}	0
+infra_header	x}}	1	x}}<nil><nil>
+property	={{ call f() }}=tail	0
+derived	={{ call f() }}=tail	0
+method	={{ call f() }}=tail	0
+method_paramless	={{ call f() }}=tail	0
+container_member	={{ call f() }}=tail	0
+infra_header	={{ call f() }}=tail	0
+property	pre={{ call f() }}=	0
+derived	pre={{ call f() }}=	0
+method	pre={{ call f() }}=	0
+method_paramless	pre={{ call f() }}=	0
+container_member	pre={{ call f() }}=	0
+infra_header	pre={{ call f() }}=	0
+property	{{a|b}}c	0
+derived	{{a|b}}c	0
+method	{{a|b}}c	0
+method_paramless	{{a|b}}c	0
+container_member	{{a|b}}c	0
+infra_header	{{a|b}}c	1	{{a|b}}c<nil><nil>
+property	naïve: String	0
+derived	naïve: String	0
+method	naïve: String	0
+method_paramless	naïve: String	0
+container_member	naïve: String	0
+infra_header	naïve: String	1	naïve: String<nil><nil>
+property	café: Int	0
+derived	café: Int	0
+method	café: Int	0
+method_paramless	café: Int	0
+container_member	café: Int	0
+infra_header	café: Int	1	café: Int<nil><nil>
+property	: String	0
+derived	: String	0
+method	: String	0
+method_paramless	: String	0
+container_member	: String	0
+infra_header	: String	1	: String<nil><nil>
+property	x١٢٣	0
+derived	x١٢٣	0
+method	x١٢٣	0
+method_paramless	x١٢٣	0
+container_member	x١٢٣	0
+infra_header	x١٢٣	1	x١٢٣<nil><nil>
+property	#café	0
+derived	#café	0
+method	#café	0
+method_paramless	#café	0
+container_member	#café	0
+infra_header	#café	0
+property	for x in cafés	0
+derived	for x in cafés	0
+method	for x in cafés	0
+method_paramless	for x in cafés	0
+container_member	for x in cafés	0
+infra_header	for x in cafés	1	for x in cafés<nil><nil>
+property	#a #b	0
+derived	#a #b	0
+method	#a #b	0
+method_paramless	#a #b	0
+container_member	#a #b	0
+infra_header	#a #b	0
+property	#a()	0
+derived	#a()	0
+method	#a()	0
+method_paramless	#a()	0
+container_member	#a()	0
+infra_header	#a()	0
+property	#a( )	0
+derived	#a( )	0
+method	#a( )	0
+method_paramless	#a( )	0
+container_member	#a( )	0
+infra_header	#a( )	0
+property	#a(1) #b(2)	0
+derived	#a(1) #b(2)	0
+method	#a(1) #b(2)	0
+method_paramless	#a(1) #b(2)	0
+container_member	#a(1) #b(2)	0
+infra_header	#a(1) #b(2)	0
+property	#tier=data #critical	0
+derived	#tier=data #critical	0
+method	#tier=data #critical	0
+method_paramless	#tier=data #critical	0
+container_member	#tier=data #critical	0
+infra_header	#tier=data #critical	0
+property	#a(1,2)	0
+derived	#a(1,2)	0
+method	#a(1,2)	0
+method_paramless	#a(1,2)	0
+container_member	#a(1,2)	0
+infra_header	#a(1,2)	0
+property	#a(1, 2) #b	0
+derived	#a(1, 2) #b	0
+method	#a(1, 2) #b	0
+method_paramless	#a(1, 2) #b	0
+container_member	#a(1, 2) #b	0
+infra_header	#a(1, 2) #b	0
+property	#single	0
+derived	#single	0
+method	#single	0
+method_paramless	#single	0
+container_member	#single	0
+infra_header	#single	0
+property	#a #b #c #d	0
+derived	#a #b #c #d	0
+method	#a #b #c #d	0
+method_paramless	#a #b #c #d	0
+container_member	#a #b #c #d	0
+infra_header	#a #b #c #d	0
+property	a,,b	0
+derived	a,,b	0
+method	a,,b	0
+method_paramless	a,,b	0
+container_member	a,,b	0
+infra_header	a,,b	1	a,,b<nil><nil>
+property	,	0
+derived	,	0
+method	,	0
+method_paramless	,	0
+container_member	,	0
+infra_header	,	1	,<nil><nil>
+property	a,	0
+derived	a,	0
+method	a,	0
+method_paramless	a,	0
+container_member	a,	0
+infra_header	a,	1	a,<nil><nil>
+property	 x : 1 	0
+derived	 x : 1 	0
+method	 x : 1 	0
+method_paramless	 x : 1 	0
+container_member	 x : 1 	0
+infra_header	 x : 1 	1	x : 1<nil><nil>
+property	'it''s'	0
+derived	'it''s'	0
+method	'it''s'	0
+method_paramless	'it''s'	0
+container_member	'it''s'	0
+infra_header	'it''s'	1	'it''s'<nil><nil>
+property	fn(a)	0
+derived	fn(a)	1	fna<nil><nil>
+method	fn(a)	1	fna<nil><nil><nil><nil>
+method_paramless	fn(a)	1	fn<nil>a<nil><nil>
+container_member	fn(a)	1	fna<nil><nil>
+infra_header	fn(a)	0
+property	fn(  a  ,  b  )	0
+derived	fn(  a  ,  b  )	1	fn  a  ,  b  <nil><nil>
+method	fn(  a  ,  b  )	1	fna  ,  b<nil><nil><nil><nil>
+method_paramless	fn(  a  ,  b  )	1	fn<nil>  a  ,  b  <nil><nil>
+container_member	fn(  a  ,  b  )	1	fn  a  ,  b  <nil><nil>
+infra_header	fn(  a  ,  b  )	0
+property	fn('x')	0
+derived	fn('x')	0
+method	fn('x')	1	fn'x'<nil><nil><nil><nil>
+method_paramless	fn('x')	0
+container_member	fn('x')	0
+infra_header	fn('x')	0
+property	fn()	0
+derived	fn()	1	fn<nil><nil>
+method	fn()	1	fn<nil><nil><nil><nil>
+method_paramless	fn()	1	fn<nil><nil><nil>
+container_member	fn()	1	fn<nil><nil>
+infra_header	fn()	0
+property	fn( )	0
+derived	fn( )	0
+method	fn( )	1	fn<nil><nil><nil><nil>
+method_paramless	fn( )	0
+container_member	fn( )	0
+infra_header	fn( )	0
+property	a: 1, b: 2	0
+derived	a: 1, b: 2	0
+method	a: 1, b: 2	0
+method_paramless	a: 1, b: 2	0
+container_member	a: 1, b: 2	0
+infra_header	a: 1, b: 2	1	a: 1, b: 2<nil><nil>
+property	a:1,b:2	0
+derived	a:1,b:2	0
+method	a:1,b:2	0
+method_paramless	a:1,b:2	0
+container_member	a:1,b:2	0
+infra_header	a:1,b:2	1	a:1,b:2<nil><nil>
+property	_x: Int	1	_xInt<nil><nil><nil><nil><nil><nil><nil>
+derived	_x: Int	0
+method	_x: Int	0
+method_paramless	_x: Int	1	_xInt<nil><nil><nil>
+container_member	_x: Int	0
+infra_header	_x: Int	1	_x: Int<nil><nil>
+property	x:	0
+derived	x:	0
+method	x:	0
+method_paramless	x:	0
+container_member	x:	0
+infra_header	x:	1	x:<nil><nil>
+property	: Int	0
+derived	: Int	0
+method	: Int	0
+method_paramless	: Int	0
+container_member	: Int	0
+infra_header	: Int	1	: Int<nil><nil>
+property	x : Int	1	x Int<nil><nil><nil><nil><nil><nil><nil>
+derived	x : Int	0
+method	x : Int	0
+method_paramless	x : Int	1	x Int<nil><nil><nil>
+container_member	x : Int	0
+infra_header	x : Int	1	x : Int<nil><nil>
+property	x:  Int	1	xInt<nil><nil><nil><nil><nil><nil><nil>
+derived	x:  Int	0
+method	x:  Int	0
+method_paramless	x:  Int	1	xInt<nil><nil><nil>
+container_member	x:  Int	0
+infra_header	x:  Int	1	x:  Int<nil><nil>
+property	x:Int	1	xInt<nil><nil><nil><nil><nil><nil><nil>
+derived	x:Int	0
+method	x:Int	0
+method_paramless	x:Int	1	xInt<nil><nil><nil>
+container_member	x:Int	0
+infra_header	x:Int	1	x:Int<nil><nil>
+property	0x: Int	0
+derived	0x: Int	0
+method	0x: Int	0
+method_paramless	0x: Int	0
+container_member	0x: Int	0
+infra_header	0x: Int	1	0x: Int<nil><nil>
+property	x-y z: Int	1	x-y zInt<nil><nil><nil><nil><nil><nil><nil>
+derived	x-y z: Int	0
+method	x-y z: Int	0
+method_paramless	x-y z: Int	1	x-y zInt<nil><nil><nil>
+container_member	x-y z: Int	0
+infra_header	x-y z: Int	1	x-y z: Int<nil><nil>
+property	x: Int []	1	xInt <nil><nil><nil><nil><nil>[]<nil>
+derived	x: Int []	0
+method	x: Int []	0
+method_paramless	x: Int []	1	xInt []<nil><nil><nil>
+container_member	x: Int []	0
+infra_header	x: Int []	0
+property	x: Int[*]	1	xInt*<nil><nil><nil><nil><nil><nil>
+derived	x: Int[*]	0
+method	x: Int[*]	0
+method_paramless	x: Int[*]	1	xInt<nil>[*]<nil>
+container_member	x: Int[*]	0
+infra_header	x: Int[*]	1	x: Int*<nil>
+property	x: Int[1..*]	1	xInt1..*<nil><nil><nil><nil><nil><nil>
+derived	x: Int[1..*]	0
+method	x: Int[1..*]	0
+method_paramless	x: Int[1..*]	1	xInt<nil>[1..*]<nil>
+container_member	x: Int[1..*]	0
+infra_header	x: Int[1..*]	1	x: Int1..*<nil>
+property	x: Int = 	1	xInt <nil><nil><nil><nil><nil><nil>
+derived	x: Int = 	0
+method	x: Int = 	0
+method_paramless	x: Int = 	0
+container_member	x: Int = 	0
+infra_header	x: Int = 	1	x: Int =<nil><nil>
+property	x: Int =<1>	0
+derived	x: Int =<1>	0
+method	x: Int =<1>	0
+method_paramless	x: Int =<1>	0
+container_member	x: Int =<1>	0
+infra_header	x: Int =<1>	1	x: Int =<1><nil><nil>
+property	x: Int = a b c	1	xInt <nil>a b c<nil><nil><nil><nil><nil>
+derived	x: Int = a b c	0
+method	x: Int = a b c	0
+method_paramless	x: Int = a b c	0
+container_member	x: Int = a b c	0
+infra_header	x: Int = a b c	1	x: Int = a b c<nil><nil>
+property	x: Int { a = 1, b = 2 }	1	xInt <nil><nil><nil> a = 1, b = 2 <nil><nil><nil>
+derived	x: Int { a = 1, b = 2 }	0
+method	x: Int { a = 1, b = 2 }	0
+method_paramless	x: Int { a = 1, b = 2 }	0
+container_member	x: Int { a = 1, b = 2 }	0
+infra_header	x: Int { a = 1, b = 2 }	1	x: Int { a = 1, b = 2 }<nil><nil>
+property	x: Int (a: 1, b)	1	xInt <nil><nil><nil><nil>a: 1, b<nil><nil>
+derived	x: Int (a: 1, b)	0
+method	x: Int (a: 1, b)	0
+method_paramless	x: Int (a: 1, b)	1	xInt a: 1, b<nil><nil>
+container_member	x: Int (a: 1, b)	0
+infra_header	x: Int (a: 1, b)	0
+property	x: Int [n1] [n2] #t	1	xInt <nil><nil><nil><nil><nil>[n1] [n2] #t
+derived	x: Int [n1] [n2] #t	0
+method	x: Int [n1] [n2] #t	0
+method_paramless	x: Int [n1] [n2] #t	1	xInt <nil>[n1] [n2]#t
+container_member	x: Int [n1] [n2] #t	0
+infra_header	x: Int [n1] [n2] #t	0
+property	x: Int #	0
+derived	x: Int #	0
+method	x: Int #	0
+method_paramless	x: Int #	0
+container_member	x: Int #	0
+infra_header	x: Int #	0
+property	x: Int (	0
+derived	x: Int (	0
+method	x: Int (	0
+method_paramless	x: Int (	0
+container_member	x: Int (	0
+infra_header	x: Int (	0
+property	x: Int <1,2,3>	1	xInt <nil><nil>1,2,3<nil><nil><nil><nil>
+derived	x: Int <1,2,3>	0
+method	x: Int <1,2,3>	0
+method_paramless	x: Int <1,2,3>	0
+container_member	x: Int <1,2,3>	0
+infra_header	x: Int <1,2,3>	1	x: Int <1,2,3><nil><nil>
+property	x: Int < 'a b', c >	1	xInt <nil><nil>'a b', c<nil><nil><nil><nil>
+derived	x: Int < 'a b', c >	0
+method	x: Int < 'a b', c >	0
+method_paramless	x: Int < 'a b', c >	0
+container_member	x: Int < 'a b', c >	0
+infra_header	x: Int < 'a b', c >	1	x: Int < 'a b', c ><nil><nil>
+property	m()	0
+derived	m()	1	m<nil><nil>
+method	m()	1	m<nil><nil><nil><nil>
+method_paramless	m()	1	m<nil><nil><nil>
+container_member	m()	1	m<nil><nil>
+infra_header	m()	0
+property	m( )	0
+derived	m( )	0
+method	m( )	1	m<nil><nil><nil><nil>
+method_paramless	m( )	0
+container_member	m( )	0
+infra_header	m( )	0
+property	m() : T	0
+derived	m() : T	0
+method	m() : T	1	mT<nil><nil><nil>
+method_paramless	m() : T	0
+container_member	m() : T	0
+infra_header	m() : T	0
+property	m(): T	0
+derived	m(): T	0
+method	m(): T	1	mT<nil><nil><nil>
+method_paramless	m(): T	0
+container_member	m(): T	0
+infra_header	m(): T	0
+property	m(a: Int)	0
+derived	m(a: Int)	1	ma: Int<nil><nil>
+method	m(a: Int)	1	ma: Int<nil><nil><nil><nil>
+method_paramless	m(a: Int)	1	m<nil>a: Int<nil><nil>
+container_member	m(a: Int)	1	ma: Int<nil><nil>
+infra_header	m(a: Int)	0
+property	m(a: Int,)	0
+derived	m(a: Int,)	1	ma: Int,<nil><nil>
+method	m(a: Int,)	1	ma: Int,<nil><nil><nil><nil>
+method_paramless	m(a: Int,)	1	m<nil>a: Int,<nil><nil>
+container_member	m(a: Int,)	1	ma: Int,<nil><nil>
+infra_header	m(a: Int,)	0
+property	m(a: Int , b: T[])	0
+derived	m(a: Int , b: T[])	0
+method	m(a: Int , b: T[])	1	ma: Int , b: T[]<nil><nil><nil><nil>
+method_paramless	m(a: Int , b: T[])	0
+container_member	m(a: Int , b: T[])	0
+infra_header	m(a: Int , b: T[])	0
+property	m : T	1	m T<nil><nil><nil><nil><nil><nil><nil>
+derived	m : T	0
+method	m : T	0
+method_paramless	m : T	1	m T<nil><nil><nil>
+container_member	m : T	0
+infra_header	m : T	1	m : T<nil><nil>
+property	m(a: Int) junk	0
+derived	m(a: Int) junk	0
+method	m(a: Int) junk	0
+method_paramless	m(a: Int) junk	0
+container_member	m(a: Int) junk	0
+infra_header	m(a: Int) junk	0
+property	m(a: Int) // c	0
+derived	m(a: Int) // c	1	ma: Int<nil><nil>
+method	m(a: Int) // c	1	ma: Int<nil><nil><nil><nil>
+method_paramless	m(a: Int) // c	1	m<nil>a: Int<nil><nil>
+container_member	m(a: Int) // c	1	ma: Int<nil><nil>
+infra_header	m(a: Int) // c	0
+property	my method() : R	0
+derived	my method() : R	0
+method	my method() : R	1	my methodR<nil><nil><nil>
+method_paramless	my method() : R	0
+container_member	my method() : R	0
+infra_header	my method() : R	0
+property	list by a and b or c	0
+derived	list by a and b or c	1	list by a and b or c<nil><nil><nil>
+method	list by a and b or c	0
+method_paramless	list by a and b or c	1	list by a and b or c<nil><nil><nil><nil>
+container_member	list by a and b or c	1	list by a and b or c<nil><nil><nil>
+infra_header	list by a and b or c	1	list by a and b or c<nil><nil>
+property	list by and or	0
+derived	list by and or	1	list by and or<nil><nil><nil>
+method	list by and or	0
+method_paramless	list by and or	1	list by and or<nil><nil><nil><nil>
+container_member	list by and or	1	list by and or<nil><nil><nil>
+infra_header	list by and or	1	list by and or<nil><nil>
+property	list by  a  and  b	0
+derived	list by  a  and  b	1	list by  a  and  b<nil><nil><nil>
+method	list by  a  and  b	0
+method_paramless	list by  a  and  b	1	list by  a  and  b<nil><nil><nil><nil>
+container_member	list by  a  and  b	1	list by  a  and  b<nil><nil><nil>
+infra_header	list by  a  and  b	1	list by  a  and  b<nil><nil>
+property	list by a AND b	0
+derived	list by a AND b	1	list by a AND b<nil><nil><nil>
+method	list by a AND b	0
+method_paramless	list by a AND b	1	list by a AND b<nil><nil><nil><nil>
+container_member	list by a AND b	1	list by a AND b<nil><nil><nil>
+infra_header	list by a AND b	1	list by a AND b<nil><nil>
+property	list by a and b[]	0
+derived	list by a and b[]	1	list by a and b<nil>[]<nil>
+method	list by a and b[]	0
+method_paramless	list by a and b[]	1	list by a and b<nil><nil>[]<nil>
+container_member	list by a and b[]	1	list by a and b<nil>[]<nil>
+infra_header	list by a and b[]	0
+property	list by a or b[]	0
+derived	list by a or b[]	1	list by a or b<nil>[]<nil>
+method	list by a or b[]	0
+method_paramless	list by a or b[]	1	list by a or b<nil><nil>[]<nil>
+container_member	list by a or b[]	1	list by a or b<nil>[]<nil>
+infra_header	list by a or b[]	0
+property	list by	0
+derived	list by	1	list by<nil><nil><nil>
+method	list by	0
+method_paramless	list by	1	list by<nil><nil><nil><nil>
+container_member	list by	1	list by<nil><nil><nil>
+infra_header	list by	1	list by<nil><nil>
+property	list by 	0
+derived	list by 	1	list by <nil><nil><nil>
+method	list by 	0
+method_paramless	list by 	1	list by <nil><nil><nil><nil>
+container_member	list by 	1	list by <nil><nil><nil>
+infra_header	list by 	1	list by<nil><nil>
+property	copy-file "a"	0
+derived	copy-file "a"	0
+method	copy-file "a"	0
+method_paramless	copy-file "a"	0
+container_member	copy-file "a"	0
+infra_header	copy-file "a"	1	copy-file "a"<nil><nil>
+property	copy-file x	0
+derived	copy-file x	1	copy-file x<nil><nil><nil>
+method	copy-file x	0
+method_paramless	copy-file x	1	copy-file x<nil><nil><nil><nil>
+container_member	copy-file x	1	copy-file x<nil><nil><nil>
+infra_header	copy-file x	1	copy-file x<nil><nil>
+property	copy-file "a" as	0
+derived	copy-file "a" as	0
+method	copy-file "a" as	0
+method_paramless	copy-file "a" as	0
+container_member	copy-file "a" as	0
+infra_header	copy-file "a" as	1	copy-file "a" as<nil><nil>
+property	copy-file "a" as "b" extra	0
+derived	copy-file "a" as "b" extra	0
+method	copy-file "a" as "b" extra	0
+method_paramless	copy-file "a" as "b" extra	0
+container_member	copy-file "a" as "b" extra	0
+infra_header	copy-file "a" as "b" extra	1	copy-file "a" as "b" extra<nil><nil>
+property	render-file "a" to "b"	0
+derived	render-file "a" to "b"	0
+method	render-file "a" to "b"	0
+method_paramless	render-file "a" to "b"	0
+container_member	render-file "a" to "b"	0
+infra_header	render-file "a" to "b"	1	render-file "a" to "b"<nil><nil>
+property	import-file "a"	0
+derived	import-file "a"	0
+method	import-file "a"	0
+method_paramless	import-file "a"	0
+container_member	import-file "a"	0
+infra_header	import-file "a"	1	import-file "a"<nil><nil>
+property	run-shell-cmd	0
+derived	run-shell-cmd	1	run-shell-cmd<nil><nil><nil>
+method	run-shell-cmd	0
+method_paramless	run-shell-cmd	1	run-shell-cmd<nil><nil><nil><nil>
+container_member	run-shell-cmd	1	run-shell-cmd<nil><nil><nil>
+infra_header	run-shell-cmd	1	run-shell-cmd<nil><nil>
+property	run-shell-cmd 	0
+derived	run-shell-cmd 	1	run-shell-cmd <nil><nil><nil>
+method	run-shell-cmd 	0
+method_paramless	run-shell-cmd 	1	run-shell-cmd <nil><nil><nil><nil>
+container_member	run-shell-cmd 	1	run-shell-cmd <nil><nil><nil>
+infra_header	run-shell-cmd 	1	run-shell-cmd<nil><nil>
+property	run-shell-cmd echo // x	0
+derived	run-shell-cmd echo // x	1	run-shell-cmd echo <nil><nil><nil>
+method	run-shell-cmd echo // x	0
+method_paramless	run-shell-cmd echo // x	1	run-shell-cmd echo <nil><nil><nil><nil>
+container_member	run-shell-cmd echo // x	1	run-shell-cmd echo <nil><nil><nil>
+infra_header	run-shell-cmd echo // x	1	run-shell-cmd echo<nil><nil>
+property	if	0
+derived	if	1	if<nil><nil><nil>
+method	if	0
+method_paramless	if	1	if<nil><nil><nil><nil>
+container_member	if	1	if<nil><nil><nil>
+infra_header	if	1	if<nil><nil>
+property	if 	0
+derived	if 	1	if <nil><nil><nil>
+method	if 	0
+method_paramless	if 	1	if <nil><nil><nil><nil>
+container_member	if 	1	if <nil><nil><nil>
+infra_header	if 	1	if<nil><nil>
+property	if x	0
+derived	if x	1	if x<nil><nil><nil>
+method	if x	0
+method_paramless	if x	1	if x<nil><nil><nil><nil>
+container_member	if x	1	if x<nil><nil><nil>
+infra_header	if x	1	if x<nil><nil>
+property	if x // c	0
+derived	if x // c	1	if x <nil><nil><nil>
+method	if x // c	0
+method_paramless	if x // c	1	if x <nil><nil><nil><nil>
+container_member	if x // c	1	if x <nil><nil><nil>
+infra_header	if x // c	1	if x<nil><nil>
+property	set x = 	0
+derived	set x = 	0
+method	set x = 	0
+method_paramless	set x = 	0
+container_member	set x = 	0
+infra_header	set x = 	1	set x =<nil><nil>
+property	set x = y	0
+derived	set x = y	0
+method	set x = y	0
+method_paramless	set x = y	0
+container_member	set x = y	0
+infra_header	set x = y	1	set x = y<nil><nil>
+property	set x = y // c	0
+derived	set x = y // c	0
+method	set x = y // c	0
+method_paramless	set x = y // c	0
+container_member	set x = y // c	0
+infra_header	set x = y // c	1	set x = y<nil><nil>
+property	set x = y | f | g	0
+derived	set x = y | f | g	0
+method	set x = y | f | g	0
+method_paramless	set x = y | f | g	0
+container_member	set x = y | f | g	0
+infra_header	set x = y | f | g	1	set x = y | f | g<nil><nil>
+property	set-str x	0
+derived	set-str x	1	set-str x<nil><nil><nil>
+method	set-str x	0
+method_paramless	set-str x	1	set-str x<nil><nil><nil><nil>
+container_member	set-str x	1	set-str x<nil><nil><nil>
+infra_header	set-str x	1	set-str x<nil><nil>
+property	set-str x = y	0
+derived	set-str x = y	0
+method	set-str x = y	0
+method_paramless	set-str x = y	0
+container_member	set-str x = y	0
+infra_header	set-str x = y	1	set-str x = y<nil><nil>
+property	set-str x = a | b	0
+derived	set-str x = a | b	0
+method	set-str x = a | b	0
+method_paramless	set-str x = a | b	0
+container_member	set-str x = a | b	0
+infra_header	set-str x = a | b	1	set-str x = a | b<nil><nil>
+property	for x in	0
+derived	for x in	1	for x in<nil><nil><nil>
+method	for x in	0
+method_paramless	for x in	1	for x in<nil><nil><nil><nil>
+container_member	for x in	1	for x in<nil><nil><nil>
+infra_header	for x in	1	for x in<nil><nil>
+property	for in y	0
+derived	for in y	1	for in y<nil><nil><nil>
+method	for in y	0
+method_paramless	for in y	1	for in y<nil><nil><nil><nil>
+container_member	for in y	1	for in y<nil><nil><nil>
+infra_header	for in y	1	for in y<nil><nil>
+property	for x in y z	0
+derived	for x in y z	1	for x in y z<nil><nil><nil>
+method	for x in y z	0
+method_paramless	for x in y z	1	for x in y z<nil><nil><nil><nil>
+container_member	for x in y z	1	for x in y z<nil><nil><nil>
+infra_header	for x in y z	1	for x in y z<nil><nil>
+property	for obj.prop in items	0
+derived	for obj.prop in items	0
+method	for obj.prop in items	0
+method_paramless	for obj.prop in items	0
+container_member	for obj.prop in items	0
+infra_header	for obj.prop in items	1	for obj.prop in items<nil><nil>
+property	stop-render x	0
+derived	stop-render x	1	stop-render x<nil><nil><nil>
+method	stop-render x	0
+method_paramless	stop-render x	1	stop-render x<nil><nil><nil><nil>
+container_member	stop-render x	1	stop-render x<nil><nil><nil>
+infra_header	stop-render x	1	stop-render x<nil><nil>
+property	spaceless // c	0
+derived	spaceless // c	1	spaceless <nil><nil><nil>
+method	spaceless // c	0
+method_paramless	spaceless // c	1	spaceless <nil><nil><nil><nil>
+container_member	spaceless // c	1	spaceless <nil><nil><nil>
+infra_header	spaceless // c	1	spaceless<nil><nil>
+property	spacelessx	0
+derived	spacelessx	1	spacelessx<nil><nil><nil>
+method	spacelessx	0
+method_paramless	spacelessx	1	spacelessx<nil><nil><nil><nil>
+container_member	spacelessx	1	spacelessx<nil><nil><nil>
+infra_header	spacelessx	1	spacelessx<nil><nil>
+property	call f(x: 1)	0
+derived	call f(x: 1)	1	call fx: 1<nil><nil>
+method	call f(x: 1)	1	call fx: 1<nil><nil><nil><nil>
+method_paramless	call f(x: 1)	1	call f<nil>x: 1<nil><nil>
+container_member	call f(x: 1)	1	call fx: 1<nil><nil>
+infra_header	call f(x: 1)	0
+property	call f()	0
+derived	call f()	1	call f<nil><nil>
+method	call f()	1	call f<nil><nil><nil><nil>
+method_paramless	call f()	1	call f<nil><nil><nil>
+container_member	call f()	1	call f<nil><nil>
+infra_header	call f()	0
+property	call f	0
+derived	call f	1	call f<nil><nil><nil>
+method	call f	0
+method_paramless	call f	1	call f<nil><nil><nil><nil>
+container_member	call f	1	call f<nil><nil><nil>
+infra_header	call f	1	call f<nil><nil>
+property	fatal-error boom	0
+derived	fatal-error boom	1	fatal-error boom<nil><nil><nil>
+method	fatal-error boom	0
+method_paramless	fatal-error boom	1	fatal-error boom<nil><nil><nil><nil>
+container_member	fatal-error boom	1	fatal-error boom<nil><nil><nil>
+infra_header	fatal-error boom	1	fatal-error boom<nil><nil>
+property	console-log hi	0
+derived	console-log hi	1	console-log hi<nil><nil><nil>
+method	console-log hi	0
+method_paramless	console-log hi	1	console-log hi<nil><nil><nil><nil>
+container_member	console-log hi	1	console-log hi<nil><nil><nil>
+infra_header	console-log hi	1	console-log hi<nil><nil>
+property	announce hi	0
+derived	announce hi	1	announce hi<nil><nil><nil>
+method	announce hi	0
+method_paramless	announce hi	1	announce hi<nil><nil><nil><nil>
+container_member	announce hi	1	announce hi<nil><nil><nil>
+infra_header	announce hi	1	announce hi<nil><nil>
+property	Kafka [type] #tag -- desc	0
+derived	Kafka [type] #tag -- desc	0
+method	Kafka [type] #tag -- desc	0
+method_paramless	Kafka [type] #tag -- desc	0
+container_member	Kafka [type] #tag -- desc	0
+infra_header	Kafka [type] #tag -- desc	0
+property	Name #a #b	0
+derived	Name #a #b	1	Name <nil><nil>#a #b
+method	Name #a #b	0
+method_paramless	Name #a #b	1	Name <nil><nil><nil>#a #b
+container_member	Name #a #b	1	Name <nil><nil>#a #b
+infra_header	Name #a #b	1	Name<nil>#a #b
+property	Name [type]	0
+derived	Name [type]	1	Name <nil>[type]<nil>
+method	Name [type]	0
+method_paramless	Name [type]	1	Name <nil><nil>[type]<nil>
+container_member	Name [type]	1	Name <nil>[type]<nil>
+infra_header	Name [type]	1	Nametype<nil>
+property	Name (attr) #t	0
+derived	Name (attr) #t	1	Name attr<nil>#t
+method	Name (attr) #t	1	Name attr<nil><nil><nil>#t
+method_paramless	Name (attr) #t	1	Name <nil>attr<nil>#t
+container_member	Name (attr) #t	1	Name attr<nil>#t
+infra_header	Name (attr) #t	0
+property	Name // comment	0
+derived	Name // comment	1	Name <nil><nil><nil>
+method	Name // comment	0
+method_paramless	Name // comment	1	Name <nil><nil><nil><nil>
+container_member	Name // comment	1	Name <nil><nil><nil>
+infra_header	Name // comment	1	Name<nil><nil>
+property	Name -- desc	0
+derived	Name -- desc	1	Name -- desc<nil><nil><nil>
+method	Name -- desc	0
+method_paramless	Name -- desc	1	Name -- desc<nil><nil><nil><nil>
+container_member	Name -- desc	1	Name -- desc<nil><nil><nil>
+infra_header	Name -- desc	0
+property	Name [type] extra	0
+derived	Name [type] extra	0
+method	Name [type] extra	0
+method_paramless	Name [type] extra	0
+container_member	Name [type] extra	0
+infra_header	Name [type] extra	0
+property	x: Int	1	xInt<nil><nil><nil><nil><nil><nil><nil>
+derived	x: Int	0
+method	x: Int	0
+method_paramless	x: Int	1	xInt<nil><nil><nil>
+container_member	x: Int	0
+infra_header	x: Int	1	x: Int<nil><nil>
+property	x:	Int	1	xInt<nil><nil><nil><nil><nil><nil><nil>
+derived	x:	Int	0
+method	x:	Int	0
+method_paramless	x:	Int	1	xInt<nil><nil><nil>
+container_member	x:	Int	0
+infra_header	x:	Int	1	x:	Int<nil><nil>
+property	١٢٣	0
+derived	١٢٣	0
+method	١٢٣	0
+method_paramless	١٢٣	0
+container_member	١٢٣	0
+infra_header	١٢٣	1	١٢٣<nil><nil>
+property	x: Int = ١٢٣	1	xInt <nil>١٢٣<nil><nil><nil><nil><nil>
+derived	x: Int = ١٢٣	0
+method	x: Int = ١٢٣	0
+method_paramless	x: Int = ١٢٣	0
+container_member	x: Int = ١٢٣	0
+infra_header	x: Int = ١٢٣	1	x: Int = ١٢٣<nil><nil>
+property	#café #naïve	0
+derived	#café #naïve	0
+method	#café #naïve	0
+method_paramless	#café #naïve	0
+container_member	#café #naïve	0
+infra_header	#café #naïve	0
+property	a b: Int	0
+derived	a b: Int	0
+method	a b: Int	0
+method_paramless	a b: Int	0
+container_member	a b: Int	0
+infra_header	a b: Int	1	a b: Int<nil><nil>
+property	SalesOrder	0
+derived	SalesOrder	1	SalesOrder<nil><nil><nil>
+method	SalesOrder	0
+method_paramless	SalesOrder	1	SalesOrder<nil><nil><nil><nil>
+container_member	SalesOrder	1	SalesOrder<nil><nil><nil>
+infra_header	SalesOrder	1	SalesOrder<nil><nil>
+property	sales order	0
+derived	sales order	1	sales order<nil><nil><nil>
+method	sales order	0
+method_paramless	sales order	1	sales order<nil><nil><nil><nil>
+container_member	sales order	1	sales order<nil><nil><nil>
+infra_header	sales order	1	sales order<nil><nil>
+property	sales-order	0
+derived	sales-order	1	sales-order<nil><nil><nil>
+method	sales-order	0
+method_paramless	sales-order	1	sales-order<nil><nil><nil><nil>
+container_member	sales-order	1	sales-order<nil><nil><nil>
+infra_header	sales-order	1	sales-order<nil><nil>
+property	sales_order	0
+derived	sales_order	1	sales_order<nil><nil><nil>
+method	sales_order	0
+method_paramless	sales_order	1	sales_order<nil><nil><nil><nil>
+container_member	sales_order	1	sales_order<nil><nil><nil>
+infra_header	sales_order	1	sales_order<nil><nil>
+property	Order2Go	0
+derived	Order2Go	1	Order2Go<nil><nil><nil>
+method	Order2Go	0
+method_paramless	Order2Go	1	Order2Go<nil><nil><nil><nil>
+container_member	Order2Go	1	Order2Go<nil><nil><nil>
+infra_header	Order2Go	1	Order2Go<nil><nil>
+property	ABCDef	0
+derived	ABCDef	1	ABCDef<nil><nil><nil>
+method	ABCDef	0
+method_paramless	ABCDef	1	ABCDef<nil><nil><nil><nil>
+container_member	ABCDef	1	ABCDef<nil><nil><nil>
+infra_header	ABCDef	1	ABCDef<nil><nil>
+property	ABC	0
+derived	ABC	1	ABC<nil><nil><nil>
+method	ABC	0
+method_paramless	ABC	1	ABC<nil><nil><nil><nil>
+container_member	ABC	1	ABC<nil><nil><nil>
+infra_header	ABC	1	ABC<nil><nil>
+property	abcDEF	0
+derived	abcDEF	1	abcDEF<nil><nil><nil>
+method	abcDEF	0
+method_paramless	abcDEF	1	abcDEF<nil><nil><nil><nil>
+container_member	abcDEF	1	abcDEF<nil><nil><nil>
+infra_header	abcDEF	1	abcDEF<nil><nil>
+property	a1B2	0
+derived	a1B2	1	a1B2<nil><nil><nil>
+method	a1B2	0
+method_paramless	a1B2	1	a1B2<nil><nil><nil><nil>
+container_member	a1B2	1	a1B2<nil><nil><nil>
+infra_header	a1B2	1	a1B2<nil><nil>
+property	1stItem	0
+derived	1stItem	0
+method	1stItem	0
+method_paramless	1stItem	0
+container_member	1stItem	0
+infra_header	1stItem	1	1stItem<nil><nil>
+property	9lives	0
+derived	9lives	0
+method	9lives	0
+method_paramless	9lives	0
+container_member	9lives	0
+infra_header	9lives	1	9lives<nil><nil>
+property	snake_case_already	0
+derived	snake_case_already	1	snake_case_already<nil><nil><nil>
+method	snake_case_already	0
+method_paramless	snake_case_already	1	snake_case_already<nil><nil><nil><nil>
+container_member	snake_case_already	1	snake_case_already<nil><nil><nil>
+infra_header	snake_case_already	1	snake_case_already<nil><nil>
+property	kebab-case-already	0
+derived	kebab-case-already	1	kebab-case-already<nil><nil><nil>
+method	kebab-case-already	0
+method_paramless	kebab-case-already	1	kebab-case-already<nil><nil><nil><nil>
+container_member	kebab-case-already	1	kebab-case-already<nil><nil><nil>
+infra_header	kebab-case-already	1	kebab-case-already<nil><nil>
+property	with space	0
+derived	with space	1	with space<nil><nil><nil>
+method	with space	0
+method_paramless	with space	1	with space<nil><nil><nil><nil>
+container_member	with space	1	with space<nil><nil><nil>
+infra_header	with space	1	with space<nil><nil>
+property	  lead trail  	0
+derived	  lead trail  	0
+method	  lead trail  	0
+method_paramless	  lead trail  	0
+container_member	  lead trail  	0
+infra_header	  lead trail  	1	lead trail<nil><nil>
+property	under_score	0
+derived	under_score	1	under_score<nil><nil><nil>
+method	under_score	0
+method_paramless	under_score	1	under_score<nil><nil><nil><nil>
+container_member	under_score	1	under_score<nil><nil><nil>
+infra_header	under_score	1	under_score<nil><nil>
+property	dot.name	0
+derived	dot.name	0
+method	dot.name	0
+method_paramless	dot.name	0
+container_member	dot.name	0
+infra_header	dot.name	1	dot.name<nil><nil>
+property	com.example app	0
+derived	com.example app	0
+method	com.example app	0
+method_paramless	com.example app	0
+container_member	com.example app	0
+infra_header	com.example app	1	com.example app<nil><nil>
+property	my/package	0
+derived	my/package	0
+method	my/package	0
+method_paramless	my/package	0
+container_member	my/package	0
+infra_header	my/package	1	my/package<nil><nil>
+property	a--b	0
+derived	a--b	1	a--b<nil><nil><nil>
+method	a--b	0
+method_paramless	a--b	1	a--b<nil><nil><nil><nil>
+container_member	a--b	1	a--b<nil><nil><nil>
+infra_header	a--b	1	a--b<nil><nil>
+property	x!!y	0
+derived	x!!y	0
+method	x!!y	0
+method_paramless	x!!y	0
+container_member	x!!y	0
+infra_header	x!!y	1	x!!y<nil><nil>
+property	XMLHttpRequest	0
+derived	XMLHttpRequest	1	XMLHttpRequest<nil><nil><nil>
+method	XMLHttpRequest	0
+method_paramless	XMLHttpRequest	1	XMLHttpRequest<nil><nil><nil><nil>
+container_member	XMLHttpRequest	1	XMLHttpRequest<nil><nil><nil>
+infra_header	XMLHttpRequest	1	XMLHttpRequest<nil><nil>
+property	version2Final	0
+derived	version2Final	1	version2Final<nil><nil><nil>
+method	version2Final	0
+method_paramless	version2Final	1	version2Final<nil><nil><nil><nil>
+container_member	version2Final	1	version2Final<nil><nil><nil>
+infra_header	version2Final	1	version2Final<nil><nil>
+property	getHTTP2Response	0
+derived	getHTTP2Response	1	getHTTP2Response<nil><nil><nil>
+method	getHTTP2Response	0
+method_paramless	getHTTP2Response	1	getHTTP2Response<nil><nil><nil><nil>
+container_member	getHTTP2Response	1	getHTTP2Response<nil><nil><nil>
+infra_header	getHTTP2Response	1	getHTTP2Response<nil><nil>
+property	simple	0
+derived	simple	1	simple<nil><nil><nil>
+method	simple	0
+method_paramless	simple	1	simple<nil><nil><nil><nil>
+container_member	simple	1	simple<nil><nil><nil>
+infra_header	simple	1	simple<nil><nil>
+property	A	0
+derived	A	1	A<nil><nil><nil>
+method	A	0
+method_paramless	A	1	A<nil><nil><nil><nil>
+container_member	A	1	A<nil><nil><nil>
+infra_header	A	1	A<nil><nil>
+property	z9	0
+derived	z9	1	z9<nil><nil><nil>
+method	z9	0
+method_paramless	z9	1	z9<nil><nil><nil><nil>
+container_member	z9	1	z9<nil><nil><nil>
+infra_header	z9	1	z9<nil><nil>
+property	0	0
+derived	0	0
+method	0	0
+method_paramless	0	0
+container_member	0	0
+infra_header	0	1	0<nil><nil>
+property	99 bottles	0
+derived	99 bottles	0
+method	99 bottles	0
+method_paramless	99 bottles	0
+container_member	99 bottles	0
+infra_header	99 bottles	1	99 bottles<nil><nil>
+property	café au lait	0
+derived	café au lait	0
+method	café au lait	0
+method_paramless	café au lait	0
+container_member	café au lait	0
+infra_header	café au lait	1	café au lait<nil><nil>
+property	naïve	0
+derived	naïve	0
+method	naïve	0
+method_paramless	naïve	0
+container_member	naïve	0
+infra_header	naïve	1	naïve<nil><nil>
+property	order-id-2	0
+derived	order-id-2	1	order-id-2<nil><nil><nil>
+method	order-id-2	0
+method_paramless	order-id-2	1	order-id-2<nil><nil><nil><nil>
+container_member	order-id-2	1	order-id-2<nil><nil><nil>
+infra_header	order-id-2	1	order-id-2<nil><nil>
+property	Sales Order Item	0
+derived	Sales Order Item	1	Sales Order Item<nil><nil><nil>
+method	Sales Order Item	0
+method_paramless	Sales Order Item	1	Sales Order Item<nil><nil><nil><nil>
+container_member	Sales Order Item	1	Sales Order Item<nil><nil><nil>
+infra_header	Sales Order Item	1	Sales Order Item<nil><nil>
+property	sales  double space	0
+derived	sales  double space	1	sales  double space<nil><nil><nil>
+method	sales  double space	0
+method_paramless	sales  double space	1	sales  double space<nil><nil><nil><nil>
+container_member	sales  double space	1	sales  double space<nil><nil><nil>
+infra_header	sales  double space	1	sales  double space<nil><nil>
+property	tab	here	0
+derived	tab	here	0
+method	tab	here	0
+method_paramless	tab	here	0
+container_member	tab	here	0
+infra_header	tab	here	1	tab	here<nil><nil>
+property	under_score_mix ed	0
+derived	under_score_mix ed	1	under_score_mix ed<nil><nil><nil>
+method	under_score_mix ed	0
+method_paramless	under_score_mix ed	1	under_score_mix ed<nil><nil><nil><nil>
+container_member	under_score_mix ed	1	under_score_mix ed<nil><nil><nil>
+infra_header	under_score_mix ed	1	under_score_mix ed<nil><nil>
+property	hyphen-and_underscore mix	0
+derived	hyphen-and_underscore mix	1	hyphen-and_underscore mix<nil><nil><nil>
+method	hyphen-and_underscore mix	0
+method_paramless	hyphen-and_underscore mix	1	hyphen-and_underscore mix<nil><nil><nil><nil>
+container_member	hyphen-and_underscore mix	1	hyphen-and_underscore mix<nil><nil><nil>
+infra_header	hyphen-and_underscore mix	1	hyphen-and_underscore mix<nil><nil>

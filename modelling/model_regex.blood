@@ -1,0 +1,904 @@
+namespace modelhike
+
+
+pub fn mh_whitespace() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.whitespaces()
+    }
+}
+
+pub fn mh_whitespace1() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.whitespaces1()
+    }
+}
+
+pub fn mh_non_whitespace() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.one_or_more { q =>
+            q.non_whitespace()
+        }
+    }
+}
+
+pub fn mh_anything() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.one_or_more_reluctant { q =>
+            q.any()
+        }
+    }
+}
+
+pub fn mh_any_star() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.zero_or_more { q =>
+            q.any()
+        }
+    }
+}
+
+pub fn mh_ident_start() -> regex_builder.Pat {
+    regex_builder.char_class { cc =>
+        cc.any_of("_")
+        cc.range('A', 'Z')
+        cc.range('a', 'z')
+    }
+}
+
+pub fn mh_object_start() -> regex_builder.Pat {
+    regex_builder.char_class { cc =>
+        cc.any_of("@_")
+        cc.range('A', 'Z')
+        cc.range('a', 'z')
+    }
+}
+
+pub fn mh_ident_tail(chars: str) -> regex_builder.Pat {
+    regex_builder.char_class { cc =>
+        cc.any_of(chars)
+        cc.range('A', 'Z')
+        cc.range('a', 'z')
+        cc.range('0', '9')
+    }
+}
+
+pub fn mh_name_with_whitespace() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.add(mh_ident_start())
+        p.zero_or_more_pat(mh_ident_tail("_- "))
+    }
+}
+
+pub fn mh_variable() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.add(mh_ident_start())
+        p.zero_or_more_pat(mh_ident_tail("_-"))
+    }
+}
+
+pub fn mh_object_property() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.add(mh_object_start())
+        p.zero_or_more_pat(mh_ident_tail("._-"))
+    }
+}
+
+pub fn mh_variable_or_object_property() -> regex_builder.Pat {
+    regex_builder.choice { c =>
+        c.add(mh_object_property())
+        c.add(mh_variable())
+    }
+}
+
+pub fn mh_integer() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.one_or_more { q =>
+            q.digit()
+        }
+    }
+}
+
+pub fn mh_double() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.add(mh_integer())
+        p.lit(".")
+        p.add(mh_integer())
+    }
+}
+
+pub fn mh_double_literal_capturing() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.capture_pat(mh_double())
+    }
+}
+
+pub fn mh_integer_literal_capturing() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.capture_pat(mh_integer())
+    }
+}
+
+pub fn mh_number_literal_capturing() -> regex_builder.Pat {
+    regex_builder.choice { c =>
+        c.add(mh_double_literal_capturing())
+        c.add(mh_integer_literal_capturing())
+    }
+}
+
+pub fn mh_single_quoted_string() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.lit("'")
+        p.zero_or_more { q =>
+            q.none_of("'")
+        }
+        p.lit("'")
+    }
+}
+
+pub fn mh_double_quoted_string() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.lit("\"")
+        p.zero_or_more { q =>
+            q.none_of("\"")
+        }
+        p.lit("\"")
+    }
+}
+
+pub fn mh_string_literal() -> regex_builder.Pat {
+    regex_builder.choice { c =>
+        c.add(mh_single_quoted_string())
+        c.add(mh_double_quoted_string())
+    }
+}
+
+pub fn mh_single_quoted_string_capturing() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.lit("'")
+        p.capture { q =>
+            q.zero_or_more { r =>
+                r.none_of("'")
+            }
+        }
+        p.lit("'")
+    }
+}
+
+pub fn mh_double_quoted_string_capturing() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.lit("\"")
+        p.capture { q =>
+            q.zero_or_more { r =>
+                r.none_of("\"")
+            }
+        }
+        p.lit("\"")
+    }
+}
+
+pub fn mh_string_literal_capturing() -> regex_builder.Pat {
+    regex_builder.choice { c =>
+        c.add(mh_single_quoted_string_capturing())
+        c.add(mh_double_quoted_string_capturing())
+    }
+}
+
+pub fn mh_function_name() -> regex_builder.Pat {
+    mh_name_with_whitespace()
+}
+
+pub fn mh_function_name_capturing() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.capture_pat(mh_function_name())
+    }
+}
+
+pub fn mh_valid_value() -> regex_builder.Pat {
+    regex_builder.choice { c =>
+        c.add(mh_double())
+        c.add(mh_integer())
+        c.add(mh_string_literal())
+        c.add(mh_object_property())
+        c.add(mh_variable())
+    }
+}
+
+pub fn mh_valid_string_value() -> regex_builder.Pat {
+    regex_builder.choice { c =>
+        c.add(mh_string_literal())
+        c.add(mh_object_property())
+        c.add(mh_variable())
+    }
+}
+
+pub fn mh_comments() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.whitespaces()
+        p.optional { q =>
+            q.lit("//")
+            q.add(mh_any_star())
+        }
+    }
+}
+
+pub fn mh_anything_till_comments_capturing() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.capture { q =>
+            q.one_or_more { r =>
+                r.neg_lookahead_lit("//")
+                r.any()
+            }
+        }
+    }
+}
+
+pub fn mh_modifiers_for_expression_capturing() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.whitespaces()
+        p.optional { q =>
+            q.lit("|")
+            q.add(mh_anything_till_comments_capturing())
+            q.whitespaces()
+        }
+    }
+}
+
+pub fn mh_type_start() -> regex_builder.Pat {
+    regex_builder.char_class { cc =>
+        cc.range('A', 'Z')
+        cc.range('a', 'z')
+    }
+}
+
+pub fn mh_property_type() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.add(mh_type_start())
+        p.zero_or_more_pat(mh_ident_tail("_-@ .\","))
+    }
+}
+
+pub fn mh_parameter_type() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.add(mh_type_start())
+        p.zero_or_more_pat(mh_ident_tail("_-@ .\""))
+    }
+}
+
+pub fn mh_named_parameter_capturing() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.capture_pat(mh_variable())
+        p.whitespaces()
+        p.lit(":")
+        p.whitespaces()
+        p.capture { q =>
+            q.add(mh_parameter_type())
+            q.optional_lit("[]")
+        }
+    }
+}
+
+pub fn mh_named_parameters_capturing() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.whitespaces()
+        p.add(mh_named_parameter_capturing())
+        p.whitespaces()
+        p.optional_lit(",")
+        p.whitespaces()
+    }
+}
+
+pub fn mh_named_argument_capturing() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.capture_pat(mh_variable())
+        p.whitespaces()
+        p.lit(":")
+        p.whitespaces()
+        p.capture_pat(mh_valid_value())
+    }
+}
+
+pub fn mh_named_arguments_capturing() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.whitespaces()
+        p.add(mh_named_argument_capturing())
+        p.whitespaces()
+        p.optional_lit(",")
+        p.whitespaces()
+    }
+}
+
+pub fn mh_unnamed_argument_capturing() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.capture_pat(mh_valid_value())
+    }
+}
+
+pub fn mh_unnamed_arguments_capturing() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.whitespaces()
+        p.add(mh_unnamed_argument_capturing())
+        p.whitespaces()
+        p.optional_lit(",")
+        p.whitespaces()
+    }
+}
+
+pub fn mh_named_argument() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.add(mh_variable())
+        p.whitespaces()
+        p.lit(":")
+        p.whitespaces()
+        p.add(mh_valid_value())
+    }
+}
+
+pub fn mh_unnamed_argument() -> regex_builder.Pat {
+    mh_valid_value()
+}
+
+pub fn mh_named_arguments() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.zero_or_more { q =>
+            q.whitespaces()
+            q.add(mh_named_argument())
+            q.whitespaces()
+            q.optional_lit(",")
+            q.whitespaces()
+        }
+    }
+}
+
+pub fn mh_unnamed_arguments() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.zero_or_more { q =>
+            q.whitespaces()
+            q.add(mh_unnamed_argument())
+            q.whitespaces()
+            q.optional_lit(",")
+            q.whitespaces()
+        }
+    }
+}
+
+pub fn mh_function_invocation_capturing() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.capture_pat(mh_function_name())
+        p.lit("(")
+        p.whitespaces()
+        p.capture { q =>
+            q.zero_or_more_reluctant { r =>
+                r.any()
+            }
+        }
+        p.whitespaces()
+        p.lit(")")
+    }
+}
+
+pub fn mh_function_invocation_unnamed_args_capturing() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.capture_pat(mh_function_name())
+        p.whitespaces()
+        p.lit("(")
+        p.whitespaces()
+        p.capture_pat(mh_unnamed_arguments())
+        p.whitespaces()
+        p.lit(")")
+        p.add(mh_comments())
+    }
+}
+
+pub fn mh_function_invocation_named_args_capturing() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.capture_pat(mh_function_name())
+        p.lit("(")
+        p.capture_pat(mh_named_arguments())
+        p.lit(")")
+    }
+}
+
+pub fn mh_tag_args() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.zero_or_more { q =>
+            q.whitespaces()
+            q.add(mh_valid_value())
+            q.whitespaces()
+            q.optional_lit(",")
+            q.whitespaces()
+        }
+    }
+}
+
+pub fn mh_tags() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.one_or_more { q =>
+            q.whitespaces()
+            q.lit("#")
+            q.add(mh_variable())
+            q.optional { r =>
+                r.whitespaces()
+                r.lit("(")
+                r.whitespaces()
+                r.add(mh_tag_args())
+                r.whitespaces()
+                r.lit(")")
+            }
+        }
+    }
+}
+
+pub fn mh_tags_capturing() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.one_or_more { q =>
+            q.whitespaces()
+            q.lit("#")
+            q.capture_pat(mh_variable())
+            q.optional { r =>
+                r.whitespaces()
+                r.lit("(")
+                r.whitespaces()
+                r.capture_pat(mh_tag_args())
+                r.whitespaces()
+                r.lit(")")
+            }
+        }
+    }
+}
+
+pub fn mh_tag_item_capturing() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.whitespaces()
+        p.lit("#")
+        p.capture_pat(mh_variable())
+        p.optional { q =>
+            q.whitespaces()
+            q.lit("(")
+            q.whitespaces()
+            q.capture_pat(mh_tag_args())
+            q.whitespaces()
+            q.lit(")")
+        }
+    }
+}
+
+pub fn mh_bracket_segment() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.optional { q =>
+            q.whitespaces()
+        }
+        p.lit("[")
+        p.zero_or_more { q =>
+            q.neg_lookahead_lit("]")
+            q.any()
+        }
+        p.lit("]")
+    }
+}
+
+pub fn mh_technical_implications_capturing() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.capture { q =>
+            q.one_or_more_pat(mh_bracket_segment())
+        }
+    }
+}
+
+pub fn mh_technical_implication_bracket_inner_capturing() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.optional { q =>
+            q.whitespaces()
+        }
+        p.lit("[")
+        p.capture { q =>
+            q.zero_or_more { r =>
+                r.neg_lookahead_lit("]")
+                r.any()
+            }
+        }
+        p.lit("]")
+    }
+}
+
+pub fn mh_property_valid_value_set() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.whitespaces()
+        p.lit("<")
+        p.capture { q =>
+            q.zero_or_more { r =>
+                r.whitespaces()
+                r.add(mh_valid_value())
+                r.whitespaces()
+                r.optional_lit(",")
+            }
+        }
+        p.lit(">")
+    }
+}
+
+pub fn mh_property_default_value_capturing() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.whitespaces()
+        p.lit("=")
+        p.whitespaces()
+        p.neg_lookahead_lit("<")
+        p.capture { q =>
+            q.one_or_more { r =>
+                r.choice { c =>
+                    c.add(mh_string_literal())
+                    c.alt { s =>
+                        s.neg_lookahead { t =>
+                            t.whitespaces()
+                            t.choice_of_literals(["<", "{", "(", "#", "//"])
+                        }
+                        s.any()
+                    }
+                }
+            }
+        }
+    }
+}
+
+pub fn mh_property_type_multiplicity() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.lit("[")
+        p.capture { q =>
+            q.optional { r =>
+                r.add(mh_integer())
+                r.lit("..")
+            }
+            q.lit("*")
+        }
+        p.lit("]")
+    }
+}
+
+pub fn mh_attribute() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.add(mh_variable())
+        p.whitespaces()
+        p.optional { q =>
+            q.choice_of_literals([":", "="])
+            q.whitespaces()
+            q.add(mh_valid_value())
+        }
+    }
+}
+
+pub fn mh_attributes() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.whitespaces()
+        p.lit("(")
+        p.capture { q =>
+            q.zero_or_more { r =>
+                r.whitespaces()
+                r.add(mh_attribute())
+                r.whitespaces()
+                r.optional_lit(",")
+                r.whitespaces()
+            }
+        }
+        p.lit(")")
+        p.whitespaces()
+    }
+}
+
+pub fn mh_attribute_capturing() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.capture_pat(mh_name_with_whitespace())
+        p.whitespaces()
+        p.optional { q =>
+            q.choice_of_literals([":", "="])
+            q.whitespaces()
+            q.capture_pat(mh_valid_value())
+        }
+    }
+}
+
+pub fn mh_attributes_capturing() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.whitespaces()
+        p.add(mh_attribute_capturing())
+        p.whitespaces()
+        p.optional_lit(",")
+        p.whitespaces()
+    }
+}
+
+pub fn mh_property_constraint_value() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.one_or_more { q =>
+            q.neg_lookahead { r =>
+                r.whitespaces()
+                r.choice_of_literals([",", "}"])
+            }
+            q.any()
+        }
+    }
+}
+
+pub fn mh_property_constraints() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.whitespaces()
+        p.lit("{")
+        p.capture { q =>
+            q.zero_or_more { r =>
+                r.neg_lookahead_lit("}")
+                r.any()
+            }
+        }
+        p.lit("}")
+        p.whitespaces()
+    }
+}
+
+pub fn mh_property_constraint_capturing() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.whitespaces()
+        p.capture_pat(mh_name_with_whitespace())
+        p.whitespaces()
+        p.lit("=")
+        p.whitespaces()
+        p.capture_pat(mh_property_constraint_value())
+        p.whitespaces()
+        p.optional_lit(",")
+        p.whitespaces()
+    }
+}
+
+pub fn mh_property_capturing() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.capture_pat(mh_name_with_whitespace())
+        p.whitespaces()
+        p.lit(":")
+        p.whitespaces()
+        p.capture_pat(mh_property_type())
+        p.whitespaces()
+        p.optional_pat(mh_property_type_multiplicity())
+        p.optional_pat(mh_property_default_value_capturing())
+        p.optional_pat(mh_property_valid_value_set())
+        p.optional_pat(mh_property_constraints())
+        p.optional_pat(mh_attributes())
+        p.optional_pat(mh_technical_implications_capturing())
+        p.optional { q =>
+            q.capture_pat(mh_tags())
+        }
+        p.add(mh_comments())
+    }
+}
+
+pub fn mh_derived_property_capturing() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.capture_pat(mh_name_with_whitespace())
+        p.optional_pat(mh_attributes())
+        p.optional_pat(mh_technical_implications_capturing())
+        p.optional { q =>
+            q.capture_pat(mh_tags())
+        }
+        p.add(mh_comments())
+    }
+}
+
+pub fn mh_method_return_suffix(mut p: regex_builder.Builder) {
+    p.optional { q =>
+        q.whitespaces()
+        q.lit(":")
+        q.whitespaces()
+        q.capture { r =>
+            r.add(mh_property_type())
+            r.optional_lit("[]")
+        }
+    }
+}
+
+pub fn mh_member_suffix(mut p: regex_builder.Builder) {
+    p.whitespaces()
+    p.optional_pat(mh_attributes())
+    p.whitespaces()
+    p.optional_pat(mh_technical_implications_capturing())
+    p.whitespaces()
+    p.optional { q =>
+        q.capture_pat(mh_tags())
+    }
+    p.add(mh_comments())
+}
+
+pub fn mh_method_capturing() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.capture_pat(mh_function_name())
+        p.whitespaces()
+        p.lit("(")
+        p.whitespaces()
+        p.capture { q =>
+            q.zero_or_more_reluctant { r =>
+                r.any()
+            }
+        }
+        p.whitespaces()
+        p.lit(")")
+        mh_method_return_suffix(mut p)
+        mh_member_suffix(mut p)
+    }
+}
+
+pub fn mh_method_paramless_capturing() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.capture_pat(mh_function_name())
+        mh_method_return_suffix(mut p)
+        mh_member_suffix(mut p)
+    }
+}
+
+pub fn mh_method_argument_capturing() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.capture_pat(mh_variable())
+        p.whitespaces()
+        p.lit(":")
+        p.whitespaces()
+        p.capture_pat(mh_property_type())
+    }
+}
+
+pub fn mh_method_arguments_capturing() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.whitespaces()
+        p.add(mh_method_argument_capturing())
+        p.whitespaces()
+        p.optional_lit(",")
+        p.whitespaces()
+    }
+}
+
+pub fn mh_container_member_capturing() -> regex_builder.Pat {
+    mh_derived_property_capturing()
+}
+
+pub fn mh_token_open_paren() -> regex_builder.Pat {
+    regex_builder.lit("(")
+}
+
+pub fn mh_token_close_paren() -> regex_builder.Pat {
+    regex_builder.lit(")")
+}
+
+pub fn mh_token_word_run() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.one_or_more { q =>
+            q.negated_char_class { cc =>
+                cc.any_of("()[]\"'")
+                cc.whitespace()
+            }
+        }
+    }
+}
+
+pub fn mh_inline_fn_call_regex() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.optional { q =>
+            q.lit("={{")
+            q.capture { r =>
+                r.zero_or_more { s =>
+                    s.neg_lookahead_lit("}}=")
+                    s.any()
+                }
+            }
+            q.lit("}}=")
+        }
+    }
+}
+
+pub fn mh_print_expression_regex() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.optional { q =>
+            q.lit("{{")
+            q.capture { r =>
+                r.zero_or_more { s =>
+                    s.neg_lookahead_lit("}}")
+                    s.any()
+                }
+            }
+            q.lit("}}")
+        }
+    }
+}
+
+pub fn mh_content_line_regex() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.capture { q =>
+            q.zero_or_more { r =>
+                r.neg_lookahead_lit("={{")
+                r.neg_lookahead_lit("{{")
+                r.any()
+            }
+        }
+        p.add(mh_inline_fn_call_regex())
+        p.add(mh_print_expression_regex())
+    }
+}
+
+pub fn mh_print_expression_content_regex() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.whitespaces()
+        p.capture_pat(mh_anything())
+        p.add(mh_modifiers_for_expression_capturing())
+    }
+}
+
+pub fn mh_infra_type_capture() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.capture { q =>
+            q.one_or_more { r =>
+                r.neg_lookahead_lit("]")
+                r.any()
+            }
+        }
+    }
+}
+
+pub fn mh_infra_header() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.capture { q =>
+            q.one_or_more { r =>
+                r.neg_lookahead { s =>
+                    s.choice_of_literals(["[", "#", "(", "//", " -- "])
+                }
+                r.any()
+            }
+        }
+        p.optional { q =>
+            q.whitespaces()
+            q.lit("[")
+            q.add(mh_infra_type_capture())
+            q.lit("]")
+        }
+        p.optional { q =>
+            q.capture_pat(mh_tags())
+        }
+        p.add(mh_comments())
+    }
+}
+
+pub fn mh_custom_list_api_single_property() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.lit("list by")
+        p.whitespaces()
+        p.capture_pat(mh_name_with_whitespace())
+        p.add(mh_comments())
+    }
+}
+
+pub fn mh_custom_list_api_with_condition() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.lit("list by")
+        p.whitespaces()
+        p.capture_pat(mh_name_with_whitespace())
+        p.whitespaces()
+        p.capture { q =>
+            q.choice_of_literals(["and", "or"])
+        }
+        p.whitespaces()
+        p.capture { q =>
+            q.add(mh_name_with_whitespace())
+            q.optional_lit("[]")
+        }
+        p.add(mh_comments())
+    }
+}
+
+pub fn mh_variable_value() -> regex_builder.Pat {
+    mh_valid_value()
+}
+
+pub fn mh_attribute_separator() -> regex_builder.Pat {
+    regex_builder.choice_of_literals([":", "="])
+}
+
+pub fn mh_property_constraint() -> regex_builder.Pat {
+    regex_builder.build { p =>
+        p.add(mh_name_with_whitespace())
+        p.whitespaces()
+        p.lit("=")
+        p.whitespaces()
+        p.add(mh_property_constraint_value())
+    }
+}

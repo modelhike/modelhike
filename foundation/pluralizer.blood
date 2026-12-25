@@ -1,0 +1,186 @@
+namespace modelhike
+
+/// English pluralization rules engine.
+///
+/// Rules compile case-insensitively and are tried in evaluation order,
+/// most specific first. Each rule applies as a global regex replacement
+/// with `$N` template semantics: an absent or unmatched capture group
+/// expands to the empty string. The first rule whose replacement output
+/// differs from the input wins; otherwise the word is returned unchanged.
+@derive(Copy)
+pub struct Pluralizer {}
+
+pub struct PluralRule {
+    pub pattern: str,
+    pub template: str,
+}
+
+/// Uncountable words, including the ten unchanging words (`sheep`,
+/// `deer`, ...) and the canonical list's verbatim duplicate of `ice` and
+/// typo `transporation`.
+pub fn plural_uncountables() -> Vec<str> {
+    let words: Vec<str> = [
+        "access", "accommodation", "adulthood", "advertising", "advice",
+        "aggression", "aid", "air", "alcohol", "anger", "applause",
+        "arithmetic", "art", "assistance", "athletics", "attention",
+        "bacon", "baggage", "ballet", "beauty", "beef", "beer", "biology",
+        "botany", "bread", "butter", "carbon", "cash", "chaos", "cheese",
+        "chess", "childhood", "clothing", "coal", "coffee", "commerce",
+        "compassion", "comprehension", "content", "corruption", "cotton",
+        "courage", "currency", "dancing", "danger", "data", "delight",
+        "dignity", "dirt", "distribution", "dust", "economics", "education",
+        "electricity", "employment", "engineering", "envy", "equipment",
+        "ethics", "evidence", "evolution", "faith", "fame", "fish", "flour", "flu",
+        "food", "freedom", "fuel", "fun", "furniture", "garbage", "garlic",
+        "genetics", "gold", "golf", "gossip", "grammar", "gratitude", "grief",
+        "ground", "guilt", "gymnastics", "hair", "happiness", "hardware",
+        "harm", "hate", "hatred", "health", "heat", "height", "help", "homework",
+        "honesty", "honey", "hospitality", "housework", "humour", "hunger",
+        "hydrogen", "ice", "ice", "cream", "importance", "inflation", "information",
+        "injustice", "innocence", "iron", "irony", "jealousy", "jelly", "judo",
+        "karate", "kindness", "knowledge", "labour", "lack", "laughter", "lava",
+        "leather", "leisure", "lightning", "linguistics", "litter", "livestock",
+        "logic", "loneliness", "luck", "luggage", "machinery", "magic",
+        "management", "mankind", "marble", "mathematics", "mayonnaise",
+        "measles", "meat", "methane", "milk", "money", "mud", "music", "nature",
+        "news", "nitrogen", "nonsense", "nurture", "nutrition", "obedience",
+        "obesity", "oil", "oxygen", "passion", "pasta", "patience", "permission",
+        "physics", "poetry", "pollution", "poverty", "power", "pronunciation",
+        "psychology", "publicity", "quartz", "racism", "rain", "relaxation",
+        "reliability", "research", "respect", "revenge", "rice", "rubbish",
+        "rum", "salad", "satire", "seaside", "shame", "shopping", "silence",
+        "sleep", "smoke", "smoking", "snow", "soap", "software", "soil",
+        "sorrow", "soup", "speed", "spelling", "steam", "stuff", "stupidity",
+        "sunshine", "symmetry", "tennis", "thirst", "thunder", "toast",
+        "tolerance", "toys", "traffic", "transporation", "travel", "trust", "understanding",
+        "unemployment", "unity", "validity", "veal", "vengeance", "violence",
+        "sheep", "deer", "moose", "swine", "bison", "corps", "means",
+        "series", "scissors", "species",
+    ]
+    words
+}
+
+/// All 45 rules in exact evaluation order, most specific first.
+pub fn plural_rules() -> Vec<PluralRule> {
+    let rules: Vec<PluralRule> = []
+    rules.push(PluralRule { pattern: "(th)is$", template: "$1ese" })
+    rules.push(PluralRule { pattern: "(th)at$", template: "$1ose" })
+    rules.push(PluralRule { pattern: "(millen)ium$", template: "$1ia" })
+    rules.push(PluralRule { pattern: "(l)eaf$", template: "$1eaves" })
+    rules.push(PluralRule { pattern: "(r)oof$", template: "$1oofs" })
+    rules.push(PluralRule { pattern: "(gen)us$", template: "$1era" })
+    rules.push(PluralRule { pattern: "(embarg)o$", template: "$1oes" })
+    rules.push(PluralRule { pattern: "arf$", template: "$1arves" })
+    rules.push(PluralRule { pattern: "^(b|tabl)eau$", template: "$1eaux" })
+    rules.push(PluralRule { pattern: "^(append|matr)ix$", template: "$1ices" })
+    rules.push(PluralRule { pattern: "^(ind)ex$", template: "$1ices" })
+    rules.push(PluralRule { pattern: "^(a)pparatus$", template: "$1pparatuses" })
+    rules.push(PluralRule { pattern: "^(a)lumna$", template: "$1lumnae" })
+    rules.push(PluralRule { pattern: "^(alg|vertebr|vit)a$", template: "$1ae" })
+    rules.push(PluralRule { pattern: "^(d)ie$", template: "$1ice" })
+    rules.push(PluralRule { pattern: "(m|l)ouse$", template: "$1ice" })
+    rules.push(PluralRule { pattern: "^(p)erson$", template: "$1eople" })
+    rules.push(PluralRule { pattern: "^(o)x$", template: "$1xen" })
+    rules.push(PluralRule { pattern: "^(c)hild$", template: "$1hildren" })
+    rules.push(PluralRule { pattern: "(g)oose$", template: "$1eese" })
+    rules.push(PluralRule { pattern: "(t)ooth$", template: "$1eeth" })
+    rules.push(PluralRule { pattern: "lf$", template: "$1lves" })
+    rules.push(PluralRule { pattern: "(f)oot$", template: "$1eet" })
+    rules.push(PluralRule { pattern: "^(|wo|work|fire)man$", template: "$1men" })
+    rules.push(PluralRule { pattern: "(potat|tomat|volcan)o$", template: "$1oes" })
+    rules.push(PluralRule { pattern: "(criteri|phenomen)on$", template: "$1a" })
+    rules.push(PluralRule { pattern: "(nebul)a", template: "$1ae" })
+    rules.push(PluralRule { pattern: "oof$", template: "$1ooves" })
+    rules.push(PluralRule { pattern: "ium$", template: "$1ia" })
+    rules.push(PluralRule { pattern: "um$", template: "$1a" })
+    rules.push(PluralRule { pattern: "oaf$", template: "$1oaves" })
+    rules.push(PluralRule { pattern: "(thie)f$", template: "$1ves" })
+    rules.push(PluralRule { pattern: "fe$", template: "$1ves" })
+    rules.push(PluralRule { pattern: "(buffal|carg|mosquit|torped|zer|vet|her|ech)o$", template: "$1oes" })
+    rules.push(PluralRule { pattern: "o$", template: "$1os" })
+    rules.push(PluralRule { pattern: "ch$", template: "$1ches" })
+    rules.push(PluralRule { pattern: "sis$", template: "$1ses" })
+    rules.push(PluralRule { pattern: "(corp)us$", template: "$1ora" })
+    rules.push(PluralRule { pattern: "(cact|nucle|alumn|bacill|fung|radi|stimul|syllab)us$", template: "$1i" })
+    rules.push(PluralRule { pattern: "(ax)is", template: "$1es" })
+    rules.push(PluralRule { pattern: "(sh|zz|ss)$", template: "$1es" })
+    rules.push(PluralRule { pattern: "x$", template: "$1xes" })
+    rules.push(PluralRule { pattern: "(t|r|l|b)y$", template: "$1ies" })
+    rules.push(PluralRule { pattern: "s$", template: "$1ses" })
+    rules.push(PluralRule { pattern: "$", template: "$1s" })
+    rules
+}
+
+/// Expands a `$N` template against one match: absent or unmatched
+/// capture groups expand to the empty string.
+priv fn pk_expand(template: str, m: regex_builder.Match, hay: str) -> str {
+    let out = std.text.Builder.new()
+    let bytes = std.bytes.of_str(template)
+    let n = bytes.len()
+    let i: u64 = 0
+    while i < n {
+        let c = bytes[i]
+        if c == '$' && i + 1 < n {
+            let d = bytes[i + 1]
+            if d >= '0' && d <= '9' {
+                let gidx: u64 = (d - '0').to_u64()
+                if gidx == 0 {
+                    let sp = m.span()
+                    out.push_str_range(hay, sp.lo, sp.hi - sp.lo)
+                } else if m.group_span(gidx) is .Some(sp) {
+                    out.push_str_range(hay, sp.lo, sp.hi - sp.lo)
+                }
+                i = i + 2
+                continue
+            }
+        }
+        out.push_byte(c)
+        i = i + 1
+    }
+    out.finish()
+}
+
+/// Global regex replacement of all non-overlapping matches in `input`.
+priv fn pk_replace_all(rx: regex_builder.Regex, template: str, input: str) -> str {
+    let matches = rx.find_all(input)
+    if matches.len() == 0 { return input.clone() }
+    let out = std.text.Builder.new()
+    let cursor: u64 = 0
+    for m in matches {
+        let sp = m.span()
+        if sp.lo > cursor {
+            out.push_str_range(input, cursor, sp.lo - cursor)
+        }
+        out.push_str(pk_expand(template, m, input))
+        cursor = sp.hi
+    }
+    if cursor < input.len() {
+        out.push_str_range(input, cursor, input.len() - cursor)
+    }
+    out.finish()
+}
+
+/// Applies one rule; yields a new string only when the replacement output
+/// differs from the input.
+priv fn pk_apply_rule(pattern: str, template: str, word: str) -> Option<str> {
+    let options = regex_builder.Options { case_insensitive: true }
+    if (try regex_builder.raw(pattern).compile_with(options)).ok() is .Some(rx) {
+        let replaced = pk_replace_all(rx, template, word)
+        if replaced != word { return .Some(replaced) }
+    }
+    .None
+}
+
+pub fn Pluralizer.apply(word: str) -> str {
+    if word.len() == 0 { return word.clone() }
+    let lowered = std.text.ascii_lower_str(word)
+    for u in plural_uncountables() {
+        if lowered == u { return word.clone() }
+    }
+    for rule in plural_rules() {
+        if pk_apply_rule(rule.pattern, rule.template, word) is .Some(out) {
+            return out
+        }
+    }
+    word.clone()
+}

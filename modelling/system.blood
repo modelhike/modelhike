@@ -1,0 +1,288 @@
+namespace modelhike
+
+priv fn system_split_once_byte(s: str, wanted: u8) -> Option<(str, str)> {
+    let bytes = std.bytes.of_str(s)
+    for i in 0..s.len() {
+        if bytes[i] == wanted {
+            let left = std.text.Builder.new()
+            left.push_str_range(s, 0, i)
+            let right = std.text.Builder.new()
+            right.push_str_range(s, i + 1, s.len() - i - 1)
+            return .Some((left.finish(), right.finish()))
+        }
+    }
+    .None
+}
+
+@derive(Eq, Show)
+pub struct InfraProperty {
+    pub key: str,
+    pub value: str,
+}
+
+@derive(Show)
+pub struct InfraNode {
+    pub givenname: str,
+    pub name: str,
+    pub node_type: Option<str>,
+    pub attributes: Vec<Attribute>,
+    pub technical_implications: Vec<str>,
+    pub tags: Vec<Tag>,
+    pub description: Option<str>,
+    pub properties: Vec<InfraProperty>,
+    pub span: SourceSpan,
+}
+
+pub fn InfraNode.new(givenname: str, move span: SourceSpan) -> InfraNode {
+    InfraNode {
+        givenname: std.text.trim(givenname),
+        name: ParserUtil.normalize_for_variable_name(givenname),
+        node_type: .None,
+        attributes: Vec.new<Attribute>(),
+        technical_implications: Vec.new<str>(),
+        tags: Vec.new<Tag>(),
+        description: .None,
+        properties: Vec.new<InfraProperty>(),
+        span,
+    }
+}
+
+pub fn InfraNodeParser.can_parse(parser: LineParser) -> bool {
+    let line = std.text.trim(parser.current_line())
+    if line.is_empty() || SystemParser.is_system_fence(line) { return false }
+    let bytes = std.bytes.of_str(line)
+    let first = bytes[0]
+    if !((first >= 'A' && first <= 'Z') || (first >= 'a' && first <= 'z') || first == '_') { return false }
+    LineParser.has_only(parser.lookahead_line(1), '+')
+}
+
+pub fn InfraNodeParser.parse(mut parser: LineParser) -> Option<InfraNode> {
+    if !InfraNodeParser.can_parse(parser) { return .None }
+    let span = parser.current_span(0)
+    let (header, inline_desc) = ParserUtil.extract_inline_description(parser.current_line())
+    let compiled = (try mh_infra_header().compile()).ok()
+    let found: Option<regex_builder.Match> = if compiled is .Some(rx) { rx.whole_match(header) } else { .None }
+    if found is .Some(m) {
+        let node_name = if m.group_owned(1, header) is .Some(value) { std.text.trim(value) } else { return .None }
+        let node = InfraNode.new(node_name, move span)
+        if m.group_owned(2, header) is .Some(node_type) { node.node_type = .Some(std.text.trim(node_type)) }
+        if m.group_owned(3, header) is .Some(tag_text) { node.tags = ParserUtil.parse_tags(tag_text) }
+        if inline_desc is .Some(desc) { node.description = .Some(desc) }
+        parser.skip_lines(2)
+        while parser.lines_remaining() {
+            let line = std.text.trim(parser.current_line())
+            if line.is_empty() || SystemParser.is_system_fence(line) || line.starts_with("+") { break }
+            if line.starts_with("//") { parser.skip_line(); continue }
+            if system_split_once_byte(line, '=') is .Some((key, value)) {
+                let key_trimmed = std.text.trim(key)
+                if key_trimmed.is_empty() { break }
+                node.properties.push(InfraProperty { key: key_trimmed, value: std.text.trim(value) })
+                parser.skip_line()
+                continue
+            }
+            break
+        }
+        return .Some(node)
+    }
+    .None
+}
+
+@derive(Show)
+pub struct VirtualGroup {
+    pub givenname: str,
+    pub name: str,
+    pub tags: Vec<Tag>,
+    pub technical_implications: Vec<str>,
+    pub container_refs: Vec<str>,
+    pub infra_nodes: Vec<InfraNode>,
+    pub lines: Vec<str>,
+    pub children: Vec<VirtualGroup>,
+    pub description: Option<str>,
+    pub span: SourceSpan,
+}
+
+pub fn VirtualGroup.new(givenname: str, move span: SourceSpan) -> VirtualGroup {
+    VirtualGroup {
+        givenname: std.text.trim(givenname),
+        name: ParserUtil.normalize_for_variable_name(givenname),
+        tags: Vec.new<Tag>(),
+        technical_implications: Vec.new<str>(),
+        container_refs: Vec.new<str>(),
+        infra_nodes: Vec.new<InfraNode>(),
+        lines: Vec.new<str>(),
+        children: Vec.new<VirtualGroup>(),
+        description: .None,
+        span,
+    }
+}
+
+pub fn VirtualGroupParser.is_fence(line: str) -> bool {
+    std.text.trim(line).starts_with("+---")
+}
+
+priv fn virtual_group_parse_body(mut parser: LineParser, mut group: VirtualGroup) {
+    while parser.lines_remaining() {
+        let line = std.text.trim(parser.current_line())
+        if line.is_empty() || LineParser.is_comment_line(line) { parser.skip_line(); continue }
+        if VirtualGroupParser.is_fence(line) && line.len() > 4 {
+            let parsed_child_group = VirtualGroupParser.parse(mut parser)
+            if parsed_child_group is .Some(child) { group.children.push(move child) }
+            continue
+        }
+        if ParserUtil.first_word(line) == "+" {
+            let rest = std.text.trim(ParserUtil.drop_first_word(line))
+            if !rest.is_empty() { group.container_refs.push(rest) }
+            parser.skip_line()
+            continue
+        }
+        if InfraNodeParser.can_parse(parser) {
+            let parsed_node = InfraNodeParser.parse(mut parser)
+            if parsed_node is .Some(node) { group.infra_nodes.push(move node) }
+            continue
+        }
+        group.lines.push(line)
+        parser.skip_line()
+    }
+}
+
+pub fn VirtualGroupParser.is_opening_fence(line: str) -> bool {
+    let t = std.text.trim(line)
+    t.starts_with("+---") && std.text.trim(ParserUtil.drop_first_word(t)).len() > 0 && t != "+---"
+}
+
+pub fn VirtualGroupParser.parse(mut parser: LineParser) -> Option<VirtualGroup> {
+    if !VirtualGroupParser.is_opening_fence(parser.current_line()) { return .None }
+    let span = parser.current_span(0)
+    let (header, inline_desc) = ParserUtil.extract_inline_description(parser.current_line())
+    let out = std.text.Builder.new()
+    if header.len() > 4 { out.push_str_range(header, 4, header.len() - 4) }
+    let body = std.text.trim(out.finish())
+    let group_name = ""
+    let tags = Vec.new<Tag>()
+    let technical_implications = Vec.new<str>()
+    if ParserUtil.parse_name_metadata(body) is .Some(meta) {
+        group_name = meta.name.clone()
+        tags = meta.tags.clone()
+        technical_implications = meta.technical_implications.clone()
+    } else {
+        let (fallback_name, tag_text) = ParserUtil.extract_name_and_tag_string(body)
+        group_name = fallback_name
+        if tag_text is .Some(tag_string) { tags = ParserUtil.parse_tags(tag_string) }
+    }
+    if group_name.is_empty() { return .None }
+    let group = VirtualGroup.new(group_name, move span)
+    group.tags = move tags
+    group.technical_implications = move technical_implications
+    if inline_desc is .Some(desc) { group.description = .Some(desc) }
+    parser.skip_line()
+    let body_lines = Vec.new<str>()
+    while parser.lines_remaining() {
+        let raw = parser.current_line_trim_trailing()
+        let trimmed = std.text.trim(raw)
+        if trimmed == "+---" {
+            parser.skip_line()
+            break
+        }
+        if !trimmed.starts_with("|") { break }
+        let stripped0 = std.text.trim_start(trimmed)
+        let body_out = std.text.Builder.new()
+        if stripped0.len() > 1 {
+            if stripped0.starts_with("| ") {
+                body_out.push_str_range(stripped0, 2, stripped0.len() - 2)
+            } else {
+                body_out.push_str_range(stripped0, 1, stripped0.len() - 1)
+            }
+        }
+        body_lines.push(body_out.finish())
+        parser.skip_line()
+    }
+    let sub_parser = LineParser.new("${parser.file.clone()}/group-${group.name}", std.text.join(body_lines, "\n"))
+    virtual_group_parse_body(mut sub_parser, mut group)
+    .Some(group)
+}
+
+@derive(Show)
+pub struct C4System {
+    pub givenname: str,
+    pub name: str,
+    pub tags: Vec<Tag>,
+    pub attributes: Vec<Attribute>,
+    pub technical_implications: Vec<str>,
+    pub container_refs: Vec<str>,
+    pub infra_nodes: Vec<InfraNode>,
+    pub virtual_groups: Vec<VirtualGroup>,
+    pub body_lines: Vec<str>,
+    pub description: Option<str>,
+    pub span: SourceSpan,
+}
+
+pub fn C4System.new(givenname: str, move span: SourceSpan) -> C4System {
+    C4System {
+        givenname: std.text.trim(givenname),
+        name: ParserUtil.normalize_for_variable_name(givenname),
+        tags: Vec.new<Tag>(),
+        attributes: Vec.new<Attribute>(),
+        technical_implications: Vec.new<str>(),
+        container_refs: Vec.new<str>(),
+        infra_nodes: Vec.new<InfraNode>(),
+        virtual_groups: Vec.new<VirtualGroup>(),
+        body_lines: Vec.new<str>(),
+        description: .None,
+        span,
+    }
+}
+
+pub fn SystemParser.is_system_fence(line: str) -> bool {
+    let t = std.text.trim(line)
+    if t.len() < 5 { return false }
+    let stars: u64 = 0
+    for b in std.bytes.of_str(t) {
+        if b == '*' { stars += 1 } else if b != ' ' && b != '\t' { return false }
+    }
+    stars >= 3
+}
+
+pub fn SystemParser.can_parse(parser: LineParser) -> bool {
+    SystemParser.is_system_fence(parser.current_line()) && parser.lookahead_line(1).len() > 0 && SystemParser.is_system_fence(parser.lookahead_line(2))
+}
+
+pub fn SystemParser.parse(mut parser: LineParser) -> Option<C4System> {
+    if !SystemParser.can_parse(parser) { return .None }
+    parser.skip_line()
+    let span = parser.current_span(0)
+    let (header, inline_desc) = ParserUtil.extract_inline_description(parser.current_line())
+    let system = if ParserUtil.parse_name_metadata(header) is .Some(meta) {
+        let item = C4System.new(meta.name, move span)
+        item.attributes = meta.attributes.clone()
+        item.technical_implications = meta.technical_implications.clone()
+        item.tags = meta.tags.clone()
+        item
+    } else {
+        return .None
+    }
+    if inline_desc is .Some(desc) { system.description = .Some(desc) }
+    parser.skip_lines(2)
+    while parser.lines_remaining() {
+        if SystemParser.is_system_fence(parser.current_line()) { parser.skip_line(); break }
+        if parser.current_line().is_empty() || LineParser.is_comment_line(parser.current_line()) { parser.skip_line(); continue }
+        if ParserUtil.first_word(parser.current_line()) == "+" {
+            let rest = std.text.trim(ParserUtil.drop_first_word(parser.current_line()))
+            if !rest.is_empty() { system.container_refs.push(rest) }
+            parser.skip_line()
+            continue
+        }
+        if VirtualGroupParser.is_opening_fence(parser.current_line()) {
+            let parsed_group = VirtualGroupParser.parse(mut parser)
+            if parsed_group is .Some(group) { system.virtual_groups.push(move group) }
+            continue
+        }
+        if InfraNodeParser.can_parse(parser) {
+            let parsed_node = InfraNodeParser.parse(mut parser)
+            if parsed_node is .Some(node) { system.infra_nodes.push(move node) }
+            continue
+        }
+        system.body_lines.push(parser.current_line())
+        parser.skip_line()
+    }
+    .Some(system)
+}

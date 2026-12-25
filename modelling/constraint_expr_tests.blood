@@ -1,0 +1,89 @@
+namespace modelhike
+
+priv fn cxr(src: str) -> str {
+    if ConstraintExpr.parse(src) is .Some(expr) { ConstraintExpr.render(expr) } else { "<parse-failure>" }
+}
+
+test "constraint expr parses identifiers literals and rounds trip canonically" {
+    assert cxr("name") == "name"
+    assert cxr("42") == "42"
+    assert cxr("4.5") == "4.5"
+    assert cxr("'hello'") == "\"hello\""
+    assert cxr("true") == "true"
+    assert cxr("false") == "false"
+    assert cxr("null") == "nil"
+    assert cxr("nil") == "nil"
+}
+
+test "constraint expr binary operators respect precedence" {
+    assert cxr("a == 1 && b == 2") == "a == 1 && b == 2"
+    assert cxr("a == 1 || b == 2 && c == 3") == "a == 1 || b == 2 && c == 3"
+    assert cxr("1 + 2 * 3") == "1 + 2 * 3"
+    assert cxr("a > 5") == "a > 5"
+    assert cxr("a >= 5") == "a >= 5"
+    assert cxr("a < 5") == "a < 5"
+    assert cxr("a <= 5") == "a <= 5"
+    assert cxr("a != 5") == "a != 5"
+    assert cxr("name like '%x%'") == "name like \"%x%\""
+    assert cxr("status in ['a', 'b']") == "status in [\"a\", \"b\"]"
+}
+
+test "constraint expr parenthesizes lower precedence children" {
+    assert cxr("(a || b) && c") == "(a || b) && c"
+    assert cxr("a - (b - c)") == "a - (b - c)"
+    assert cxr("a - b - c") == "a - b - c"
+    assert cxr("a / (b / c)") == "a / (b / c)"
+    assert cxr("(1 + 2) * 3") == "(1 + 2) * 3"
+}
+
+test "constraint expr unary and between and is null" {
+    assert cxr("!flag") == "!flag"
+    assert cxr("!(a && b)") == "!(a && b)"
+    assert cxr("-5") == "-5"
+    assert cxr("~bits") == "~bits"
+    assert cxr("age between 18 and 65") == "age between 18 and 65"
+    assert cxr("x is null") == "x == nil"
+    assert cxr("x is not null") == "x != nil"
+}
+
+test "constraint expr functions lists and grouped" {
+    assert cxr("len(items) > 0") == "len(items) > 0"
+    assert cxr("max(a, b)") == "max(a, b)"
+    assert cxr("[1, 2, 3]") == "[1, 2, 3]"
+    assert cxr("(a)") == "(a)"
+}
+
+test "constraint expr rejects malformed input" {
+    assert ConstraintExpr.parse("") is .None
+    assert ConstraintExpr.parse("a ==") is .None
+    assert ConstraintExpr.parse("a == b extra tokens here") is .None
+    assert ConstraintExpr.parse("'unterminated") is .None
+}
+
+test "constraint expr escaped strings render with escapes" {
+    assert cxr("\"a\\\"b\"") == "\"a\\\"b\""
+    assert cxr("'it\\'s'") == "\"it's\""
+}
+
+test "named constraint parses inline and continuation descriptions" {
+    let text = "=== M ===\n\n= positive : { amount > 0 } -- must stay positive\n-- applies to all amounts\n\nCustomer\n========\n* id: Int\n= limit : { total < 100 }\n"
+    let ms = ModelSpace.new("named-constraint")
+    ModelFileParser.parse_into_space(mut ms, "named-constraint.modelhike", text)
+    let module_descs = Vec.new<str>()
+    for module in ms.modules {
+        for constraint in module.named_constraints {
+            module_descs.push(constraint.description.clone() ?? "")
+        }
+    }
+    assert module_descs.len() == 1
+    assert module_descs[0].contains("must stay positive")
+    assert module_descs[0].contains("applies to all amounts")
+    let entity_exprs = Vec.new<str>()
+    for entity in ms.entities {
+        for constraint in entity.named_constraints {
+            entity_exprs.push("${constraint.name}|${constraint.description.clone() ?? ""}")
+        }
+    }
+    assert entity_exprs.len() == 1
+    assert entity_exprs[0] == "limit|"
+}

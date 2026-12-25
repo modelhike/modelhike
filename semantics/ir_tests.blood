@@ -1,0 +1,47 @@
+namespace modelhike
+
+priv fn ir_test_lower(text: str) -> SemanticIr {
+    let loaded = InlineModelLoader.single("semantic.modelhike", text).load()
+    let ms = HydrateModelsPass.hydrate(ModelFileParser.parse_loaded(loaded.clone()))
+    SemanticLowerer.lower(ms, move loaded)
+}
+
+priv fn ir_model_text(constraint_spacing: str, comment: str) -> str {
+    "===\nApp\n====\n+ Billing\n\n=== Billing ===\n\n${comment}Order\n=====\n** id: ID\n* total: Int { total${constraint_spacing}>\t0 }\n"
+}
+
+test "source digest and semantic digest are independent and stable" {
+    let compact = ir_test_lower(ir_model_text(" ", ""))
+    let reformatted = ir_test_lower(ir_model_text("  ", "// formatting-only comment\n"))
+    assert compact.source_digest() != reformatted.source_digest()
+    assert compact.semantic_digest() == reformatted.semantic_digest()
+    assert compact.semantic_digest().len() == 64
+    assert compact.source_files.len() == 1
+    assert compact.source_files[0].identifier == "semantic.modelhike"
+    assert compact.source_files[0].end_byte > compact.source_files[0].start_byte
+    assert compact.source_files[0].digest.len() == 64
+
+    let changed = ir_test_lower("===\nApp\n====\n+ Billing\n\n=== Billing ===\n\nOrder\n=====\n** id: ID\n* total: Int { total >= 0 }\n")
+    assert changed.source_digest() != compact.source_digest()
+    assert changed.semantic_digest() != compact.semantic_digest()
+}
+
+test "canonical json serialization is deterministic" {
+    let ir = ir_test_lower(ir_model_text(" ", ""))
+    let first = ir.to_canonical_json()
+    let second = ir.to_canonical_json()
+    assert first == second
+    assert first.contains("\"schemaVersion\":1")
+    assert first.contains("\"sourceDigest\":\"${ir.source_digest()}\"")
+}
+
+test "transition guard mutation changes both source and semantic digests" {
+    let prefix = "===\nApp\n====\n+ Ops\n\n=== Ops ===\n\nOrder Flow\n>>>>>>>>>>\nstate DRAFT\nstate SUBMITTED\n[*] --> DRAFT\n"
+    let gt = ir_test_lower("${prefix}\\__ DRAFT -> SUBMITTED : submit {total > 0} [clerk]\n")
+    let ge = ir_test_lower("${prefix}\\__ DRAFT -> SUBMITTED : submit {total >= 0} [clerk]\n")
+    assert gt.source_digest() != ge.source_digest()
+    assert gt.semantic_digest() != ge.semantic_digest()
+    let canonical = gt.to_canonical_json()
+    assert canonical.contains("\"guardExpressionIds\":[\"flow:OrderFlow:submit:0:guard\"]")
+    assert canonical.contains("\"id\":\"flow:OrderFlow:submit:0:guard\"")
+}

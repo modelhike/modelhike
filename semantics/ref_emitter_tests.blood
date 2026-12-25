@@ -1,0 +1,176 @@
+namespace modelhike
+
+priv fn ref_source_text(rel: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let package_relative = "semantics/${rel}"
+    if std.sys.Fs.exists(package_relative)? { return std.sys.Fs.read_text(package_relative)? }
+    let workspace_relative = "modelhike/semantics/${rel}"
+    if std.sys.Fs.exists(workspace_relative)? { return std.sys.Fs.read_text(workspace_relative)? }
+    let sibling_relative = "../modelhike/semantics/${rel}"
+    if std.sys.Fs.exists(sibling_relative)? { return std.sys.Fs.read_text(sibling_relative)? }
+    std.sys.Fs.read_text(package_relative)?
+}
+
+test "emitter output is deterministic with stable digests and matches the checked-in reference artifact" {
+    provide { std.sys.Host } {
+        let text = verify_fixture_text("leave.modelhike")?
+        let ir = lower_verify_fixture("leave.modelhike", text)
+        let first = RefEmitter.emit(ir, "leaveref")
+        let second = RefEmitter.emit(ir, "leaveref")
+        assert first.blood_source == second.blood_source
+        assert first.source_digest == second.source_digest
+        assert first.semantic_digest == second.semantic_digest
+        assert first.source_digest.len() == 64
+        assert first.semantic_digest.len() == 64
+        // the only coverage note is the honest domain restriction: the typed
+        // reference state always carries every field, so the absent-field
+        // `required` invariant is trivially satisfied and not emitted
+        assert first.coverage.len() == 1
+        assert first.coverage[0] == "unsupported:entity:LeaveRequest.id:required-invariant-not-emitted"
+        let checked_in = ref_source_text("leave_ref.blood")?
+        assert first.blood_source == checked_in
+    }
+}
+
+test "emitter source map traces emitted lines back to original modelhike spans" {
+    provide { std.sys.Host } {
+        let text = verify_fixture_text("leave.modelhike")?
+        let ir = lower_verify_fixture("leave.modelhike", text)
+        let emitted = RefEmitter.emit(ir, "leaveref")
+        assert emitted.source_map.len() >= 7
+        let found_submit = false
+        for entry in emitted.source_map {
+            if entry.construct.contains("submit") {
+                found_submit = true
+                assert entry.source_id.contains("leave")
+                assert entry.end_byte > entry.start_byte
+                assert entry.emitted_end_line >= entry.emitted_start_line
+                // the span must point inside the fixture text bytes
+                assert entry.end_byte <= text.len()
+            }
+        }
+        assert found_submit
+        for entry in emitted.source_map {
+            assert entry.source_id.len() > 0
+        }
+    }
+}
+
+priv fn ref_sequence_triggers() -> Vec<str> {
+    ["submit", "approve", "reject", "cancel"].to_vec()
+}
+
+priv fn ref_roles() -> Vec<str> {
+    ["employee", "manager", "stranger"].to_vec()
+}
+
+test "compiled reference module is behaviorally equivalent to the interpreter over the leave action space" {
+    provide { std.sys.Host } {
+        let text = verify_fixture_text("leave.modelhike")?
+        let ir = lower_verify_fixture("leave.modelhike", text)
+        let compared: u64 = 0
+        for first in ref_sequence_triggers() {
+            for second in ref_sequence_triggers() {
+                for role in ref_roles() {
+                    // two-step sequences over every trigger pair and role
+                    let interp0 = explorer_initial_state(ir)
+                    let ref0 = leaveref_initial()
+                    let interp_step1 = Interpreter.step(ir, interp0, Command.new(first), StepEnv.new(role))
+                    let ref_step1 = leaveref_step(ref0, first, role, Command.new(first), StepEnv.new(role))
+                    match interp_step1 {
+                        .Accepted { next_state, .. } => {
+                            if ref_step1 is .Accepted { state: r1 } {
+                                if next_state.lifecycles.lookup_str("Leave Flow") is .Some(lc) {
+                                    assert r1.leaveflow == lc
+                                }
+                                let interp_step2 = Interpreter.step(ir, next_state, Command.new(second), StepEnv.new(role))
+                                let ref_step2 = leaveref_step(r1, second, role, Command.new(second), StepEnv.new(role))
+                                match interp_step2 {
+                                    .Accepted { next_state: n2, .. } => {
+                                        if ref_step2 is .Accepted { state: r2 } {
+                                            if n2.lifecycles.lookup_str("Leave Flow") is .Some(lc2) {
+                                                assert r2.leaveflow == lc2
+                                            }
+                                        } else {
+                                            assert false
+                                        }
+                                    },
+                                    .Rejected { code, reason } => {
+                                        if ref_step2 is .Rejected { code: rc, reason: rr } {
+                                            assert rc == code
+                                            assert rr == reason
+                                        } else {
+                                            assert false
+                                        }
+                                    },
+                                    .InvariantViolated { invariant_id, message, .. } => {
+                                        if ref_step2 is .InvariantViolated { invariant_id: ri, message: rm } {
+                                            assert ri == invariant_id
+                                            assert rm == message
+                                        } else {
+                                            assert false
+                                        }
+                                    },
+                                    .Unsupported { .. } => assert false,
+                                }
+                            } else {
+                                assert false
+                            }
+                        },
+                        .Rejected { code, reason } => {
+                            if ref_step1 is .Rejected { code: rc, reason: rr } {
+                                assert rc == code
+                                assert rr == reason
+                            } else {
+                                assert false
+                            }
+                        },
+                        .InvariantViolated { invariant_id, message, .. } => {
+                            if ref_step1 is .InvariantViolated { invariant_id: ri, message: rm } {
+                                assert ri == invariant_id
+                                assert rm == message
+                            } else {
+                                assert false
+                            }
+                        },
+                        .Unsupported { .. } => assert false,
+                    }
+                    compared += 1
+                }
+            }
+        }
+        assert compared == 48
+    }
+}
+
+test "emitted reference distinguishes invariant violation from rejection with interpreter-exact ids" {
+    provide { std.sys.Host } {
+        let text = verify_fixture_text("inventory.modelhike")?
+        let ir = lower_verify_fixture("inventory.modelhike", text)
+        let emitted = RefEmitter.emit(ir, "invref")
+        // inventory rules are honestly unsupported in the emitted reference
+        assert emitted.coverage.len() > 0
+        assert emitted.blood_source.contains("InvariantViolated")
+        assert emitted.blood_source.contains("invariant_id: \"entity:InventoryItem.stock:constraint0\"")
+        assert emitted.blood_source.contains("if !((s.stock) >= (0))")
+        // the compiled constraint agrees with the interpreter audit across the bounded domain
+        let stock: i64 = 0 - 2
+        while stock <= 2 {
+            let state = explorer_initial_state(ir)
+            state.values.insert("stock", .Int(stock))
+            let interpreter_holds = Interpreter.check_invariants(ir, state) is .None
+            let reference_holds = stock >= 0
+            assert interpreter_holds == reference_holds
+            stock += 1
+        }
+        // the interpreter surfaces the breach as InvariantViolated with the same id shape
+        let breach_state = explorer_initial_state(ir)
+        breach_state.values.insert("stock", .Int(0 - 1))
+        if Interpreter.check_invariants(ir, breach_state) is .Some(issue) {
+            assert issue.invariant_id == "entity:InventoryItem.stock:constraint0"
+        } else {
+            assert false
+        }
+    }
+}
+
+

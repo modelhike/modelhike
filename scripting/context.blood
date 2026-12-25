@@ -1,0 +1,401 @@
+namespace modelhike
+
+@derive(Eq, Show)
+pub struct PendingShellCommand {
+    pub working_dir: str,
+    pub command: str,
+}
+
+/// Template working memory. Context states are stored by reference, so
+/// snapshot push/pop does not isolate variable mutations; memory is flat.
+pub struct WorkingMemory {
+    pub frames: Vec<std.OrderedMap<str, TemplateValue>>,
+}
+
+pub fn WorkingMemory.new() -> WorkingMemory {
+    let frames = Vec.new<std.OrderedMap<str, TemplateValue>>()
+    frames.push(std.OrderedMap.new<str, TemplateValue>())
+    WorkingMemory { frames }
+}
+
+pub fn WorkingMemory.len(m: WorkingMemory) -> u64 {
+    if m.frames.is_empty() { 0 } else { m.frames[m.frames.len() - 1].len() }
+}
+
+pub fn WorkingMemory.has(m: WorkingMemory, key: str) -> bool {
+    if m.frames.is_empty() { return false }
+    for i0 in 0..m.frames.len() {
+        let i = m.frames.len() - i0 - 1
+        if m.frames[i].get_view(key) is .Some(_) { return true }
+    }
+    false
+}
+
+pub fn WorkingMemory.get(m: WorkingMemory, key: str) -> Option<TemplateValue> {
+    if m.frames.is_empty() { return .None }
+    for i0 in 0..m.frames.len() {
+        let i = m.frames.len() - i0 - 1
+        if m.frames[i].get_cloned(key) is .Some(value) { return .Some(move value) }
+    }
+    .None
+}
+
+pub fn WorkingMemory.set(mut m: WorkingMemory, key: str, move value: TemplateValue) {
+    if m.frames.is_empty() { m.frames.push(std.OrderedMap.new<str, TemplateValue>()) }
+    let top = m.frames.len() - 1
+    m.frames[top].insert(key.clone(), move value)
+}
+
+pub fn WorkingMemory.set_local(mut m: WorkingMemory, key: str, move value: TemplateValue) {
+    m.set(key, move value)
+}
+
+pub fn WorkingMemory.remove(mut m: WorkingMemory, key: str) {
+    if m.frames.is_empty() { return }
+    for i0 in 0..m.frames.len() {
+        let i = m.frames.len() - i0 - 1
+        if m.frames[i].remove(key) is .Some(_) { return }
+    }
+}
+
+pub fn WorkingMemory.push_snapshot(mut m: WorkingMemory) {
+    if m.frames.is_empty() { m.frames.push(std.OrderedMap.new<str, TemplateValue>()) }
+}
+
+pub fn WorkingMemory.pop_snapshot(mut m: WorkingMemory) {
+    if m.frames.is_empty() { m.frames.push(std.OrderedMap.new<str, TemplateValue>()) }
+}
+
+pub fn WorkingMemory.keys(m: WorkingMemory) -> Vec<str> {
+    let out = Vec.new<str>()
+    if m.frames.is_empty() { return out }
+    m.frames[m.frames.len() - 1].for_each(|key: str, _value: TemplateValue| {
+        out.push(key.clone())
+    })
+    out
+}
+
+priv fn wm_split_first_dot(path: str) -> (str, Option<str>) {
+    if (try path.find(".")).ok() is .Some(at) {
+        let left = std.text.Builder.new()
+        left.push_str_range(path, 0, at)
+        let right = std.text.Builder.new()
+        right.push_str_range(path, at + 1, path.len() - at - 1)
+        (left.finish(), .Some(right.finish()))
+    } else {
+        (path.clone(), .None)
+    }
+}
+
+priv fn wm_set_in_map(move root: TemplateValue, path: str, move value: TemplateValue) -> TemplateValue {
+    let (head, tail) = wm_split_first_dot(path)
+    if !(root is .Map(_)) { root = TemplateValue.map() }
+    match move root {
+        .Map(map) => {
+        if tail is .Some(rest) {
+            let child = if map.get_cloned(head) is .Some(existing) { existing } else { TemplateValue.map() }
+            let updated = wm_set_in_map(move child, rest, move value)
+            map.insert(head, move updated)
+        } else {
+            map.insert(head, move value)
+        }
+            return .Map(map)
+        }
+        other => other,
+    }
+}
+
+/// Assigns either a plain variable or a dotted dynamic-object path such as
+/// `api.cqrs-name`, materialising intermediate objects as ordered maps.
+pub fn WorkingMemory.set_path(mut m: WorkingMemory, path: str, move value: TemplateValue) {
+    let (root, tail) = wm_split_first_dot(path)
+    if tail is .Some(rest) {
+        let existing = m.get(root) ?? TemplateValue.map()
+        let updated = wm_set_in_map(move existing, rest, move value)
+        m.set(root, move updated)
+    } else {
+        m.set(root, move value)
+    }
+}
+
+/// Removes either a plain variable or the leaf of a dotted dynamic-object
+/// path, keeping intermediate objects in place.
+pub fn WorkingMemory.remove_path(mut m: WorkingMemory, path: str) {
+    let (root, tail) = wm_split_first_dot(path)
+    if tail is .Some(rest) {
+        if m.get(root) is .Some(existing) {
+            let updated = wm_remove_in_map(move existing, rest)
+            m.set(root, move updated)
+        }
+    } else {
+        m.remove(root)
+    }
+}
+
+priv fn wm_remove_in_map(move root: TemplateValue, path: str) -> TemplateValue {
+    let (head, tail) = wm_split_first_dot(path)
+    match move root {
+        .Map(map) => {
+            if tail is .Some(rest) {
+                if map.get_cloned(head) is .Some(child) {
+                    let updated = wm_remove_in_map(move child, rest)
+                    map.insert(head, move updated)
+                }
+            } else {
+                let _ = map.remove(head)
+            }
+            .Map(map)
+        },
+        other => other,
+    }
+}
+
+pub fn WorkingMemory.get_path(m: WorkingMemory, path: str) -> Option<TemplateValue> {
+    let (root, tail) = wm_split_first_dot(path)
+    let current = m.get(root) ?? return .None
+    if tail is .Some(rest) {
+        template_map_get_path(move current, rest)
+    } else {
+        .Some(move current)
+    }
+}
+
+pub fn template_map_get_path(move value: TemplateValue, path: str) -> Option<TemplateValue> {
+    let (head, tail) = wm_split_first_dot(path)
+    match move value {
+        .Map(map) => {
+            let next = map.get_cloned(head) ?? return .None
+            if tail is .Some(rest) { template_map_get_path(move next, rest) } else { .Some(move next) }
+        },
+        _ => .None,
+    }
+}
+
+pub fn WorkingMemory.snapshot_keys(m: WorkingMemory) -> Vec<str> {
+    m.keys()
+}
+
+/// A parsed SoupyScript function. The body is data, not a stored closure.
+pub struct TemplateFunctionDef {
+    pub name: str,
+    pub params: Vec<str>,
+    pub body_lines: Vec<str>,
+    pub template_mode: bool,
+}
+
+pub fn TemplateFunctionDef.new(name: str, move params: Vec<str>, move body_lines: Vec<str>, template_mode: bool) -> TemplateFunctionDef {
+    TemplateFunctionDef { name: name.clone(), params, body_lines, template_mode }
+}
+
+
+/// Normalizes blueprint output paths into artifact-relative form: no leading
+/// slash and no duplicate separators. Blueprint working directories often use
+/// a leading `/` to mean the generation root, not a host filesystem root.
+pub fn normalize_artifact_path(path: str) -> str {
+    let bytes = std.bytes.of_str(path)
+    let out = std.bytes.Bytes.new()
+    let last_slash = true
+    for b in bytes {
+        if b == '/' {
+            if !last_slash { out.push_byte(b) }
+            last_slash = true
+        } else {
+            out.push_byte(b)
+            last_slash = false
+        }
+    }
+    out.to_str() ?? ""
+}
+
+pub struct GeneratedArtifact {
+    pub path: str,
+    pub content: AssetContent,
+    pub mode: u32,
+    pub template_name: Option<str>,
+    pub object_name: Option<str>,
+}
+
+pub fn GeneratedArtifact.text(path: str, content: str) -> GeneratedArtifact {
+    GeneratedArtifact {
+        path: normalize_artifact_path(path),
+        content: AssetContent.text(content),
+        mode: 420u32,
+        template_name: .None,
+        object_name: .None,
+    }
+}
+
+
+priv fn ctx_split_first_dot(path: str) -> (str, Option<str>) {
+    if (try path.find(".")).ok() is .Some(at) {
+        let left = std.text.Builder.new()
+        left.push_str_range(path, 0, at)
+        let right = std.text.Builder.new()
+        right.push_str_range(path, at + 1, path.len() - at - 1)
+        (left.finish(), .Some(right.finish()))
+    } else {
+        (path.clone(), .None)
+    }
+}
+
+/// Stable identity used for dynamic fields attached to arena-backed wrapper
+/// objects, supporting reference-style mutation without cloning
+/// model graphs into template values.
+pub fn template_value_identity(v: TemplateValue) -> Option<str> {
+    match v {
+        .SystemRef(id) => .Some("system:${id.index()}"),
+        .ContainerRef(id) => .Some("container:${id.index()}"),
+        .ModuleRef(id) => .Some("module:${id.index()}"),
+        .EntityRef(id) => .Some("entity:${id.index()}"),
+        .DtoRef(id) => .Some("dto:${id.index()}"),
+        .PropertyRef { entity, prop_idx } => .Some("property:${entity.index()}:${prop_idx}"),
+        .DtoPropertyRef { dto, prop_idx } => .Some("dto-property:${dto.index()}:${prop_idx}"),
+        .MethodRef { entity, method_idx } => .Some("method:${entity.index()}:${method_idx}"),
+        .ParamRef { entity, method_idx, param_idx } => .Some("param:${entity.index()}:${method_idx}:${param_idx}"),
+        .ApiRef { entity, api_idx } => .Some("api:${entity.index()}:${api_idx}"),
+        .DtoApiRef { dto, api_idx } => .Some("dto-api:${dto.index()}:${api_idx}"),
+        .ModuleApiRef { module, api_idx } => .Some("module-api:${module.index()}:${api_idx}"),
+        .FlowRef(id) => .Some("flow:${id.index()}"),
+        .RulesRef(id) => .Some("rules:${id.index()}"),
+        .UiViewRef(id) => .Some("uiview:${id.index()}"),
+        .PrintableRef(id) => .Some("printable:${id.index()}"),
+        .ConfigRef(id) => .Some("config:${id.index()}"),
+        .HierarchyRef(id) => .Some("hierarchy:${id.index()}"),
+        .AgentRef(id) => .Some("agent:${id.index()}"),
+        _ => .None,
+    }
+}
+
+priv fn ctx_set_path(mut ctx: GenerationContext, path: str, move value: TemplateValue) {
+    let (root, tail) = ctx_split_first_dot(path)
+    if tail is .Some(rest) {
+        if ctx.memory.get(root) is .Some(existing) {
+            if existing is .Map(_) {
+                ctx.memory.set_path(path, move value)
+                return
+            }
+            if template_value_identity(existing) is .Some(identity) {
+                ctx.object_values.insert("${identity}.${rest}", move value)
+                return
+            }
+        }
+    }
+    ctx.memory.set_path(path, move value)
+}
+
+pub struct GenerationContext {
+    pub memory: WorkingMemory,
+    pub functions: std.OrderedMap<str, TemplateFunctionDef>,
+    pub loaded_symbols: Vec<str>,
+    pub active_blueprint: Option<str>,
+    pub blueprint_assets: std.OrderedMap<str, EmbeddedAsset>,
+    pub object_values: std.OrderedMap<str, TemplateValue>,
+    pub output_folder_stack: Vec<str>,
+    pub artifacts: Vec<GeneratedArtifact>,
+    pub diagnostics: Vec<str>,
+    pub logs: Vec<str>,
+    pub spaceless: bool,
+    pub stop: bool,
+    pub stop_file: bool,
+    /// Hard-abort flag mirroring template errors: set by
+    /// unrecognized statements and missing `import-file` targets. Stops every
+    /// enclosing script/template loop and suppresses remaining output.
+    pub aborted: bool,
+    pub dry_run: bool,
+    pub shell_enabled: bool,
+    pub shell_commands: Vec<PendingShellCommand>,
+    pub warnings: Vec<Diagnostic>,
+}
+
+pub fn GenerationContext.new() -> GenerationContext {
+    GenerationContext {
+        memory: WorkingMemory.new(),
+        functions: std.OrderedMap.new<str, TemplateFunctionDef>(),
+        loaded_symbols: Vec.new<str>(),
+        active_blueprint: .None,
+        blueprint_assets: std.OrderedMap.new<str, EmbeddedAsset>(),
+        object_values: std.OrderedMap.new<str, TemplateValue>(),
+        output_folder_stack: Vec.new<str>(),
+        artifacts: Vec.new<GeneratedArtifact>(),
+        diagnostics: Vec.new<str>(),
+        logs: Vec.new<str>(),
+        spaceless: false,
+        stop: false,
+        stop_file: false,
+        aborted: false,
+        dry_run: false,
+        shell_enabled: false,
+        shell_commands: Vec.new<PendingShellCommand>(),
+        warnings: Vec.new<Diagnostic>(),
+    }
+}
+
+pub fn GenerationContext.push_snapshot(mut ctx: GenerationContext) {
+    ctx.memory.push_snapshot()
+}
+
+pub fn GenerationContext.pop_snapshot(mut ctx: GenerationContext) {
+    ctx.memory.pop_snapshot()
+}
+
+pub fn GenerationContext.set(mut ctx: GenerationContext, name: str, move value: TemplateValue) {
+    ctx_set_path(mut ctx, name, move value)
+}
+
+pub fn GenerationContext.set_local(mut ctx: GenerationContext, name: str, move value: TemplateValue) {
+    ctx_set_path(mut ctx, name, move value)
+}
+
+pub fn GenerationContext.get(ctx: GenerationContext, name: str) -> Option<TemplateValue> {
+    ctx.memory.get_path(name)
+}
+
+pub fn GenerationContext.has(ctx: GenerationContext, name: str) -> bool {
+    ctx.get(name) is .Some(_)
+}
+
+pub fn GenerationContext.set_str(mut ctx: GenerationContext, name: str, value: str) {
+    ctx.set(name, .Str(value.clone()))
+}
+
+pub fn GenerationContext.current_output_folder(ctx: GenerationContext) -> str {
+    if ctx.output_folder_stack.is_empty() { "" } else { ctx.output_folder_stack[ctx.output_folder_stack.len() - 1].clone() }
+}
+
+pub fn GenerationContext.push_output_folder(mut ctx: GenerationContext, folder: str) {
+    ctx.output_folder_stack.push(folder.clone())
+}
+
+pub fn GenerationContext.pop_output_folder(mut ctx: GenerationContext) {
+    if !ctx.output_folder_stack.is_empty() { let _ = ctx.output_folder_stack.pop() ?? "" }
+}
+
+pub fn GenerationContext.record_artifact(mut ctx: GenerationContext, move artifact: GeneratedArtifact) {
+    for i in 0..ctx.artifacts.len() {
+        if ctx.artifacts[i].path == artifact.path {
+            ctx.artifacts[i] = move artifact
+            return
+        }
+    }
+    ctx.artifacts.push(move artifact)
+}
+
+pub fn GenerationContext.add_text_artifact(mut ctx: GenerationContext, path: str, content: str, move template_name: Option<str>, move object_name: Option<str>) {
+    let artifact = GeneratedArtifact.text(path, content)
+    artifact.template_name = template_name
+    artifact.object_name = object_name
+    ctx.record_artifact(move artifact)
+}
+
+pub fn GenerationContext.register_function(mut ctx: GenerationContext, move f: TemplateFunctionDef) {
+    ctx.functions.insert(f.name.clone(), move f)
+}
+
+pub fn GenerationContext.load_symbols(mut ctx: GenerationContext, symbols: Vec<str>) {
+    for symbol in symbols {
+        let clean = std.text.trim(symbol)
+        if !clean.is_empty() && !ctx.loaded_symbols.contains(clean) {
+            ctx.loaded_symbols.push(clean)
+        }
+    }
+}

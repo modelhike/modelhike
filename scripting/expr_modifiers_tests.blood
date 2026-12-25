@@ -1,0 +1,541 @@
+namespace modelhike
+
+priv fn em_ms() -> ModelSpace {
+    ModelFileParser.parse("fixture.modelhike", "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n* name: String\n* age: Int\n")
+}
+
+test "sample json scalars differ from sample value defaults" {
+    let ms = ModelSpace.new("sample")
+    let entity = DomainObject.new("Example", .Entity, SourceSpan.empty())
+    let any = Property.new("any", SourceSpan.empty())
+    any.required = .Mandatory
+    any.type_info.kind = .Any
+    entity.properties.push(move any)
+    let buffer = Property.new("buffer", SourceSpan.empty())
+    buffer.required = .Mandatory
+    buffer.type_info.kind = .Buffer
+    entity.properties.push(move buffer)
+    let unknown = Property.new("unknown", SourceSpan.empty())
+    unknown.required = .Mandatory
+    unknown.type_info.kind = .Unknown
+    entity.properties.push(move unknown)
+    ms.add_entity(move entity)
+    let sample = sample_json_for_entity(ms, EntityId.new(0))
+    assert sample.contains("\"any\": \"000000000000000000000001\"")
+    assert sample.contains("\"buffer\": Buffer")
+    assert sample.contains("\"unknown\":--UnKnown--")
+    assert sample_value_for_template_value(.PropertyRef { entity: EntityId.new(0), prop_idx: 0 }, ms).as_str() == .Some("")
+    assert sample_value_for_template_value(.PropertyRef { entity: EntityId.new(0), prop_idx: 1 }, ms).as_str() == .Some("[]")
+    assert sample_value_for_template_value(.PropertyRef { entity: EntityId.new(0), prop_idx: 2 }, ms).as_str() == .Some("----ERROR-------")
+}
+
+
+test "sample json and sample value support dtos arrays and direct special scalars" {
+    let ms = ModelSpace.new("dto samples")
+    let address = DtoObject.new("AddressDto", SourceSpan.empty())
+    let city = Property.parse_line("* city: String", SourceSpan.empty()) ?? return assert false
+    address.properties.push(move city)
+    let link = Property.parse_line("* link: Ref@AddressDto", SourceSpan.empty()) ?? return assert false
+    address.properties.push(move link)
+    ms.add_dto(move address)
+    let order = DtoObject.new("OrderDto", SourceSpan.empty())
+    let nested = Property.parse_line("* address: AddressDto", SourceSpan.empty()) ?? return assert false
+    nested.type_info.is_array = true
+    order.properties.push(move nested)
+    let alternate = Property.new("alternate", SourceSpan.empty())
+    alternate.type_info.kind = TypeKind.parse("Reference@Missing,AddressDto.city")
+    order.properties.push(move alternate)
+    let order_id = ms.add_dto(move order)
+    let ctx = GenerationContext.new()
+    let json = apply_modifier(.DtoRef(order_id), "sample-json", Vec.new<TemplateValue>(), ms, mut ctx).as_str() ?? return assert false
+    assert json.contains("\"address\": [{\n    \"city\": \"city 42\"")
+    assert json.contains("\"city\": \"city 42\"")
+    let object_sample = sample_value_for_template_value(.DtoPropertyRef { dto: order_id, prop_idx: 0 }, ms).as_str() ?? return assert false
+    assert object_sample.starts_with("{")
+    assert object_sample.contains("city: \"city 42\"")
+    assert object_sample.ends_with("}")
+    assert object_sample.contains("link: {\n        \"ref\":")
+    assert sample_value_for_template_value(.DtoPropertyRef { dto: order_id, prop_idx: 1 }, ms).as_str() == .Some(object_sample)
+
+    let entity = DomainObject.new("ScalarHolder", .Entity, SourceSpan.empty())
+    let numbers = Property.new("numbers", SourceSpan.empty())
+    numbers.required = .Mandatory
+    numbers.type_info.kind = .Int
+    numbers.type_info.is_array = true
+    entity.properties.push(move numbers)
+    let blob = Property.new("blob", SourceSpan.empty())
+    blob.type_info.kind = .Buffer
+    entity.properties.push(move blob)
+    let anything = Property.new("anything", SourceSpan.empty())
+    anything.type_info.kind = .Any
+    entity.properties.push(move anything)
+    let mystery = Property.new("mystery", SourceSpan.empty())
+    mystery.type_info.kind = .Unknown
+    entity.properties.push(move mystery)
+    let entity_id = ms.add_entity(move entity)
+    assert sample_value_for_template_value(.PropertyRef { entity: entity_id, prop_idx: 0 }, ms).as_str() == .Some(" [ 42]")
+    assert sample_value_for_template_value(.PropertyRef { entity: entity_id, prop_idx: 1 }, ms).as_str() == .Some("[]")
+    assert sample_value_for_template_value(.PropertyRef { entity: entity_id, prop_idx: 2 }, ms).as_str() == .Some("")
+    assert sample_value_for_template_value(.PropertyRef { entity: entity_id, prop_idx: 3 }, ms).as_str() == .Some("----ERROR-------")
+}
+
+
+priv fn em_join(diags: Vec<str>) -> str {
+    let out = ""
+    for d in diags { out.push(d); out.push("\n") }
+    out
+}
+
+priv fn em_ctx() -> GenerationContext {
+    let ctx = GenerationContext.new()
+    ctx.set_str("name", "CustomerOrder")
+    ctx.set("count", .Int(3))
+    ctx
+}
+
+test "expression tokenizer handles strings arrays operators pipes and hyphenated words" {
+    let tokens = tokenize_expression("'a b' starts-with \"a\" and count >= 3 | lowerFirst + plural")
+    let texts = Vec.new<str>()
+    for token in tokens { texts.push(token.text.clone()) }
+    assert texts.contains("'a b'")
+    assert texts.contains("starts-with")
+    assert texts.contains(">=")
+    assert texts.contains("|")
+    assert texts.contains("lowerFirst")
+    assert texts.contains("plural")
+}
+
+test "expression evaluator supports literals arithmetic comparison logic membership and strings" {
+    let ms = em_ms()
+    let ctx = em_ctx()
+    assert evaluate_expression("1 + 2 * 3", ms, mut ctx).as_int() == .Some(7)
+    assert evaluate_expression("(1 + 2) * 3", ms, mut ctx).as_int() == .Some(9)
+    assert evaluate_expression("count >= 3 and name starts-with 'Customer'", ms, mut ctx).as_bool() == .Some(true)
+    assert evaluate_expression("name contains 'Order' or false", ms, mut ctx).as_bool() == .Some(true)
+    assert evaluate_expression("'red' in [\"red\", 'blue']", ms, mut ctx).as_bool() == .Some(true)
+    assert evaluate_expression("not (2 < 1)", ms, mut ctx).as_bool() == .Some(true)
+    assert evaluate_expression("null", ms, mut ctx) is .Null
+}
+
+test "length counts characters and whole floats render with decimal point" {
+    let ms = em_ms()
+    let ctx = em_ctx()
+    assert evaluate_expression("'cafe' | length", ms, mut ctx).to_display_str() == "4.0"
+    assert evaluate_expression("'café' | length", ms, mut ctx).to_display_str() == "4.0"
+    assert evaluate_expression("'wave \u{1f44b}' | length", ms, mut ctx).to_display_str() == "6.0"
+    assert evaluate_expression("3.5 + 1", ms, mut ctx).to_display_str() == "4.5"
+    assert TemplateValue.Float(2.0).to_display_str() == "2.0"
+}
+
+test "modifier library covers strings numbers lists pluralization and chains" {
+    let ms = em_ms()
+    let ctx = em_ctx()
+    assert evaluate_expression("'customer-order' | lowercase + kebabcase", ms, mut ctx).as_str() == .Some("customer-order")
+    assert evaluate_expression("'CustomerOrder' | split-camel-to-kebabcase", ms, mut ctx).as_str() == .Some("customer-order")
+    assert evaluate_expression("'Category' | plural", ms, mut ctx).as_str() == .Some("Categories")
+    assert evaluate_expression("'Address' | plural", ms, mut ctx).as_str() == .Some("Addresses")
+    assert evaluate_expression("'Person' | plural", ms, mut ctx).as_str() == .Some("People")
+    assert evaluate_expression("'Status' | plural", ms, mut ctx).as_str() == .Some("Statuses")
+    assert evaluate_expression("'a AND b' | replace(\" AND \", \" & \")", ms, mut ctx).as_str() == .Some("a & b")
+    assert evaluate_expression("[3, 1, 2] | sort | join(\",\")", ms, mut ctx).as_str() == .Some("1,2,3")
+    assert evaluate_expression("[1, 2, 3] | sum", ms, mut ctx).as_float() == .Some(6.0)
+    assert evaluate_expression("[1, 2, 3] | avg", ms, mut ctx).as_float() == .Some(2.0)
+}
+
+test "typescript java graphql and mockdata helpers resolve through language libraries" {
+    let ms = em_ms()
+    let ctx = em_ctx()
+    let entity: TemplateValue = .PropertyRef { entity: EntityId.new(0), prop_idx: 1 }
+    assert template_type_kind(entity, ms) is .Some(_)
+    assert apply_modifier(entity.clone(), "typename", Vec.new<TemplateValue>(), ms, mut ctx).as_str() == .Some("string")
+        assert apply_modifier(entity.clone(), "graphql-typename", Vec.new<TemplateValue>(), ms, mut ctx).as_str() == .Some("String")
+    assert apply_modifier(entity.clone(), "sample-value", Vec.new<TemplateValue>(), ms, mut ctx).as_str() is .Some(_)
+    ctx.load_symbols(["java"])
+    assert apply_modifier(entity.clone(), "typename", Vec.new<TemplateValue>(), ms, mut ctx).as_str() == .Some("String")
+}
+
+
+test "pluralization covers representative edge cases" {
+    assert text_pluralize("Category") == "Categories"
+    assert text_pluralize("Address") == "Addresses"
+    assert text_pluralize("Person") == "People"
+    assert text_pluralize("Status") == "Statuses"
+    assert text_pluralize("leaf") == "leaves"
+    assert text_pluralize("roof") == "roofs"
+    assert text_pluralize("child") == "children"
+    assert text_pluralize("mouse") == "mice"
+    assert text_pluralize("criterion") == "criteria"
+    assert text_pluralize("cream") == "cream"
+    assert text_pluralize("ice cream") == "ice creams"
+}
+
+test "E215 unknown infix operator reports did-you-mean diagnostic" {
+    let ms = em_ms()
+    let ctx = em_ctx()
+    let _ = evaluate_expression("count cntains 3", ms, mut ctx)
+    let joined = em_join(ctx.diagnostics)
+    assert joined.contains("Operator 'cntains' not found.")
+    assert joined.contains("did you mean 'contains'?")
+    assert joined.contains("available operators")
+}
+
+test "E214 wrapper nested property typo reports did-you-mean diagnostic" {
+    let ms = em_ms()
+    let ctx = em_ctx()
+    ctx.set("e", .EntityRef(EntityId.new(0)))
+    let _ = evaluate_expression("e.nam", ms, mut ctx)
+    let joined = em_join(ctx.diagnostics)
+    assert joined.contains("Invalid property: 'nam'")
+    assert joined.contains("did you mean 'name'?")
+    assert joined.contains("available properties")
+}
+
+test "get-object typo reports objectTypeNotFound did-you-mean diagnostic" {
+    let ms = em_ms()
+    let ctx = em_ctx()
+    let _ = evaluate_expression("'Customr' | get-object", ms, mut ctx)
+    let joined = em_join(ctx.diagnostics)
+    assert joined.contains("Object type 'Customr' not found.")
+    assert joined.contains("did you mean 'Customer'?")
+    assert joined.contains("known types")
+}
+
+test "get-last-recursive-prop typo reports invalidPropertyInType did-you-mean diagnostic" {
+    let ms = em_ms()
+    let ctx = em_ctx()
+    let _ = evaluate_expression("'nam' | get-last-recursive-prop('Customer')", ms, mut ctx)
+    let joined = em_join(ctx.diagnostics)
+    assert joined.contains("Property 'nam' does not exist on 'Customer'.")
+    assert joined.contains("did you mean 'name'?")
+    assert joined.contains("available properties")
+}
+
+test "get-object and unknown-operator happy paths stay silent" {
+    let ms = em_ms()
+    let ctx = em_ctx()
+    let obj = evaluate_expression("'Customer' | get-object", ms, mut ctx)
+    assert obj is .EntityRef(_)
+    assert evaluate_expression("name contains 'Customer'", ms, mut ctx) is .Bool(_)
+    assert ctx.diagnostics.is_empty()
+}
+
+test "E207 no-argument modifier called with parentheses reports guidance" {
+    let ms = em_ms()
+    let ctx = em_ctx()
+    let _ = evaluate_expression("name | lowercase(\"x\")", ms, mut ctx)
+    let joined = em_join(ctx.diagnostics)
+    assert joined.contains("'lowercase' does not accept arguments")
+    assert joined.contains("without parentheses")
+}
+
+test "E207 replace without arguments reports guidance" {
+    let ms = em_ms()
+    let ctx = em_ctx()
+    let _ = evaluate_expression("name | replace", ms, mut ctx)
+    assert em_join(ctx.diagnostics).contains("'replace' requires arguments")
+}
+
+test "E207 custom modifier requiring params called without arguments reports guidance" {
+    let ms = em_ms()
+    let ctx = em_ctx()
+    let snap = InlineBlueprintSnapshot.new("paramsmod")
+    snap.add_file("_modifiers_", "wrap.teso", "-----\ninput : value\nparams : left, right\n-----\n{{left}}{{value}}{{right}}")
+    prepare_blueprint_context(mut ctx, snap.to_asset_bundle())
+    let _ = apply_modifier_checked(.Str("x"), "wrap", Vec.new<TemplateValue>(), false, ms, mut ctx)
+    assert em_join(ctx.diagnostics).contains("'wrap' requires arguments")
+}
+
+test "E208 type restricted custom modifier reports expected versus found" {
+    let ms = em_ms()
+    let ctx = em_ctx()
+    let snap = InlineBlueprintSnapshot.new("typemod")
+    snap.add_file("_modifiers_", "shouty.teso", "-----\ninput : value\ntype : String\n-----\n{{value}}")
+    prepare_blueprint_context(mut ctx, snap.to_asset_bundle())
+    let _ = apply_modifier_checked(.Float(42.0), "shouty", Vec.new<TemplateValue>(), false, ms, mut ctx)
+    let joined = em_join(ctx.diagnostics)
+    assert joined.contains("Modifier 'shouty' cannot be applied to a value of type 'Double'")
+}
+
+test "E216 infix operator wrong left operand type" {
+    let ms = em_ms()
+    let ctx = em_ctx()
+    let _ = evaluate_expression("true contains \"x\"", ms, mut ctx)
+    assert em_join(ctx.diagnostics).contains("left-hand side has unexpected type 'Bool'")
+}
+
+test "E217 infix operator wrong right operand type" {
+    let ms = em_ms()
+    let ctx = em_ctx()
+    let _ = evaluate_expression("\"hello\" starts-with true", ms, mut ctx)
+    assert em_join(ctx.diagnostics).contains("right-hand side has unexpected type 'Bool'")
+}
+
+test "E218 infix operator incompatible operand pair" {
+    let ms = em_ms()
+    let ctx = em_ctx()
+    let _ = evaluate_expression("true - \"x\"", ms, mut ctx)
+    let joined = em_join(ctx.diagnostics)
+    assert joined.contains("cannot be applied to (Bool, String)")
+    assert joined.contains("Expected one of:")
+}
+
+test "valid operator and modifier shapes stay silent" {
+    let ms = em_ms()
+    let ctx = em_ctx()
+    assert evaluate_expression("name starts-with 'Cust'", ms, mut ctx).as_bool() == .Some(true)
+    assert evaluate_expression("count - 1", ms, mut ctx).as_int() == .Some(2)
+    assert evaluate_expression("name | replace(\"Customer\", \"Client\")", ms, mut ctx).as_str() == .Some("ClientOrder")
+    assert ctx.diagnostics.is_empty()
+}
+
+priv fn ax_eval(expr: str) -> TemplateValue {
+    let ms = em_ms()
+    let ctx = em_ctx()
+    evaluate_expression(expr, ms, mut ctx)
+}
+
+priv fn ax_cond(expr: str) -> bool {
+    let ms = em_ms()
+    let ctx = em_ctx()
+    ctx.set_str("a", "Foo")
+    evaluate_condition(expr, ms, mut ctx)
+}
+
+test "leading not negates the whole condition" {
+    assert ax_cond("not 2 < 1") == true
+    assert ax_cond("not 1 < 2") == false
+    assert ax_cond("not a == 'Foo'") == false
+    assert ax_cond("not a == 'Bar'") == true
+    assert ax_cond("not true") == false
+}
+
+test "unary not inside expressions still works" {
+    assert ax_cond("not (2 < 1)") == true
+    assert ax_eval("not (2 < 1)").as_bool() == .Some(true)
+}
+
+test "pipe modifier binds inside binary expressions" {
+    let ms = em_ms()
+    let ctx = em_ctx()
+    ctx.set_str("a", "FOO")
+    assert evaluate_expression("a | lowercase == 'foo'", ms, mut ctx).as_bool() == .Some(true)
+    assert evaluate_expression("a | trim + lowercase == 'foo'", ms, mut ctx).as_bool() == .Some(true)
+    assert evaluate_expression("[3, 1, 2] | sort | join(',')", ms, mut ctx).as_str() == .Some("1,2,3")
+    assert evaluate_expression("1 + ('abc' | length)", ms, mut ctx).as_int() == .Some(4)
+}
+
+test "array literals treat bare identifiers as strings" {
+    let ms = em_ms()
+    let ctx = em_ctx()
+    ctx.set_str("bound", "real")
+    if evaluate_expression("[red, green, blue]", ms, mut ctx) is .List(items) {
+        assert items.len() == 3
+        assert items[0].as_str() == .Some("red")
+        assert items[2].as_str() == .Some("blue")
+    } else { assert false }
+    assert ctx.diagnostics.is_empty()
+    if evaluate_expression("[bound, 42, true, 'quoted']", ms, mut ctx) is .List(items) {
+        assert items[0].as_str() == .Some("real")
+        assert items[1].as_int() == .Some(42)
+        assert items[2].as_bool() == .Some(true)
+        assert items[3].as_str() == .Some("quoted")
+    } else { assert false }
+    if evaluate_expression("[nested, [inner, 2]]", ms, mut ctx) is .List(items) {
+        assert items[1] is .List(_)
+    } else { assert false }
+}
+
+priv fn ax_diag(expr: str) -> str {
+    let ms = em_ms()
+    let ctx = em_ctx()
+    let _ = evaluate_expression(expr, ms, mut ctx)
+    std.text.join(ctx.diagnostics, "\n")
+}
+
+test "string concatenation with plus is rejected" {
+    let d = ax_diag("'a' + 5")
+    assert d.contains("unexpected type")
+    assert ax_diag("1 + 2").is_empty()
+    assert ax_diag("1.5 + 2.5").is_empty()
+}
+
+test "comparisons require numeric operands" {
+    assert ax_diag("'abc' < 'def'").contains("cannot be applied to (String, String)")
+    assert ax_diag("true > 1").contains("left-hand side has unexpected type")
+    assert ax_diag("1 >= 'x'").contains("right-hand side has unexpected type")
+    assert ax_diag("1 < 2").is_empty()
+    assert ax_diag("1.5 <= 2").is_empty()
+}
+
+test "equality rejects incompatible types" {
+    assert ax_diag("42 == '42'").contains("cannot be applied")
+    assert ax_diag("true == 'true'").contains("cannot be applied")
+    assert ax_diag("42 == 42").is_empty()
+    assert ax_diag("42 == 42.0").is_empty()
+    assert ax_diag("'a' == 'a'").is_empty()
+    assert ax_diag("1 == null").is_empty()
+}
+
+test "in requires a list right hand side" {
+    assert ax_diag("'a' in 'abc'").contains("right-hand side has unexpected type")
+    assert ax_diag("true in ['a', 'b']").contains("left-hand side has unexpected type")
+    assert ax_diag("1 in ['a', 'b']").contains("left-hand side has unexpected type")
+    assert ax_diag("'a' in ['a', 'b']").is_empty()
+    assert ax_diag("1 in [1, 2]").is_empty()
+}
+
+test "and or require bool operands" {
+    assert ax_diag("true and 1").contains("right-hand side has unexpected type")
+    assert ax_diag("'x' or true").contains("left-hand side has unexpected type")
+    assert ax_diag("true and false").is_empty()
+}
+
+test "modifiers reject mismatched input types" {
+    let ms = em_ms()
+    let ctx = em_ctx()
+    let _ = apply_modifier_checked(.Int(5), "lowercase", Vec.new<TemplateValue>(), false, ms, mut ctx)
+    assert ctx.diagnostics.len() == 1
+    assert ctx.diagnostics[0] == "Modifier 'lowercase' cannot be applied to a value of type 'Int'. Expected 'String'."
+
+    let ctx2 = em_ctx()
+    let _ = apply_modifier_checked(.Str("x"), "sort", Vec.new<TemplateValue>(), false, ms, mut ctx2)
+    assert ctx2.diagnostics[0].contains("Expected 'Array'")
+
+    let ctx3 = em_ctx()
+    let _ = apply_modifier_checked(.Str("x"), "abs", Vec.new<TemplateValue>(), false, ms, mut ctx3)
+    assert ctx3.diagnostics[0].contains("Expected 'Int' or 'Double'")
+
+    let ctx4 = em_ctx()
+    let _ = apply_modifier_checked(.Str("x"), "keys", Vec.new<TemplateValue>(), false, ms, mut ctx4)
+    assert ctx4.diagnostics[0].contains("Expected 'Object'")
+
+    let ctx5 = em_ctx()
+    let _ = apply_modifier_checked(.Str("x"), "count", Vec.new<TemplateValue>(), false, ms, mut ctx5)
+    assert ctx5.diagnostics[0].contains("Expected 'Array' or 'Object'")
+}
+
+test "replace requires exactly two arguments" {
+    let ms = em_ms()
+    let ctx = em_ctx()
+    let _ = evaluate_expression("'a-b' | replace", ms, mut ctx)
+    assert ctx.diagnostics.len() == 1
+    let ctx2 = em_ctx()
+    let ok = evaluate_expression("'a-b' | replace('-', '_')", ms, mut ctx2)
+    assert ok.as_str() == .Some("a_b")
+    assert ctx2.diagnostics.is_empty()
+}
+
+test "date builds iso string from numeric list input" {
+    let ms = em_ms()
+    let ctx = em_ctx()
+    let result = evaluate_expression("[2024, 3, 9] | date", ms, mut ctx)
+    assert result.as_str() == .Some("2024-03-09T00:00:00Z")
+    let full = evaluate_expression("[2024, 3, 9, 14, 5, 30] | date", ms, mut ctx)
+    assert full.as_str() == .Some("2024-03-09T14:05:30Z")
+    assert ctx.diagnostics.is_empty()
+}
+
+test "format renders iso date strings with tokens" {
+    let ms = em_ms()
+    let ctx = em_ctx()
+    let result = evaluate_expression("'2024-03-09T14:05:30Z' | format('yyyy-MM-dd')", ms, mut ctx)
+    assert result.as_str() == .Some("2024-03-09")
+    let long = evaluate_expression("'2024-03-09T14:05:30Z' | format('dd MMMM yyyy HH:mm')", ms, mut ctx)
+    assert long.as_str() == .Some("09 March 2024 14:05")
+    let short = evaluate_expression("'2024-03-09' | format('yy/MMM/dd')", ms, mut ctx)
+    assert short.as_str() == .Some("24/Mar/09")
+}
+
+test "sample value scalars for buffer any unknown" {
+    assert mod_sample_scalar(.Buffer, "blob", Vec.new<str>()) == "[]"
+    assert mod_sample_scalar(.Any, "anything", Vec.new<str>()) == ""
+    assert mod_sample_scalar(.Unknown, "mystery", Vec.new<str>()) == "----ERROR-------"
+    assert mod_sample_scalar(.Int, "count", Vec.new<str>()) == "42"
+    assert mod_sample_scalar(.Bool, "flag", Vec.new<str>()) == "true"
+    assert mod_sample_scalar(.Id, "id", Vec.new<str>()) == "\"000000000000000000000001\""
+}
+
+priv fn filter_lookup_ms() -> ModelSpace {
+    let text = "=== App ===\n\nOrder\n=====\n** id: ID\n* status: String\n* total: Float\n* items: LineItem[1..*]\n\nLineItem\n========\n* sku: String\n* meta: ItemMeta\n\nItemMeta\n========\n* tag: String\n"
+    let ms = ModelSpace.new("filter-lookup")
+    ModelFileParser.parse_into_space(mut ms, "filter-lookup.modelhike", text)
+    ms
+}
+
+priv fn filter_lookup_map(param: str, mapping: str, entity_index: u64, multiple: bool) -> std.OrderedMap<str, TemplateValue> {
+    let map = std.OrderedMap.new<str, TemplateValue>()
+    map.insert("param-name", .Str(param.clone()))
+    map.insert("second-param-name", .Str(""))
+    map.insert("mapping", .Str(mapping.clone()))
+    map.insert("entity-index", .Str("${entity_index}"))
+    map.insert("has-multiple-params", .Bool(multiple))
+    map
+}
+
+test "filter string uses elemMatch for nested array string props" {
+    let ms = filter_lookup_ms()
+    let order_idx: u64 = 0
+    for i in 0..ms.entities.len() { if ms.entities[i].givenname == "Order" { order_idx = i } }
+    let single = mod_filter_string(filter_lookup_map("sku", "items.sku", order_idx, false), ms)
+    assert single.contains("query.set('items', { $$elemMatch: { sku: { $$regex: this.sku, $$options: 'i', }, }, }")
+    assert single.starts_with("if (this.sku?.length) {")
+
+    let deep = mod_filter_string(filter_lookup_map("tag", "items.meta.tag", order_idx, false), ms)
+    assert deep.contains("$$elemMatch: { 'meta.tag':")
+
+    let multi = mod_filter_string(filter_lookup_map("sku", "items.sku", order_idx, true), ms)
+    assert multi.contains("{ $$elemMatch: { sku: { $$in: [...this.sku], }, }, }")
+    assert multi.starts_with("if (this.sku && [...this.sku]?.length) {")
+}
+
+test "filter string keeps flat prop behavior and owner-aware lookup" {
+    let ms = filter_lookup_ms()
+    let order_idx: u64 = 0
+    for i in 0..ms.entities.len() { if ms.entities[i].givenname == "Order" { order_idx = i } }
+    let flat = mod_filter_string(filter_lookup_map("status", "status", order_idx, false), ms)
+    assert flat.contains("query.set('status', { $$regex: this.status, $$options: 'i', }")
+    let num = mod_filter_string(filter_lookup_map("total", "total", order_idx, false), ms)
+    assert num.contains("$$gte: start, $$lte: end")
+    assert num.starts_with("if (this.total) {")
+}
+
+test "recursive prop lookup reports the owning entity" {
+    let ms = filter_lookup_ms()
+    let order_idx: u64 = 0
+    let meta_idx: u64 = 0
+    for i in 0..ms.entities.len() {
+        if ms.entities[i].givenname == "Order" { order_idx = i }
+        if ms.entities[i].givenname == "ItemMeta" { meta_idx = i }
+    }
+    if mod_find_recursive_prop(ms, order_idx, "items.meta.tag", 0) is .Some((owner, pi)) {
+        assert owner == meta_idx
+        assert ms.entities[owner].properties[pi].type_info.kind == .String
+    } else { assert false }
+    if mod_find_recursive_array_prop(ms, order_idx, "items.meta.tag", 0) is .Some((prefix, remaining)) {
+        assert prefix == "items"
+        assert remaining == "meta.tag"
+    } else { assert false }
+    assert mod_find_recursive_array_prop(ms, order_idx, "status", 0) is .None
+}
+
+test "filter string id uses bare assignment form" {
+    let ms_text = "=== App ===\n\nOrder\n=====\n** id: ID\n* ref: ID\n"
+    let ms = ModelSpace.new("filter-string")
+    ModelFileParser.parse_into_space(mut ms, "filter-string.modelhike", ms_text)
+    let order_idx: u64 = 0
+    for i in 0..ms.entities.len() { if ms.entities[i].givenname == "Order" { order_idx = i } }
+    let out = mod_filter_string(filter_lookup_map("ref", "ref", order_idx, false), ms)
+    assert out.contains("query.set('ref', this.ref );")
+    assert !out.contains("{ this.ref }")
+}
+
+test "regex replacement semantics for normalization and camel splitting" {
+    assert text_normalize_for_folder_name("my folder!") == "my-folder-"
+    assert text_normalize_for_folder_name("simple") == "simple"
+    assert text_normalize_for_package_name("1st Layer") == "value1st.Layer"
+    assert text_normalize_for_package_name("sales-region") == "sales_region"
+    assert text_camel_to_snake("fullName") == "full_name"
+    assert text_camel_to_snake("ABC123def") == "abc_123def"
+    assert text_camel_to_kebab("HTTP2Server") == "http-2-server"
+    assert text_camel_to_snake("CustomerOrder") == "customer_order"
+}

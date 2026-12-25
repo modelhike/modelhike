@@ -1,0 +1,468 @@
+namespace modelhike
+
+@derive(Copy, Eq, Ord, Hash, Show, std.Json)
+pub enum ArtifactKind {
+    Entity,
+    Cache,
+    ApiInput,
+    EmbeddedType,
+    Service,
+    ValueType,
+    Dto,
+    Workflow,
+    Unclassified,
+}
+
+pub fn ArtifactKind.as_str(k: ArtifactKind) -> str {
+    match k {
+        .Entity => "entity",
+        .Cache => "cache",
+        .ApiInput => "apiInput",
+        .EmbeddedType => "embeddedType",
+        .Service => "service",
+        .ValueType => "valueType",
+        .Dto => "dto",
+        .Workflow => "workflow",
+        .Unclassified => "unclassified",
+    }
+}
+
+@derive(Eq, Show, std.Json)
+pub struct ReferenceTarget {
+    pub target_name: str,
+    pub given_name: Option<str>,
+    pub field_name: Option<str>,
+    pub field_type_name: Option<str>,
+}
+
+pub fn ReferenceTarget.new(target_name: str, move given_name: Option<str>, move field_name: Option<str>) -> ReferenceTarget {
+    ReferenceTarget { target_name: target_name.clone(), given_name, field_name, field_type_name: .None }
+}
+
+@derive(Eq, Show, std.Json)
+pub enum TypeKind {
+    Unknown,
+    Int,
+    Decimal,
+    Double,
+    Float,
+    Bool,
+    String,
+    Date,
+    DateTime,
+    Buffer,
+    Id,
+    Any,
+    Reference(ReferenceTarget),
+    MultiReference(Vec<ReferenceTarget>),
+    ExtendedReference(ReferenceTarget),
+    MultiExtendedReference(Vec<ReferenceTarget>),
+    CodedValue(str),
+    CustomType(str),
+}
+
+@derive(Eq, Show, std.Json)
+pub struct TypeInfo {
+    pub kind: TypeKind,
+    pub is_array: bool,
+    pub given_name: Option<str>,
+}
+
+priv fn type_slice(s: str, from: u64, to: u64) -> str {
+    let out = std.text.Builder.new()
+    out.push_str_range(s, from, to - from)
+    out.finish()
+}
+
+priv fn type_last_byte(s: str, wanted: u8) -> Option<u64> {
+    let bytes = std.bytes.of_str(s)
+    let i = s.len()
+    while i > 0 {
+        i -= 1
+        if bytes[i] == wanted { return .Some(i) }
+    }
+    .None
+}
+
+priv fn type_reference_components(value: str) -> (str, Option<str>) {
+    let trimmed = std.text.trim(value)
+    if trimmed.is_empty() { return ("", .None) }
+    let bytes = std.bytes.of_str(trimmed)
+    if bytes[0] == '\"' {
+        let i = trimmed.len()
+        while i > 1 {
+            i -= 1
+            if bytes[i - 1] == '\"' && bytes[i] == '.' {
+                return (type_slice(trimmed, 0, i - 1), .Some(type_slice(trimmed, i + 1, trimmed.len())))
+            }
+        }
+    }
+    if type_last_byte(trimmed, '.') is .Some(at) {
+        return (type_slice(trimmed, 0, at), .Some(type_slice(trimmed, at + 1, trimmed.len())))
+    }
+    (trimmed, .None)
+}
+
+priv fn type_normalize_reference_target(value: str) -> str {
+    let no_quotes = std.text.replace(std.text.trim(value), "\"", "")
+    if no_quotes.contains(".") || no_quotes.contains(" ") { no_quotes } else { ParserUtil.normalize_for_variable_name(no_quotes) }
+}
+
+pub fn ReferenceTarget.parse(value: str) -> ReferenceTarget {
+    let (target, field) = type_reference_components(value)
+    let cleaned = std.text.replace(target, "\"", "")
+    ReferenceTarget.new(
+        type_normalize_reference_target(target),
+        if cleaned.is_empty() { .None } else { .Some(std.text.trim(cleaned)) },
+        if field is .Some(f) { if std.text.trim(f).is_empty() { .None } else { .Some(std.text.trim(f)) } } else { .None },
+    )
+}
+
+pub fn TypeKind.parse(type_text: str) -> TypeKind {
+    let trimmed = std.text.trim(type_text)
+    let bytes = std.bytes.of_str(trimmed)
+    let at_pos: Option<u64> = .None
+    for i in 0..trimmed.len() {
+        if bytes[i] == '@' { at_pos = .Some(i); break }
+    }
+    let head = if at_pos is .Some(at) { type_slice(trimmed, 0, at) } else { trimmed.clone() }
+    let tail = if at_pos is .Some(at) { type_slice(trimmed, at + 1, trimmed.len()) } else { trimmed.clone() }
+    let lower = std.text.lower(head)
+    if lower == "int" || lower == "integer" || lower == "int8" || lower == "int16" || lower == "int32" || lower == "int64" || lower == "uint8" || lower == "uint16" || lower == "uint32" || lower == "uint64" || lower == "byte" || lower == "short" || lower == "long" || lower == "bigint" || lower == "smallint" || lower == "tinyint" { return .Int }
+    if lower == "decimal" || lower == "money" || lower == "smallmoney" || lower == "currency" { return .Decimal }
+    if lower == "number" || lower == "numeric" || lower == "double" || lower == "float" || lower == "float32" || lower == "float64" || lower == "real" { return .Double }
+    if lower == "bool" || lower == "boolean" || lower == "yesno" || lower == "yes/no" { return .Bool }
+    if lower == "string" || lower == "text" { return .String }
+    if lower == "date" { return .Date }
+    if lower == "datetime" { return .DateTime }
+    if lower == "buffer" { return .Buffer }
+    if lower == "id" { return .Id }
+    if lower == "any" { return .Any }
+    if lower == "reference" || lower == "ref" {
+        if at_pos is .None { return .Reference(ReferenceTarget.new("", .None, .None)) }
+        if tail.contains(",") {
+            let targets = Vec.new<ReferenceTarget>()
+            for piece in ParserUtil.split_top_level_commas(tail) { targets.push(ReferenceTarget.parse(piece)) }
+            return .MultiReference(targets)
+        }
+        return .Reference(ReferenceTarget.parse(tail))
+    }
+    if lower == "extendedreference" {
+        if at_pos is .None { return .ExtendedReference(ReferenceTarget.new("", .None, .None)) }
+        if tail.contains(",") {
+            let targets = Vec.new<ReferenceTarget>()
+            for piece in ParserUtil.split_top_level_commas(tail) { targets.push(ReferenceTarget.parse(piece)) }
+            return .MultiExtendedReference(targets)
+        }
+        return .ExtendedReference(ReferenceTarget.parse(tail))
+    }
+    if lower == "codedvalue" { return .CodedValue(ParserUtil.normalize_for_variable_name(tail)) }
+    .CustomType(ParserUtil.normalize_for_variable_name(tail))
+}
+
+pub fn TypeInfo.parse(type_text: str) -> TypeInfo {
+    let trimmed = std.text.trim(type_text)
+    let is_array = trimmed.ends_with("[]")
+    let alone = if is_array { type_slice(trimmed, 0, trimmed.len() - 2) } else { trimmed.clone() }
+    let kind = TypeKind.parse(alone)
+    let given: Option<str> = match kind {
+        .CustomType(_) => if std.text.trim(alone).is_empty() { .None } else { .Some(std.text.trim(alone)) },
+        _ => .None,
+    }
+    TypeInfo { kind, is_array, given_name: given }
+}
+
+pub fn TypeInfo.unknown() -> TypeInfo {
+    TypeInfo { kind: .Unknown, is_array: false, given_name: .None }
+}
+
+pub fn TypeInfo.is_object(t: TypeInfo) -> bool {
+    match t.kind {
+        .Reference(_) => true,
+        .MultiReference(_) => true,
+        .ExtendedReference(_) => true,
+        .MultiExtendedReference(_) => true,
+        .CodedValue(_) => true,
+        .CustomType(_) => true,
+        _ => false,
+    }
+}
+
+priv fn ReferenceTarget.object_string(t: ReferenceTarget) -> str {
+    if t.field_name is .Some(field) && !field.is_empty() { return "${t.target_name}.${field}" }
+    t.target_name.clone()
+}
+
+priv fn type_join_reference_targets(targets: [ReferenceTarget]) -> str {
+    let rendered = Vec.new<str>()
+    for target in targets { rendered.push(target.object_string()) }
+    std.text.join(rendered, ",")
+}
+
+pub fn TypeInfo.object_string(t: TypeInfo) -> str {
+    match t.kind {
+        .Reference(target) => if target.target_name.is_empty() { "Reference" } else { "Ref@${target.object_string()}" },
+        .MultiReference(targets) => if targets.is_empty() { "Reference" } else { "Reference@${type_join_reference_targets(targets)}" },
+        .ExtendedReference(target) => if target.target_name.is_empty() { "ExtendedReference" } else { "ExtendedReference@${target.object_string()}" },
+        .MultiExtendedReference(targets) => if targets.is_empty() { "ExtendedReference" } else { "ExtendedReference@${type_join_reference_targets(targets)}" },
+        .CodedValue(_) => "CodedValue",
+        .CustomType(name) => name.clone(),
+        _ => "",
+    }
+}
+
+pub fn TypeInfo.is_numeric(t: TypeInfo) -> bool {
+    match t.kind {
+        .Int => true,
+        .Decimal => true,
+        .Double => true,
+        .Float => true,
+        _ => false,
+    }
+}
+
+pub fn TypeInfo.type_name_for_debugging(t: TypeInfo) -> str {
+    match t.kind {
+        .Unknown => "UnKnown",
+        .Int => "Int",
+        .Decimal => "Decimal",
+        .Double => "Double",
+        .Float => "Float",
+        .Bool => "Bool",
+        .String => "String",
+        .Date => "Date",
+        .DateTime => "DateTime",
+        .Buffer => "Buffer",
+        .Id => "Id",
+        .Any => "Any",
+        .Reference(r) => if r.target_name.is_empty() { "Ref" } else { "Ref@${r.target_name}" },
+        .MultiReference(_) => "Reference",
+        .ExtendedReference(r) => if r.target_name.is_empty() { "ExtendedReference" } else { "ExtendedReference@${r.target_name}" },
+        .MultiExtendedReference(_) => "ExtendedReference",
+        .CodedValue(v) => "CodedValue@${v}",
+        .CustomType(v) => v.clone(),
+    }
+}
+
+@derive(Eq, Show)
+pub struct TypeRegistration {
+    pub name: str,
+    pub normalized_name: str,
+    pub artifact_kind: ArtifactKind,
+    pub arena_index: u64,
+    pub is_dto: bool,
+}
+
+@derive(Show)
+pub struct ParsedTypesCache {
+    pub entries: Vec<TypeRegistration>,
+    pub by_normalized_name: std.Map<str, u64>,
+}
+
+pub fn ParsedTypesCache.new() -> ParsedTypesCache {
+    ParsedTypesCache { entries: Vec.new<TypeRegistration>(), by_normalized_name: std.Map.new<str, u64>() }
+}
+
+pub fn ParsedTypesCache.register(mut c: ParsedTypesCache, name: str, artifact_kind: ArtifactKind, arena_index: u64) -> bool {
+    let normalized = std.text.lower(ParserUtil.normalize_for_variable_name(name))
+    if c.by_normalized_name.contains_str(normalized) { return false }
+    let entry_index = c.entries.len()
+    c.entries.push(TypeRegistration { name: name.clone(), normalized_name: normalized.clone(), artifact_kind, arena_index, is_dto: false })
+    c.by_normalized_name.insert(normalized, entry_index)
+    true
+}
+
+pub fn ParsedTypesCache.find(c: ParsedTypesCache, name: str) -> Option<TypeRegistration> {
+    let normalized = std.text.lower(ParserUtil.normalize_for_variable_name(name))
+    if c.by_normalized_name.lookup_str(normalized) is .Some(index) {
+        return .Some(c.entries[index].clone())
+    }
+    .None
+}
+
+pub fn ParsedTypesCache.len(c: ParsedTypesCache) -> u64 {
+    c.entries.len()
+}
+
+
+pub struct ModelSpace {
+    pub name: str,
+    pub systems: Vec<C4System>,
+    pub virtual_groups: Vec<VirtualGroup>,
+    pub infra_nodes: Vec<InfraNode>,
+    pub containers: Vec<C4Container>,
+    pub modules: Vec<C4Component>,
+    pub entities: Vec<DomainObject>,
+    pub dtos: Vec<DtoObject>,
+    pub flows: Vec<FlowObject>,
+    pub rules: Vec<RulesObject>,
+    pub ui_views: Vec<UiView>,
+    pub printables: Vec<PrintableObject>,
+    pub configs: Vec<ConfigObject>,
+    pub hierarchies: Vec<HierarchyObject>,
+    pub agents: Vec<AgentObject>,
+    pub apis: Vec<Api>,
+    pub parsed_types: ParsedTypesCache,
+    pub tconfig: ConfigFile,
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+pub fn ModelSpace.new(name: str) -> ModelSpace {
+    ModelSpace {
+        name: name.clone(),
+        systems: Vec.new<C4System>(),
+        virtual_groups: Vec.new<VirtualGroup>(),
+        infra_nodes: Vec.new<InfraNode>(),
+        containers: Vec.new<C4Container>(),
+        modules: Vec.new<C4Component>(),
+        entities: Vec.new<DomainObject>(),
+        dtos: Vec.new<DtoObject>(),
+        flows: Vec.new<FlowObject>(),
+        rules: Vec.new<RulesObject>(),
+        ui_views: Vec.new<UiView>(),
+        printables: Vec.new<PrintableObject>(),
+        configs: Vec.new<ConfigObject>(),
+        hierarchies: Vec.new<HierarchyObject>(),
+        agents: Vec.new<AgentObject>(),
+        apis: Vec.new<Api>(),
+        parsed_types: ParsedTypesCache.new(),
+        tconfig: ConfigFile.new(""),
+        diagnostics: Vec.new<Diagnostic>(),
+    }
+}
+
+pub fn ModelSpace.add_system(mut m: ModelSpace, move item: C4System) -> SystemId {
+    let id = SystemId.new(m.systems.len())
+    m.systems.push(move item)
+    id
+}
+
+pub fn ModelSpace.add_virtual_group(mut m: ModelSpace, move item: VirtualGroup) -> VirtualGroupId {
+    let id = VirtualGroupId.new(m.virtual_groups.len())
+    m.virtual_groups.push(move item)
+    id
+}
+
+pub fn ModelSpace.add_infra_node(mut m: ModelSpace, move item: InfraNode) -> InfraNodeId {
+    let id = InfraNodeId.new(m.infra_nodes.len())
+    m.infra_nodes.push(move item)
+    id
+}
+
+pub fn ModelSpace.add_container(mut m: ModelSpace, move item: C4Container) -> ContainerId {
+    let id = ContainerId.new(m.containers.len())
+    m.containers.push(move item)
+    id
+}
+
+pub fn ModelSpace.add_module(mut m: ModelSpace, move item: C4Component) -> ModuleId {
+    let id = ModuleId.new(m.modules.len())
+    m.modules.push(move item)
+    id
+}
+
+pub fn ModelSpace.add_entity(mut m: ModelSpace, move item: DomainObject) -> EntityId {
+    let id = EntityId.new(m.entities.len())
+    m.parsed_types.register(item.name, item.artifact_kind, id.index())
+    m.entities.push(move item)
+    id
+}
+
+pub fn ModelSpace.add_dto(mut m: ModelSpace, move item: DtoObject) -> DtoId {
+    let id = DtoId.new(m.dtos.len())
+    if m.parsed_types.register(item.name, .Dto, id.index()) {
+        m.parsed_types.entries[m.parsed_types.entries.len() - 1].is_dto = true
+    }
+    m.dtos.push(move item)
+    id
+}
+
+pub fn ModelSpace.add_api(mut m: ModelSpace, move item: Api) -> ApiId {
+    let id = ApiId.new(m.apis.len())
+    m.apis.push(move item)
+    id
+}
+
+pub fn ModelSpace.add_flow(mut m: ModelSpace, move item: FlowObject) -> FlowId {
+    let id = FlowId.new(m.flows.len())
+    m.flows.push(move item)
+    id
+}
+
+pub fn ModelSpace.add_rules(mut m: ModelSpace, move item: RulesObject) -> RulesId {
+    let id = RulesId.new(m.rules.len())
+    m.rules.push(move item)
+    id
+}
+
+pub fn ModelSpace.add_ui_view(mut m: ModelSpace, move item: UiView) -> UiViewId {
+    let id = UiViewId.new(m.ui_views.len())
+    m.ui_views.push(move item)
+    id
+}
+
+pub fn ModelSpace.add_printable(mut m: ModelSpace, move item: PrintableObject) -> PrintableId {
+    let id = PrintableId.new(m.printables.len())
+    m.printables.push(move item)
+    id
+}
+
+pub fn ModelSpace.add_config_object(mut m: ModelSpace, move item: ConfigObject) -> ConfigId {
+    let id = ConfigId.new(m.configs.len())
+    m.configs.push(move item)
+    id
+}
+
+pub fn ModelSpace.add_hierarchy(mut m: ModelSpace, move item: HierarchyObject) -> HierarchyId {
+    let id = HierarchyId.new(m.hierarchies.len())
+    m.hierarchies.push(move item)
+    id
+}
+
+pub fn ModelSpace.add_agent(mut m: ModelSpace, move item: AgentObject) -> AgentId {
+    let id = AgentId.new(m.agents.len())
+    m.agents.push(move item)
+    id
+}
+
+
+pub fn ModelSpace.entity_view(m: ModelSpace, id: EntityId) -> Option<view DomainObject> from { m } {
+    if id.index() >= m.entities.len() { return .None }
+    .Some(m.entities[id.index()])
+}
+
+pub fn ModelSpace.dto_view(m: ModelSpace, id: DtoId) -> Option<view DtoObject> from { m } {
+    if id.index() >= m.dtos.len() { return .None }
+    .Some(m.dtos[id.index()])
+}
+
+pub fn ModelSpace.container_view(m: ModelSpace, id: ContainerId) -> Option<view C4Container> from { m } {
+    if id.index() >= m.containers.len() { return .None }
+    .Some(m.containers[id.index()])
+}
+
+pub fn ModelSpace.module_view(m: ModelSpace, id: ModuleId) -> Option<view C4Component> from { m } {
+    if id.index() >= m.modules.len() { return .None }
+    .Some(m.modules[id.index()])
+}
+
+pub fn ModelSpace.system_view(m: ModelSpace, id: SystemId) -> Option<view C4System> from { m } {
+    if id.index() >= m.systems.len() { return .None }
+    .Some(m.systems[id.index()])
+}
+
+pub fn ModelSpace.find_type(m: ModelSpace, name: str) -> Option<TypeRegistration> {
+    if m.parsed_types.find(name) is .Some(reg) { return .Some(reg) }
+    let targets = Vec.new<ReferenceTarget>()
+    match TypeKind.parse(name) {
+        .Reference(target) => targets.push(target.clone()),
+        .ExtendedReference(target) => targets.push(target.clone()),
+        .MultiReference(items) => for target in items { targets.push(target.clone()) },
+        .MultiExtendedReference(items) => for target in items { targets.push(target.clone()) },
+        _ => {},
+    }
+    for target in targets {
+        if !target.target_name.is_empty() && m.parsed_types.find(target.target_name) is .Some(reg) { return .Some(reg) }
+    }
+    .None
+}

@@ -1,0 +1,115 @@
+namespace modelhike
+
+test "codelogic parses pipe gutter nesting and control flow" {
+    let logic = CodeLogic.parse_text("""
+        |> IF customer.active
+        |assign verified = true
+        |> ELSE
+        |assign verified = false
+        |> FOR item IN items
+        |call save(item)
+        return verified
+        """)
+    assert logic.statements.len() == 3
+    assert logic.statements[0].kind == .If
+    assert logic.statements[0].depth == 1
+    assert logic.statements[0].children.len() == 2
+    assert logic.statements[0].children[0].kind == .Assign
+    assert logic.statements[0].children[1].kind == .Else
+    assert logic.statements[0].children[1].children.len() == 1
+    assert logic.statements[1].kind == .For
+    assert logic.statements[2].kind == .Return
+}
+
+test "codelogic detects database transaction http grpc and websocket statements in subtrees" {
+    let db = CodeLogic.parse_text("""
+        |> DB Customer
+        |where active = true
+        |> TRANSACTION
+        |commit
+        """)
+    assert db.contains_data_access()
+    assert db.contains_transaction_control()
+    assert db.contains_database()
+    assert !db.contains_http_client()
+
+    let http = CodeLogic.parse_text("""
+        |> HTTP GET
+        |path /customers
+        |> GRPC GetCustomer
+        |payload id
+        """)
+    assert http.contains_http_client()
+    assert http.contains_grpc_client()
+
+    let ws = CodeLogic.parse_text("""
+        |> WEBSOCKET
+        |path ws://example
+        """)
+    assert ws.contains_websocket()
+}
+
+test "codelogic parses spaced gutters and preserves parameter and raw lines" {
+    let logic = CodeLogic.parse_text("""
+        |> DB-RAW
+        | |> PARAMS
+        | | priority = high
+        | | userId = id
+        | |> SQL
+        | | SELECT * FROM orders
+        | | WHERE id = :id
+        | |> FOR item IN items
+        | | return item
+        """)
+    assert logic.statements.len() == 1
+    let children = logic.statements[0].children
+    assert children.len() == 3
+    assert children[0].depth == 2
+    assert children[0].children.len() == 2
+    assert children[0].children[0].kind == .Assign
+    assert children[0].children[0].text == "priority = high"
+    assert children[0].children[1].text == "userId = id"
+    assert children[1].children[0].kind == .Unknown
+    assert children[1].children[0].text == "SELECT * FROM orders"
+    assert children[1].children[1].kind == .Unknown
+    assert children[1].children[1].text == "WHERE id = :id"
+    assert children[2].kind == .For
+    assert children[2].children[0].kind == .Return
+    assert children[2].children[0].depth == 3
+    let select = CodeLogic.parse_text("select item")
+    assert select.statements[0].kind == .Select
+}
+
+test "pipe separators stop nested continuation ownership" {
+    let logic = CodeLogic.parse_text("""
+        |> FOR item IN items
+        ||> IF a
+        ||return a
+        ||
+        ||> ELSE
+        ||return b
+        |
+        |> IF b
+        |return b
+        """)
+    assert logic.statements.len() == 2
+    assert logic.statements[0].children.len() == 2
+    assert logic.statements[0].children[0].kind == .If
+    assert logic.statements[0].children[0].children.len() == 1
+    assert logic.statements[0].children[1].kind == .Else
+    assert logic.statements[1].kind == .If
+}
+
+test "logic category predicates include data access http and grpc parts" {
+    assert CodeLogicStmtKind.Set.is_data_access()
+    assert CodeLogicStmtKind.Params.is_data_access()
+    assert CodeLogicStmtKind.DbEnv.is_data_access()
+    assert CodeLogicStmtKind.Path.is_http_client()
+    assert CodeLogicStmtKind.Headers.is_http_client()
+    assert CodeLogicStmtKind.Note.is_http_client()
+    assert CodeLogicStmtKind.Payload.is_grpc_client()
+    assert CodeLogicStmtKind.Metadata.is_grpc_client()
+    let txn = CodeLogic.parse_text("|> TRANSACTION\n| commit")
+    assert !txn.contains_data_access()
+    assert txn.contains_transaction_control()
+}

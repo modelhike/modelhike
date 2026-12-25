@@ -1,0 +1,25 @@
+namespace modelhike
+
+test "foundation diagnostic severity kinds constants and suggestions" {
+    assert DiagnosticSeverity.Warning.as_str() == "warning"
+    assert SuggestionKind.DidYouMean.as_str() == "didYouMean"
+    assert DIAGNOSTIC_W308 == "W308"
+    assert DIAGNOSTIC_E605 == "E605"
+    assert Suggestions.levenshtein("lowercas", "lowercase") == 1
+    assert Suggestions.levenshtein("", "abc") == 3
+    let s = Suggestions.did_you_mean("lowercas", ["trim", "lowercase", "uppercase"], 2) ?? return assert false
+    assert s.message == "did you mean 'lowercase'?"
+        assert s.replacement == .Some("lowercase")
+    let tied = Suggestions.closest_matches("abc", ["abe", "aba", "abd", "abx"], 1)
+    assert tied == ["abe", "aba", "abd"]
+}
+
+test "suggestions levenshtein unicode scalar distances" {
+    assert Suggestions.levenshtein("café", "cafe") == 1
+    assert Suggestions.levenshtein("naïve", "naive") == 1
+    assert Suggestions.levenshtein("日本語", "日本") == 1
+    assert Suggestions.levenshtein("über", "uber") == 1
+    assert Suggestions.levenshtein("", "日本語") == 3
+    assert Suggestions.levenshtein("café", "café") == 0
+    assert Suggestions.levenshtein("kitten", "sitting") == 3
+}

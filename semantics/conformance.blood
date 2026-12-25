@@ -1,0 +1,478 @@
+namespace modelhike
+
+// Target conformance. Emits real, specialized target harness code (Node.js
+// JavaScript) from `SemanticIr` covering the supported expression fragment,
+// executes it with the actually installed toolchain, and compares per-step
+// outcomes and canonical states against the pure `Interpreter`. Constructs
+// outside the supported fragment flip the verdict to `NotRun` honestly.
+
+@derive(Copy, Eq, Show)
+pub enum TargetKind {
+    TypeScriptNode,
+    JavaSpring,
+    ReactWeb,
+    SqlitePersistence,
+    MongoPersistence,
+    BloodReference,
+}
+
+pub fn TargetKind.as_str(t: TargetKind) -> str {
+    match t {
+        .TypeScriptNode => "typescript-node",
+        .JavaSpring => "java-spring",
+        .ReactWeb => "react-web",
+        .SqlitePersistence => "sqlite-persistence",
+        .MongoPersistence => "mongo-persistence",
+        .BloodReference => "blood-reference",
+    }
+}
+
+@derive(Copy, Eq, Show)
+pub enum ConformanceVerdict {
+    Pass,
+    Violated,
+    NotRun,
+    Error,
+}
+
+pub fn ConformanceVerdict.as_str(v: ConformanceVerdict) -> str {
+    match v {
+        .Pass => "pass",
+        .Violated => "violated",
+        .NotRun => "not-run",
+        .Error => "error",
+    }
+}
+
+pub struct ConformanceReport {
+    pub fixture: str,
+    pub target: TargetKind,
+    pub verdict: ConformanceVerdict,
+    pub command: str,
+    pub exit_code: i64,
+    pub stdout_sha256: str,
+    pub stderr_sha256: str,
+    pub steps_observed: u64,
+    pub steps_matched: u64,
+    pub mismatch_step: i64,
+    pub detail: str,
+}
+
+pub fn ConformanceReport.to_json_value(r: ConformanceReport) -> JsonValue {
+    JsonValue.object([
+        JsonField.new("fixture", .Str(r.fixture.clone())),
+        JsonField.new("target", .Str(r.target.as_str())),
+        JsonField.new("verdict", .Str(r.verdict.as_str())),
+        JsonField.new("command", .Str(r.command.clone())),
+        JsonField.new("exitCode", .Int(r.exit_code)),
+        JsonField.new("stdoutSha256", .Str(r.stdout_sha256.clone())),
+        JsonField.new("stderrSha256", .Str(r.stderr_sha256.clone())),
+        JsonField.new("stepsObserved", .Int(r.steps_observed.to_i64())),
+        JsonField.new("stepsMatched", .Int(r.steps_matched.to_i64())),
+        JsonField.new("mismatchStep", .Int(r.mismatch_step)),
+        JsonField.new("detail", .Str(r.detail.clone())),
+    ].to_vec())
+}
+
+pub struct ConformanceEvent {
+    pub trigger: str,
+    pub role: str,
+    pub input_names: Vec<str>,
+    pub input_values: Vec<i64>,
+}
+
+@derive(Copy)
+pub struct ConformanceRunner {}
+
+// ---------- expression compilation to JavaScript (supported fragment) ----------
+
+// Compiles one IR expression to a JS expression over `s.values` (state) and
+// `inp` (event inputs). Empty means outside the supported fragment.
+pub fn cf_compile_expr_js(e: Expr) -> str {
+    match e {
+        .LitInt(v) => "${v}",
+        .LitBool(v) => if v { "true" } else { "false" },
+        .LitStr(v) => {
+            let out = std.text.Builder.new()
+            out.push_str("\"")
+            out.push_str(std.text.replace(std.text.replace(v, "\\", "\\\\"), "\"", "\\\""))
+            out.push_str("\"")
+            out.finish()
+        },
+        .LitNull => "null",
+        .Field(name) => "fv(s, \"${name}\")",
+        .Input(name) => "iv(s, inp, \"${name}\")",
+        .Not(operands) => {
+            if operands.len() != 1 { return "" }
+            let inner = cf_compile_expr_js(operands[0].clone())
+            if inner.is_empty() { return "" }
+            "(!(${inner}))"
+        },
+        .IsPresent(operands) => {
+            if operands.len() != 1 { return "" }
+            let inner = cf_compile_expr_js(operands[0].clone())
+            if inner.is_empty() { return "" }
+            "((${inner}) !== undefined && (${inner}) !== null)"
+        },
+        .BinOp(op, operands) => {
+            if operands.len() != 2 { return "" }
+            let left = cf_compile_expr_js(operands[0].clone())
+            let right = cf_compile_expr_js(operands[1].clone())
+            if left.is_empty() || right.is_empty() { return "" }
+            match op {
+                .Eq => "((${left}) === (${right}))",
+                .Ne => "((${left}) !== (${right}))",
+                .Lt => "((${left}) < (${right}))",
+                .Le => "((${left}) <= (${right}))",
+                .Gt => "((${left}) > (${right}))",
+                .Ge => "((${left}) >= (${right}))",
+                .And => "((${left}) && (${right}))",
+                .Or => "((${left}) || (${right}))",
+                .Add => "((${left}) + (${right}))",
+                .Sub => "((${left}) - (${right}))",
+                .Mul => "((${left}) * (${right}))",
+                .Div => "((${left}) / (${right}))",
+            }
+        },
+        _ => "",
+    }
+}
+
+priv fn cf_js_escape(text: str) -> str {
+    std.text.replace(std.text.replace(text, "\\", "\\\\"), "\"", "\\\"")
+}
+
+/// Emits a self-contained Node.js harness implementing the fixture semantics
+/// with exact interpreter ordering: inputs are copied into state first, the
+/// first trigger-matching transition is decisive, rules then evaluate in order
+/// (rejects abort the step), and invariants are audited last. Returns empty
+/// when the IR uses constructs outside the supported fragment.
+pub fn cf_emit_js_harness(ir: SemanticIr) -> str {
+    let unsupported = false
+    for rule in ir.rules {
+        if rule.decision_table is .Some(_) { unsupported = true }
+        for clause in rule.when_clauses {
+            if cf_compile_expr_js(clause).is_empty() { unsupported = true }
+        }
+        for assignment in rule.then_assignments {
+            if cf_compile_expr_js(assignment.expression).is_empty() { unsupported = true }
+        }
+    }
+    for entity in ir.entities {
+        for field in entity.fields {
+            for constraint in field.constraints {
+                if cf_compile_expr_js(constraint).is_empty() { unsupported = true }
+            }
+        }
+    }
+    for flow in ir.flows {
+        for transition in flow.transitions {
+            if transition.guard is .Some(g) && cf_compile_expr_js(g).is_empty() { unsupported = true }
+        }
+    }
+    if unsupported { return "" }
+
+    let out = std.text.Builder.new()
+    out.push_str("// generated by modelhike ConformanceRunner — do not edit\n")
+    out.push_str("const fs = require('fs');\n")
+    out.push_str("function fv(s, name) { return s.values[name]; }\n")
+    out.push_str("function iv(s, inp, name) { if (inp[name] !== undefined) return inp[name]; return s.values[name]; }\n")
+    out.push_str("function canon(state) {\n")
+    out.push_str("  let out = 'L|';\n")
+    out.push_str("  for (const f of Object.keys(state.lifecycles).sort()) { out += f + '>' + state.lifecycles[f] + ','; }\n")
+    out.push_str("  out += '|V|';\n")
+    out.push_str("  for (const k of Object.keys(state.values).sort()) {\n")
+    out.push_str("    const v = state.values[k];\n")
+    out.push_str("    if (typeof v === 'number') out += k + ':i' + v + ',';\n")
+    out.push_str("    else if (typeof v === 'boolean') out += k + ':b' + (v ? '1' : '0') + ',';\n")
+    out.push_str("    else if (typeof v === 'string') out += k + ':s' + v + ',';\n")
+    out.push_str("  }\n")
+    out.push_str("  return out;\n")
+    out.push_str("}\n")
+    out.push_str("const spec = ")
+    // spec data: flows/transitions/roles, fields, rules
+    out.push_str("{\n  flows: [\n")
+    for flow in ir.flows {
+        out.push_str("    { name: \"${cf_js_escape(flow.name)}\", initial: \"${cf_js_escape(flow.initial_state)}\", transitions: [\n")
+        for transition in flow.transitions {
+            out.push_str("      { from: \"${cf_js_escape(transition.from_state)}\", to: \"${cf_js_escape(transition.to_state)}\", trigger: \"${cf_js_escape(transition.trigger)}\", roles: [")
+            for i in 0..transition.roles.len() {
+                if i > 0 { out.push_str(", ") }
+                out.push_str("\"${cf_js_escape(transition.roles[i])}\"")
+            }
+            out.push_str("] },\n")
+        }
+        out.push_str("    ] },\n")
+    }
+    out.push_str("  ],\n  required: [")
+    let first = true
+    for entity in ir.entities {
+        for field in entity.fields {
+            if field.required {
+                if !first { out.push_str(", ") }
+                first = false
+                out.push_str("\"${field.name}\"")
+            }
+        }
+    }
+    out.push_str("],\n  seeded: [")
+    let first_seed = true
+    for entity in ir.entities {
+        for field in entity.fields {
+            if field.required || !field.constraints.is_empty() || !field.valid_values.is_empty() {
+                if !first_seed { out.push_str(", ") }
+                first_seed = false
+                out.push_str("\"${field.name}\"")
+            }
+        }
+    }
+    out.push_str("],\n};\n")
+
+    // invariant check fn
+    out.push_str("function checkInvariants(s, inp) {\n")
+    for entity in ir.entities {
+        for field in entity.fields {
+            if field.required {
+                out.push_str("  if (s.values[\"${field.name}\"] === undefined) return \"${entity.id}.${field.name}:required\";\n")
+            }
+            let ci: u64 = 0
+            for constraint in field.constraints {
+                out.push_str("  if (!${cf_compile_expr_js(constraint)}) return \"${entity.id}.${field.name}:constraint${ci}\";\n")
+                ci += 1
+            }
+        }
+    }
+    out.push_str("  return null;\n}\n")
+
+    // rules fn: returns null when clean, or "reject" when a reject constraint fires
+    out.push_str("function applyRules(s, inp) {\n")
+    for rule in ir.rules {
+        if !rule.when_clauses.is_empty() || !rule.reject_messages.is_empty() {
+            out.push_str("  {\n    let when = true;\n")
+            for clause in rule.when_clauses {
+                out.push_str("    if (!(${cf_compile_expr_js(clause)})) when = false;\n")
+            }
+            if !rule.reject_messages.is_empty() {
+                out.push_str("    if (when) return \"reject\";\n")
+            } else {
+                for assignment in rule.then_assignments {
+                    out.push_str("    if (when) s.values[\"${assignment.target}\"] = ${cf_compile_expr_js(assignment.expression)};\n")
+                }
+            }
+            out.push_str("  }\n")
+        } else {
+            for assignment in rule.then_assignments {
+                out.push_str("  s.values[\"${assignment.target}\"] = ${cf_compile_expr_js(assignment.expression)};\n")
+            }
+        }
+    }
+    out.push_str("  return null;\n}\n")
+
+    // stepper
+    out.push_str("function step(state0, ev) {\n")
+    out.push_str("  const orig = JSON.parse(JSON.stringify(state0));\n")
+    out.push_str("  const state = JSON.parse(JSON.stringify(state0));\n")
+    out.push_str("  const inp = ev.inputs || {};\n")
+    out.push_str("  for (const k of Object.keys(inp)) state.values[k] = inp[k];\n")
+    out.push_str("  let matched = false;\n")
+    out.push_str("  for (const flow of spec.flows) {\n")
+    out.push_str("    for (const t of flow.transitions) {\n")
+    out.push_str("      if (t.trigger !== ev.trigger) continue;\n")
+    out.push_str("      matched = true;\n")
+    out.push_str("      const cur = state.lifecycles[flow.name] || flow.initial;\n")
+    out.push_str("      if (cur !== t.from) return { outcome: 'rejected:invalid-state', state: orig };\n")
+    out.push_str("      if (t.roles.length > 0 && !t.roles.includes('any') && !t.roles.includes(ev.role)) return { outcome: 'rejected:role-not-allowed', state: orig };\n")
+    out.push_str("      state.lifecycles[flow.name] = t.to;\n")
+    out.push_str("    }\n")
+    out.push_str("  }\n")
+    out.push_str("  const rej = applyRules(state, inp);\n")
+    out.push_str("  if (rej) return { outcome: 'rejected:reject-constraint', state: orig };\n")
+    out.push_str("  const inv = checkInvariants(state, inp);\n")
+    out.push_str("  if (inv) return { outcome: 'invariant-violated:' + inv, state };\n")
+    out.push_str("  return { outcome: 'accepted', state };\n")
+    out.push_str("}\n")
+
+    // event loop
+    out.push_str("const lines = fs.readFileSync(process.argv[2], 'utf8').split('\\n').filter(x => x.trim().length > 0);\n")
+    out.push_str("let state = { lifecycles: {}, values: {} };\n")
+    out.push_str("for (const flow of spec.flows) state.lifecycles[flow.name] = flow.initial;\n")
+    out.push_str("for (const r of spec.seeded) state.values[r] = 0;\n")
+    out.push_str("let i = 0;\n")
+    out.push_str("for (const line of lines) {\n")
+    out.push_str("  const parts = line.split('|');\n")
+    out.push_str("  const inputs = {};\n")
+    out.push_str("  if (parts.length > 2 && parts[2].length > 0) {\n")
+    out.push_str("    for (const pair of parts[2].split(',')) {\n")
+    out.push_str("      const kv = pair.split('=');\n")
+    out.push_str("      inputs[kv[0]] = parseInt(kv[1], 10);\n")
+    out.push_str("    }\n")
+    out.push_str("  }\n")
+    out.push_str("  const res = step(state, { trigger: parts[0], role: parts[1], inputs });\n")
+    out.push_str("  state = res.state;\n")
+    out.push_str("  console.log('step ' + i + ' outcome=' + res.outcome + ' state=' + canon(res.state));\n")
+    out.push_str("  i++;\n")
+    out.push_str("}\n")
+    out.finish()
+}
+
+// ---------- events encoding + interpreter expectations ----------
+
+pub fn cf_encode_events(events: Vec<ConformanceEvent>) -> str {
+    let out = std.text.Builder.new()
+    for ev in events {
+        out.push_str(ev.trigger)
+        out.push_str("|")
+        out.push_str(ev.role)
+        out.push_str("|")
+        for i in 0..ev.input_names.len() {
+            if i > 0 { out.push_str(",") }
+            out.push_str(ev.input_names[i])
+            out.push_str("=")
+            out.push_i64(ev.input_values[i])
+        }
+        out.push_str("\n")
+    }
+    out.finish()
+}
+
+/// Canonical expected outcome lines computed with the pure interpreter, in the
+/// same format the JS harness prints.
+pub fn cf_interpreter_expectations(ir: SemanticIr, events: Vec<ConformanceEvent>) -> Vec<str> {
+    let lines = Vec.new<str>()
+    let state = explorer_initial_state(ir)
+    for i in 0..events.len() {
+        let ev = events[i].clone()
+        let cmd = Command.new(ev.trigger)
+        for j in 0..ev.input_names.len() {
+            cmd.args.insert(ev.input_names[j].clone(), .Int(ev.input_values[j]))
+        }
+        let outcome = Interpreter.step(ir, state, cmd, StepEnv.new(ev.role))
+        let tag = match outcome {
+            .Accepted { next_state, .. } => {
+                state = next_state.clone()
+                "accepted"
+            },
+            .Rejected { code, .. } => "rejected:${code}",
+            .InvariantViolated { invariant_id, next_state, .. } => {
+                state = next_state.clone()
+                let field = invariant_id.clone()
+                "invariant-violated:${field}"
+            },
+            .Unsupported { .. } => "unsupported",
+        }
+        lines.push("step ${i} outcome=${tag} state=${exploration_state_key(state)}")
+    }
+    lines
+}
+
+// ---------- runner ----------
+
+priv fn cf_run_status(program: str, args: Vec<str>, cwd: str) -> (i64, str, str) needs { std.sys.Process } {
+    let cmd = std.sys.command(program)
+    for a in args { cmd.args.push(a.clone()) }
+    cmd.cwd = cwd.clone()
+    let result = try {
+        let out = std.sys.Process.run(cmd)?
+        (0i64, out.stdout.clone(), out.stderr.clone())
+    } catch {
+        std.sys.Nonzero { output } => {
+            let code = match output.status {
+                std.sys.Exit.Code(c) => c.to_i64(),
+                _ => 1i64,
+            }
+            (code, output.stdout.clone(), output.stderr.clone())
+        },
+        std.sys.IoError { .. } => (0 - 1i64, "", "io-error"),
+    }
+    result
+}
+
+/// Executes the emitted JS harness with the real installed `node` binary and
+/// compares every step line byte-for-byte with interpreter expectations.
+pub fn ConformanceRunner.check_node(fixture: str, ir: SemanticIr, events: Vec<ConformanceEvent>, workdir: str) -> ConformanceReport needs { std.sys.Fs, std.sys.Process } {
+    let harness = cf_emit_js_harness(ir)
+    if harness.is_empty() {
+        return ConformanceReport {
+            fixture: fixture.clone(),
+            target: TargetKind.TypeScriptNode,
+            verdict: ConformanceVerdict.NotRun,
+            command: "",
+            exit_code: 0,
+            stdout_sha256: "",
+            stderr_sha256: "",
+            steps_observed: 0,
+            steps_matched: 0,
+            mismatch_step: 0 - 1,
+            detail: "ir uses constructs outside the supported target emission fragment",
+        }
+    }
+    ConformanceRunner.check_node_source(fixture, ir, events, workdir, harness, "harness.js")
+}
+
+/// Same check against caller-supplied harness source — the mutation-control entry point.
+pub fn ConformanceRunner.check_node_source(fixture: str, ir: SemanticIr, events: Vec<ConformanceEvent>, workdir: str, harness: str, harness_name: str) -> ConformanceReport needs { std.sys.Fs, std.sys.Process } {
+    let base = ConformanceReport {
+        fixture: fixture.clone(),
+        target: TargetKind.TypeScriptNode,
+        verdict: ConformanceVerdict.Error,
+        command: "",
+        exit_code: 0,
+        stdout_sha256: "",
+        stderr_sha256: "",
+        steps_observed: 0,
+        steps_matched: 0,
+        mismatch_step: 0 - 1,
+        detail: "",
+    }
+    let harness_path = "${workdir}/${harness_name}"
+    let events_path = "${workdir}/events.txt"
+    try {
+        std.sys.write_text(harness_path, harness)?
+        std.sys.write_text(events_path, cf_encode_events(events))?
+    } catch {
+        std.sys.IoError { .. } => return ConformanceReport { detail: "failed to write harness/events", ..base },
+    }
+    let expected = cf_interpreter_expectations(ir, events)
+    let (code, stdout_text, stderr_text) = cf_run_status("node", [harness_path, events_path].to_vec(), workdir)
+    let report = ConformanceReport {
+        command: "node ${harness_name} events.txt",
+        exit_code: code,
+        stdout_sha256: Digest.sha256_str(stdout_text),
+        stderr_sha256: Digest.sha256_str(stderr_text),
+        ..base
+    }
+    if code != 0 {
+        return ConformanceReport { verdict: ConformanceVerdict.Error, detail: "node exited ${code}: ${stderr_text}", ..report }
+    }
+    let observed = std.text.split(std.text.trim(stdout_text), "\n")
+    let matched: u64 = 0
+    let mismatch: i64 = 0 - 1
+    for i in 0..expected.len() {
+        if i < observed.len() && observed[i] == expected[i] {
+            matched += 1
+        } else if mismatch < 0 {
+            mismatch = i.to_i64()
+        }
+    }
+    let total = expected.len()
+    if observed.len() != total && mismatch < 0 { mismatch = total.to_i64() }
+    if mismatch >= 0 {
+        let want = if mismatch < total.to_i64() { expected[mismatch.to_u64()] } else { "<missing>" }
+        let got = if mismatch < observed.len().to_i64() { observed[mismatch.to_u64()] } else { "<missing>" }
+        return ConformanceReport {
+            verdict: ConformanceVerdict.Violated,
+            steps_observed: observed.len(),
+            steps_matched: matched,
+            mismatch_step: mismatch,
+            detail: "step ${mismatch} differs: target=[${got}] model=[${want}]",
+            ..report
+        }
+    }
+    ConformanceReport {
+        verdict: ConformanceVerdict.Pass,
+        steps_observed: observed.len(),
+        steps_matched: matched,
+        detail: "all ${total} steps byte-identical to model semantics",
+        ..report
+    }
+}

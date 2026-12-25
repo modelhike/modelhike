@@ -1,0 +1,29 @@
+namespace modelhike
+
+test "foundation TextUtil case conversion matches ModelHike naming behavior" {
+    assert TextUtil.to_camel("full Name") == "fullName"
+    assert TextUtil.to_camel("user-profile id") == "userProfileId"
+    assert TextUtil.to_pascal("full Name") == "FullName"
+    assert TextUtil.to_snake("fullName") == "full_name"
+    assert TextUtil.to_kebab("fullName") == "full-name"
+    assert TextUtil.to_upper_snake("fullName") == "FULL_NAME"
+    assert TextUtil.capitalize_first("customer") == "Customer"
+    assert TextUtil.lowercase_first("Customer") == "customer"
+    assert TextUtil.capitalize_first("éclair") == "Éclair"
+    assert TextUtil.lowercase_first("Éclair") == "éclair"
+    assert TextUtil.to_snake("HTTPServer2xx") == "http_server_2xx"
+    assert TextUtil.to_snake("HTTP2Server") == "http_2_server"
+    assert TextUtil.to_snake("ABC123def") == "abc_123def"
+    assert TextUtil.to_snake("user2FA") == "user_2_fa"
+    assert TextUtil.to_snake("A1B") == "a_1_b"
+}
+
+test "foundation TextUtil basic pluralize singularize" {
+    assert TextUtil.pluralize("Customer") == "Customers"
+    assert TextUtil.pluralize("category") == "categories"
+    assert TextUtil.pluralize("class") == "classes"
+    assert TextUtil.pluralize("person") == "people"
+    assert TextUtil.singularize("categories") == "category"
+    assert TextUtil.singularize("Customers") == "Customer"
+    assert TextUtil.singularize("people") == "person"
+}
