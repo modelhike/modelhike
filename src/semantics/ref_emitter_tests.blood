@@ -1,11 +1,11 @@
 namespace modelhike
 
 priv fn ref_source_text(rel: str) -> str needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
-    let package_relative = "semantics/${rel}"
+    let package_relative = "src/semantics/${rel}"
     if std.sys.Fs.exists(package_relative)? { return std.sys.Fs.read_text(package_relative)? }
-    let workspace_relative = "modelhike/semantics/${rel}"
+    let workspace_relative = "modelhike/src/semantics/${rel}"
     if std.sys.Fs.exists(workspace_relative)? { return std.sys.Fs.read_text(workspace_relative)? }
-    let sibling_relative = "../modelhike/semantics/${rel}"
+    let sibling_relative = "../modelhike/src/semantics/${rel}"
     if std.sys.Fs.exists(sibling_relative)? { return std.sys.Fs.read_text(sibling_relative)? }
     std.sys.Fs.read_text(package_relative)?
 }

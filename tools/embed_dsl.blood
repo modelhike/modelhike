@@ -1,7 +1,7 @@
 namespace modelhike.embedding
 
-// Deterministic generator for `embedding/dsl_embedded.blood` and
-// `embedding/dsl_embedded_tests.blood` from the verbatim DSL specifications in
+// Deterministic generator for `src/embedding/dsl_embedded.blood` and
+// `src/embedding/dsl_embedded_tests.blood` from the verbatim DSL specifications in
 // `dsl/`. Run from the modelhike package directory:
 //
 //     blood run modelhike.embedding.main
@@ -70,16 +70,16 @@ priv fn write_tests(model_hike: str, code_logic: str, template_soup: str) -> boo
     out.push_str("}\n")
     let content = out.finish()
     let written = try {
-        std.sys.write_text("embedding/dsl_embedded_tests.blood", content)?
+        std.sys.write_text("src/embedding/dsl_embedded_tests.blood", content)?
         true
     } catch {
         std.sys.IoError { .. } => false,
     }
     if !written {
-        std.os.eprint("embed_dsl: cannot write embedding/dsl_embedded_tests.blood\n") ?? ()
+        std.os.eprint("embed_dsl: cannot write src/embedding/dsl_embedded_tests.blood\n") ?? ()
         return false
     }
-    std.os.print("generated embedding/dsl_embedded_tests.blood (${content.len()} bytes)\n") ?? ()
+    std.os.print("generated src/embedding/dsl_embedded_tests.blood (${content.len()} bytes)\n") ?? ()
     true
 }
 
@@ -133,16 +133,16 @@ pub fn main() -> u8 needs { std.sys.Fs, std.os.Libc } {
     out.push_str("}\n")
     let content = out.finish()
     let written = try {
-        std.sys.write_text("embedding/dsl_embedded.blood", content)?
+        std.sys.write_text("src/embedding/dsl_embedded.blood", content)?
         true
     } catch {
         std.sys.IoError { .. } => false,
     }
     if !written {
-        std.os.eprint("embed_dsl: cannot write embedding/dsl_embedded.blood\n") ?? ()
+        std.os.eprint("embed_dsl: cannot write src/embedding/dsl_embedded.blood\n") ?? ()
         return 1u8
     }
-    std.os.print("generated embedding/dsl_embedded.blood (${content.len()} bytes)\n") ?? { return 1u8 }
+    std.os.print("generated src/embedding/dsl_embedded.blood (${content.len()} bytes)\n") ?? { return 1u8 }
     if !write_tests(model_hike, code_logic, template_soup) { return 1u8 }
     0u8
 }
