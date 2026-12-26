@@ -391,15 +391,13 @@ pub fn Interpreter.step(ir: SemanticIr, state: DomainState, cmd: Command, env: S
     let next = state.clone()
     Interpreter.copy_inputs_into_state(mut next, cmd)
     for flow in ir.flows {
+        let current = next.lifecycles.lookup_str(flow.name) ?? flow.initial_state
+        let first_match: Option<IrTransition> = .None
+        let applied = false
         for transition in flow.transitions {
             if transition.id == cmd.action_id || transition.trigger == cmd.action_id {
-                if next.lifecycles.lookup_str(flow.name) is .Some(existing) {
-                    if existing != transition.from_state {
-                        return .Rejected { code: "invalid-state", reason: "transition '${transition.trigger}' requires state '${transition.from_state}', current state is '${existing}'" }
-                    }
-                } else if !flow.initial_state.is_empty() && flow.initial_state != transition.from_state {
-                    return .Rejected { code: "invalid-state", reason: "transition '${transition.trigger}' requires state '${transition.from_state}', current state is '${flow.initial_state}'" }
-                }
+                if first_match is .None { first_match = .Some(transition.clone()) }
+                if current != transition.from_state { continue }
                 if !Interpreter.transition_role_allowed(transition, env) {
                     return .Rejected { code: "role-not-allowed", reason: "actor role '${env.actor_role}' is not permitted for transition '${transition.trigger}'" }
                 }
@@ -409,7 +407,12 @@ pub fn Interpreter.step(ir: SemanticIr, state: DomainState, cmd: Command, env: S
                     if !evaluation.value { return .Rejected { code: "guard-failed", reason: "guard for transition '${transition.trigger}' evaluated to false" } }
                 }
                 next.lifecycles.insert(flow.name.clone(), transition.to_state.clone())
+                applied = true
+                break
             }
+        }
+        if !applied && first_match is .Some(transition) {
+            return .Rejected { code: "invalid-state", reason: "transition '${transition.trigger}' requires state '${transition.from_state}', current state is '${current}'" }
         }
     }
     let outputs = std.Map.new<str, RuntimeVal>()

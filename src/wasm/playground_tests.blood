@@ -44,12 +44,12 @@ test "playground rich responses expose structured model detail" {
         let leave = PlaygroundTestSupport.request("verify", "leave.modelhike")?
         let leave_out = Playground.handle(leave)
         assert leave_out.contains("\"verdict\":\"exhaustive_finite\"")
-        assert leave_out.contains("\"states\":4")
+        assert leave_out.contains("\"states\":5")
         assert leave_out.contains("\"domainBounds\":[]")
         assert leave_out.contains("\"exploredStates\":[")
         assert leave_out.contains("\"exploredEdges\":[")
         assert leave_out.contains("\"flowReachability\":[")
-        assert leave_out.contains("\"unreachableStates\":[\"CANCELLED\"]")
+        assert leave_out.contains("\"unreachableStates\":[]")
         assert leave_out.contains("\"invariantsChecked\":[")
         assert leave_out.contains("\"scenarios\":[")
         let inventory_out = Playground.handle(PlaygroundTestSupport.request("verify", "inventory.modelhike")?)
@@ -73,11 +73,12 @@ test "playground rich responses expose structured model detail" {
         let preview_out = Playground.handle(PlaygroundTestSupport.request("preview", "leave.modelhike")?)
         assert preview_out.contains("\"harness\":\"")
         assert preview_out.contains("\"language\":\"javascript\"")
-        let step_input = "step\nsubmit|employee|\n--model--\n${VerifyTestFixtures.fixture_text("leave.modelhike")?}"
+        let step_input = "step\nsubmit|employee|\ncancel|employee|\n--model--\n${VerifyTestFixtures.fixture_text("leave.modelhike")?}"
         let step_out = Playground.handle(step_input)
         assert step_out.contains("\"trace\":[")
         assert step_out.contains("\"initialState\":{")
         assert step_out.contains("\"finalState\":{")
+        assert step_out.contains("\"finalState\":{\"lifecycles\":{\"Leave Flow\":\"CANCELLED\"}")
         assert step_out.contains("\"availableTransitions\":[")
         assert step_out.contains("\"allTransitions\":[")
         assert step_out.contains("\"numericInputs\":[]")

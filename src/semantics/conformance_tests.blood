@@ -51,13 +51,11 @@ priv fn ConformanceTestSupport.leave_events() -> Vec<ConformanceEvent> {
     let out = Vec.new<ConformanceEvent>()
     let defs = [
         ("submit", "employee"),
+        ("cancel", "manager"),
+        ("cancel", "employee"),
         ("approve", "manager"),
         ("submit", "manager"),
         ("approve", "employee"),
-        ("cancel", "employee"),
-        ("submit", "employee"),
-        ("reject", "manager"),
-        ("cancel", "employee"),
     ]
     for (trigger, role) in defs {
         out.push(ConformanceEvent { trigger: trigger.clone(), role: role.clone(), input_names: [], input_values: [] })

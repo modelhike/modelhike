@@ -175,5 +175,3 @@ test "emitted reference distinguishes invariant violation from rejection with in
         }
     }
 }
-
-

@@ -194,6 +194,11 @@ Duration formats: `30 seconds`, `15 minutes`, `1 hour`, `7 days`, `3 business da
 - `{guard}`: precondition in curly braces (matches ModelHike constraints)
 - `[roles]`: access control in square brackets (matches ModelHike attributes)
 
+An event name can be reused from different source states. Each event takes at
+most one transition per flow: the first declaration matching both the event
+and the current state. The selected transition's guard and roles must pass;
+a failed check does not fall through to a later declaration.
+
 ### Transition Body
 
 Lines after `\__` starting with `|` belong to the transition:

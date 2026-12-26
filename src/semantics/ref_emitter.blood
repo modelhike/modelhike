@@ -262,28 +262,19 @@ pub fn RefEmitter.emit(ir: SemanticIr, prefix: str) -> EmittedReference {
     sink.close()
     sink.line("")
 
-    // unrolled step method returning the 3-variant outcome; exact interpreter
-    // ordering semantics: the first transition whose trigger matches is decisive
-    // for state/role/guard rejection, applications continue scanning (matching
-    // the interpreter's non-breaking loop), unmatched triggers are accepted
-    // no-ops, and invariant failure is reported as `InvariantViolated` with the
-    // interpreter's exact invariant id — never collapsed into `Rejected`.
+    // One transition per flow: select the first action and source-state match,
+    // then check role and guard. A known action with no state match is rejected.
     sink.open("step", if ir.flows.len() > 0 { ir.flows[0].source.clone() } else { sink.open_source.clone() })
     sink.line("pub fn ${prefix}_step(s0: ${prefix}State, trigger: str, role: str, cmd: Command, env: StepEnv) -> ${prefix}StepOutcome {")
     sink.line("    let s = s0.clone()")
     for flow in ir.flows {
         let fname = ParserUtil.normalize_for_variable_name(flow.name).lower()
         sink.open("flow:${flow.name}", flow.source)
-        for transition in flow.transitions {
+        for index in 0..flow.transitions.len() {
+            let transition = flow.transitions[index]
             sink.open("transition:${transition.id}", transition.source)
-            sink.line("    if trigger == \"${transition.trigger}\" {")
-            sink.line("        if s.${fname} != \"${transition.from_state}\" {")
-            sink.line("            let rs = std.text.Builder.new()")
-            sink.line("            rs.push_str(\"transition '${transition.trigger}' requires state '${transition.from_state}', current state is '\")")
-            sink.line("            rs.push_str(s.${fname})")
-            sink.line("            rs.push_str(\"'\")")
-            sink.line("            return .Rejected { code: \"invalid-state\", reason: rs.finish() }")
-            sink.line("        }")
+            let branch = if index == 0 { "if" } else { "else if" }
+            sink.line("    ${branch} (trigger == \"${transition.trigger}\" || trigger == \"${transition.id}\") && s.${fname} == \"${transition.from_state}\" {")
             let guard = RefEmitter.roles_guard(transition.roles)
             if !guard.is_empty() {
                 sink.line("        if !(${guard}) {")
@@ -305,6 +296,15 @@ pub fn RefEmitter.emit(ir: SemanticIr, prefix: str) -> EmittedReference {
             sink.line("        s.${fname} = \"${transition.to_state}\"")
             sink.line("    }")
             sink.close()
+        }
+        for transition in flow.transitions {
+            sink.line("    else if trigger == \"${transition.trigger}\" || trigger == \"${transition.id}\" {")
+            sink.line("        let rs = std.text.Builder.new()")
+            sink.line("        rs.push_str(\"transition '${transition.trigger}' requires state '${transition.from_state}', current state is '\")")
+            sink.line("        rs.push_str(s.${fname})")
+            sink.line("        rs.push_str(\"'\")")
+            sink.line("        return .Rejected { code: \"invalid-state\", reason: rs.finish() }")
+            sink.line("    }")
         }
         sink.close()
     }

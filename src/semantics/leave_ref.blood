@@ -55,14 +55,7 @@ pub fn leaveref_invariant_check(s: leaverefState) -> Option<leaverefInvariantIss
 
 pub fn leaveref_step(s0: leaverefState, trigger: str, role: str, cmd: Command, env: StepEnv) -> leaverefStepOutcome {
     let s = s0.clone()
-    if trigger == "submit" {
-        if s.leaveflow != "DRAFT" {
-            let rs = std.text.Builder.new()
-            rs.push_str("transition 'submit' requires state 'DRAFT', current state is '")
-            rs.push_str(s.leaveflow)
-            rs.push_str("'")
-            return .Rejected { code: "invalid-state", reason: rs.finish() }
-        }
+    if (trigger == "submit" || trigger == "flow:LeaveFlow:submit:0") && s.leaveflow == "DRAFT" {
         if !(role == "employee") {
             let rr = std.text.Builder.new()
             rr.push_str("actor role '")
@@ -72,14 +65,7 @@ pub fn leaveref_step(s0: leaverefState, trigger: str, role: str, cmd: Command, e
         }
         s.leaveflow = "SUBMITTED"
     }
-    if trigger == "approve" {
-        if s.leaveflow != "SUBMITTED" {
-            let rs = std.text.Builder.new()
-            rs.push_str("transition 'approve' requires state 'SUBMITTED', current state is '")
-            rs.push_str(s.leaveflow)
-            rs.push_str("'")
-            return .Rejected { code: "invalid-state", reason: rs.finish() }
-        }
+    else if (trigger == "approve" || trigger == "flow:LeaveFlow:approve:1") && s.leaveflow == "SUBMITTED" {
         if !(role == "manager") {
             let rr = std.text.Builder.new()
             rr.push_str("actor role '")
@@ -89,14 +75,7 @@ pub fn leaveref_step(s0: leaverefState, trigger: str, role: str, cmd: Command, e
         }
         s.leaveflow = "APPROVED"
     }
-    if trigger == "reject" {
-        if s.leaveflow != "SUBMITTED" {
-            let rs = std.text.Builder.new()
-            rs.push_str("transition 'reject' requires state 'SUBMITTED', current state is '")
-            rs.push_str(s.leaveflow)
-            rs.push_str("'")
-            return .Rejected { code: "invalid-state", reason: rs.finish() }
-        }
+    else if (trigger == "reject" || trigger == "flow:LeaveFlow:reject:2") && s.leaveflow == "SUBMITTED" {
         if !(role == "manager") {
             let rr = std.text.Builder.new()
             rr.push_str("actor role '")
@@ -106,14 +85,7 @@ pub fn leaveref_step(s0: leaverefState, trigger: str, role: str, cmd: Command, e
         }
         s.leaveflow = "REJECTED"
     }
-    if trigger == "cancel" {
-        if s.leaveflow != "DRAFT" {
-            let rs = std.text.Builder.new()
-            rs.push_str("transition 'cancel' requires state 'DRAFT', current state is '")
-            rs.push_str(s.leaveflow)
-            rs.push_str("'")
-            return .Rejected { code: "invalid-state", reason: rs.finish() }
-        }
+    else if (trigger == "cancel" || trigger == "flow:LeaveFlow:cancel:3") && s.leaveflow == "DRAFT" {
         if !(role == "employee") {
             let rr = std.text.Builder.new()
             rr.push_str("actor role '")
@@ -123,14 +95,7 @@ pub fn leaveref_step(s0: leaverefState, trigger: str, role: str, cmd: Command, e
         }
         s.leaveflow = "CANCELLED"
     }
-    if trigger == "cancel" {
-        if s.leaveflow != "SUBMITTED" {
-            let rs = std.text.Builder.new()
-            rs.push_str("transition 'cancel' requires state 'SUBMITTED', current state is '")
-            rs.push_str(s.leaveflow)
-            rs.push_str("'")
-            return .Rejected { code: "invalid-state", reason: rs.finish() }
-        }
+    else if (trigger == "cancel" || trigger == "flow:LeaveFlow:cancel:4") && s.leaveflow == "SUBMITTED" {
         if !(role == "employee") {
             let rr = std.text.Builder.new()
             rr.push_str("actor role '")
@@ -139,6 +104,41 @@ pub fn leaveref_step(s0: leaverefState, trigger: str, role: str, cmd: Command, e
             return .Rejected { code: "role-not-allowed", reason: rr.finish() }
         }
         s.leaveflow = "CANCELLED"
+    }
+    else if trigger == "submit" || trigger == "flow:LeaveFlow:submit:0" {
+        let rs = std.text.Builder.new()
+        rs.push_str("transition 'submit' requires state 'DRAFT', current state is '")
+        rs.push_str(s.leaveflow)
+        rs.push_str("'")
+        return .Rejected { code: "invalid-state", reason: rs.finish() }
+    }
+    else if trigger == "approve" || trigger == "flow:LeaveFlow:approve:1" {
+        let rs = std.text.Builder.new()
+        rs.push_str("transition 'approve' requires state 'SUBMITTED', current state is '")
+        rs.push_str(s.leaveflow)
+        rs.push_str("'")
+        return .Rejected { code: "invalid-state", reason: rs.finish() }
+    }
+    else if trigger == "reject" || trigger == "flow:LeaveFlow:reject:2" {
+        let rs = std.text.Builder.new()
+        rs.push_str("transition 'reject' requires state 'SUBMITTED', current state is '")
+        rs.push_str(s.leaveflow)
+        rs.push_str("'")
+        return .Rejected { code: "invalid-state", reason: rs.finish() }
+    }
+    else if trigger == "cancel" || trigger == "flow:LeaveFlow:cancel:3" {
+        let rs = std.text.Builder.new()
+        rs.push_str("transition 'cancel' requires state 'DRAFT', current state is '")
+        rs.push_str(s.leaveflow)
+        rs.push_str("'")
+        return .Rejected { code: "invalid-state", reason: rs.finish() }
+    }
+    else if trigger == "cancel" || trigger == "flow:LeaveFlow:cancel:4" {
+        let rs = std.text.Builder.new()
+        rs.push_str("transition 'cancel' requires state 'SUBMITTED', current state is '")
+        rs.push_str(s.leaveflow)
+        rs.push_str("'")
+        return .Rejected { code: "invalid-state", reason: rs.finish() }
     }
     if leaveref_invariant_check(s) is .Some(issue) {
         return .InvariantViolated { invariant_id: issue.invariant_id.clone(), message: issue.message.clone() }

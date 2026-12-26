@@ -153,7 +153,7 @@ Everything outside the executable fragment is preserved in `ir.coverage` as an `
 
 `Interpreter.step(ir, state, cmd, env)`:
 
-1. finds a transition matching the command trigger and current lifecycle;
+1. selects at most one transition per flow: the first declaration matching the command's trigger (or exact transition ID) and the current lifecycle state; a known trigger with no transition from that state is rejected;
 2. checks actor role constraints;
 3. evaluates guards;
 4. applies assignments/rules;
@@ -338,7 +338,7 @@ pub struct leaverefState {
 
 6. **`<prefix>_invariant_check(s) -> Option<<prefix>InvariantIssue>`** compiling parseable field constraint expressions into direct Blood boolean checks with interpreter-exact invariant IDs — for the `inventory` fixture the emitted code contains literally `if !((s.stock) >= (0))` guarding invariant `"entity:InventoryItem.stock:constraint0"`, iterating entities/fields/constraints in the same order as `Interpreter.check_invariants`.
 
-7. **`<prefix>_step(s0, trigger, role, cmd, env) -> <prefix>StepOutcome`** unrolling every flow transition with exact interpreter ordering semantics: the first transition whose trigger matches is decisive for state/role/guard rejection; role guards compile to `role == "..."` disjunctions; invariant failure is reported as `InvariantViolated` with the interpreter's exact invariant ID — never collapsed into `Rejected`; unmatched triggers are accepted no-ops.
+7. **`<prefix>_step(s0, trigger, role, cmd, env) -> <prefix>StepOutcome`** unrolling the interpreter's transition selection by trigger or ID and source state. Role guards compile to `role == "..."` disjunctions; invariant failure is reported as `InvariantViolated` with the interpreter's exact invariant ID — never collapsed into `Rejected`.
 
 8. **A line-level `Vec<SourceMapEntry>`** mapping emitted line ranges back to `.modelhike` source byte spans (`emitted_start_line`/`emitted_end_line`, construct identifier, `source_id`, `start_byte`/`end_byte`), so every generated function and transition traceably points into the authored model text.
 
