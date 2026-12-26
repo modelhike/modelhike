@@ -163,13 +163,29 @@ pub struct ShellCommandResult {
 @derive(Copy)
 pub struct PersistArtifactsPass {}
 
+/// Boundary join between the two path domains: a host filesystem output root
+/// and a blueprint-authored shell working directory.
+///
+/// `working_dir` is artifact-relative and keeps blueprint rules — a leading
+/// `/` means the output root, so `""`, `"."`, and `"/"` all select the output
+/// root itself — and only this component passes through
+/// `GeneratedArtifact.normalize_path_for_blueprint_output`. `output_root` is a host filesystem
+/// path used verbatim: normalizing it would strip its leading slash and
+/// silently relocate execution into a relative mirror of the path under the
+/// process working directory.
+pub fn PersistArtifactsPass.resolve_shell_working_dir(output_root: str, working_dir: str) -> str {
+    let rel = GeneratedArtifact.normalize_path_for_blueprint_output(working_dir)
+    if rel.is_empty() || rel == "." { return output_root.clone() }
+    if output_root.ends_with("/") { "${output_root}${rel}" } else { "${output_root}/${rel}" }
+}
+
 /// Host-side shell execution for recorded `run-shell-cmd` statements. Runs
 /// each pending command through `/bin/sh` inside `<output_root>/<working_dir>`
 /// after creating that directory, capturing stdout, stderr, and the exit code.
 pub fn PersistArtifactsPass.run_shell_commands(plan: ArtifactPlan, output_root: str) -> Vec<ShellCommandResult> needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
     let results = Vec.new<ShellCommandResult>()
     for pending in plan.shell_commands {
-        let dir = if pending.working_dir.is_empty() || pending.working_dir == "." { GeneratedArtifact.normalize_path(output_root) } else { GeneratedArtifact.normalize_path("${output_root}/${pending.working_dir}") }
+        let dir = PersistArtifactsPass.resolve_shell_working_dir(output_root, pending.working_dir)
         std.sys.Fs.make_dir_all(dir)?
         let cmd = std.sys.command("/bin/sh")
         cmd.args.push("-c")

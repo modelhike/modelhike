@@ -180,10 +180,17 @@ pub fn TemplateFunctionDef.new(name: str, move params: Vec<str>, move body_lines
 }
 
 
-/// Normalizes blueprint output paths into artifact-relative form: no leading
-/// slash and no duplicate separators. Blueprint working directories often use
-/// a leading `/` to mean the generation root, not a host filesystem root.
-pub fn GeneratedArtifact.normalize_path(path: str) -> str {
+/// Artifact-path normalization for blueprint-owned virtual paths only: no
+/// leading slash and no duplicate separators. Inside a blueprint a leading
+/// `/` means the generation root, not a host filesystem root, so artifact
+/// paths are always relative.
+///
+/// Never apply this to host filesystem paths: stripping their leading slash
+/// turns an absolute path into a relative mirror of itself under the process
+/// working directory. When a blueprint-authored path has to be resolved
+/// against a host output root, keep the host side verbatim and use the
+/// boundary join instead — see `PersistArtifactsPass.resolve_shell_working_dir`.
+pub fn GeneratedArtifact.normalize_path_for_blueprint_output(path: str) -> str {
     let bytes = std.bytes.of_str(path)
     let out = std.bytes.Bytes.new()
     let last_slash = true
@@ -209,7 +216,7 @@ pub struct GeneratedArtifact {
 
 pub fn GeneratedArtifact.text(path: str, content: str) -> GeneratedArtifact {
     GeneratedArtifact {
-        path: GeneratedArtifact.normalize_path(path),
+        path: GeneratedArtifact.normalize_path_for_blueprint_output(path),
         content: AssetContent.text(content),
         mode: 420u32,
         template_name: .None,

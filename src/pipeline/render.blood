@@ -17,9 +17,9 @@ pub fn ArtifactPlan.new() -> ArtifactPlan {
 }
 
 priv fn GenerateCodePass.join(base: str, leaf: str) -> str {
-    if base.is_empty() || base == "/" { return GeneratedArtifact.normalize_path(leaf) }
-    if leaf.is_empty() { return GeneratedArtifact.normalize_path(base) }
-    GeneratedArtifact.normalize_path("${base}/${leaf}")
+    if base.is_empty() || base == "/" { return GeneratedArtifact.normalize_path_for_blueprint_output(leaf) }
+    if leaf.is_empty() { return GeneratedArtifact.normalize_path_for_blueprint_output(base) }
+    GeneratedArtifact.normalize_path_for_blueprint_output("${base}/${leaf}")
 }
 
 pub fn ArtifactPlan.sorted_artifacts(plan: ArtifactPlan) -> Vec<GeneratedArtifact> {

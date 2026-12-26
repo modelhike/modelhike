@@ -260,7 +260,7 @@ priv fn TemplateEngine.lookup_asset(ctx: GenerationContext, name0: str) -> Optio
 }
 
 priv fn TemplateEngine.add_copied_asset(mut ctx: GenerationContext, move asset: EmbeddedAsset, target: str, move template_name: Option<str>) {
-    let artifact = GeneratedArtifact { path: GeneratedArtifact.normalize_path(target), content: asset.content.clone(), mode: asset.mode, template_name, object_name: .None }
+    let artifact = GeneratedArtifact { path: GeneratedArtifact.normalize_path_for_blueprint_output(target), content: asset.content.clone(), mode: asset.mode, template_name, object_name: .None }
     ctx.record_artifact(move artifact)
 }
 

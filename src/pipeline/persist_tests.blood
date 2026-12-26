@@ -125,6 +125,16 @@ test "publisher rejects symlink escapes before writing" {
     }
 }
 
+test "resolve shell dir keeps the host output root verbatim" {
+    assert PersistArtifactsPass.resolve_shell_working_dir("/private/var/folders/x", "apiserver") == "/private/var/folders/x/apiserver"
+    assert PersistArtifactsPass.resolve_shell_working_dir("/private/var/folders/x", "/src/types") == "/private/var/folders/x/src/types"
+    assert PersistArtifactsPass.resolve_shell_working_dir("/private/var/folders/x", "") == "/private/var/folders/x"
+    assert PersistArtifactsPass.resolve_shell_working_dir("/private/var/folders/x", ".") == "/private/var/folders/x"
+    assert PersistArtifactsPass.resolve_shell_working_dir("/private/var/folders/x", "/") == "/private/var/folders/x"
+    assert PersistArtifactsPass.resolve_shell_working_dir("/out/", "apiserver") == "/out/apiserver"
+    assert PersistArtifactsPass.resolve_shell_working_dir("/", "apiserver") == "/apiserver"
+}
+
 test "run shell commands executes in the working directory and captures output" {
     provide { std.sys.Host } {
         let temp = std.test.TempDir.with_prefix("modelhike-shell-run")?
@@ -135,6 +145,7 @@ test "run shell commands executes in the working directory and captures output" 
         assert results.len() == 1
         assert results[0].exit_code == 0
         assert results[0].stdout.contains("hello-shell")
+        assert results[0].working_dir == root
     }
 }
 
@@ -160,6 +171,7 @@ test "run shell commands creates nested working directories before executing" {
         assert results.len() == 1
         assert results[0].exit_code == 0
         assert results[0].stdout.contains("nested-ok")
+        assert results[0].working_dir == "${root}/apiserver"
         assert std.sys.Fs.exists(results[0].working_dir)?
     }
 }

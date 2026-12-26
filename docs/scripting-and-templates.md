@@ -116,7 +116,7 @@ Snapshots provide lexical isolation for loop/function scopes. `set` writes throu
 
 Important methods include `push_snapshot`, `pop_snapshot`, `set`, `set_local`, `get`, `has`, `set_str`, output-folder push/pop, `record_artifact`, `add_text_artifact`, `register_function`, and `load_symbols`.
 
-Artifacts are `GeneratedArtifact { path, content, mode, template_name, object_name }`. Paths are normalized by `GeneratedArtifact.normalize_path`: blueprint-root `/` means generation root, not host filesystem root.
+Artifacts are `GeneratedArtifact { path, content, mode, template_name, object_name }`. Paths are normalized by `GeneratedArtifact.normalize_path_for_blueprint_output`: blueprint-root `/` means generation root, not host filesystem root.
 
 ---
 
