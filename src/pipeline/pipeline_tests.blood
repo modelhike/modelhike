@@ -545,3 +545,10 @@ test "validation treats whitespace-only tag parentheses as empty" {
     assert diagnostics.len() == 1
     assert diagnostics[0].code == .Some("E621")
 }
+
+test "validation accepts parent-owned HTTP sub-statements" {
+    let diagnostics = PipelineTestSupport.validation_diagnostics("===\nAPIs\n====\n+ Registry Management\n\n=== Registry Management ===\n\nRegistry\n========\n* _id: Id\n\ncheck(url: String) : any\n-----------------------\n|> HTTP GET https://api.example.com/items/{id}\n| |> PATH\n| |  id = url\n| |> EXPECT 200\n| |> LET response = _\n\nreturn response\n---\n")
+    for d in diagnostics {
+        assert d.code != .Some("E618")
+    }
+}

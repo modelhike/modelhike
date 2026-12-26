@@ -362,22 +362,23 @@ priv fn ValidateModelsPass.diag_standalone(file: str, line: E618Line) -> Diagnos
 /// Recursive statement-building scan limited to the two E618 checks.
 /// Returns the index scanning stopped at plus the first diagnostic (the
 /// parse throws on the first error, terminating the scan).
-priv fn ValidateModelsPass.scan_level(lines: [E618Line], file: str, start: u64, base_depth: u64) -> (u64, Option<Diagnostic>) {
+priv fn ValidateModelsPass.scan_level(lines: [E618Line], file: str, start: u64, base_depth: u64, owner_keyword: str) -> (u64, Option<Diagnostic>) {
     let i = start
     while i < lines.len() && lines[i].depth == base_depth {
         let line = lines[i].clone()
         i += 1
         if i < lines.len() && lines[i].depth > base_depth {
-            let (next, diag) = ValidateModelsPass.scan_level(lines, file, i, lines[i].depth)
+            let (next, diag) = ValidateModelsPass.scan_level(lines, file, i, lines[i].depth, line.keyword)
             if diag is .Some(_) { return (next, diag) }
             i = next
         }
         let owned = CodeLogicSyntax.owned_continuations(line.keyword)
         if !owned.is_empty() {
             while i < lines.len() && lines[i].depth == base_depth && !lines[i].preceded_by_separator && owned.contains(lines[i].keyword) {
+                let cont_keyword = lines[i].keyword
                 i += 1
                 if i < lines.len() && lines[i].depth > base_depth {
-                    let (next2, diag2) = ValidateModelsPass.scan_level(lines, file, i, lines[i].depth)
+                    let (next2, diag2) = ValidateModelsPass.scan_level(lines, file, i, lines[i].depth, cont_keyword)
                     if diag2 is .Some(_) { return (next2, diag2) }
                     i = next2
                 }
@@ -390,7 +391,10 @@ priv fn ValidateModelsPass.scan_level(lines: [E618Line], file: str, start: u64, 
             }
         }
         if CodeLogicSyntax.is_sub_statement_only(line.keyword) {
-            return (i, .Some(ValidateModelsPass.diag_standalone(file, line)))
+            let owned_by_parent = CodeLogicSyntax.owned_continuations(owner_keyword).contains(line.keyword)
+            if !owned_by_parent {
+                return (i, .Some(ValidateModelsPass.diag_standalone(file, line)))
+            }
         }
     }
     (i, .None)
@@ -412,7 +416,7 @@ priv fn ValidateModelsPass.scan_region(file: str, raws: [str], line_nos: [u64]) 
         }
     }
     if parsed.is_empty() { return .None }
-    let (_, diag) = ValidateModelsPass.scan_level(parsed, file, 0, 1)
+    let (_, diag) = ValidateModelsPass.scan_level(parsed, file, 0, 1, "")
     diag
 }
 
