@@ -15,25 +15,25 @@ Normative syntax lives in [templatesoup.dsl.md](../dsl/templatesoup.dsl.md), whi
 
 | API | Purpose |
 |---|---|
-| `execute_script_source(source, ms, ctx)` | Execute SoupyScript source |
-| `render_template_source(source, ms, ctx)` | Render TemplateSoup source and return text |
-| `render_template_source_checked(source, ms, ctx)` | Render, returning `.None` when the render was stopped/discarded |
-| `render_inline_expressions(line, ms, ctx)` | Expand inline `{{ ... }}` expressions in one line |
-| `ts_execute_lines(lines, start, end, ms, ctx, template_mode)` | Shared line executor used by both modes |
+| `TemplateEngine.execute_script(source, ms, ctx)` | Execute SoupyScript source |
+| `TemplateEngine.render(source, ms, ctx)` | Render TemplateSoup source and return text |
+| `TemplateEngine.render_checked(source, ms, ctx)` | Render, returning `.None` when the render was stopped/discarded |
+| `TemplateEngine.render_inline_expressions(line, ms, ctx)` | Expand inline `{{ ... }}` expressions in one line |
+| `TemplateEngine.execute_lines(lines, start, end, ms, ctx, template_mode)` | Shared line executor used by both modes |
 
-Typical hosts do not call these directly for every blueprint file; `execute_blueprint_bundle` and `execute_inline_blueprint` locate `main.ss`, process front matter, and orchestrate the bundle.
+Typical hosts do not call these directly for every blueprint file; `BlueprintAssetBundle.execute` and `InlineBlueprintSnapshot.execute` locate `main.ss`, process front matter, and orchestrate the bundle.
 
 ```blood
 let ctx = GenerationContext.new()
 ctx.set_str("project", "HelpDesk")
-let text = render_template_source("Hello {{ project | uppercase }}\n", ms, mut ctx)
+let text = TemplateEngine.render("Hello {{ project | uppercase }}\n", ms, mut ctx)
 ```
 
 ---
 
 ## Front matter
 
-`.ss` and `.teso` files may start with a dashed fence, simple `key : value` lines, slash directives, and a closing dashed fence. `parse_front_matter(source)` returns `FrontMatter` with:
+`.ss` and `.teso` files may start with a dashed fence, simple `key : value` lines, slash directives, and a closing dashed fence. `FrontMatter.parse(source)` returns `FrontMatter` with:
 
 | Field | Meaning |
 |---|---|
@@ -44,7 +44,7 @@ let text = render_template_source("Hello {{ project | uppercase }}\n", ms, mut c
 | `unrecognised` | Unrecognized slash directives |
 | `body_start_line` | First line after the closing fence |
 
-`process_front_matter(source, ms, ctx)` loads variables into memory, validates symbol requests, evaluates `/include-if`, reports unrecognized parsing directives, and returns `(FrontMatter, included)`.
+`FrontMatter.process(source, ms, ctx)` loads variables into memory, validates symbol requests, evaluates `/include-if`, reports unrecognized parsing directives, and returns `(FrontMatter, included)`.
 
 Recognized `symbols-to-load` values are exactly:
 
@@ -61,7 +61,7 @@ Unknown symbol names are hard render errors with deterministic available-option 
 
 ## Statements
 
-`StatementKind` has 18 executable statement variants plus parser sentinels `Content`, `Empty`, and `Unknown`. `statement_kind_for_line` in `stmts.blood` maps source lines to kinds.
+`StatementKind` has 18 executable statement variants plus parser sentinels `Content`, `Empty`, and `Unknown`. `TemplateStatements.kind_for_line` in `stmts.blood` maps source lines to kinds. The statement line patterns live in the `TemplateRegex` catalog, while `RegexUtil` supplies the shared whole/prefix matching helpers.
 
 | Source statement | `StatementKind` variant | Role |
 |---|---|---|
@@ -116,13 +116,13 @@ Snapshots provide lexical isolation for loop/function scopes. `set` writes throu
 
 Important methods include `push_snapshot`, `pop_snapshot`, `set`, `set_local`, `get`, `has`, `set_str`, output-folder push/pop, `record_artifact`, `add_text_artifact`, `register_function`, and `load_symbols`.
 
-Artifacts are `GeneratedArtifact { path, content, mode, template_name, object_name }`. Paths are normalized by `normalize_artifact_path`: blueprint-root `/` means generation root, not host filesystem root.
+Artifacts are `GeneratedArtifact { path, content, mode, template_name, object_name }`. Paths are normalized by `GeneratedArtifact.normalize_path_for_blueprint_output`: blueprint-root `/` means generation root, not host filesystem root.
 
 ---
 
 ## Expressions and operators
 
-Expressions are tokenized and evaluated by `expr.blood`. Public entry points include `evaluate_expression`, `evaluate_condition`, `evaluate_with_modifier_chain`, `split_expression_modifiers`, and `apply_modifier_chain`.
+Expressions are tokenized and evaluated by `expr.blood`. Public entry points include `TemplateExpressions.evaluate`, `TemplateExpressions.evaluate_condition`, `TemplateExpressions.evaluate_with_modifiers`, `TemplateExpressions.split_modifiers`, and `TemplateValue.apply_modifier_chain`.
 
 Values are typed as `TemplateValue`. Truthiness is explicit: null/false/zero/empty string/empty list are false; maps and model references are true.
 
@@ -164,7 +164,7 @@ A pipe chain applies modifiers left-to-right:
 {{ property.type-info | typename }}
 ```
 
-`+` is the modifier-chain separator in source syntax as described by the TemplateSoup specification; `split_expression_modifiers` and `split_modifier_chain` preserve nested argument boundaries rather than splitting naively.
+`+` is the modifier-chain separator in source syntax as described by the TemplateSoup specification; `TemplateExpressions.split_modifiers` and `TemplateModifiers.split_chain` preserve nested argument boundaries rather than splitting naively. Individual application is receiver-oriented as `value.apply_modifier(...)` or `value.apply_modifier_checked(...)`, while chains use `value.apply_modifier_chain(...)`.
 
 ---
 
@@ -234,7 +234,7 @@ A pipe chain applies modifiers left-to-right:
 | `default-value` | typed model value/`TypeValue` | TypeScript default value by default, Java default when `java` symbols are loaded |
 | `graphql-typename` | typed model value/`TypeValue` | GraphQL type name |
 
-`lang_libs.blood` implements the exact mappings through `typescript_typename_for_kind`, `typescript_default_value_for_kind`, `java_typename_for_kind`, `java_default_value_for_kind`, and `graphql_typename_for_kind`. It also exposes text helpers such as `text_camel_to_kebab`, `text_camel_to_snake`, `text_normalize_for_folder_name`, and `text_normalize_for_package_name`.
+`lang_libs.blood` implements the exact mappings through `TypeScriptTypes.typename`, `TypeScriptTypes.default_value`, `JavaTypes.typename`, `JavaTypes.default_value`, and `GraphqlTypes.typename`. It also exposes text helpers such as `TemplateText.camel_to_kebab`, `TemplateText.camel_to_snake`, `TemplateText.normalize_for_folder_name`, and `TemplateText.normalize_for_package_name`.
 
 ### Mock data, model lookup, and APIs
 
@@ -340,7 +340,7 @@ Entity, DTO, and module API wrappers share:
 
 `assign-lhs`, `assign-rhs`, `call-expression`, `case-value`, `catch-type`, `catch-variable`, `chain-indent`, `closing-kind`, `condition`, `depth`, `expression`, `for-collection`, `for-item`, `indent`, `is-close`, `is-leaf`, `is-open`, `kind`, `lambda-body`, `lambda-param`, `let-name`, `merged-db-raw-result-let`, `merged-db-raw-result-let-name`, `parent-indent`, `parent-kind`, `reduce-accumulator`, `reduce-expression`, `reduce-initial`, `reduce-item`, `return-expression`, `switch-subject`, `throw-expression`.
 
-`flatten_logic_lines(logic)` converts a structured `CodeLogic` tree into deterministic `FlatLogicLine` wrappers for templates.
+`CodeLogic.flatten_template_lines(logic)` converts a structured `CodeLogic` tree into deterministic `FlatLogicLine` wrappers for templates.
 
 ### Loop, mock, type, list, and map members
 
@@ -399,7 +399,7 @@ It also accepts the shorthand `scripts` / `templates` / `folders` / `modifiers` 
 
 | API | Behavior |
 |---|---|
-| `load_local_blueprint_dir(path, name)` | Recursively load one local blueprint directory |
+| `BlueprintAssetBundle.load_local_dir(path, name)` | Recursively load one local blueprint directory |
 | `BlueprintAggregator.new()` | Empty aggregator |
 | `add_local_root(root)` | Register a directory containing one subdirectory per blueprint and discover names once |
 | `add_embedded(bundle)` | Register an embedded bundle |
@@ -411,9 +411,9 @@ Local lookup expects `<root>/<blueprint-name>/main.ss`. Non-directory roots are 
 
 ### Execution
 
-`execute_blueprint_bundle(bundle, ms, ctx)` prepares the context, locates `main.ss`, processes front matter, and executes the bundle. `execute_inline_blueprint(snapshot, ms, ctx)` converts an inline snapshot to a bundle and follows the same path.
+`bundle.execute(ms, ctx)` prepares the context, locates `main.ss`, processes front matter, and executes the bundle. `snapshot.execute(ms, ctx)` converts an inline snapshot to a bundle and follows the same path.
 
-`prepare_blueprint_context` records the active blueprint and indexes blueprint-relative paths exactly, allowing deterministic resolution of `_root_`, `_modifiers_`, `_functions_`, and extensionless basenames. A missing `main.ss` is surfaced as `E101` by the render pass.
+`GenerationContext.prepare_for_blueprint` records the active blueprint and indexes blueprint-relative paths exactly, allowing deterministic resolution of `_root_`, `_modifiers_`, `_functions_`, and extensionless basenames. A missing `main.ss` is surfaced as `E101` by the render pass.
 
 ---
 
