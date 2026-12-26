@@ -317,8 +317,7 @@ This repository is the compiler core, a [Blood](https://github.com/anomalyco/blo
 
 ```sh
 blood pkg add github:modelhike/modelhike@v0.2.0 \
-  --caps=Env,Fs,Process --allow-ffi \
-  --allow-callback pg_api_version --allow-callback pg_run
+  --caps=Env,Fs,Process --allow-ffi
 blood pkg lock
 ```
 
@@ -379,7 +378,7 @@ Parsing, validation, and rendering are pure functions. Files and processes are t
 | Write or change a blueprint | [Scripting and templates](docs/scripting-and-templates.md) · [Authoring guide](https://github.com/modelhike/modelhike-blueprints/blob/main/docs/authoring-and-embedding.md) |
 | Embed the compiler | [Using modelhike with Blood](docs/using-with-blood.md) |
 | Verify behavior | [Semantics and verification](docs/semantics-and-verification.md) |
-| Embed the playground | [WASM playground](docs/wasm-playground.md) |
+| Embed the playground | [WASM playground](https://github.com/modelhike/modelhike-blueprints/blob/main/docs/wasm-playground.md) |
 | Understand the internals | [Architecture](docs/architecture.md) · [Modelling and DSL](docs/modelling-and-dsl.md) · [Pipeline and diagnostics](docs/pipeline-and-diagnostics.md) |
 | Find a file, or point a coding agent at the repo | [Package layout](.repo/REPO.md) · [AGENTS.md](AGENTS.md) |
 

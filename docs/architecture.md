@@ -13,9 +13,9 @@
                   └─────────────────────┬───────────────────────┘
                                         │
 ┌──────────────┐          ┌─────────────▼─────────────┐         ┌──────────────┐
-│    wasm      │          │          pipeline         │         │ conformance  │
-│ Playground.handle /  │          │ hydrate validate render   │         │ runner edge  │
-│ WASM exports │          │ persist strict publishing │         └──────┬───────┘
+│ playground   │          │          pipeline         │         │ conformance  │
+│ adapter pkg  │          │ hydrate validate render   │         │ runner edge  │
+│ blueprints   │          │ persist strict publishing │         └──────┬───────┘
 └──────┬───────┘          └─────────────┬─────────────┘                │
        │                                │                              │
        │                     ┌──────────▼──────────┐                   │
@@ -34,7 +34,7 @@
                                └───────────────────────────────────────────────┘
 ```
 
-Dependencies point inward/upward only in the direction shown by the diagram: `src/foundation` has no model knowledge; `src/modelling` builds on foundation and `regex_builder`; `src/scripting` reads `ModelSpace`; `src/pipeline` orchestrates model, scripting, and artifact plans; `src/semantics` lowers a loaded model into IR and uses `verify`; `src/wasm` adapts the core into a deterministic wire protocol.
+Dependencies point inward/upward only in the direction shown by the diagram: `src/foundation` has no model knowledge; `src/modelling` builds on foundation and `regex_builder`; `src/scripting` reads `ModelSpace`; `src/pipeline` orchestrates model, scripting, and artifact plans; `src/semantics` lowers a loaded model into IR and uses `verify`; `modelhike-blueprints/src/wasm` adapts the core into the deterministic playground wire protocol and WASM ABI.
 
 ---
 

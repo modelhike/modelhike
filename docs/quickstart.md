@@ -347,12 +347,11 @@ Add the compiler to a Blood package:
 
 ```sh
 blood pkg add github:modelhike/modelhike@v0.1.0 \
-  --caps=Env,Fs,Process --allow-ffi \
-  --allow-callback pg_api_version --allow-callback pg_run
+  --caps=Env,Fs,Process --allow-ffi
 blood pkg lock
 ```
 
-The flags approve the environment, file, and process access the package can use, plus its two WebAssembly entry points. The [README](../README.md#use-it-as-a-library) has a complete program to start from, and [Using modelhike with Blood](using-with-blood.md) covers rendering, publishing, and verification.
+The flags approve the environment, file, and process access the package can use, plus its host FFI boundary. The full playground WASM ABI is exported by `modelhike-blueprints`. The [README](../README.md#use-it-as-a-library) has a complete program to start from, and [Using modelhike with Blood](using-with-blood.md) covers rendering, publishing, and verification.
 
 ---
 

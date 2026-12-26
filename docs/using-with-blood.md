@@ -9,7 +9,7 @@ This guide collects the Blood-specific package setup, API quick-start examples, 
 Add the package with Blood:
 
 ```sh
-blood pkg add github:modelhike/modelhike@v0.1.0 --caps=Env,Fs,Process --allow-ffi --allow-callback pg_api_version --allow-callback pg_run
+blood pkg add github:modelhike/modelhike@v0.1.0 --caps=Env,Fs,Process --allow-ffi
 ```
 
 Or declare it directly in `package.blood`:
@@ -18,14 +18,14 @@ Or declare it directly in `package.blood`:
 Package {
     name: "my_app"
     deps: [
-        Dep { name: "modelhike", source: .Git { url: "https://github.com/modelhike/modelhike.git", tag: "v0.1.0" }, caps: [.Env, .Fs, .Process], allow_ffi: true, allow_callbacks: ["pg_api_version", "pg_run"] }
+        Dep { name: "modelhike", source: .Git { url: "https://github.com/modelhike/modelhike.git", tag: "v0.1.0" }, caps: [.Env, .Fs, .Process], allow_ffi: true }
     ]
 }
 ```
 
 Then run `blood pkg lock`. `modelhike` itself depends on `regex_builder` (`github:modelhike/regex_builder@v0.1.0`) plus Blood's first-party `verify` and `decimal` packages.
 
-The package name is `modelhike`, version `0.1.0`, entry `modelhike.main`, and its FFI export pattern is `pg_*` for the playground ABI. Blood treats those exported playground entry points as callbacks, so direct consumers must explicitly approve `allow_ffi` and the two callback names shown above. Blood also requires explicit `.Env`, `.Fs`, and `.Process` capabilities because the package boundary includes environment, host-filesystem, and conformance-process operations; pure parsing/rendering/lowering APIs still do not perform ambient effects.
+The package name is `modelhike`, version `0.1.0`, and entry `modelhike.main`. The full playground WASM ABI (`pg_api_version` and `pg_run`) is exported by `modelhike-blueprints`, not by this core package. Blood still requires explicit `allow_ffi` because the package uses host OS services through `std.os.Libc`; it also requires explicit `.Env`, `.Fs`, and `.Process` capabilities because the package boundary includes environment, host-filesystem, and conformance-process operations. Pure parsing/rendering/lowering APIs still do not perform ambient effects.
 
 ---
 

@@ -17,8 +17,7 @@ modelhike/
 │   ├── quickstart.md
 │   ├── scripting-and-templates.md
 │   ├── semantics-and-verification.md
-│   ├── using-with-blood.md
-│   └── wasm-playground.md
+│   └── using-with-blood.md
 ├── dsl/
 │   ├── README.md                # language index
 │   ├── agent.dsl.md
@@ -75,19 +74,17 @@ modelhike/
 │   │   ├── ir.blood / lower.blood / interpreter.blood / verifier.blood
 │   │   ├── ref_emitter.blood / behavioral_diff.blood / conformance.blood / monitor.blood
 │   │   └── docs_gen.blood / evidence.blood / cache.blood / orchestration.blood
-│   ├── wasm/
-│   │   ├── playground.blood
-│   │   ├── wasm_main.blood
-│   │   └── web/
-│   └── fixtures/
-│       ├── regex_golden/
-│       ├── react/
-│       └── verify/
+│   ├── fixtures/
+│   │   ├── regex_golden/
+│   │   ├── react/
+│   │   ├── verify/
+│   │   ├── verify_embedded.blood       # GENERATED — embedded fixture texts
+│   │   └── verify_embedded_tests.blood # GENERATED — digest/length pins
 ├── devtester/
 │   ├── dev_main.blood
 │   └── devtester_tests.blood
 └── tools/
-    └── embed_dsl.blood          # regenerates src/embedding/*.blood
+    └── embed_dsl.blood          # regenerates DSL and verification fixture embeddings
 ```
 
 The exact directory listings include focused `*_tests.blood` files beside the implementation files they exercise.
