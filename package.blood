@@ -1,11 +1,11 @@
 Package {
     name: "modelhike"
-    version: "0.1.0"
+    version: "0.2.0"
     toolchain: "0.0.22"
     entry: "modelhike.main"
     ffi: Ffi { symbols: ["pg_*"] }
     deps: [
-        Dep { name: "regex_builder", source: .Git { url: "https://github.com/modelhike/regex_builder.git", tag: "v0.1.0" } }
+        Dep { name: "regex_builder", source: .Git { url: "https://github.com/modelhike/regex_builder.git", tag: "v0.2.0" } }
         Dep { name: "verify", source: .Blood }
         Dep { name: "decimal", source: .Blood }
     ]

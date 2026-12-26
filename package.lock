@@ -21,10 +21,10 @@ Lock {
     LockedDep {
       name: "regex_builder"
       url: "https://github.com/modelhike/regex_builder.git"
-      version: "0.1.0"
-      ref: "refs/tags/v0.1.0"
-      commit: "431f5a230148aa0b9de596182650922bb8037729"
-      hash: "blake3:77c8237cc432ae4c369f79e2a230dd588ff0f1588b6f49c03c178fc4dd9250f0"
+      version: "0.2.0"
+      ref: "refs/tags/v0.2.0"
+      commit: "4f9f93db620a6b0f42dea29e7ff2be263b3203dd"
+      hash: "blake3:c43da65e14570fa6b9566697e3ca38a6aad86b7e37bda63ded7f0d1315c27c82"
       deps: ["regex"]
     }
     LockedDep {
