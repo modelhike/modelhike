@@ -67,21 +67,13 @@ pub fn WorkingMemory.pop_snapshot(mut m: WorkingMemory) {
 }
 
 pub fn WorkingMemory.keys(m: WorkingMemory) -> Vec<str> {
-    let out = Vec.new<str>()
-    if m.frames.is_empty() { return out }
-    m.frames[m.frames.len() - 1].for_each(|key: str, _value: TemplateValue| {
-        out.push(key.clone())
-    })
-    out
+    if m.frames.is_empty() { return Vec.new<str>() }
+    m.frames[m.frames.len() - 1].keys()
 }
 
 priv fn WorkingMemory.split_first_dot(path: str) -> (str, Option<str>) {
-    if (try path.find(".")).ok() is .Some(at) {
-        let left = std.text.Builder.new()
-        left.push_str_range(path, 0, at)
-        let right = std.text.Builder.new()
-        right.push_str_range(path, at + 1, path.len() - at - 1)
-        (left.finish(), .Some(right.finish()))
+    if (try std.text.split_once(path, ".")).ok() is .Some(parts) {
+        (parts.before, .Some(parts.after))
     } else {
         (path.clone(), .None)
     }
@@ -226,18 +218,6 @@ pub fn GeneratedArtifact.text(path: str, content: str) -> GeneratedArtifact {
 }
 
 
-priv fn GenerationContext.split_first_dot(path: str) -> (str, Option<str>) {
-    if (try path.find(".")).ok() is .Some(at) {
-        let left = std.text.Builder.new()
-        left.push_str_range(path, 0, at)
-        let right = std.text.Builder.new()
-        right.push_str_range(path, at + 1, path.len() - at - 1)
-        (left.finish(), .Some(right.finish()))
-    } else {
-        (path.clone(), .None)
-    }
-}
-
 /// Stable identity used for dynamic fields attached to arena-backed wrapper
 /// objects, supporting reference-style mutation without cloning
 /// model graphs into template values.
@@ -267,7 +247,7 @@ pub fn TemplateValue.identity(v: TemplateValue) -> Option<str> {
 }
 
 priv fn GenerationContext.set_path(mut ctx: GenerationContext, path: str, move value: TemplateValue) {
-    let (root, tail) = GenerationContext.split_first_dot(path)
+    let (root, tail) = WorkingMemory.split_first_dot(path)
     if tail is .Some(rest) {
         if ctx.memory.get(root) is .Some(existing) {
             if existing is .Map(_) {
@@ -367,15 +347,13 @@ pub fn GenerationContext.push_output_folder(mut ctx: GenerationContext, folder: 
 }
 
 pub fn GenerationContext.pop_output_folder(mut ctx: GenerationContext) {
-    if !ctx.output_folder_stack.is_empty() { let _ = ctx.output_folder_stack.pop() ?? "" }
+    if !ctx.output_folder_stack.is_empty() { ctx.output_folder_stack.truncate(ctx.output_folder_stack.len() - 1) }
 }
 
 pub fn GenerationContext.record_artifact(mut ctx: GenerationContext, move artifact: GeneratedArtifact) {
-    for i in 0..ctx.artifacts.len() {
-        if ctx.artifacts[i].path == artifact.path {
-            ctx.artifacts[i] = move artifact
-            return
-        }
+    if ctx.artifacts.find_index(|existing| existing.path == artifact.path) is .Some(i) {
+        ctx.artifacts[i] = move artifact
+        return
     }
     ctx.artifacts.push(move artifact)
 }

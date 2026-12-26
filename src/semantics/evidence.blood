@@ -8,13 +8,7 @@ pub struct EvidenceSchema {}
 // fail-closed strict evaluation gate.
 
 pub fn EvidenceSchema.is_hash(text: str) -> bool {
-    if text.len() != 64 { return false }
-    for b in std.bytes.of_str(text) {
-        let digit = b >= '0' && b <= '9'
-        let lower = b >= 'a' && b <= 'f'
-        if !digit && !lower { return false }
-    }
-    true
+    text.len() == 64 && std.enc.is_lower_hex(text)
 }
 
 pub fn EvidenceSchema.kind_valid(kind: str) -> bool {
@@ -108,8 +102,7 @@ pub struct CheckRecord {
 }
 
 pub fn CheckRecord.to_json_value(c: CheckRecord) -> JsonValue {
-    let items = Vec.new<JsonValue>()
-    for f in c.evidence { items.push(f.to_json_value()) }
+    let items = c.evidence.map(|f| f.to_json_value())
     JsonValue.object([
         JsonField.new("id", .Str(c.id.clone())),
         JsonField.new("kind", .Str(c.kind.clone())),
@@ -163,10 +156,8 @@ pub struct EvidenceBundle {
 }
 
 pub fn EvidenceBundle.to_json_value(b: EvidenceBundle) -> JsonValue {
-    let results = Vec.new<JsonValue>()
-    for r in b.results { results.push(r.to_json_value()) }
-    let coverage = Vec.new<JsonValue>()
-    for c in b.coverage { coverage.push(c.to_json_value()) }
+    let results = b.results.map(|r| r.to_json_value())
+    let coverage = b.coverage.map(|c| c.to_json_value())
     JsonValue.object([
         JsonField.new("schemaVersion", .Int(1)),
         JsonField.new("kind", .Str("strict-evidence")),
@@ -189,12 +180,10 @@ pub struct PolicyRequirement {
 }
 
 pub fn PolicyRequirement.to_json_value(r: PolicyRequirement) -> JsonValue {
-    let statuses = Vec.new<JsonValue>()
-    for s in r.allowed_statuses { statuses.push(.Str(s.clone())) }
     JsonValue.object([
         JsonField.new("id", .Str(r.id.clone())),
         JsonField.new("kind", .Str(r.kind.clone())),
-        JsonField.new("allowedStatuses", .Array(statuses)),
+        JsonField.new("allowedStatuses", JsonValue.str_array(r.allowed_statuses)),
         JsonField.new("scope", .Str(r.scope.clone())),
     ].to_vec())
 }
@@ -206,15 +195,12 @@ pub struct GatePolicy {
 }
 
 pub fn GatePolicy.to_json_value(p: GatePolicy) -> JsonValue {
-    let reqs = Vec.new<JsonValue>()
-    for r in p.requirements { reqs.push(r.to_json_value()) }
-    let cov = Vec.new<JsonValue>()
-    for c in p.required_coverage { cov.push(.Str(c.clone())) }
+    let reqs = p.requirements.map(|r| r.to_json_value())
     JsonValue.object([
         JsonField.new("schemaVersion", .Int(1)),
         JsonField.new("kind", .Str("strict-policy")),
         JsonField.new("requirements", .Array(reqs)),
-        JsonField.new("requiredCoverage", .Array(cov)),
+        JsonField.new("requiredCoverage", JsonValue.str_array(p.required_coverage)),
     ].to_vec())
 }
 
@@ -238,13 +224,11 @@ pub struct ArtifactFileRecord {
 }
 
 pub fn ArtifactFileRecord.to_json_value(f: ArtifactFileRecord) -> JsonValue {
-    let origins = Vec.new<JsonValue>()
-    for o in f.origin_ids { origins.push(.Str(o.clone())) }
     JsonValue.object([
         JsonField.new("family", .Str(f.family.clone())),
         JsonField.new("path", .Str(f.path.clone())),
         JsonField.new("sha256", .Str(f.sha256.clone())),
-        JsonField.new("originIds", .Array(origins)),
+        JsonField.new("originIds", JsonValue.str_array(f.origin_ids)),
         JsonField.new("status", .Str(f.status.clone())),
     ].to_vec())
 }
@@ -256,8 +240,7 @@ pub struct ArtifactsBundle {
 }
 
 pub fn ArtifactsBundle.to_json_value(b: ArtifactsBundle) -> JsonValue {
-    let files = Vec.new<JsonValue>()
-    for f in b.files { files.push(f.to_json_value()) }
+    let files = b.files.map(|f| f.to_json_value())
     JsonValue.object([
         JsonField.new("schemaVersion", .Int(1)),
         JsonField.new("identity", b.identity.to_json_value()),
@@ -287,8 +270,7 @@ pub struct WitnessStep {
 }
 
 pub fn WitnessStep.to_json_value(s: WitnessStep) -> JsonValue {
-    let effects = Vec.new<JsonValue>()
-    for e in s.effects { effects.push(e.clone()) }
+    let effects = s.effects.map(|e| e.clone())
     JsonValue.object([
         JsonField.new("actionId", .Str(s.action_id.clone())),
         JsonField.new("actor", .Str(s.actor.clone())),
@@ -317,8 +299,7 @@ pub struct TraceWitness {
 }
 
 pub fn TraceWitness.to_json_value(t: TraceWitness) -> JsonValue {
-    let steps = Vec.new<JsonValue>()
-    for s in t.steps { steps.push(s.to_json_value()) }
+    let steps = t.steps.map(|s| s.to_json_value())
     JsonValue.object([
         JsonField.new("schemaVersion", .Int(1)),
         JsonField.new("modelDigest", .Str(t.model_digest.clone())),
@@ -351,9 +332,9 @@ pub fn GateDecision.is_allowed(d: GateDecision) -> bool {
     d.verdict == .Allow
 }
 
-priv fn GatePolicy.reason(mut reasons: Vec<str>, mut seen: std.Map<str, bool>, text: str) {
-    if seen.lookup_str(text) is .None {
-        seen.insert(text.clone(), true)
+priv fn GatePolicy.reason(mut reasons: Vec<str>, mut seen: std.Set<str>, text: str) {
+    if !seen.contains_str(text) {
+        seen.insert(text.clone())
         reasons.push(text.clone())
     }
 }
@@ -376,7 +357,7 @@ priv fn GatePolicy.path_unsafe(path: str) -> bool {
 pub fn RawEvidenceFile.is_safe_within(f: RawEvidenceFile, root: str) -> bool needs { std.sys.Fs } {
     if GatePolicy.path_unsafe(f.path) { return false }
     if !EvidenceSchema.is_hash(f.sha256) { return false }
-    let joined = if root.ends_with("/") { "${root}${f.path}" } else { "${root}/${f.path}" }
+    let joined = std.path.join(root, f.path)
     let root_resolved = try { std.sys.Fs.resolve(root)? } catch { std.sys.IoError { .. } => return false }
     let target_resolved = try { std.sys.Fs.resolve(joined)? } catch { std.sys.IoError { .. } => return false }
     if target_resolved != root_resolved && !target_resolved.starts_with("${root_resolved}/") { return false }
@@ -392,7 +373,7 @@ priv fn GatePolicy.key(kind: str, id: str) -> str {
 /// every requirement is satisfied exactly; any deviation blocks with reasons.
 pub fn GatePolicy.evaluate(policy: GatePolicy, expected: EvidenceIdentity, bundle: EvidenceBundle, root: str) -> GateDecision needs { std.sys.Fs } {
     let reasons = Vec.new<str>()
-    let seen = std.Map.new<str, bool>()
+    let seen = std.Set.new<str>()
 
     if !expected.all_hashed() { GatePolicy.reason(mut reasons, mut seen, "identity") }
     if !(expected == bundle.identity) { GatePolicy.reason(mut reasons, mut seen, "identity") }
@@ -402,14 +383,14 @@ pub fn GatePolicy.evaluate(policy: GatePolicy, expected: EvidenceIdentity, bundl
     let req_dup = false
     for r in policy.requirements {
         let key = GatePolicy.key(r.kind, r.id)
-        if wanted.lookup_str(key) is .Some(_) { req_dup = true }
+        if wanted.contains_str(key) { req_dup = true }
         wanted.insert(key, r.clone())
     }
     let actual = std.Map.new<str, CheckRecord>()
     let act_dup = false
     for row in bundle.results {
         let key = GatePolicy.key(row.kind, row.id)
-        if actual.lookup_str(key) is .Some(_) { act_dup = true }
+        if actual.contains_str(key) { act_dup = true }
         actual.insert(key, row.clone())
     }
     if policy.requirements.is_empty() || req_dup || act_dup {
@@ -418,16 +399,16 @@ pub fn GatePolicy.evaluate(policy: GatePolicy, expected: EvidenceIdentity, bundl
     if policy.required_coverage.is_empty() {
         GatePolicy.reason(mut reasons, mut seen, "coverage_policy")
     } else {
-        let covset = std.Map.new<str, bool>()
+        let covset = std.Set.new<str>()
         for c in policy.required_coverage {
-            if covset.lookup_str(c) is .Some(_) { GatePolicy.reason(mut reasons, mut seen, "coverage_policy") }
-            covset.insert(c.clone(), true)
+            if covset.contains_str(c) { GatePolicy.reason(mut reasons, mut seen, "coverage_policy") }
+            covset.insert(c.clone())
         }
     }
     let cov = std.Map.new<str, CoverageRecord>()
     let cov_dup = false
     for c in bundle.coverage {
-        if cov.lookup_str(c.id) is .Some(_) { cov_dup = true }
+        if cov.contains_str(c.id) { cov_dup = true }
         cov.insert(c.id.clone(), c.clone())
     }
     if cov_dup { GatePolicy.reason(mut reasons, mut seen, "duplicate_coverage") }
@@ -451,8 +432,8 @@ pub fn GatePolicy.evaluate(policy: GatePolicy, expected: EvidenceIdentity, bundl
                 if !EvidenceSchema.kind_valid(r.kind) || !allowed_ok {
                     GatePolicy.reason(mut reasons, mut seen, "status:${label}")
                 } else {
-                    for s in r.allowed_statuses {
-                        if !good.contains(s) { GatePolicy.reason(mut reasons, mut seen, "status:${label}") }
+                    if !r.allowed_statuses.all(|s| good.contains(s)) {
+                        GatePolicy.reason(mut reasons, mut seen, "status:${label}")
                     }
                     if !r.allowed_statuses.contains(a.status) {
                         GatePolicy.reason(mut reasons, mut seen, "status:${label}")
@@ -473,11 +454,8 @@ pub fn GatePolicy.evaluate(policy: GatePolicy, expected: EvidenceIdentity, bundl
                 if a.evidence.is_empty() {
                     GatePolicy.reason(mut reasons, mut seen, "raw:${label}")
                 } else {
-                    for f in a.evidence {
-                        if !f.is_safe_within(root) {
-                            GatePolicy.reason(mut reasons, mut seen, "raw:${label}")
-                            break
-                        }
+                    if !a.evidence.all(|f| f.is_safe_within(root)) {
+                        GatePolicy.reason(mut reasons, mut seen, "raw:${label}")
                     }
                 }
             },
@@ -485,7 +463,7 @@ pub fn GatePolicy.evaluate(policy: GatePolicy, expected: EvidenceIdentity, bundl
     }
     for row in bundle.results {
         let key = GatePolicy.key(row.kind, row.id)
-        if wanted.lookup_str(key) is .None {
+        if !wanted.contains_str(key) {
             if row.status == "violated" || row.status == "stale" || row.status == "unknown" || row.status == "unsupported" || row.status == "not_run" {
                 GatePolicy.reason(mut reasons, mut seen, "extra_unresolved:(${row.kind}, ${row.id})")
             }

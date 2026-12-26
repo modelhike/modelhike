@@ -27,8 +27,7 @@ priv fn escape_blood_string(data: str) -> str {
             out.push_str("$$$$")
         } else if c < 32u32 {
             out.push_str("\\u00")
-            out.push_char(std.text.Char(std.enc.hex_digit_lower((c >> 4u32).to_u64()).to_u32()))
-            out.push_char(std.text.Char(std.enc.hex_digit_lower((c & 15u32).to_u64()).to_u32()))
+            out.push_hex(c.to_u64(), 2, .Lower)
         } else {
             out.push_char(c)
         }

@@ -100,7 +100,6 @@ priv fn TemplateEngine.block_end(lines: Vec<str>, start: u64, end_keyword: str, 
 
 priv fn TemplateEngine.find_top(text: str, needle: str) -> Option<u64> {
     let bytes = std.bytes.of_str(text)
-    let nb = std.bytes.of_str(needle)
     let quote: u8 = 0
     if needle.len() == 0 || text.len() < needle.len() { return .None }
     for i in 0..(text.len() - needle.len() + 1) {
@@ -110,11 +109,7 @@ priv fn TemplateEngine.find_top(text: str, needle: str) -> Option<u64> {
             continue
         }
         if b == '\'' || b == '"' { quote = b; continue }
-        let hit = true
-        for j in 0..needle.len() {
-            if bytes[i + j] != nb[j] { hit = false }
-        }
-        if hit { return .Some(i) }
+        if std.text.matches_at(text, i, needle) { return .Some(i) }
     }
     .None
 }
@@ -216,11 +211,28 @@ priv fn TemplateEngine.render_folder_target(target_folder: str, rendered_rel: st
     if rendered_name.contains("/") || rendered_name.starts_with("/") {
         return TemplateEngine.join_path(target_folder, rendered_name)
     }
-    let parent = if (try rendered_rel.rfind("/")).ok() is .Some(at) { TextUtil.slice(rendered_rel, 0, at) } else { "" }
+    let parent = if (try std.text.rsplit_once(rendered_rel, "/")).ok() is .Some(parts) { parts.before } else { "" }
     if parent.is_empty() {
         return TemplateEngine.join_path(target_folder, rendered_name)
     }
     TemplateEngine.join_path(TemplateEngine.join_path(target_folder, parent), rendered_name)
+}
+
+priv fn TemplateEngine.strip_leading_slash(path: str) -> str {
+    if path.starts_with("/") { (try std.text.strip_prefix(path, "/")).ok() ?? "" } else { path.clone() }
+}
+
+priv fn TemplateEngine.render_folder_entry(path: str, rel: str, target_folder: str, asset: EmbeddedAsset, text: str, fm: FrontMatter, ms: ModelSpace, mut ctx: GenerationContext) {
+    let include = if fm.include_if is .Some(condition) { TemplateExpressions.evaluate_condition(condition, ms, mut ctx) } else { true }
+    if include {
+        let rendered_rel = TemplateEngine.render_inline_expressions(rel, ms, mut ctx)
+        let outtarget = if fm.file_name is .Some(name_expr) {
+            TemplateEngine.render_folder_target(target_folder, rendered_rel, TemplateEngine.render_inline_expressions(name_expr, ms, mut ctx))
+        } else { TemplateEngine.join_path(target_folder, rendered_rel) }
+        if TemplateEngine.render_template_body(text, fm, ms, mut ctx) is .Some(body) {
+            TemplateEngine.add_copied_asset(mut ctx, EmbeddedAsset.new(path, asset.mode, asset.sha256, AssetContent.text(body)), outtarget, .Some(path.clone()))
+        }
+    }
 }
 
 priv fn TemplateEngine.join_path(dir: str, file: str) -> str {
@@ -230,16 +242,16 @@ priv fn TemplateEngine.join_path(dir: str, file: str) -> str {
 
 priv fn TemplateEngine.output_dir(path: str) -> str {
     let trimmed = std.text.trim(path)
-    if trimmed == "/" { "" } else if trimmed.starts_with("/") { TextUtil.slice(trimmed, 1, trimmed.len()) } else { trimmed.clone() }
+    if trimmed == "/" { "" } else { TemplateEngine.strip_leading_slash(trimmed) }
 }
 
 priv fn TemplateEngine.blueprint_folder_key(folder0: str) -> str {
     let folder = std.text.trim(folder0)
-    if folder.starts_with("/") { TextUtil.slice(folder, 1, folder.len()) } else { folder.clone() }
+    TemplateEngine.strip_leading_slash(folder)
 }
 
 priv fn TemplateEngine.lookup_asset(ctx: GenerationContext, name0: str) -> Option<EmbeddedAsset> {
-    let name = if name0.starts_with("/") { TextUtil.slice(name0, 1, name0.len()) } else { name0.clone() }
+    let name = TemplateEngine.strip_leading_slash(name0)
     let candidates = [name.clone(), "${name}.teso", "${name}.ss", "_root_/${name}", "_root_/${name}.teso", "_root_/${name}.ss"]
     for candidate in candidates {
         if ctx.blueprint_assets.get_cloned(candidate) is .Some(asset) { return .Some(move asset) }
@@ -370,8 +382,7 @@ priv fn TemplateEngine.named_arg_parts(raw_arg: str) -> Option<(str, str)> {
 
 priv fn TemplateEngine.execute_function_invocation(name: str, inner: str, named_only: bool, ms: ModelSpace, mut ctx: GenerationContext) -> str {
     let f = ctx.functions.get_cloned(name) ?? {
-        let candidates = Vec.new<str>()
-        ctx.functions.for_each(|fname: str, _def: TemplateFunctionDef| { candidates.push(fname.clone()) })
+        let candidates = ctx.functions.keys()
         ctx.diagnostics.push(Suggestions.lookup_failure_message("Template function '${name}' not found. Define it with :fn ${name} ... :end-fn before calling it.", name, candidates, .Some("available template functions")))
         return ""
     }
@@ -539,8 +550,7 @@ priv fn TemplateEngine.register_functions(lines: Vec<str>, mut ctx: GenerationCo
             let close = TemplateEngine.block_end(lines, i + 1, "end-func", template_mode)
             if TemplateEngine.parse_function_declaration(stmtline) is .Some(decl) {
                 let (name, params) = decl
-                let body = Vec.new<str>()
-                for bi in (i + 1)..close { body.push(lines[bi].clone()) }
+                let body = lines[(i + 1)..close].to_vec()
                 ctx.register_function(TemplateFunctionDef.new(name, move params, move body, template_mode))
             }
             i = if close < lines.len() { close + 1 } else { lines.len() }
@@ -636,8 +646,7 @@ pub fn TemplateEngine.execute_lines(lines: Vec<str>, start: u64, end: u64, ms: M
                 let close = TemplateEngine.block_end(lines, i + 1, "end-func", template_mode)
                 if TemplateEngine.parse_function_declaration(stmtline) is .Some(decl) {
                     let (name, params) = decl
-                    let body = Vec.new<str>()
-                    for bi in (i + 1)..close { body.push(lines[bi].clone()) }
+                    let body = lines[(i + 1)..close].to_vec()
                     ctx.register_function(TemplateFunctionDef.new(name, move params, move body, template_mode))
                 }
                 i = if close < lines.len() { close + 1 } else { end }
@@ -736,10 +745,7 @@ pub fn TemplateEngine.execute_lines(lines: Vec<str>, start: u64, end: u64, ms: M
                 let requested_folder = TemplateEngine.output_dir(TemplateEngine.render_inline_expressions(raw_requested, ms, mut ctx))
                 let target_folder = TemplateEngine.join_path(working_folder, requested_folder)
                 let prefix = TemplateEngine.blueprint_folder_key(folder)
-                let paths = Vec.new<str>()
-                ctx.blueprint_assets.for_each(|path: str, _asset: EmbeddedAsset| {
-                    if path == prefix || path.starts_with("${prefix}/") { paths.push(path.clone()) }
-                })
+                let paths = ctx.blueprint_assets.keys().filter(|path| path == prefix || path.starts_with("${prefix}/"))
                 for path in paths {
                     if ctx.blueprint_assets.get_cloned(path) is .Some(asset) {
                         let rel0 = if path == prefix { "" } else { TextUtil.slice(path, prefix.len() + 1, path.len()) }
@@ -755,32 +761,14 @@ pub fn TemplateEngine.execute_lines(lines: Vec<str>, start: u64, end: u64, ms: M
                                         ctx.push_snapshot()
                                         ctx.set(loop_var, items[li].clone())
                                         ctx.set("@loop", .Loop(LoopState { first: li == 0, last: li + 1 == items.len() }))
-                                        let include = if fm.include_if is .Some(condition) { TemplateExpressions.evaluate_condition(condition, ms, mut ctx) } else { true }
-                                        if include {
-                                            let rendered_rel = TemplateEngine.render_inline_expressions(rel, ms, mut ctx)
-                                            let outtarget = if fm.file_name is .Some(name_expr) {
-                                                TemplateEngine.render_folder_target(target_folder, rendered_rel, TemplateEngine.render_inline_expressions(name_expr, ms, mut ctx))
-                                            } else { TemplateEngine.join_path(target_folder, rendered_rel) }
-                                            if TemplateEngine.render_template_body(text, fm, ms, mut ctx) is .Some(body) {
-                                                TemplateEngine.add_copied_asset(mut ctx, EmbeddedAsset.new(path, asset.mode, asset.sha256, AssetContent.text(body)), outtarget, .Some(path.clone()))
-                                            }
-                                        }
+                                        TemplateEngine.render_folder_entry(path, rel, target_folder, asset, text, fm, ms, mut ctx)
                                         ctx.pop_snapshot()
                                         if ctx.aborted { break }
                                     }
                                     if saved_loop is .Some(prev) { ctx.set("@loop", move prev) } else { ctx.memory.remove("@loop") }
                                 }
                             } else {
-                                let include = if fm.include_if is .Some(condition) { TemplateExpressions.evaluate_condition(condition, ms, mut ctx) } else { true }
-                                if include {
-                                    let rendered_rel = TemplateEngine.render_inline_expressions(rel, ms, mut ctx)
-                                    let outtarget = if fm.file_name is .Some(name_expr) {
-                                        TemplateEngine.render_folder_target(target_folder, rendered_rel, TemplateEngine.render_inline_expressions(name_expr, ms, mut ctx))
-                                    } else { TemplateEngine.join_path(target_folder, rendered_rel) }
-                                    if TemplateEngine.render_template_body(text, fm, ms, mut ctx) is .Some(body) {
-                                        TemplateEngine.add_copied_asset(mut ctx, EmbeddedAsset.new(path, asset.mode, asset.sha256, AssetContent.text(body)), outtarget, .Some(path.clone()))
-                                    }
-                                }
+                                TemplateEngine.render_folder_entry(path, rel, target_folder, asset, text, fm, ms, mut ctx)
                             }
                         } else {
                             TemplateEngine.add_copied_asset(mut ctx, move asset, target, .Some(path.clone()))
@@ -845,11 +833,9 @@ pub fn TemplateEngine.execute_lines(lines: Vec<str>, start: u64, end: u64, ms: M
 
 priv fn TemplateEngine.source_lines_from(source: str, start_line: u64) -> Vec<str> {
     let parser = LineParser.new("template", source)
-    let lines = Vec.new<str>()
-    for i in start_line..parser.lines.len() {
-        if !std.text.trim(parser.lines[i].raw).starts_with("//") { lines.push(parser.lines[i].raw.clone()) }
-    }
-    if source.ends_with("\n") && !lines.is_empty() && lines[lines.len() - 1].is_empty() { let _ = lines.pop() ?? "" }
+    let all_lines = parser.lines.map(|line| line.raw.clone())
+    let lines = all_lines[start_line..all_lines.len()].to_vec().filter(|line| !std.text.trim(line).starts_with("//"))
+    if source.ends_with("\n") && !lines.is_empty() && lines[lines.len() - 1].is_empty() { lines.truncate(lines.len() - 1) }
     lines
 }
 

@@ -55,8 +55,8 @@ pub fn NamedConstraint.new(name: str, expression: str, move span: SourceSpan) ->
 pub fn NamedConstraint.is_start_line(line: str) -> bool {
     if ParserUtil.first_word(line) != "=" { return false }
     let rest = std.text.trim(ParserUtil.drop_first_word(line))
-    let colon = rest.find(":") ?? return false
-    let after = std.text.trim(TextUtil.slice(rest, colon + 1, rest.len()))
+    let parts = (try std.text.split_once(rest, ":")).ok()
+    let after = if parts is .Some(pair) { std.text.trim(pair.after) } else { return false }
     after.starts_with("{")
 }
 
@@ -65,9 +65,9 @@ pub fn NamedConstraint.parse_from_parser(mut parser: LineParser) -> Option<Named
     if !NamedConstraint.is_start_line(line) { return .None }
     let span = parser.current_span(0)
     let rest = std.text.trim(ParserUtil.drop_first_word(line))
-    let colon = rest.find(":") ?? return .None
-    let name = std.text.trim(TextUtil.slice(rest, 0, colon))
-    let combined = std.text.trim(TextUtil.slice(rest, colon + 1, rest.len()))
+    let parts = (try std.text.split_once(rest, ":")).ok() ?? return .None
+    let name = std.text.trim(parts.before)
+    let combined = std.text.trim(parts.after)
     parser.skip_line()
     while ParserUtil.brace_balance(combined) != 0 && parser.lines_remaining() {
         combined.push("\n")
@@ -119,7 +119,7 @@ priv fn ParserUtil.is_space(b: u8) -> bool {
 }
 
 priv fn ParserUtil.is_ident(b: u8) -> bool {
-    (b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z') || (b >= '0' && b <= '9') || b == '_' || b >= 128u8
+    std.text.is_ascii_alnum(b) || b == '_' || b >= 128u8
 }
 
 /// Spaces are removed first, then every maximal run of characters outside
@@ -129,7 +129,7 @@ pub fn ParserUtil.normalize_for_variable_name(s: str) -> str {
     let normalized = if (try regex_builder.raw("[^A-Za-z_0-9]+").compile()).ok() is .Some(rx) {
         rx.replace_all(no_spaces, "_")
     } else { no_spaces }
-    if normalized.len() > 0 && std.bytes.of_str(normalized)[0] >= '0' && std.bytes.of_str(normalized)[0] <= '9' {
+    if normalized.len() > 0 && std.text.is_ascii_digit(std.bytes.of_str(normalized)[0]) {
         "value${normalized}"
     } else {
         normalized
@@ -245,7 +245,7 @@ pub fn ParserUtil.split_top_level_commas(raw: str) -> Vec<str> {
 
 pub fn ParserUtil.parse_valid_value_set(raw: str) -> Vec<str> {
     let out = Vec.new<str>()
-    let compiled = (try ModelRegex.valid_value().compile()).ok()
+    let compiled = RegexUtil.compile_or_none(ModelRegex.valid_value())
     if compiled is .Some(rx) {
         for m in rx.find_all(raw) {
             if m.group_owned(0, raw) is .Some(value) { out.push(value) }
@@ -256,7 +256,7 @@ pub fn ParserUtil.parse_valid_value_set(raw: str) -> Vec<str> {
 
 pub fn ParserUtil.parse_attributes(raw: str) -> Vec<Attribute> {
     let out = Vec.new<Attribute>()
-    let compiled = (try ModelRegex.attributes_capturing().compile()).ok()
+    let compiled = RegexUtil.compile_or_none(ModelRegex.attributes_capturing())
     if compiled is .Some(rx) {
         for m in rx.find_all(raw) {
             if m.group_owned(1, raw) is .Some(key) {
@@ -326,7 +326,7 @@ pub fn ParserUtil.extract_at_references(raw: str) -> Vec<str> {
 
 pub fn ParserUtil.parse_tags(raw: str) -> Vec<Tag> {
     let out = Vec.new<Tag>()
-    let compiled = (try ModelRegex.tag_item_capturing().compile()).ok()
+    let compiled = RegexUtil.compile_or_none(ModelRegex.tag_item_capturing())
     if compiled is .Some(rx) {
         for m in rx.find_all(raw) {
             if m.group_owned(1, raw) is .Some(name) {
@@ -343,7 +343,7 @@ pub fn ParserUtil.parse_tags(raw: str) -> Vec<Tag> {
 
 pub fn ParserUtil.parse_technical_implications(raw: str) -> Vec<str> {
     let out = Vec.new<str>()
-    let compiled = (try ModelRegex.technical_implication_bracket_inner_capturing().compile()).ok()
+    let compiled = RegexUtil.compile_or_none(ModelRegex.technical_implication_bracket_inner_capturing())
     if compiled is .Some(rx) {
         for m in rx.find_all(raw) {
             if m.group_owned(1, raw) is .Some(inner) {
@@ -388,23 +388,7 @@ pub struct NameMetadata {
 
 pub fn ParserUtil.parse_name_metadata(line0: str) -> Option<NameMetadata> {
     let (line, _) = ParserUtil.extract_inline_description(line0)
-    let found = try {
-        let rx = ModelRegex.container_member_capturing().compile()?
-        rx.whole_match(line)
-    } catch {
-        regex_builder.BuildError.Refused { .. } => .None,
-        regex_builder.BuildError.InvalidRepeat { .. } => .None,
-        regex_builder.BuildError.InvalidRange { .. } => .None,
-        regex_builder.BuildError.InvalidScalar { .. } => .None,
-        regex_builder.BuildError.EmptyChoice => .None,
-        regex_builder.BuildError.EmptyClass => .None,
-        regex_builder.BuildError.InvalidGroupName { .. } => .None,
-        regex_builder.BuildError.InvalidBackref { .. } => .None,
-        regex_builder.BuildError.InvalidFlags { .. } => .None,
-        regex_builder.BuildError.InvalidProperty { .. } => .None,
-        regex_builder.BuildError.IncompatibleEngine { .. } => .None,
-        regex_builder.BuildError.MatchLimitExceeded => .None,
-    }
+    let found = RegexUtil.whole_match(ModelRegex.container_member_capturing(), line)
     if found is .Some(m) {
         if m.group_owned(1, line) is .Some(name) {
             let item = NameMetadata {
@@ -430,9 +414,7 @@ pub fn ParserUtil.metadata_line_remainder(line: str) -> str {
     let t = std.text.trim(line)
     if !t.starts_with(">>>") { return "" }
     if t.len() == 3 { return "" }
-    let out = std.text.Builder.new()
-    out.push_str_range(t, 3, t.len() - 3)
-    std.text.trim(out.finish())
+    std.text.trim((try std.text.strip_prefix(t, ">>>")).ok() ?? "")
 }
 
 pub fn ParserUtil.collect_pending_metadata(mut parser: LineParser) -> PendingMetadata {

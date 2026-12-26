@@ -33,23 +33,9 @@ pub fn Annotation.is_invalid_annotation_line(line: str) -> bool {
 pub fn Annotation.parse_line(line0: str, move span: SourceSpan) -> Option<Annotation> {
     let original = std.text.trim(line0)
     if !Annotation.can_parse_line(original) { return .None }
-    let out = std.text.Builder.new()
-    out.push_str_range(original, 1, original.len() - 1)
-    let body = std.text.trim(out.finish())
-    let bytes = std.bytes.of_str(body)
-    let split_at: Option<u64> = .None
-    for i in 0..body.len() {
-        if bytes[i] == ':' && i + 1 < body.len() && bytes[i + 1] == ':' {
-            split_at = .Some(i)
-            break
-        }
-    }
-    if split_at is .Some(at) {
-        let left = std.text.Builder.new()
-        left.push_str_range(body, 0, at)
-        let right = std.text.Builder.new()
-        right.push_str_range(body, at + 2, body.len() - at - 2)
-        let annotation = Annotation.new(left.finish(), right.finish(), move span)
+    let body = std.text.trim((try std.text.strip_prefix(original, "@")).ok() ?? "")
+    if (try std.text.split_once(body, "::")).ok() is .Some(parts) {
+        let annotation = Annotation.new(parts.before, parts.after, move span)
         annotation.raw_line = original.clone()
         return .Some(annotation)
     }
@@ -106,9 +92,7 @@ pub fn AttachedSection.is_start_line(line: str) -> bool {
 pub fn AttachedSection.parse_header(line0: str, move span: SourceSpan) -> Option<AttachedSection> {
     let original = std.text.trim(line0)
     if !AttachedSection.is_start_line(original) { return .None }
-    let out = std.text.Builder.new()
-    out.push_str_range(original, 1, original.len() - 1)
-    let body = std.text.trim(out.finish())
+    let body = std.text.trim((try std.text.strip_prefix(original, "#")).ok() ?? "")
     if ParserUtil.parse_name_metadata(body) is .Some(meta) {
         let section = AttachedSection.new(meta.name, move span)
         section.attributes = meta.attributes.clone()

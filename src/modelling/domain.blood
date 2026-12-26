@@ -119,9 +119,7 @@ pub fn Property.parse_line(line: str, move span: SourceSpan) -> Option<Property>
         if m.group_owned(4, body) is .Some(default_value) {
             let d = std.text.trim(default_value)
             if d.starts_with("@") && !d.contains("::") {
-                let out = std.text.Builder.new()
-                out.push_str_range(d, 1, d.len() - 1)
-                prop.applied_default_expression = .Some(out.finish())
+                prop.applied_default_expression = .Some((try std.text.strip_prefix(d, "@")).ok() ?? "")
             } else {
                 prop.default_value = .Some(d)
             }
@@ -291,15 +289,9 @@ pub struct MethodObject {
 }
 
 priv fn DomainParser.split_once_byte(s: str, wanted: u8) -> Option<(str, str)> {
-    let bytes = std.bytes.of_str(s)
-    for i in 0..s.len() {
-        if bytes[i] == wanted {
-            let left = std.text.Builder.new()
-            left.push_str_range(s, 0, i)
-            let right = std.text.Builder.new()
-            right.push_str_range(s, i + 1, s.len() - i - 1)
-            return .Some((left.finish(), right.finish()))
-        }
+    let delimiter = if wanted == ':' { ":" } else if wanted == '=' { "=" } else { return .None }
+    if (try std.text.split_once(s, delimiter)).ok() is .Some(parts) {
+        return .Some((parts.before, parts.after))
     }
     .None
 }
@@ -312,14 +304,10 @@ pub fn MethodParam.parse_segment(segment: str) -> Option<MethodParam> {
     if s.starts_with("<-->") {
         metadata.required = .Mandatory
         metadata.is_output = true
-        let out = std.text.Builder.new()
-        out.push_str_range(s, 4, s.len() - 4)
-        s = std.text.trim(out.finish())
+        s = std.text.trim((try std.text.strip_prefix(s, "<-->")).ok() ?? "")
     } else if s.starts_with("-->") {
         metadata.is_output = true
-        let out = std.text.Builder.new()
-        out.push_str_range(s, 3, s.len() - 3)
-        s = std.text.trim(out.finish())
+        s = std.text.trim((try std.text.strip_prefix(s, "-->")).ok() ?? "")
     }
     if DomainParser.split_once_byte(s, ':') is .Some((name, remainder)) {
         let (type_part, default_part) = ParserUtil.extract_inline_description(remainder)
@@ -337,9 +325,7 @@ pub fn MethodParam.parse_segment(segment: str) -> Option<MethodParam> {
 pub fn MethodObject.parse_signature(signature0: str, move span: SourceSpan) -> Option<MethodObject> {
     let (signature1, inline_desc) = ParserUtil.extract_inline_description(signature0)
     let signature = if signature1.starts_with("~") {
-        let out = std.text.Builder.new()
-        out.push_str_range(signature1, 1, signature1.len() - 1)
-        std.text.trim(out.finish())
+        std.text.trim((try std.text.strip_prefix(signature1, "~")).ok() ?? "")
     } else { signature1 }
     let found = try {
         let rx = ModelRegex.method_capturing().compile()?

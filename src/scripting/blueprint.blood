@@ -30,30 +30,11 @@ pub fn InlineBlueprintSnapshot.add_file(mut snap: InlineBlueprintSnapshot, folde
 @derive(Copy)
 priv struct BlueprintJson {}
 
-priv fn BlueprintJson.json_str(v: std.json.Value) -> Option<str> {
-    match v {
-        .Str { value } => .Some(value.clone()),
-        _ => .None,
-    }
-}
-
-priv fn BlueprintJson.obj_get(v: std.json.Value, key: str) -> Option<std.json.Value> {
-    match v {
-        .Object { keys, values } => {
-            for i in 0..keys.len() {
-                if keys[i] == key && i < values.len() { return .Some(values[i].clone()) }
-            }
-            .None
-        },
-        _ => .None,
-    }
-}
-
-priv fn BlueprintJson.add_json_string_map(mut snap: InlineBlueprintSnapshot, folder: str, value: std.json.Value, extension: str) {
+priv fn BlueprintJson.add_json_string_map(mut snap: InlineBlueprintSnapshot, folder: str, value: view std.json.Value, extension: str) {
     match value {
         .Object { keys, values } => {
             for i in 0..keys.len() {
-                if i < values.len() && BlueprintJson.json_str(values[i].clone()) is .Some(text) {
+                if i < values.len() && values[i].as_str() is .Some(text) {
                     let name = keys[i]
                     let filename = if name.ends_with(".ss") || name.ends_with(".teso") { name.clone() } else { "${name}.${extension}" }
                     snap.add_file(folder, filename, text)
@@ -67,16 +48,16 @@ priv fn BlueprintJson.add_json_string_map(mut snap: InlineBlueprintSnapshot, fol
 /// Returns false when a folder value contains a non-string entry (e.g. a
 /// nested folder object). The wire format rejects those with a
 /// `typeMismatch` decoding error, so the snapshot must not be accepted.
-priv fn BlueprintJson.add_canonical_files(mut snap: InlineBlueprintSnapshot, filesv: std.json.Value) -> bool {
+priv fn BlueprintJson.add_canonical_files(mut snap: InlineBlueprintSnapshot, filesv: view std.json.Value) -> bool {
     match filesv {
         .Object { keys, values } => {
             for i in 0..keys.len() {
                 if i >= values.len() { return false }
-                match values[i].clone() {
+                match values[i] {
                     .Object { keys: filekeys, values: filevalues } => {
                         for j in 0..filekeys.len() {
                             if j >= filevalues.len() { return false }
-                            if BlueprintJson.json_str(filevalues[j].clone()) is .Some(content) {
+                            if filevalues[j].as_str() is .Some(content) {
                                 snap.add_file(keys[i], filekeys[j], content)
                             } else {
                                 return false
@@ -92,37 +73,29 @@ priv fn BlueprintJson.add_canonical_files(mut snap: InlineBlueprintSnapshot, fil
     }
 }
 
-priv fn BlueprintJson.parse_root(json: str) -> Option<std.json.Value> {
-    try {
-        .Some(std.json.Value.parse(json)?)
-    } catch {
-        std.json.Bad { .. } => .None,
-    }
-}
-
 /// Parses both canonical `{"name", "files": {folder: {file: content}}}` and
 /// the shorthand scripts/templates/folders/modifiers wire shape. Decoding is
 /// strict RFC 8259 JSON: unicode escapes are materialized and trailing bytes
 /// after the root object are rejected.
 pub fn InlineBlueprintSnapshot.from_json(json: str) -> Option<InlineBlueprintSnapshot> {
-    let root = BlueprintJson.parse_root(json) ?? return .None
+    let root = (try std.json.Value.parse(json)).ok() ?? return .None
     if !(root is .Object { .. }) { return .None }
-    let namev = BlueprintJson.obj_get(root, "name") ?? return .None
-    let name = BlueprintJson.json_str(namev) ?? return .None
+    let namev = root.get_view("name") ?? return .None
+    let name = namev.as_str() ?? return .None
     let snap = InlineBlueprintSnapshot.new(name)
-    if BlueprintJson.obj_get(root, "files") is .Some(filesv) {
+    if root.get_view("files") is .Some(filesv) {
         if !BlueprintJson.add_canonical_files(mut snap, filesv) { return .None }
         return .Some(snap)
     }
-    if BlueprintJson.obj_get(root, "scripts") is .Some(v) { BlueprintJson.add_json_string_map(mut snap, "", v, "ss") }
-    if BlueprintJson.obj_get(root, "templates") is .Some(v) { BlueprintJson.add_json_string_map(mut snap, "", v, "teso") }
-    if BlueprintJson.obj_get(root, "modifiers") is .Some(v) { BlueprintJson.add_json_string_map(mut snap, "_modifiers_", v, "teso") }
-    if BlueprintJson.obj_get(root, "folders") is .Some(foldersv) {
+    if root.get_view("scripts") is .Some(v) { BlueprintJson.add_json_string_map(mut snap, "", v, "ss") }
+    if root.get_view("templates") is .Some(v) { BlueprintJson.add_json_string_map(mut snap, "", v, "teso") }
+    if root.get_view("modifiers") is .Some(v) { BlueprintJson.add_json_string_map(mut snap, "_modifiers_", v, "teso") }
+    if root.get_view("folders") is .Some(foldersv) {
         match foldersv {
             .Object { keys, values } => {
                 for i in 0..keys.len() {
                     if i < values.len() {
-                        BlueprintJson.add_json_string_map(mut snap, keys[i].clone(), values[i].clone(), "teso")
+                        BlueprintJson.add_json_string_map(mut snap, keys[i], values[i], "teso")
                     }
                 }
             },
@@ -143,15 +116,11 @@ pub fn InlineBlueprintSnapshot.to_asset_bundle(snap: InlineBlueprintSnapshot) ->
     BlueprintAssetBundle.new(snap.name, move assets)
 }
 
-priv fn BlueprintAssetBundle.join(dir: str, leaf: str) -> str {
-    if dir.ends_with("/") { "${dir}${leaf}" } else { "${dir}/${leaf}" }
-}
-
 priv fn BlueprintAssetBundle.load_dir_recursive(root: str, rel: str, move assets: Vec<EmbeddedAsset>) -> Vec<EmbeddedAsset> needs { std.sys.Fs } fails { std.sys.IoError } {
-    let dir = if rel.is_empty() { root.clone() } else { BlueprintAssetBundle.join(root, rel) }
+    let dir = if rel.is_empty() { root.clone() } else { std.path.join(root, rel) }
     for entry in std.sys.Fs.list(dir)? {
-        let child_rel = if rel.is_empty() { entry.name.clone() } else { "${rel}/${entry.name}" }
-        let path = BlueprintAssetBundle.join(root, child_rel)
+        let child_rel = if rel.is_empty() { entry.name.clone() } else { std.path.join(rel, entry.name) }
+        let path = std.path.join(root, child_rel)
         if entry.kind == std.sys.FileKind.Dir {
             assets = BlueprintAssetBundle.load_dir_recursive(root, child_rel, move assets)?
         } else if entry.kind == std.sys.FileKind.File {
@@ -208,15 +177,12 @@ pub fn BlueprintAggregator.names(agg: BlueprintAggregator) -> Vec<str> {
     for name in agg.local_names {
         if !out.contains(name) { out.push(name.clone()) }
     }
-    out.sort_by(|a: str, b: str| -> std.Ordering { a.cmp(b) })
+    out.sort()
     out
 }
 
 pub fn BlueprintAggregator.embedded_bundle(agg: BlueprintAggregator, name: str) -> Option<BlueprintAssetBundle> {
-    for bundle in agg.embedded {
-        if bundle.name == name { return .Some(bundle.clone()) }
-    }
-    .None
+    agg.embedded.find(|bundle| bundle.name == name)
 }
 
 
@@ -225,7 +191,7 @@ pub fn BlueprintAggregator.embedded_bundle(agg: BlueprintAggregator, name: str) 
 /// `<root>/<blueprint-name>/main.ss`.
 pub fn BlueprintAggregator.bundle_named(agg: BlueprintAggregator, name: str) -> Option<BlueprintAssetBundle> needs { std.sys.Fs } fails { std.sys.IoError } {
     for root in agg.local_paths {
-        let dir = BlueprintAssetBundle.join(root, name)
+        let dir = if name.starts_with("/") { "${root}/${name}" } else { std.path.join(root, name) }
         if std.sys.Fs.exists(dir)? {
             if BlueprintAssetBundle.load_local_dir(dir, name)? is .Some(bundle) { return .Some(move bundle) }
         }
@@ -269,10 +235,7 @@ pub fn BlueprintAssetBundle.execute(bundle: BlueprintAssetBundle, ms: ModelSpace
             ctx.load_symbols(main_symbols)
         }
     }
-    let has_root = false
-    ctx.blueprint_assets.for_each(|path: str, _asset: EmbeddedAsset| {
-        if path.starts_with("_root_/") { has_root = true }
-    })
+    let has_root = ctx.blueprint_assets.keys().any(|path| path.starts_with("_root_/"))
     if has_root && !ctx.aborted { let _ = TemplateEngine.execute_script("render-folder \"_root_\" to \"/\"", ms, mut ctx) }
     if ctx.blueprint_assets.get_cloned("main.ss") is .Some(main) && main.as_text() is .Some(source) {
         if !ctx.aborted { let _ = TemplateEngine.execute_script(source, ms, mut ctx) }

@@ -212,10 +212,7 @@ pub fn HydrateModelsPass.hydrate(move ms: ModelSpace) -> ModelSpace {
 pub struct PassDownAndProcessAnnotationsPass {}
 
 priv fn PassDownAndProcessAnnotationsPass.has_annotation(annotations: [Annotation], wanted: str) -> bool {
-    for annotation in annotations {
-        if std.text.lower(annotation.name) == wanted { return true }
-    }
-    false
+    annotations.any(|annotation| std.text.eq_ignore_ascii_case(annotation.name, wanted))
 }
 
 priv fn PassDownAndProcessAnnotationsPass.add_standard_api(mut entity: DomainObject, kind: ApiType) {
@@ -225,12 +222,8 @@ priv fn PassDownAndProcessAnnotationsPass.add_standard_api(mut entity: DomainObj
 
 priv fn PassDownAndProcessAnnotationsPass.parse_mapping(mapping0: str) -> Option<(str, str)> {
     let mapping = std.text.trim(mapping0)
-    if (try mapping.find("->")).ok() is .Some(at) {
-        let left = std.text.Builder.new()
-        left.push_str_range(mapping, 0, at)
-        let right = std.text.Builder.new()
-        right.push_str_range(mapping, at + 2, mapping.len() - at - 2)
-        return .Some((std.text.trim(left.finish()), std.text.trim(right.finish())))
+    if (try std.text.split_once(mapping, "->")).ok() is .Some(parts) {
+        return .Some((std.text.trim(parts.before), std.text.trim(parts.after)))
     }
     .None
 }
@@ -348,13 +341,16 @@ pub fn PassDownAndProcessAnnotationsPass.process_entity(move entity: DomainObjec
 
 pub fn PassDownAndProcessAnnotationsPass.process_dto(move dto: DtoObject) -> DtoObject {
     let adapter = DomainObject.new(dto.givenname, dto.artifact_kind, dto.span.clone())
-    adapter.properties = dto.properties.clone()
-    adapter.methods = dto.methods.clone()
-    adapter.annotations = dto.annotations.clone()
-    adapter.attached_sections = dto.attached_sections.clone()
+    adapter.properties = move dto.properties
+    adapter.methods = move dto.methods
+    adapter.annotations = move dto.annotations
+    adapter.attached_sections = move dto.attached_sections
     let processed = PassDownAndProcessAnnotationsPass.process_entity(move adapter)
-    dto.annotations = processed.annotations.clone()
-    dto.apis = processed.apis.clone()
+    dto.properties = move processed.properties
+    dto.methods = move processed.methods
+    dto.annotations = move processed.annotations
+    dto.attached_sections = move processed.attached_sections
+    dto.apis = move processed.apis
     dto
 }
 

@@ -75,9 +75,7 @@ priv fn InlineModelLoader.dirname(path: str) -> str {
         i -= 1
         if bytes[i] == '/' {
             if i == 0 { return "/" }
-            let out = std.text.Builder.new()
-            out.push_str_range(path, 0, i)
-            return out.finish()
+            return path[0..i].clone()
         }
     }
     "."

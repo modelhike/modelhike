@@ -144,10 +144,8 @@ priv fn AgentParser.parse_delegation(text: str, move span: SourceSpan) -> Option
             let target = ExtendedDsl.extract_between(text, '"', '"')
             let pieces = std.text.split(text, "->")
             let before = pieces[0]
-            let arguments: Option<str> = if (try before.find(" with ")).ok() is .Some(at) {
-                let out = std.text.Builder.new()
-                out.push_str_range(before, at + 6, before.len() - at - 6)
-                let arg = std.text.trim(out.finish())
+            let arguments: Option<str> = if (try std.text.split_once(before, " with ")).ok() is .Some(parts) {
+                let arg = std.text.trim(parts.after)
                 if arg.is_empty() { .None } else { .Some(arg) }
             } else { .None }
             let result: Option<str> = if pieces.len() > 1 && !std.text.trim(pieces[1]).is_empty() { .Some(std.text.trim(pieces[1])) } else { .None }

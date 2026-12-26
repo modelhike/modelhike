@@ -10,18 +10,9 @@ pub struct DslDirective {
 pub fn DslDirective.parse_line(line0: str, move span: SourceSpan) -> Option<DslDirective> {
     let line = std.text.trim(line0)
     if !line.starts_with("@") { return .None }
-    let body = std.text.Builder.new()
-    body.push_str_range(line, 1, line.len() - 1)
-    let text = std.text.trim(body.finish())
-    let bytes = std.bytes.of_str(text)
-    for i in 0..text.len() {
-        if bytes[i] == ':' && i + 1 < text.len() && bytes[i + 1] == ':' {
-            let left = std.text.Builder.new()
-            left.push_str_range(text, 0, i)
-            let right = std.text.Builder.new()
-            right.push_str_range(text, i + 2, text.len() - i - 2)
-            return .Some(DslDirective { name: std.text.trim(left.finish()), value: std.text.trim(right.finish()), span })
-        }
+    let text = std.text.trim((try std.text.strip_prefix(line, "@")).ok() ?? "")
+    if (try std.text.split_once(text, "::")).ok() is .Some(parts) {
+        return .Some(DslDirective { name: std.text.trim(parts.before), value: std.text.trim(parts.after), span })
     }
     .None
 }
@@ -42,9 +33,7 @@ pub fn ExtendedDsl.scope_depth_and_text(line0: str) -> (u64, str) {
     let depth: u64 = 0
     while text.starts_with("|") {
         depth += 1
-        let rest = std.text.Builder.new()
-        rest.push_str_range(text, 1, text.len() - 1)
-        text = std.text.trim(rest.finish())
+        text = std.text.trim((try std.text.strip_prefix(text, "|")).ok() ?? "")
     }
     (depth, text)
 }
@@ -81,9 +70,7 @@ pub fn ExtendedDsl.drop_first_and_last_words(line0: str) -> str {
     let last_start = line.len()
     while last_start > 0 && bytes[last_start - 1] != ' ' && bytes[last_start - 1] != '\t' { last_start -= 1 }
     if first_end >= last_start { return "" }
-    let out = std.text.Builder.new()
-    out.push_str_range(line, first_end, last_start - first_end)
-    std.text.trim(out.finish())
+    std.text.trim(line[first_end..last_start].clone())
 }
 
 pub fn ExtendedDsl.fence_has_prefix_filler_suffix(line0: str, fence: u8, filler: u8) -> bool {
@@ -107,9 +94,7 @@ pub fn ExtendedDsl.extract_between(text: str, open: u8, close: u8) -> Option<str
     if start is .Some(s) {
         for j in (s + 1)..text.len() {
             if bytes[j] == close {
-                let out = std.text.Builder.new()
-                out.push_str_range(text, s + 1, j - s - 1)
-                return .Some(std.text.trim(out.finish()))
+                return .Some(std.text.trim(text[(s + 1)..j].clone()))
             }
         }
     }

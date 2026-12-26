@@ -273,11 +273,7 @@ pub fn Interpreter.check_invariants(ir: SemanticIr, state: DomainState) -> Optio
                 return .Some(InvariantIssue { invariant_id: "${entity.id}.${field.name}:required", message: "required field '${field.name}' is absent", unsupported: false })
             }
             if current != .Absent && !field.valid_values.is_empty() {
-                let valid = false
-                for candidate in field.valid_values {
-                    let candidate_value = Interpreter.eval_expr(candidate, state, empty_cmd, env).value_or_absent()
-                    if candidate_value == current { valid = true }
-                }
+                let valid = field.valid_values.any(|candidate| Interpreter.eval_expr(candidate, state, empty_cmd, env).value_or_absent() == current)
                 if !valid { return .Some(InvariantIssue { invariant_id: "${entity.id}.${field.name}:valid-values", message: "field '${field.name}' is outside its valid value set", unsupported: false }) }
             }
             for i in 0..field.constraints.len() {
@@ -298,16 +294,11 @@ priv fn Interpreter.copy_inputs_into_state(mut state: DomainState, cmd: Command)
 
 priv fn Interpreter.transition_role_allowed(transition: IrTransition, env: StepEnv) -> bool {
     if transition.roles.is_empty() { return true }
-    for role in transition.roles {
-        if role == "any" || role == env.actor_role { return true }
-    }
-    false
+    transition.roles.any(|role| role == "any" || role == env.actor_role)
 }
 
 priv fn Interpreter.decision_substring(s: str, from: u64) -> str {
-    let out = std.text.Builder.new()
-    out.push_str_range(s, from, s.len() - from)
-    std.text.trim(out.finish())
+    std.text.trim(s[from..s.len()])
 }
 
 priv fn Interpreter.decision_literal(text0: str) -> RuntimeVal {
@@ -317,12 +308,10 @@ priv fn Interpreter.decision_literal(text0: str) -> RuntimeVal {
     if std.text.lower(text) == "false" { return .Bool(false) }
     let numeric = !text.is_empty()
     for b in std.bytes.of_str(text) {
-        if b < '0' || b > '9' { numeric = false }
+        if !std.text.is_ascii_digit(b) { numeric = false }
     }
     if numeric {
-        let value: i64 = 0
-        for b in std.bytes.of_str(text) { value = value * 10 + (b - '0').to_i64() }
-        return .Int(value)
+        if (try std.text.parse_i64(text)).ok() is .Some(value) { return .Int(value) }
     }
     .Str(std.text.replace(std.text.replace(text, "\"", ""), "'", ""))
 }

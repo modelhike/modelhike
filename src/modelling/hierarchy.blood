@@ -52,9 +52,7 @@ pub fn HierarchyParser.is_valid_body_line(line0: str) -> bool {
     if text.starts_with("--") && !LineParser.has_only(text, '-') { return true }
     if depth == 0 {
         if !text.ends_with(":") { return false }
-        let out = std.text.Builder.new()
-        out.push_str_range(text, 0, text.len() - 1)
-        return !std.text.trim(out.finish()).is_empty()
+        return !std.text.trim((try std.text.strip_suffix(text, ":")).ok() ?? "").is_empty()
     }
     let parts = std.text.split(text, ":")
     if parts.len() < 2 { return false }
@@ -77,9 +75,7 @@ pub fn HierarchyParser.parse_body_line(mut hierarchy: HierarchyObject, line0: st
     }
     if depth == 0 {
         if !text.ends_with(":") { return false }
-        let out = std.text.Builder.new()
-        out.push_str_range(text, 0, text.len() - 1)
-        let name = std.text.trim(out.finish())
+        let name = std.text.trim((try std.text.strip_suffix(text, ":")).ok() ?? "")
         if name.is_empty() { return false }
         hierarchy.operations.push(HierarchyOperation { name, description_lines: Vec.new<str>(), directives: Vec.new<HierarchyDirective>(), span })
         return true

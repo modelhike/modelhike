@@ -24,7 +24,7 @@ priv fn GenerateCodePass.join(base: str, leaf: str) -> str {
 
 pub fn ArtifactPlan.sorted_artifacts(plan: ArtifactPlan) -> Vec<GeneratedArtifact> {
     let out = plan.artifacts.clone()
-    out.sort_by(|a: GeneratedArtifact, b: GeneratedArtifact| -> std.Ordering { a.path.cmp(b.path) })
+    out.sort_by_key(|artifact| artifact.path.clone())
     out
 }
 
@@ -43,22 +43,16 @@ priv fn GenerateCodePass.tree_children(paths: [str], prefix: str) -> Vec<Artifac
     let out = Vec.new<ArtifactTreeNode>()
     for path in paths {
         if !path.starts_with(prefix) { continue }
-        let rest_b = std.text.Builder.new()
-        rest_b.push_str_range(path, prefix.len(), path.len() - prefix.len())
-        let rest = rest_b.finish()
+        let rest = (try std.text.strip_prefix(path, prefix)).ok() ?? continue
         if rest.is_empty() { continue }
-        let slash = (try rest.find("/")).ok()
-        let name = if slash is .Some(at) {
-            let b = std.text.Builder.new()
-            b.push_str_range(rest, 0, at)
-            b.finish()
-        } else { rest.clone() }
-        let is_dir = slash is .Some(_)
+        let parts = (try std.text.split_once(rest, "/")).ok()
+        let name = if parts is .Some(pair) { pair.before } else { rest.clone() }
+        let is_dir = parts is .Some(_)
         let found = false
         for node in out { if node.name == name { found = true } }
         if !found { out.push(ArtifactTreeNode { name, is_dir }) }
     }
-    out.sort_by(|a: ArtifactTreeNode, b: ArtifactTreeNode| -> std.Ordering { a.name.cmp(b.name) })
+    out.sort_by_key(|node| node.name.clone())
     out
 }
 
@@ -130,6 +124,21 @@ priv fn GenerateCodePass.diagnostic_error(message: str) -> Diagnostic {
     Diagnostic.new(.Error, .None, message, .None, Vec.new<DiagnosticSuggestion>())
 }
 
+priv fn GenerateCodePass.finalize_plan(move plan: ArtifactPlan, move ctx: GenerationContext, ok: bool, entry_name: str) -> ArtifactPlan {
+    let has_no_diagnostics = ctx.diagnostics.is_empty()
+    let aborted = ctx.aborted
+    let errors = ctx.diagnostics.map(|message| GenerateCodePass.diagnostic_error(message))
+    plan.diagnostics.append_move(move errors)
+    if !ok && has_no_diagnostics {
+        plan.diagnostics.push(Diagnostic.new(.Error, .Some(DIAGNOSTIC_E101), "Blueprint '${entry_name}' is missing required entry-point 'main.ss'. Generation cannot proceed.", .None, Vec.new<DiagnosticSuggestion>()))
+    }
+    plan.diagnostics.append_move(move ctx.warnings)
+    plan.artifacts.append_move(move ctx.artifacts)
+    plan.shell_commands.append_move(move ctx.shell_commands)
+    plan.aborted = aborted
+    plan
+}
+
 /// Executes one already-resolved blueprint for one container in memory. The
 /// scripting context intentionally uses arena references rather than copied
 /// model object graphs.
@@ -158,14 +167,7 @@ pub fn GenerateCodePass.render_container_with_shell(ms: ModelSpace, container_id
     ctx.set_str("working_dir", "/")
     ctx.shell_enabled = allow_shell
     let ok = bundle.execute(ms, mut ctx)
-    for diagnostic in ctx.diagnostics { plan.diagnostics.push(GenerateCodePass.diagnostic_error(diagnostic)) }
-    if !ok && ctx.diagnostics.is_empty() {
-        plan.diagnostics.push(Diagnostic.new(.Error, .Some(DIAGNOSTIC_E101), "Blueprint '${bundle.name}' is missing required entry-point 'main.ss'. Generation cannot proceed.", .None, Vec.new<DiagnosticSuggestion>()))
-    }
-    for warning in ctx.warnings { plan.diagnostics.push(warning.clone()) }
-    for artifact in ctx.artifacts { plan.artifacts.push(artifact.clone()) }
-    for cmd in ctx.shell_commands { plan.shell_commands.push(cmd.clone()) }
-    plan.aborted = ctx.aborted
+    let plan = GenerateCodePass.finalize_plan(move plan, move ctx, ok, bundle.name)
     plan.add_prefix(GenerateCodePass.container_output_folder(container))
 }
 
@@ -182,21 +184,13 @@ pub fn GenerateCodePass.render_inline(ms: ModelSpace, container_id: ContainerId,
     ctx.set("@mock", .MockData)
     ctx.set_str("working_dir", "/")
     let ok = snapshot.execute(ms, mut ctx)
-    for diagnostic in ctx.diagnostics { plan.diagnostics.push(GenerateCodePass.diagnostic_error(diagnostic)) }
-    if !ok && ctx.diagnostics.is_empty() {
-        plan.diagnostics.push(Diagnostic.new(.Error, .Some(DIAGNOSTIC_E101), "Blueprint '${snapshot.name}' is missing required entry-point 'main.ss'. Generation cannot proceed.", .None, Vec.new<DiagnosticSuggestion>()))
-    }
-    for warning in ctx.warnings { plan.diagnostics.push(warning.clone()) }
-    for artifact in ctx.artifacts { plan.artifacts.push(artifact.clone()) }
-    for cmd in ctx.shell_commands { plan.shell_commands.push(cmd.clone()) }
-    plan.aborted = ctx.aborted
-    plan
+    GenerateCodePass.finalize_plan(move plan, move ctx, ok, snapshot.name)
 }
 
 pub fn GenerateCodePass.w307(container: C4Container, available: Vec<str>) -> Diagnostic {
     let suggestion = DiagnosticSuggestion.new(.AvailableOptions, "available blueprints: ${std.text.join(available, ", ")}", .None, available)
     // W307 uses the synthetic `App-State` identity with lineNo -1
     // (u64-wrap sentinel).
-    let span = SourceSpan { file: "App-State", start_byte: 0, end_byte: 0, line: 18446744073709551615, col: 0, line_content: "App-State", level: 0 }
+    let span = SourceSpan { file: "App-State", start_byte: 0, end_byte: 0, line: std.u64.MAX, col: 0, line_content: "App-State", level: 0 }
     Diagnostic.new(.Warning, .Some(DIAGNOSTIC_W307), "Container '${container.givenname}' is missing '#blueprint(name)' tag — skipping generation.", .Some(move span), [suggestion])
 }

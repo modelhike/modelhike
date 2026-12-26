@@ -8,21 +8,11 @@ priv struct ExprCursor {
 
 priv fn ExprCursor.skip_ws(mut c: ExprCursor) {
     let bytes = std.bytes.of_str(c.text)
-    while c.pos < c.text.len() && (bytes[c.pos] == ' ' || bytes[c.pos] == '\t' || bytes[c.pos] == '\r' || bytes[c.pos] == '\n') { c.pos += 1 }
-}
-
-priv fn ExprCursor.starts(c: ExprCursor, token: str) -> bool {
-    let bytes = std.bytes.of_str(c.text)
-    let tb = std.bytes.of_str(token)
-    if c.pos + token.len() > c.text.len() { return false }
-    for i in 0..token.len() {
-        if bytes[c.pos + i] != tb[i] { return false }
-    }
-    true
+    while c.pos < c.text.len() && std.text.is_ascii_space(bytes[c.pos]) && bytes[c.pos] != 11u8 && bytes[c.pos] != 12u8 { c.pos += 1 }
 }
 
 priv fn ExprCursor.starts_word(c: ExprCursor, word: str) -> bool {
-    if !c.starts(word) { return false }
+    if !std.text.matches_at(c.text, c.pos, word) { return false }
     let end = c.pos + word.len()
     if end < c.text.len() && ExprCursor.is_ident(std.bytes.of_str(c.text)[end]) { return false }
     true
@@ -30,7 +20,7 @@ priv fn ExprCursor.starts_word(c: ExprCursor, word: str) -> bool {
 
 priv fn ExprCursor.match(mut c: ExprCursor, token: str) -> bool {
     c.skip_ws()
-    if c.starts(token) {
+    if std.text.matches_at(c.text, c.pos, token) {
         c.pos += token.len()
         return true
     }
@@ -38,11 +28,11 @@ priv fn ExprCursor.match(mut c: ExprCursor, token: str) -> bool {
 }
 
 priv fn ExprCursor.is_ident_start(b: u8) -> bool {
-    (b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z') || b == '_' || b >= 128u8
+    std.text.is_ascii_alpha(b) || b == '_' || b >= 128u8
 }
 
 priv fn ExprCursor.is_ident(b: u8) -> bool {
-    ExprCursor.is_ident_start(b) || (b >= '0' && b <= '9') || b == '.'
+    ExprCursor.is_ident_start(b) || std.text.is_ascii_digit(b) || b == '.'
 }
 
 priv fn ExprCursor.parse_string(mut c: ExprCursor) -> Option<Expr> {
@@ -58,21 +48,13 @@ priv fn ExprCursor.parse_string(mut c: ExprCursor) -> Option<Expr> {
     .Some(Expr.LitStr(value))
 }
 
-priv fn ExprCursor.digits_to_i64(text: str) -> i64 {
-    let value: i64 = 0
-    for b in std.bytes.of_str(text) {
-        value = value * 10 + (b - '0').to_i64()
-    }
-    value
-}
-
 priv fn ExprCursor.parse_number(mut c: ExprCursor) -> Option<Expr> {
     let bytes = std.bytes.of_str(c.text)
-    if c.pos >= c.text.len() || bytes[c.pos] < '0' || bytes[c.pos] > '9' { return .None }
+    if c.pos >= c.text.len() || !std.text.is_ascii_digit(bytes[c.pos]) { return .None }
     let start = c.pos
-    while c.pos < c.text.len() && bytes[c.pos] >= '0' && bytes[c.pos] <= '9' { c.pos += 1 }
+    while c.pos < c.text.len() && std.text.is_ascii_digit(bytes[c.pos]) { c.pos += 1 }
     let text = TextUtil.slice(c.text, start, c.pos)
-    .Some(Expr.LitInt(ExprCursor.digits_to_i64(text)))
+    if (try std.text.parse_i64(text)).ok() is .Some(value) { .Some(Expr.LitInt(value)) } else { .None }
 }
 
 priv fn ExprCursor.parse_primary(mut c: ExprCursor) -> Option<Expr> {
@@ -252,8 +234,8 @@ priv fn SemanticLowerer.literal_text(text0: str) -> Expr {
     if std.text.lower(text) == "false" { return Expr.LitBool(false) }
     if !text.is_empty() {
         let numeric = true
-        for b in std.bytes.of_str(text) { if b < '0' || b > '9' { numeric = false } }
-        if numeric { return Expr.LitInt(ExprCursor.digits_to_i64(text)) }
+        for b in std.bytes.of_str(text) { if !std.text.is_ascii_digit(b) { numeric = false } }
+        if numeric && (try std.text.parse_i64(text)).ok() is .Some(value) { return Expr.LitInt(value) }
     }
     let unquoted = std.text.replace(std.text.replace(text, "\"", ""), "'", "")
     Expr.LitStr(unquoted)
@@ -447,7 +429,7 @@ priv fn SemanticLowerer.rules_object(mut ir: SemanticIr, rules: RulesObject) {
             if parts.len() == 2 && (parts[0].starts_with("+") || parts[0].starts_with("-")) {
                 let magnitude_text = std.text.trim(std.text.replace(std.text.replace(parts[0], "+", ""), "-", ""))
                 let sign: i64 = if parts[0].starts_with("-") { -1 } else { 1 }
-                let magnitude = ExprCursor.digits_to_i64(magnitude_text)
+                let magnitude = (try std.text.parse_i64(magnitude_text)).ok() ?? 0i64
                 let condition_text = parts[1]
                 let when_expr = SemanticLowerer.expression_or_opaque(mut ir, condition_text, true, "${rules_id}.${score_rule.name}:score-when", clause.span.clone())
                 let base = Expr.Field("score")

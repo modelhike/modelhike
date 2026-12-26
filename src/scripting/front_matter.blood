@@ -20,21 +20,15 @@ pub fn FrontMatter.get(f: FrontMatter, key: str) -> Option<str> {
 }
 
 pub fn FrontMatter.symbols_to_load(f: FrontMatter) -> Vec<str> {
-    let out = Vec.new<str>()
     if f.get("symbols-to-load") is .Some(raw) {
-        for item in std.text.split(raw, ",") {
-            let clean = std.text.trim(item)
-            if !clean.is_empty() { out.push(clean) }
-        }
+        return std.text.split(raw, ",").map(|item| std.text.trim(item)).filter(|item| !item.is_empty())
     }
-    out
+    Vec.new<str>()
 }
 
 priv fn FrontMatter.is_fence(line: str) -> bool {
     let t = std.text.trim(line)
-    if t.len() < 3 { return false }
-    for b in std.bytes.of_str(t) { if b != '-' { return false } }
-    true
+    t.len() >= 3 && LineParser.has_only(t, '-')
 }
 
 /// Parses simple front matter: fence lines containing only
@@ -54,31 +48,22 @@ pub fn FrontMatter.parse(source: str) -> FrontMatter {
         }
         if line.is_empty() { continue }
         if line.starts_with("/") {
-            if (try line.find(":")).ok() is .Some(at) {
-                let key_b = std.text.Builder.new()
-                key_b.push_str_range(line, 1, at - 1)
-                let val_b = std.text.Builder.new()
-                val_b.push_str_range(line, at + 1, line.len() - at - 1)
-                let key = std.text.lower(std.text.trim(key_b.finish()))
-                let value = std.text.trim(val_b.finish())
+            let directive = (try std.text.strip_prefix(line, "/")).ok() ?? ""
+            if (try std.text.split_once(directive, ":")).ok() is .Some(parts) {
+                let key = std.text.lower(std.text.trim(parts.before))
+                let value = std.text.trim(parts.after)
                 if key == "include-if" { out.include_if = .Some(value) }
                 else if key == "include-for" { out.include_for = .Some(value) }
                 else if key == "file-name" { out.file_name = .Some(value) }
                 else { out.unrecognised.push(key) }
             } else {
-                let key_b = std.text.Builder.new()
-                if line.len() > 1 { key_b.push_str_range(line, 1, line.len() - 1) }
-                out.unrecognised.push(std.text.trim(key_b.finish()))
+                out.unrecognised.push(std.text.trim(directive))
             }
             continue
         }
-        if (try line.find(":")).ok() is .Some(at) {
-            let key_b = std.text.Builder.new()
-            key_b.push_str_range(line, 0, at)
-            let val_b = std.text.Builder.new()
-            val_b.push_str_range(line, at + 1, line.len() - at - 1)
-            let key = std.text.trim(key_b.finish())
-            let value = std.text.trim(val_b.finish())
+        if (try std.text.split_once(line, ":")).ok() is .Some(parts) {
+            let key = std.text.trim(parts.before)
+            let value = std.text.trim(parts.after)
             if !key.is_empty() { out.values.insert(key, value) }
         }
     }

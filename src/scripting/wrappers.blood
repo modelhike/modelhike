@@ -19,9 +19,7 @@ priv fn TemplateWrappers.attributes_lookup(attributes: [Attribute], member: str)
 }
 
 priv fn TemplateWrappers.module_list(move ids: Vec<ModuleId>) -> TemplateValue {
-    let items = Vec.new<TemplateValue>()
-    for id in ids { items.push(.ModuleRef(id)) }
-    .List(items)
+    .List(ids.map(|id| .ModuleRef(id)))
 }
 
 priv fn TemplateWrappers.first_reference_target(kind: TypeKind) -> Option<ReferenceTarget> {
@@ -39,91 +37,63 @@ priv fn TemplateWrappers.first_reference_target(kind: TypeKind) -> Option<Refere
 pub fn ConstraintExpr.to_template_value(expr: ConstraintExpr) -> TemplateValue {
     let map = std.OrderedMap.new<str, TemplateValue>()
     let rendered = expr.render()
+    let kind = match expr.clone() {
+        .Identifier(_) => "identifier",
+        .Integer(_) | .Double(_) | .Str(_) | .Bool(_) | .Null => "literal",
+        .Function { .. } => "function",
+        .List(_) => "list",
+        .Unary { .. } => "unary",
+        .Binary { .. } => "binary",
+        .Between { .. } => "between",
+        .Grouped(_) => "grouped",
+    }
     map.insert("rendered", .Str(rendered.clone()))
+    map.insert("kind", .Str(kind))
+    map.insert("name", .Str(""))
+    map.insert("operator", .Str(""))
+    map.insert("value", .Str(""))
     match expr {
         .Identifier(name) => {
-            map.insert("kind", .Str("identifier"))
             map.insert("name", .Str(name.clone()))
-            map.insert("operator", .Str(""))
-            map.insert("value", .Str(""))
         },
         .Integer(v) => {
-            map.insert("kind", .Str("literal"))
-            map.insert("name", .Str(""))
-            map.insert("operator", .Str(""))
             map.insert("value", .Str("${v}"))
         },
         .Double(v) => {
-            map.insert("kind", .Str("literal"))
-            map.insert("name", .Str(""))
-            map.insert("operator", .Str(""))
             map.insert("value", .Str("${v}"))
         },
         .Str(v) => {
-            map.insert("kind", .Str("literal"))
-            map.insert("name", .Str(""))
-            map.insert("operator", .Str(""))
             map.insert("value", .Str(v.clone()))
         },
         .Bool(v) => {
-            map.insert("kind", .Str("literal"))
-            map.insert("name", .Str(""))
-            map.insert("operator", .Str(""))
             map.insert("value", .Str(if v { "true" } else { "false" }))
         },
         .Null => {
-            map.insert("kind", .Str("literal"))
-            map.insert("name", .Str(""))
-            map.insert("operator", .Str(""))
             map.insert("value", .Str("nil"))
         },
         .Function { name, arguments } => {
-            map.insert("kind", .Str("function"))
             map.insert("name", .Str(name.clone()))
-            map.insert("operator", .Str(""))
-            map.insert("value", .Str(""))
-            let args = Vec.new<TemplateValue>()
-            for i in 0..arguments.len() { args.push(arguments[i].to_template_value()) }
-            map.insert("arguments", .List(args))
+            map.insert("arguments", .List(arguments.map(|argument| argument.to_template_value())))
         },
         .List(items) => {
-            map.insert("kind", .Str("list"))
-            map.insert("name", .Str(""))
-            map.insert("operator", .Str(""))
-            map.insert("value", .Str(""))
-            let vals = Vec.new<TemplateValue>()
-            for i in 0..items.len() { vals.push(items[i].to_template_value()) }
-            map.insert("items", .List(vals))
+            map.insert("items", .List(items.map(|item| item.to_template_value())))
         },
         .Unary { op, expr: inner } => {
-            map.insert("kind", .Str("unary"))
-            map.insert("name", .Str(""))
             map.insert("operator", .Str(op.as_str()))
-            map.insert("value", .Str(""))
             map.insert("expr", inner.to_template_value())
         },
         .Binary { lhs, op, rhs } => {
-            map.insert("kind", .Str("binary"))
-            map.insert("name", .Str(""))
             map.insert("operator", .Str(op.as_str()))
-            map.insert("value", .Str(""))
             map.insert("lhs", lhs.to_template_value())
             map.insert("rhs", rhs.to_template_value())
         },
         .Between { value, lower, upper } => {
-            map.insert("kind", .Str("between"))
-            map.insert("name", .Str(""))
             map.insert("operator", .Str("between"))
-            map.insert("value", .Str(""))
             map.insert("lower", lower.to_template_value())
             map.insert("upper", upper.to_template_value())
             map.insert("expr", value.to_template_value())
         },
         .Grouped(inner) => {
-            map.insert("kind", .Str("grouped"))
-            map.insert("name", .Str(""))
-            map.insert("operator", .Str(""))
-            map.insert("value", .Str(""))
             map.insert("expr", inner.to_template_value())
         },
     }
@@ -205,9 +175,7 @@ priv fn TemplateWrappers.property_value(prop: Property, member: str, ms: ModelSp
     if TemplateWrappers.is(member, "valid-value-set") { return .Some(.Str(std.text.join(prop.valid_value_set, ", "))) }
     if TemplateWrappers.is(member, "has-valid-value-set") { return .Some(.Bool(!prop.valid_value_set.is_empty())) }
     if TemplateWrappers.is(member, "constraints") {
-        let values = Vec.new<TemplateValue>()
-        for constraint in prop.constraints { values.push(TemplateWrappers.constraint_item_value(constraint)) }
-        return .Some(.List(values))
+        return .Some(.List(prop.constraints.map(|constraint| TemplateWrappers.constraint_item_value(constraint))))
     }
     if TemplateWrappers.is(member, "has-constraints") { return .Some(.Bool(!prop.constraints.is_empty())) }
     if TemplateWrappers.is(member, "applied-constraints") { return .Some(.Str(std.text.join(prop.applied_constraints, ", "))) }
@@ -218,17 +186,11 @@ priv fn TemplateWrappers.property_value(prop: Property, member: str, ms: ModelSp
     if TemplateWrappers.is(member, "has-description") { return .Some(.Bool(if prop.description is .Some(d) { !d.is_empty() } else { false })) }
     if member.starts_with("has-attrib-") || member.starts_with("has-attrib_") {
         let wanted = TextUtil.slice(member, 11, member.len())
-        for attr in prop.attributes {
-            if TemplateWrappers.is(attr.given_key, wanted) || TemplateWrappers.is(attr.key, wanted) { return .Some(.Bool(true)) }
-        }
-        return .Some(.Bool(false))
+        return .Some(.Bool(prop.attributes.any(|attr| TemplateWrappers.is(attr.given_key, wanted) || TemplateWrappers.is(attr.key, wanted))))
     }
     if member.starts_with("has-constraint-") || member.starts_with("has-constraint_") {
         let wanted = TextUtil.slice(member, 15, member.len())
-        for constraint in prop.constraints {
-            if TemplateWrappers.is(constraint.name, wanted) { return .Some(.Bool(true)) }
-        }
-        return .Some(.Bool(false))
+        return .Some(.Bool(prop.constraints.any(|constraint| TemplateWrappers.is(constraint.name, wanted))))
     }
     if member.starts_with("constraint-") || member.starts_with("constraint_") {
         let wanted = TextUtil.slice(member, 11, member.len())
@@ -241,9 +203,7 @@ priv fn TemplateWrappers.property_value(prop: Property, member: str, ms: ModelSp
         return .Some(.Null)
     }
     let attr_member = if member.starts_with("attrib-") { TextUtil.slice(member, 7, member.len()) } else { member.clone() }
-    for attr in prop.attributes {
-        if TemplateWrappers.is(attr.given_key, attr_member) || TemplateWrappers.is(attr.key, attr_member) { return .Some(.Str(attr.value.clone())) }
-    }
+    if TemplateWrappers.attributes_lookup(prop.attributes, attr_member) is .Some(value) { return .Some(move value) }
     if member.starts_with("attrib-") { return .Some(.Null) }
     for constraint in prop.constraints {
         if TemplateWrappers.is(constraint.name, member) {
@@ -259,61 +219,66 @@ priv fn TemplateWrappers.method_flatten_stmt(stmt: CodeLogicStmt, depth: u64, pa
     line.parent_kind = parent_kind.clone()
     if kind == "if" || kind == "elseif" || kind == "while" { line.condition = stmt.text.clone() }
     if kind == "for" {
-        let pieces = std.text.split(stmt.text, " IN ")
-        if pieces.len() == 2 {
-            line.for_item = std.text.trim(pieces[0])
-            line.for_collection = std.text.trim(pieces[1])
+        if (try std.text.split_once(stmt.text, " IN ")).ok() is .Some(parts) && !parts.after.contains(" IN ") {
+            line.for_item = std.text.trim(parts.before)
+            line.for_collection = std.text.trim(parts.after)
         } else {
-            let pieces2 = std.text.split(stmt.text, " in ")
-            if pieces2.len() == 2 {
-                line.for_item = std.text.trim(pieces2[0])
-                line.for_collection = std.text.trim(pieces2[1])
+            if (try std.text.split_once(stmt.text, " in ")).ok() is .Some(parts) && !parts.after.contains(" in ") {
+                line.for_item = std.text.trim(parts.before)
+                line.for_collection = std.text.trim(parts.after)
             }
         }
     }
     if kind == "assign" {
-        if (try stmt.text.find("=")).ok() is .Some(at) {
-            line.assign_lhs = std.text.trim(TextUtil.slice(stmt.text, 0, at))
-            line.assign_rhs = std.text.trim(TextUtil.slice(stmt.text, at + 1, stmt.text.len()))
+        if (try std.text.split_once(stmt.text, "=")).ok() is .Some(parts) {
+            line.assign_lhs = std.text.trim(parts.before)
+            line.assign_rhs = std.text.trim(parts.after)
         }
     }
     if kind == "call" { line.call_expression = stmt.text.clone() }
     if kind == "catch" {
-        let parts = std.text.split(stmt.text, ":")
-        line.catch_variable = std.text.trim(parts[0])
-        if parts.len() > 1 { line.catch_type = std.text.trim(parts[1]) }
+        if (try std.text.split_once(stmt.text, ":")).ok() is .Some(parts) {
+            line.catch_variable = std.text.trim(parts.before)
+            line.catch_type = std.text.trim(if (try std.text.split_once(parts.after, ":")).ok() is .Some(rest) { rest.before } else { parts.after })
+        } else { line.catch_variable = std.text.trim(stmt.text) }
     }
     if kind == "switch" { line.switch_subject = stmt.text.clone() }
     if kind == "case" { line.case_value = stmt.text.clone() }
     if kind == "let" {
-        if stmt.text.contains(" = ") {
-            let sides = std.text.split(stmt.text, " = ")
-            line.let_name = std.text.trim(sides[0])
-            line.expression = std.text.trim(std.text.join(sides[1..].to_vec(), " = "))
+        if (try std.text.split_once(stmt.text, " = ")).ok() is .Some(parts) {
+            line.let_name = std.text.trim(parts.before)
+            line.expression = std.text.trim(parts.after)
         } else {
             line.let_name = std.text.trim(ParserUtil.first_word(stmt.text))
         }
     }
     if kind == "filter" || kind == "map" || kind == "select" {
-        if (try stmt.text.find(" -> ")).ok() is .Some(at) {
-            line.lambda_param = std.text.trim(TextUtil.slice(stmt.text, 0, at))
-            line.lambda_body = std.text.trim(TextUtil.slice(stmt.text, at + 4, stmt.text.len()))
+        if (try std.text.split_once(stmt.text, " -> ")).ok() is .Some(parts) {
+            line.lambda_param = std.text.trim(parts.before)
+            line.lambda_body = std.text.trim(parts.after)
         } else {
             line.lambda_param = std.text.trim(stmt.text)
         }
     }
     if kind == "reduce" {
-        let parts = std.text.split(stmt.text, " -> ")
-        if parts.len() == 4 {
-            let pair_text = std.text.trim(parts[1])
+        let first: Option<std.text.Pair> = (try std.text.split_once(stmt.text, " -> ")).ok()
+        let second: Option<std.text.Pair> = if first is .Some(parts) { (try std.text.split_once(parts.after, " -> ")).ok() } else { .None }
+        let third: Option<std.text.Pair> = if second is .Some(parts) { (try std.text.split_once(parts.after, " -> ")).ok() } else { .None }
+        if first is .Some(_) && second is .Some(second_parts) && third is .Some(third_parts) && !third_parts.after.contains(" -> ") {
+            let pair_text = std.text.trim(second_parts.before)
             let inner = if pair_text.starts_with("(") && pair_text.ends_with(")") && pair_text.len() > 1 {
                 TextUtil.slice(pair_text, 1, pair_text.len() - 1)
             } else { pair_text.clone() }
-            let pair = std.text.split(inner, ",")
-            line.reduce_accumulator = std.text.trim(pair[0])
-            line.reduce_item = if pair.len() > 1 { std.text.trim(pair[1]) } else { "" }
-            line.reduce_expression = std.text.trim(parts[2])
-            line.reduce_initial = std.text.trim(parts[3])
+            if (try std.text.split_once(inner, ",")).ok() is .Some(pair) {
+                line.reduce_accumulator = std.text.trim(pair.before)
+                let item = if (try std.text.split_once(pair.after, ",")).ok() is .Some(rest) { rest.before } else { pair.after }
+                line.reduce_item = std.text.trim(item)
+            } else {
+                line.reduce_accumulator = std.text.trim(inner)
+                line.reduce_item = ""
+            }
+            line.reduce_expression = std.text.trim(third_parts.before)
+            line.reduce_initial = std.text.trim(third_parts.after)
         } else {
             line.reduce_accumulator = ""
             line.reduce_item = ""
@@ -325,9 +290,8 @@ priv fn TemplateWrappers.method_flatten_stmt(stmt: CodeLogicStmt, depth: u64, pa
         let found = ""
         for child in stmt.children {
             if std.text.lower(child.keyword) == "let" {
-                if child.text.contains(" = ") {
-                    let sides = std.text.split(child.text, " = ")
-                    found = std.text.trim(sides[0])
+                if (try std.text.split_once(child.text, " = ")).ok() is .Some(parts) {
+                    found = std.text.trim(parts.before)
                 } else {
                     found = std.text.trim(ParserUtil.first_word(child.text))
                 }
@@ -384,34 +348,20 @@ priv fn TemplateWrappers.method_value(method: MethodObject, member: str) -> Opti
 }
 
 priv fn TemplateWrappers.logic_has(entity: DomainObject, predicate: u8) -> bool {
-    for method in entity.methods {
+    entity.methods.any(|method| {
         if method.logic is .Some(logic) {
-            let hit = if predicate == 1u8 { logic.contains_data_access() } else if predicate == 2u8 { logic.contains_transaction_control() } else if predicate == 3u8 { logic.contains_http_client() } else if predicate == 4u8 { logic.contains_websocket() } else { logic.contains_grpc_client() }
-            if hit { return true }
-        }
-    }
-    false
+            if predicate == 1u8 { logic.contains_data_access() } else if predicate == 2u8 { logic.contains_transaction_control() } else if predicate == 3u8 { logic.contains_http_client() } else if predicate == 4u8 { logic.contains_websocket() } else { logic.contains_grpc_client() }
+        } else { false }
+    })
 }
 
 priv fn TemplateWrappers.entity_apis(entity: DomainObject, id: EntityId) -> TemplateValue {
-    let items = Vec.new<TemplateValue>()
-    for i in 0..entity.apis.len() { items.push(.ApiRef { entity: id, api_idx: i }) }
-    .List(items)
-}
-
-priv fn TemplateWrappers.slice_without_suffix(s: str, count: u64) -> str {
-    let out = std.text.Builder.new()
-    if s.len() > count { out.push_str_range(s, 0, s.len() - count) }
-    out.finish()
+    .List(Vec.from_fn(entity.apis.len(), |i| .ApiRef { entity: id, api_idx: i }))
 }
 
 priv fn TemplateWrappers.find_direct_prop(ms: ModelSpace, entity_idx: u64, wanted: str) -> Option<u64> {
     if entity_idx >= ms.entities.len() { return .None }
-    for i in 0..ms.entities[entity_idx].properties.len() {
-        let prop = ms.entities[entity_idx].properties[i]
-        if prop.name == wanted || prop.givenname == wanted || std.text.lower(prop.name) == std.text.lower(wanted) { return .Some(i) }
-    }
-    .None
+    ms.entities[entity_idx].properties.find_index(|prop| prop.name == wanted || prop.givenname == wanted || std.text.lower(prop.name) == std.text.lower(wanted))
 }
 
 priv fn TemplateWrappers.type_object_name(kind: TypeKind) -> Option<str> {
@@ -424,19 +374,15 @@ priv fn TemplateWrappers.type_object_name(kind: TypeKind) -> Option<str> {
 }
 
 priv fn TemplateWrappers.find_property_path(ms: ModelSpace, entity_idx: u64, path: str) -> Option<u64> {
-    let parts = std.text.split(path, ".")
-    if parts.is_empty() { return .None }
-    if TemplateWrappers.find_direct_prop(ms, entity_idx, parts[0]) is .Some(idx) {
-        if parts.len() == 1 { return .Some(idx) }
-        let prop = ms.entities[entity_idx].properties[idx]
-        if TemplateWrappers.type_object_name(prop.type_info.kind) is .Some(object_name) && ms.find_type(object_name) is .Some(reg) {
-            let rest = std.text.Builder.new()
-            for pi in 1..parts.len() {
-                if pi > 1 { rest.push_str(".") }
-                rest.push_str(parts[pi])
+    if (try std.text.split_once(path, ".")).ok() is .Some(parts) {
+        if TemplateWrappers.find_direct_prop(ms, entity_idx, parts.before) is .Some(idx) {
+            let prop = ms.entities[entity_idx].properties[idx]
+            if TemplateWrappers.type_object_name(prop.type_info.kind) is .Some(object_name) && ms.find_type(object_name) is .Some(reg) {
+                return TemplateWrappers.find_property_path(ms, reg.arena_index, parts.after)
             }
-            return TemplateWrappers.find_property_path(ms, reg.arena_index, rest.finish())
         }
+    } else {
+        return TemplateWrappers.find_direct_prop(ms, entity_idx, path)
     }
     .None
 }
@@ -525,12 +471,11 @@ priv fn TemplateWrappers.api_value(api: Api, entity_opt: Option<EntityId>, membe
     if TemplateWrappers.is(member, "base-url") { return .Some(.Str(api.base_url.clone())) }
     if TemplateWrappers.is(member, "version") { return .Some(.Int(api.version)) }
     if TemplateWrappers.is(member, "query-params") {
-        let items = Vec.new<TemplateValue>()
-        for qp in api.query_params.clone() {
+        let items = api.query_params.map(|qp| -> TemplateValue {
             let parts = std.text.split(qp.key, ",")
             let first_raw = if parts.is_empty() { qp.key.clone() } else { std.text.trim(parts[0]) }
             let multiple = first_raw.ends_with("...")
-            let first = if multiple { TemplateWrappers.slice_without_suffix(first_raw, 3) } else { first_raw.clone() }
+            let first = if multiple { (try std.text.strip_suffix(first_raw, "...")).ok() ?? "" } else { first_raw.clone() }
             let second = if parts.len() > 1 { std.text.trim(parts[1]) } else { "" }
             let map = std.OrderedMap.new<str, TemplateValue>()
             map.insert("prop-mapping-first", .Str(std.text.trim((std.text.split(qp.mapping, ","))[0])))
@@ -540,22 +485,22 @@ priv fn TemplateWrappers.api_value(api: Api, entity_opt: Option<EntityId>, membe
             map.insert("has-multiple-params", .Bool(multiple))
             map.insert("mapping", .Str(qp.mapping.clone()))
             map.insert("entity-index", .Str(if entity_opt is .Some(entity_id) { "${entity_id.index()}" } else { "" }))
-            items.push(.Map(move map))
-        }
+            .Map(move map)
+        })
         return .Some(.List(items))
     }
     if TemplateWrappers.is(member, "custom-params") {
-        let items = Vec.new<TemplateValue>()
         if api.method is .Some(method) {
-            for param in method.params {
+            let items = method.params.map(|param| -> TemplateValue {
                 let map = std.OrderedMap.new<str, TemplateValue>()
                 map.insert("name", .Str(param.name.clone()))
                 map.insert("type", .TypeValue(param.type_info.clone()))
                 map.insert("is-array", .Bool(param.type_info.is_array))
-                items.push(.Map(move map))
-            }
+                .Map(move map)
+            })
+            return .Some(.List(items))
         }
-        return .Some(.List(items))
+        return .Some(.List(Vec.new<TemplateValue>()))
     }
     if TemplateWrappers.is(member, "properties-involved") {
         let items = Vec.new<TemplateValue>()
@@ -623,112 +568,31 @@ priv fn TemplateWrappers.container_module_ids(ms: ModelSpace, container: C4Conta
     ids
 }
 
-priv fn TemplateWrappers.module_entity_ids(ms: ModelSpace, module: C4Component) -> Vec<EntityId> {
-    let ids = Vec.new<EntityId>()
-    for id in module.entity_ids {
-        if !ids.contains(id) { ids.push(id) }
+priv fn TemplateWrappers.collect_module_ids<T: std.Eq + std.Copy>(ms: ModelSpace, module: C4Component, pick: fn(C4Component) -> Vec<T>) -> Vec<T> {
+    let ids = Vec.new<T>()
+    for id in pick(module) {
+        if !ids.contains(id) { ids.push(id.clone()) }
     }
     for submodule_id in module.submodule_ids {
         if submodule_id.index() < ms.modules.len() {
-            for id in TemplateWrappers.module_entity_ids(ms, ms.modules[submodule_id.index()]) {
-                if !ids.contains(id) { ids.push(id) }
+            for id in TemplateWrappers.collect_module_ids(ms, ms.modules[submodule_id.index()], pick) {
+                if !ids.contains(id) { ids.push(id.clone()) }
             }
-        }
-    }
-    ids
-}
-
-priv fn TemplateWrappers.module_dto_ids(ms: ModelSpace, module: C4Component) -> Vec<DtoId> {
-    let ids = Vec.new<DtoId>()
-    for id in module.dto_ids {
-        if !ids.contains(id) { ids.push(id) }
-    }
-    for submodule_id in module.submodule_ids {
-        if submodule_id.index() < ms.modules.len() {
-            for id in TemplateWrappers.module_dto_ids(ms, ms.modules[submodule_id.index()]) {
-                if !ids.contains(id) { ids.push(id) }
-            }
-        }
-    }
-    ids
-}
-
-priv fn TemplateWrappers.module_flow_ids(ms: ModelSpace, module: C4Component) -> Vec<FlowId> {
-    let ids = Vec.new<FlowId>()
-    for id in module.flow_ids { if !ids.contains(id) { ids.push(id) } }
-    for submodule_id in module.submodule_ids {
-        if submodule_id.index() < ms.modules.len() {
-            for id in TemplateWrappers.module_flow_ids(ms, ms.modules[submodule_id.index()]) { if !ids.contains(id) { ids.push(id) } }
-        }
-    }
-    ids
-}
-
-priv fn TemplateWrappers.module_rules_ids(ms: ModelSpace, module: C4Component) -> Vec<RulesId> {
-    let ids = Vec.new<RulesId>()
-    for id in module.rules_ids { if !ids.contains(id) { ids.push(id) } }
-    for submodule_id in module.submodule_ids {
-        if submodule_id.index() < ms.modules.len() {
-            for id in TemplateWrappers.module_rules_ids(ms, ms.modules[submodule_id.index()]) { if !ids.contains(id) { ids.push(id) } }
-        }
-    }
-    ids
-}
-
-priv fn TemplateWrappers.module_printable_ids(ms: ModelSpace, module: C4Component) -> Vec<PrintableId> {
-    let ids = Vec.new<PrintableId>()
-    for id in module.printable_ids { if !ids.contains(id) { ids.push(id) } }
-    for submodule_id in module.submodule_ids {
-        if submodule_id.index() < ms.modules.len() {
-            for id in TemplateWrappers.module_printable_ids(ms, ms.modules[submodule_id.index()]) { if !ids.contains(id) { ids.push(id) } }
-        }
-    }
-    ids
-}
-
-priv fn TemplateWrappers.module_config_ids(ms: ModelSpace, module: C4Component) -> Vec<ConfigId> {
-    let ids = Vec.new<ConfigId>()
-    for id in module.config_ids { if !ids.contains(id) { ids.push(id) } }
-    for submodule_id in module.submodule_ids {
-        if submodule_id.index() < ms.modules.len() {
-            for id in TemplateWrappers.module_config_ids(ms, ms.modules[submodule_id.index()]) { if !ids.contains(id) { ids.push(id) } }
-        }
-    }
-    ids
-}
-
-priv fn TemplateWrappers.module_ui_view_ids(ms: ModelSpace, module: C4Component) -> Vec<UiViewId> {
-    let ids = Vec.new<UiViewId>()
-    for id in module.ui_view_ids { if !ids.contains(id) { ids.push(id) } }
-    for submodule_id in module.submodule_ids {
-        if submodule_id.index() < ms.modules.len() {
-            for id in TemplateWrappers.module_ui_view_ids(ms, ms.modules[submodule_id.index()]) { if !ids.contains(id) { ids.push(id) } }
-        }
-    }
-    ids
-}
-
-priv fn TemplateWrappers.module_agent_ids(ms: ModelSpace, module: C4Component) -> Vec<AgentId> {
-    let ids = Vec.new<AgentId>()
-    for id in module.agent_ids { if !ids.contains(id) { ids.push(id) } }
-    for submodule_id in module.submodule_ids {
-        if submodule_id.index() < ms.modules.len() {
-            for id in TemplateWrappers.module_agent_ids(ms, ms.modules[submodule_id.index()]) { if !ids.contains(id) { ids.push(id) } }
         }
     }
     ids
 }
 
 priv fn TemplateWrappers.module_type_values(ms: ModelSpace, module: C4Component) -> TemplateValue {
-    let items = Vec.new<TemplateValue>()
-    for id in TemplateWrappers.module_entity_ids(ms, module) { items.push(.EntityRef(id)) }
-    for id in TemplateWrappers.module_dto_ids(ms, module) { items.push(.DtoRef(id)) }
-    .List(items)
+    let entities = TemplateWrappers.collect_module_ids(ms, module, |m| m.entity_ids.clone()).map(|id| -> TemplateValue { .EntityRef(id) })
+    let dtos = TemplateWrappers.collect_module_ids(ms, module, |m| m.dto_ids.clone()).map(|id| -> TemplateValue { .DtoRef(id) })
+    entities.append_move(dtos)
+    .List(entities)
 }
 
 priv fn TemplateWrappers.module_filtered(ms: ModelSpace, module: C4Component, wanted: u8) -> TemplateValue {
     let items = Vec.new<TemplateValue>()
-    for id in TemplateWrappers.module_entity_ids(ms, module) {
+    for id in TemplateWrappers.collect_module_ids(ms, module, |m| m.entity_ids.clone()) {
         if id.index() < ms.entities.len() {
             let kind = ms.entities[id.index()].artifact_kind
             let hit = if wanted == 1u8 || wanted == 5u8 { kind == .Entity } else if wanted == 2u8 { kind == .EmbeddedType } else if wanted == 3u8 { kind == .Service } else { false }
@@ -736,7 +600,7 @@ priv fn TemplateWrappers.module_filtered(ms: ModelSpace, module: C4Component, wa
         }
     }
     if wanted == 4u8 || wanted == 5u8 {
-        for id in TemplateWrappers.module_dto_ids(ms, module) {
+        for id in TemplateWrappers.collect_module_ids(ms, module, |m| m.dto_ids.clone()) {
             if id.index() < ms.dtos.len() && ms.dtos[id.index()].artifact_kind == .Dto { items.push(.DtoRef(id)) }
         }
     }
@@ -755,6 +619,17 @@ priv fn TemplateWrappers.module_constraint_value(constraint: NamedConstraint) ->
     .Map(move map)
 }
 
+priv fn TemplateWrappers.api_matches_filter(api: Api, member: str) -> bool {
+    if TemplateWrappers.is(member, "apis") { return true }
+    if TemplateWrappers.is(member, "mutation-apis") {
+        return api.api_type == .Create || api.api_type == .Update || api.api_type == .Delete || (api.api_type == .CustomLogic && api.custom_logic_kind() == "mutation")
+    }
+    if TemplateWrappers.is(member, "query-apis") {
+        return api.api_type == .GetById || api.api_type == .List || api.api_type == .CustomList || api.api_type == .CustomGet
+    }
+    api.api_type == .PushData || api.api_type == .PushDataList
+}
+
 priv fn TemplateWrappers.module_value(ms: ModelSpace, module: C4Component, module_id: ModuleId, member: str) -> Option<TemplateValue> {
     if TemplateWrappers.is(member, "name") { return .Some(.Str(module.name.clone())) }
     if TemplateWrappers.is(member, "given-name") || TemplateWrappers.is(member, "givenname") { return .Some(.Str(module.givenname.clone())) }
@@ -771,56 +646,38 @@ priv fn TemplateWrappers.module_value(ms: ModelSpace, module: C4Component, modul
     if TemplateWrappers.is(member, "description") { return .Some(if module.description is .Some(d) { .Str(d.clone()) } else { .Str("") }) }
     if TemplateWrappers.is(member, "has-description") { return .Some(.Bool(if module.description is .Some(d) { !d.is_empty() } else { false })) }
     if TemplateWrappers.is(member, "expressions") {
-        let vals = Vec.new<TemplateValue>()
-        for i in 0..module.expressions.len() { vals.push(.ModulePropertyRef { module: module_id, prop_idx: i }) }
-        return .Some(.List(vals))
+        return .Some(.List(Vec.from_fn(module.expressions.len(), |i| .ModulePropertyRef { module: module_id, prop_idx: i })))
     }
     if TemplateWrappers.is(member, "has-expressions") { return .Some(.Bool(!module.expressions.is_empty())) }
     if TemplateWrappers.is(member, "functions") || TemplateWrappers.is(member, "methods") {
-        let vals = Vec.new<TemplateValue>()
-        for i in 0..module.methods.len() { vals.push(.ModuleMethodRef { module: module_id, method_idx: i }) }
-        return .Some(.List(vals))
+        return .Some(.List(Vec.from_fn(module.methods.len(), |i| .ModuleMethodRef { module: module_id, method_idx: i })))
     }
     if TemplateWrappers.is(member, "has-functions") { return .Some(.Bool(!module.methods.is_empty())) }
     if TemplateWrappers.is(member, "named-constraints") {
-        let vals = Vec.new<TemplateValue>()
-        for constraint in module.named_constraints { vals.push(TemplateWrappers.module_constraint_value(constraint)) }
-        return .Some(.List(vals))
+        return .Some(.List(module.named_constraints.map(|constraint| TemplateWrappers.module_constraint_value(constraint))))
     }
     if TemplateWrappers.is(member, "has-named-constraints") { return .Some(.Bool(!module.named_constraints.is_empty())) }
     if TemplateWrappers.is(member, "flows") {
-        let vals = Vec.new<TemplateValue>()
-        for id in TemplateWrappers.module_flow_ids(ms, module) { vals.push(.FlowRef(id)) }
-        return .Some(.List(vals))
+        return .Some(.List(TemplateWrappers.collect_module_ids(ms, module, |m| m.flow_ids.clone()).map(|id| -> TemplateValue { .FlowRef(id) })))
     }
     if TemplateWrappers.is(member, "rules") {
-        let vals = Vec.new<TemplateValue>()
-        for id in TemplateWrappers.module_rules_ids(ms, module) { vals.push(.RulesRef(id)) }
-        return .Some(.List(vals))
+        return .Some(.List(TemplateWrappers.collect_module_ids(ms, module, |m| m.rules_ids.clone()).map(|id| -> TemplateValue { .RulesRef(id) })))
     }
     if TemplateWrappers.is(member, "printables") {
-        let vals = Vec.new<TemplateValue>()
-        for id in TemplateWrappers.module_printable_ids(ms, module) { vals.push(.PrintableRef(id)) }
-        return .Some(.List(vals))
+        return .Some(.List(TemplateWrappers.collect_module_ids(ms, module, |m| m.printable_ids.clone()).map(|id| -> TemplateValue { .PrintableRef(id) })))
     }
     if TemplateWrappers.is(member, "configs") {
-        let vals = Vec.new<TemplateValue>()
-        for id in TemplateWrappers.module_config_ids(ms, module) { vals.push(.ConfigRef(id)) }
-        return .Some(.List(vals))
+        return .Some(.List(TemplateWrappers.collect_module_ids(ms, module, |m| m.config_ids.clone()).map(|id| -> TemplateValue { .ConfigRef(id) })))
     }
     if TemplateWrappers.is(member, "ui-views") {
-        let vals = Vec.new<TemplateValue>()
-        for id in TemplateWrappers.module_ui_view_ids(ms, module) { vals.push(.UiViewRef(id)) }
-        return .Some(.List(vals))
+        return .Some(.List(TemplateWrappers.collect_module_ids(ms, module, |m| m.ui_view_ids.clone()).map(|id| -> TemplateValue { .UiViewRef(id) })))
     }
     if TemplateWrappers.is(member, "agents") {
-        let vals = Vec.new<TemplateValue>()
-        for id in TemplateWrappers.module_agent_ids(ms, module) { vals.push(.AgentRef(id)) }
-        return .Some(.List(vals))
+        return .Some(.List(TemplateWrappers.collect_module_ids(ms, module, |m| m.agent_ids.clone()).map(|id| -> TemplateValue { .AgentRef(id) })))
     }
     if TemplateWrappers.is(member, "agent-prompts") {
         let vals = Vec.new<TemplateValue>()
-        for id in TemplateWrappers.module_agent_ids(ms, module) {
+        for id in TemplateWrappers.collect_module_ids(ms, module, |m| m.agent_ids.clone()) {
             if id.index() < ms.agents.len() {
                 for prompt in ms.agents[id.index()].prompts { vals.push(TemplateWrappers.agent_prompt_value(prompt)) }
             }
@@ -829,7 +686,7 @@ priv fn TemplateWrappers.module_value(ms: ModelSpace, module: C4Component, modul
     }
     if TemplateWrappers.is(member, "agent-tools") {
         let vals = Vec.new<TemplateValue>()
-        for id in TemplateWrappers.module_agent_ids(ms, module) {
+        for id in TemplateWrappers.collect_module_ids(ms, module, |m| m.agent_ids.clone()) {
             if id.index() < ms.agents.len() {
                 for tool in ms.agents[id.index()].tools { vals.push(TemplateWrappers.agent_tool_value(tool)) }
             }
@@ -839,7 +696,7 @@ priv fn TemplateWrappers.module_value(ms: ModelSpace, module: C4Component, modul
     if TemplateWrappers.is(member, "slash-commands") || TemplateWrappers.is(member, "guardrails") {
         let vals = Vec.new<TemplateValue>()
         let wanted = if TemplateWrappers.is(member, "slash-commands") { "slash commands" } else { "guardrails" }
-        for id in TemplateWrappers.module_agent_ids(ms, module) {
+        for id in TemplateWrappers.collect_module_ids(ms, module, |m| m.agent_ids.clone()) {
             if id.index() < ms.agents.len() {
                 for section in ms.agents[id.index()].sections {
                     if std.text.lower(section.name) == wanted { vals.push(TemplateWrappers.agent_section_value(section)) }
@@ -848,36 +705,33 @@ priv fn TemplateWrappers.module_value(ms: ModelSpace, module: C4Component, modul
         }
         return .Some(.List(vals))
     }
-    if TemplateWrappers.is(member, "has-flows") { return .Some(.Bool(!TemplateWrappers.module_flow_ids(ms, module).is_empty())) }
-    if TemplateWrappers.is(member, "has-rules") { return .Some(.Bool(!TemplateWrappers.module_rules_ids(ms, module).is_empty())) }
-    if TemplateWrappers.is(member, "has-printables") { return .Some(.Bool(!TemplateWrappers.module_printable_ids(ms, module).is_empty())) }
-    if TemplateWrappers.is(member, "has-configs") { return .Some(.Bool(!TemplateWrappers.module_config_ids(ms, module).is_empty())) }
-    if TemplateWrappers.is(member, "has-ui-views") { return .Some(.Bool(!TemplateWrappers.module_ui_view_ids(ms, module).is_empty())) }
-    if TemplateWrappers.is(member, "has-agents") { return .Some(.Bool(!TemplateWrappers.module_agent_ids(ms, module).is_empty())) }
+    if TemplateWrappers.is(member, "has-flows") { return .Some(.Bool(!TemplateWrappers.collect_module_ids(ms, module, |m| m.flow_ids.clone()).is_empty())) }
+    if TemplateWrappers.is(member, "has-rules") { return .Some(.Bool(!TemplateWrappers.collect_module_ids(ms, module, |m| m.rules_ids.clone()).is_empty())) }
+    if TemplateWrappers.is(member, "has-printables") { return .Some(.Bool(!TemplateWrappers.collect_module_ids(ms, module, |m| m.printable_ids.clone()).is_empty())) }
+    if TemplateWrappers.is(member, "has-configs") { return .Some(.Bool(!TemplateWrappers.collect_module_ids(ms, module, |m| m.config_ids.clone()).is_empty())) }
+    if TemplateWrappers.is(member, "has-ui-views") { return .Some(.Bool(!TemplateWrappers.collect_module_ids(ms, module, |m| m.ui_view_ids.clone()).is_empty())) }
+    if TemplateWrappers.is(member, "has-agents") { return .Some(.Bool(!TemplateWrappers.collect_module_ids(ms, module, |m| m.agent_ids.clone()).is_empty())) }
     if TemplateWrappers.is(member, "apis") || TemplateWrappers.is(member, "push-apis") || TemplateWrappers.is(member, "query-apis") || TemplateWrappers.is(member, "mutation-apis") {
         let vals = Vec.new<TemplateValue>()
         for ai in 0..module.apis.len() {
             let api = module.apis[ai]
-            let include = if TemplateWrappers.is(member, "apis") { true } else if TemplateWrappers.is(member, "mutation-apis") { api.api_type == .Create || api.api_type == .Update || api.api_type == .Delete || (api.api_type == .CustomLogic && api.custom_logic_kind() == "mutation") } else if TemplateWrappers.is(member, "query-apis") { api.api_type == .GetById || api.api_type == .List || api.api_type == .CustomList || api.api_type == .CustomGet } else { api.api_type == .PushData || api.api_type == .PushDataList }
-            if include { vals.push(.ModuleApiRef { module: module_id, api_idx: ai }) }
+            if TemplateWrappers.api_matches_filter(api, member) { vals.push(.ModuleApiRef { module: module_id, api_idx: ai }) }
         }
-        for entity_id in TemplateWrappers.module_entity_ids(ms, module) {
+        for entity_id in TemplateWrappers.collect_module_ids(ms, module, |m| m.entity_ids.clone()) {
             if entity_id.index() < ms.entities.len() {
                 let ent = ms.entities[entity_id.index()]
                 for ai in 0..ent.apis.len() {
                     let api = ent.apis[ai]
-                    let include = if TemplateWrappers.is(member, "apis") { true } else if TemplateWrappers.is(member, "mutation-apis") { api.api_type == .Create || api.api_type == .Update || api.api_type == .Delete || (api.api_type == .CustomLogic && api.custom_logic_kind() == "mutation") } else if TemplateWrappers.is(member, "query-apis") { api.api_type == .GetById || api.api_type == .List || api.api_type == .CustomList || api.api_type == .CustomGet } else { api.api_type == .PushData || api.api_type == .PushDataList }
-                    if include { vals.push(.ApiRef { entity: entity_id, api_idx: ai }) }
+                    if TemplateWrappers.api_matches_filter(api, member) { vals.push(.ApiRef { entity: entity_id, api_idx: ai }) }
                 }
             }
         }
-        for dto_id in TemplateWrappers.module_dto_ids(ms, module) {
+        for dto_id in TemplateWrappers.collect_module_ids(ms, module, |m| m.dto_ids.clone()) {
             if dto_id.index() < ms.dtos.len() {
                 let dto = ms.dtos[dto_id.index()]
                 for ai in 0..dto.apis.len() {
                     let api = dto.apis[ai]
-                    let include = if TemplateWrappers.is(member, "apis") { true } else if TemplateWrappers.is(member, "mutation-apis") { api.api_type == .Create || api.api_type == .Update || api.api_type == .Delete || (api.api_type == .CustomLogic && api.custom_logic_kind() == "mutation") } else if TemplateWrappers.is(member, "query-apis") { api.api_type == .GetById || api.api_type == .List || api.api_type == .CustomList || api.api_type == .CustomGet } else { api.api_type == .PushData || api.api_type == .PushDataList }
-                    if include { vals.push(.DtoApiRef { dto: dto_id, api_idx: ai }) }
+                    if TemplateWrappers.api_matches_filter(api, member) { vals.push(.DtoApiRef { dto: dto_id, api_idx: ai }) }
                 }
             }
         }
@@ -891,10 +745,7 @@ priv fn TemplateWrappers.module_value(ms: ModelSpace, module: C4Component, modul
         let vals = TemplateWrappers.module_value(ms, module, module_id, "apis") ?? .List(Vec.new<TemplateValue>())
         return .Some(.Bool(if vals is .List(items) { !items.is_empty() } else { false }))
     }
-    for attr in module.attributes {
-        if TemplateWrappers.is(attr.given_key, member) || TemplateWrappers.is(attr.key, member) { return .Some(.Str(attr.value.clone())) }
-    }
-    .None
+    TemplateWrappers.attributes_lookup(module.attributes, member)
 }
 
 priv fn TemplateWrappers.opt_text(value: Option<str>) -> TemplateValue {
@@ -913,15 +764,11 @@ priv fn TemplateWrappers.body_line_value(line: DslBodyLine) -> TemplateValue {
 }
 
 priv fn TemplateWrappers.body_line_values(lines: Vec<DslBodyLine>) -> TemplateValue {
-    let items = Vec.new<TemplateValue>()
-    for line in lines { items.push(TemplateWrappers.body_line_value(line)) }
-    .List(items)
+    .List(lines.map(|line| TemplateWrappers.body_line_value(line)))
 }
 
 priv fn TemplateWrappers.body_text_values(lines: Vec<DslBodyLine>) -> TemplateValue {
-    let items = Vec.new<TemplateValue>()
-    for line in lines { items.push(.Str(line.text.clone())) }
-    .List(items)
+    TemplateValue.str_list(lines.map(|line| line.text.clone()))
 }
 
 priv fn TemplateWrappers.flow_action_value(action: FlowAction) -> TemplateValue {
@@ -932,9 +779,7 @@ priv fn TemplateWrappers.flow_action_value(action: FlowAction) -> TemplateValue 
 }
 
 priv fn TemplateWrappers.flow_action_values(actions: Vec<FlowAction>) -> TemplateValue {
-    let items = Vec.new<TemplateValue>()
-    for action in actions { items.push(TemplateWrappers.flow_action_value(action)) }
-    .List(items)
+    .List(actions.map(|action| TemplateWrappers.flow_action_value(action)))
 }
 
 priv fn TemplateWrappers.flow_state_value(state: FlowState) -> TemplateValue {
@@ -958,79 +803,69 @@ priv fn TemplateWrappers.flow_transition_value(transition: FlowTransition) -> Te
 
 priv fn TemplateWrappers.flow_values(obj: FlowObject, member: str) -> Option<TemplateValue> {
     if TemplateWrappers.is(member, "states") {
-        let items = Vec.new<TemplateValue>()
-        for state in obj.states { items.push(TemplateWrappers.flow_state_value(state)) }
-        return .Some(.List(items))
+        return .Some(.List(obj.states.map(|state| TemplateWrappers.flow_state_value(state))))
     }
     if TemplateWrappers.is(member, "transitions") {
-        let items = Vec.new<TemplateValue>()
-        for transition in obj.transitions { items.push(TemplateWrappers.flow_transition_value(transition)) }
-        return .Some(.List(items))
+        return .Some(.List(obj.transitions.map(|transition| TemplateWrappers.flow_transition_value(transition))))
     }
     if TemplateWrappers.is(member, "participants") {
-        let items = Vec.new<TemplateValue>()
-        for participant in obj.participants {
+        let items = obj.participants.map(|participant| -> TemplateValue {
             let map = std.OrderedMap.new<str, TemplateValue>()
             map.insert("name", .Str(participant.name.clone()))
             map.insert("kind", .Str(participant.kind.clone()))
-            items.push(.Map(move map))
-        }
+            .Map(move map)
+        })
         return .Some(.List(items))
     }
     if TemplateWrappers.is(member, "messages") {
-        let items = Vec.new<TemplateValue>()
-        for message in obj.messages {
+        let items = obj.messages.map(|message| -> TemplateValue {
             let map = std.OrderedMap.new<str, TemplateValue>()
             map.insert("from", .Str(message.from.clone()))
             map.insert("to", .Str(message.to.clone()))
             map.insert("arrow", .Str(message.arrow.as_str()))
             map.insert("call", .Str(message.call.clone()))
-            items.push(.Map(move map))
-        }
+            .Map(move map)
+        })
         return .Some(.List(items))
     }
     if TemplateWrappers.is(member, "waits") {
-        let items = Vec.new<TemplateValue>()
-        for wait in obj.waits {
+        let items = obj.waits.map(|wait| -> TemplateValue {
             let map = std.OrderedMap.new<str, TemplateValue>()
             map.insert("participant", .Str(wait.participant.clone()))
             map.insert("task", .Str(wait.task.clone()))
             map.insert("result", TemplateWrappers.optional_null(wait.result))
             map.insert("directives", TemplateWrappers.body_line_values(wait.directives))
-            items.push(.Map(move map))
-        }
+            .Map(move map)
+        })
         return .Some(.List(items))
     }
     if TemplateWrappers.is(member, "calls") {
-        let items = Vec.new<TemplateValue>()
-        for call in obj.calls {
+        let items = obj.calls.map(|call| -> TemplateValue {
             let map = std.OrderedMap.new<str, TemplateValue>()
             map.insert("kind", .Str(call.kind.clone()))
             map.insert("target", .Str(call.target.clone()))
             map.insert("arguments", TemplateWrappers.optional_null(call.arguments))
             map.insert("result", TemplateWrappers.optional_null(call.result))
-            items.push(.Map(move map))
-        }
+            .Map(move map)
+        })
         return .Some(.List(items))
     }
     if TemplateWrappers.is(member, "steps") {
-        let items = Vec.new<TemplateValue>()
-        for step in obj.steps {
+        let items = obj.steps.map(|step| -> TemplateValue {
             let map = std.OrderedMap.new<str, TemplateValue>()
             map.insert("title", .Str(step.title.clone()))
-            items.push(.Map(move map))
-        }
+            .Map(move map)
+        })
         return .Some(.List(items))
     }
     if TemplateWrappers.is(member, "branches") {
-        let items = Vec.new<TemplateValue>()
-        for branch in obj.branches {
+        let items = obj.branches.map(|branch| -> TemplateValue {
             let map = std.OrderedMap.new<str, TemplateValue>()
             map.insert("keyword", .Str(branch.keyword.clone()))
             map.insert("condition", TemplateWrappers.optional_null(branch.condition))
             map.insert("depth", .Int(branch.depth.to_i64()))
-            items.push(.Map(move map))
-        }
+            .Map(move map)
+        })
         return .Some(.List(items))
     }
     if TemplateWrappers.is(member, "returns") { return .Some(TemplateWrappers.body_line_values(obj.returns)) }
@@ -1053,10 +888,7 @@ priv fn TemplateWrappers.flow_value(obj: FlowObject, member: str) -> Option<Temp
     if TemplateWrappers.is(member, "description") { return .Some(TemplateWrappers.opt_text(obj.description)) }
     if TemplateWrappers.is(member, "has-description") { return .Some(.Bool(if obj.description is .Some(d) { !d.is_empty() } else { false })) }
     if TemplateWrappers.flow_values(obj, member) is .Some(value) { return .Some(move value) }
-    for attr in obj.attributes {
-        if TemplateWrappers.is(attr.given_key, member) || TemplateWrappers.is(attr.key, member) { return .Some(.Str(attr.value.clone())) }
-    }
-    .None
+    TemplateWrappers.attributes_lookup(obj.attributes, member)
 }
 
 priv fn TemplateWrappers.rule_param_value(param: RuleParam) -> TemplateValue {
@@ -1067,9 +899,7 @@ priv fn TemplateWrappers.rule_param_value(param: RuleParam) -> TemplateValue {
 }
 
 priv fn TemplateWrappers.rule_param_values(params: Vec<RuleParam>) -> TemplateValue {
-    let items = Vec.new<TemplateValue>()
-    for param in params { items.push(TemplateWrappers.rule_param_value(param)) }
-    .List(items)
+    .List(params.map(|param| TemplateWrappers.rule_param_value(param)))
 }
 
 priv fn TemplateWrappers.rules_directive(obj: RulesObject, wanted: str) -> str {
@@ -1093,12 +923,11 @@ priv fn TemplateWrappers.rules_kind(obj: RulesObject) -> str {
 }
 
 priv fn TemplateWrappers.decision_table_value(table: DecisionTable) -> TemplateValue {
-    let rows = Vec.new<TemplateValue>()
-    for row in table.rows {
+    let rows = table.rows.map(|row| -> TemplateValue {
         let rowmap = std.OrderedMap.new<str, TemplateValue>()
         rowmap.insert("cells", TemplateValue.str_list(row.cells.clone()))
-        rows.push(.Map(move rowmap))
-    }
+        .Map(move rowmap)
+    })
     let map = std.OrderedMap.new<str, TemplateValue>()
     map.insert("input-columns", TemplateValue.str_list(table.input_columns.clone()))
     map.insert("output-columns", TemplateValue.str_list(table.output_columns.clone()))
@@ -1117,46 +946,42 @@ priv fn TemplateWrappers.rules_value(obj: RulesObject, member: str) -> Option<Te
     if TemplateWrappers.is(member, "hit-policy") { return .Some(.Str(TemplateWrappers.rules_directive(obj, "hit"))) }
     if TemplateWrappers.is(member, "source") { return .Some(.Str(TemplateWrappers.rules_directive(obj, "source"))) }
     if TemplateWrappers.is(member, "conditional-rules") {
-        let items = Vec.new<TemplateValue>()
-        for rule in obj.rules {
+        let items = obj.rules.map(|rule| -> TemplateValue {
             let map = std.OrderedMap.new<str, TemplateValue>()
             map.insert("name", .Str(rule.name.clone()))
             map.insert("when-clauses", TemplateValue.str_list(rule.when_clauses.clone()))
             map.insert("then-clauses", TemplateValue.str_list(rule.then_clauses.clone()))
-            items.push(.Map(move map))
-        }
+            .Map(move map)
+        })
         return .Some(.List(items))
     }
     if TemplateWrappers.is(member, "decision-table") { return .Some(TemplateWrappers.decision_table_value(obj.decision_table)) }
     if TemplateWrappers.is(member, "tree-nodes") {
-        let items = Vec.new<TemplateValue>()
-        for node in obj.decision_tree {
+        let items = obj.decision_tree.map(|node| -> TemplateValue {
             let map = std.OrderedMap.new<str, TemplateValue>()
             map.insert("condition-or-action", .Str(node.condition_or_action.clone()))
             map.insert("is-condition", .Bool(node.is_condition))
             map.insert("depth", .Int(node.depth.to_i64()))
-            items.push(.Map(move map))
-        }
+            .Map(move map)
+        })
         return .Some(.List(items))
     }
     if TemplateWrappers.is(member, "score-rules") {
-        let items = Vec.new<TemplateValue>()
-        for rule in obj.scoring {
+        let items = obj.scoring.map(|rule| -> TemplateValue {
             let map = std.OrderedMap.new<str, TemplateValue>()
             map.insert("name", .Str(rule.name.clone()))
             map.insert("clauses", TemplateWrappers.body_line_values(rule.clauses))
-            items.push(.Map(move map))
-        }
+            .Map(move map)
+        })
         return .Some(.List(items))
     }
     if TemplateWrappers.is(member, "classifications") {
-        let items = Vec.new<TemplateValue>()
-        for rule in obj.classifications {
+        let items = obj.classifications.map(|rule| -> TemplateValue {
             let map = std.OrderedMap.new<str, TemplateValue>()
             map.insert("output-name", .Str(rule.output_name.clone()))
             map.insert("clauses", TemplateWrappers.body_line_values(rule.clauses))
-            items.push(.Map(move map))
-        }
+            .Map(move map)
+        })
         return .Some(.List(items))
     }
     if TemplateWrappers.is(member, "matching-rule") {
@@ -1167,42 +992,36 @@ priv fn TemplateWrappers.rules_value(obj: RulesObject, member: str) -> Option<Te
         return .Some(.Map(move map))
     }
     if TemplateWrappers.is(member, "formulas") {
-        let items = Vec.new<TemplateValue>()
-        for rule in obj.formulas {
+        let items = obj.formulas.map(|rule| -> TemplateValue {
             let map = std.OrderedMap.new<str, TemplateValue>()
             map.insert("name", .Str(rule.name.clone()))
             map.insert("type-name", TemplateWrappers.opt_text(rule.type_name))
             map.insert("clauses", TemplateWrappers.body_line_values(rule.clauses))
-            items.push(.Map(move map))
-        }
+            .Map(move map)
+        })
         return .Some(.List(items))
     }
     if TemplateWrappers.is(member, "constraint-rules") {
-        let items = Vec.new<TemplateValue>()
-        for rule in obj.constraints {
+        let items = obj.constraints.map(|rule| -> TemplateValue {
             let map = std.OrderedMap.new<str, TemplateValue>()
             map.insert("name", .Str(rule.name.clone()))
             map.insert("when-clauses", TemplateValue.str_list(rule.when_clauses.clone()))
             map.insert("reject-clauses", TemplateValue.str_list(rule.reject_clauses.clone()))
-            items.push(.Map(move map))
-        }
+            .Map(move map)
+        })
         return .Some(.List(items))
     }
     if TemplateWrappers.is(member, "composition-calls") {
-        let items = Vec.new<TemplateValue>()
-        for call in obj.composition_calls {
+        let items = obj.composition_calls.map(|call| -> TemplateValue {
             let map = std.OrderedMap.new<str, TemplateValue>()
             map.insert("target", .Str(call.target.clone()))
             map.insert("arguments", TemplateWrappers.optional_null(call.arguments))
             map.insert("result", TemplateWrappers.optional_null(call.result))
-            items.push(.Map(move map))
-        }
+            .Map(move map)
+        })
         return .Some(.List(items))
     }
-    for attr in obj.attributes {
-        if TemplateWrappers.is(attr.given_key, member) || TemplateWrappers.is(attr.key, member) { return .Some(.Str(attr.value.clone())) }
-    }
-    .None
+    TemplateWrappers.attributes_lookup(obj.attributes, member)
 }
 
 priv fn TemplateWrappers.ui_binding_value(binding: UiViewBinding) -> TemplateValue {
@@ -1214,8 +1033,7 @@ priv fn TemplateWrappers.ui_binding_value(binding: UiViewBinding) -> TemplateVal
 }
 
 priv fn TemplateWrappers.ui_section_value(section: UiViewSection) -> TemplateValue {
-    let controls = Vec.new<TemplateValue>()
-    for control in section.controls { controls.push(TemplateWrappers.ui_binding_value(control)) }
+    let controls = section.controls.map(|control| TemplateWrappers.ui_binding_value(control))
     let map = std.OrderedMap.new<str, TemplateValue>()
     map.insert("name", .Str(section.name.clone()))
     map.insert("controls", .List(move controls))
@@ -1243,36 +1061,25 @@ priv fn TemplateWrappers.ui_value(obj: UiView, member: str) -> Option<TemplateVa
         return .Some(.Str(""))
     }
     if TemplateWrappers.is(member, "sections") {
-        let items = Vec.new<TemplateValue>()
-        for section in obj.sections { items.push(TemplateWrappers.ui_section_value(section)) }
-        return .Some(.List(items))
+        return .Some(.List(obj.sections.map(|section| TemplateWrappers.ui_section_value(section))))
     }
     if TemplateWrappers.is(member, "has-sections") { return .Some(.Bool(!obj.sections.is_empty())) }
     if TemplateWrappers.is(member, "bindings") {
-        let items = Vec.new<TemplateValue>()
-        for binding in obj.bindings { items.push(TemplateWrappers.ui_binding_value(binding)) }
-        return .Some(.List(items))
+        return .Some(.List(obj.bindings.map(|binding| TemplateWrappers.ui_binding_value(binding))))
     }
     if TemplateWrappers.is(member, "has-bindings") { return .Some(.Bool(!obj.bindings.is_empty())) }
     if TemplateWrappers.is(member, "actions") {
-        let items = Vec.new<TemplateValue>()
-        for action in obj.actions { items.push(TemplateWrappers.ui_action_value(action)) }
-        return .Some(.List(items))
+        return .Some(.List(obj.actions.map(|action| TemplateWrappers.ui_action_value(action))))
     }
     if TemplateWrappers.is(member, "has-actions") { return .Some(.Bool(!obj.actions.is_empty())) }
-    for attr in obj.attributes {
-        if TemplateWrappers.is(attr.given_key, member) || TemplateWrappers.is(attr.key, member) { return .Some(.Str(attr.value.clone())) }
-    }
-    .None
+    TemplateWrappers.attributes_lookup(obj.attributes, member)
 }
 
 priv fn TemplateWrappers.agent_prompt_value(prompt: AgentPrompt) -> TemplateValue {
-    let body = Vec.new<TemplateValue>()
-    for line in prompt.body { body.push(.Str(line.clone())) }
     let map = std.OrderedMap.new<str, TemplateValue>()
     map.insert("kind", .Str(prompt.kind.clone()))
     map.insert("condition", TemplateWrappers.optional_null(prompt.condition))
-    map.insert("body", .List(move body))
+    map.insert("body", TemplateValue.str_list(prompt.body.clone()))
     .Map(move map)
 }
 
@@ -1292,11 +1099,7 @@ priv fn TemplateWrappers.agent_section_value(section: AgentSection) -> TemplateV
 }
 
 priv fn TemplateWrappers.agent_sections(sections: Vec<AgentSection>, wanted: str) -> TemplateValue {
-    let items = Vec.new<TemplateValue>()
-    for section in sections {
-        if wanted.is_empty() || std.text.lower(section.name) == wanted { items.push(TemplateWrappers.agent_section_value(section)) }
-    }
-    .List(items)
+    .List(sections.filter(|section| wanted.is_empty() || std.text.lower(section.name) == wanted).map(|section| TemplateWrappers.agent_section_value(section)))
 }
 
 priv fn TemplateWrappers.agent_value(obj: AgentObject, member: str) -> Option<TemplateValue> {
@@ -1306,15 +1109,11 @@ priv fn TemplateWrappers.agent_value(obj: AgentObject, member: str) -> Option<Te
     if TemplateWrappers.is(member, "description") { return .Some(TemplateWrappers.opt_text(obj.description)) }
     if TemplateWrappers.is(member, "has-description") { return .Some(.Bool(if obj.description is .Some(d) { !d.is_empty() } else { false })) }
     if TemplateWrappers.is(member, "prompts") {
-        let items = Vec.new<TemplateValue>()
-        for prompt in obj.prompts { items.push(TemplateWrappers.agent_prompt_value(prompt)) }
-        return .Some(.List(items))
+        return .Some(.List(obj.prompts.map(|prompt| TemplateWrappers.agent_prompt_value(prompt))))
     }
     if TemplateWrappers.is(member, "has-prompts") { return .Some(.Bool(!obj.prompts.is_empty())) }
     if TemplateWrappers.is(member, "tools") {
-        let items = Vec.new<TemplateValue>()
-        for tool in obj.tools { items.push(TemplateWrappers.agent_tool_value(tool)) }
-        return .Some(.List(items))
+        return .Some(.List(obj.tools.map(|tool| TemplateWrappers.agent_tool_value(tool))))
     }
     if TemplateWrappers.is(member, "has-tools") { return .Some(.Bool(!obj.tools.is_empty())) }
     if TemplateWrappers.is(member, "sections") { return .Some(TemplateWrappers.agent_sections(obj.sections, "")) }
@@ -1338,26 +1137,18 @@ priv fn TemplateWrappers.config_value(obj: ConfigObject, member: str) -> Option<
     if TemplateWrappers.is(member, "has-description") { return .Some(.Bool(if obj.description is .Some(d) { !d.is_empty() } else { false })) }
     if TemplateWrappers.is(member, "config-kind") { return .Some(TemplateWrappers.opt_text(obj.config_kind)) }
     if TemplateWrappers.is(member, "properties") {
-        let items = Vec.new<TemplateValue>()
-        for prop in obj.properties { items.push(TemplateWrappers.config_property_value(prop)) }
-        return .Some(.List(items))
+        return .Some(.List(obj.properties.map(|prop| TemplateWrappers.config_property_value(prop))))
     }
     if TemplateWrappers.is(member, "groups") {
-        let items = Vec.new<TemplateValue>()
-        for group in obj.groups {
-            let props = Vec.new<TemplateValue>()
-            for prop in group.properties { props.push(TemplateWrappers.config_property_value(prop)) }
+        let items = obj.groups.map(|group| -> TemplateValue {
             let map = std.OrderedMap.new<str, TemplateValue>()
             map.insert("name", .Str(group.name.clone()))
-            map.insert("properties", .List(move props))
-            items.push(.Map(move map))
-        }
+            map.insert("properties", .List(group.properties.map(|prop| TemplateWrappers.config_property_value(prop))))
+            .Map(move map)
+        })
         return .Some(.List(items))
     }
-    for attr in obj.attributes {
-        if TemplateWrappers.is(attr.given_key, member) || TemplateWrappers.is(attr.key, member) { return .Some(.Str(attr.value.clone())) }
-    }
-    .None
+    TemplateWrappers.attributes_lookup(obj.attributes, member)
 }
 
 priv fn TemplateWrappers.hierarchy_value(obj: HierarchyObject, member: str) -> Option<TemplateValue> {
@@ -1366,22 +1157,20 @@ priv fn TemplateWrappers.hierarchy_value(obj: HierarchyObject, member: str) -> O
     if TemplateWrappers.is(member, "owner") { return .Some(.Str(obj.owner_name.clone())) }
     if TemplateWrappers.is(member, "section") { return .Some(.Str(obj.section_name.clone())) }
     if TemplateWrappers.is(member, "operations") {
-        let items = Vec.new<TemplateValue>()
-        for op in obj.operations {
-            let directives = Vec.new<TemplateValue>()
-            for directive in op.directives {
+        let items = obj.operations.map(|op| -> TemplateValue {
+            let directives = op.directives.map(|directive| -> TemplateValue {
                 let dmap = std.OrderedMap.new<str, TemplateValue>()
                 dmap.insert("name", .Str(directive.name.clone()))
                 dmap.insert("value", .Str(directive.value.clone()))
                 dmap.insert("depth", .Int(directive.depth.to_i64()))
-                directives.push(.Map(move dmap))
-            }
+                .Map(move dmap)
+            })
             let map = std.OrderedMap.new<str, TemplateValue>()
             map.insert("name", .Str(op.name.clone()))
             map.insert("description-lines", TemplateValue.str_list(op.description_lines.clone()))
-            map.insert("directives", .List(move directives))
-            items.push(.Map(move map))
-        }
+            map.insert("directives", .List(directives))
+            .Map(move map)
+        })
         return .Some(.List(items))
     }
     if TemplateWrappers.is(member, "has-operations") { return .Some(.Bool(!obj.operations.is_empty())) }
@@ -1400,53 +1189,45 @@ priv fn TemplateWrappers.printable_value(obj: PrintableObject, member: str) -> O
     if TemplateWrappers.is(member, "header-rows") { return .Some(TemplateWrappers.body_line_values(obj.header_rows)) }
     if TemplateWrappers.is(member, "footer-rows") { return .Some(TemplateWrappers.body_line_values(obj.footer_rows)) }
     if TemplateWrappers.is(member, "sections") {
-        let items = Vec.new<TemplateValue>()
-        for section in obj.sections {
-            let tables = Vec.new<TemplateValue>()
-            for table in section.tables {
-                let columns = Vec.new<TemplateValue>()
-                for column in table.columns {
+        let items = obj.sections.map(|section| -> TemplateValue {
+            let tables = section.tables.map(|table| -> TemplateValue {
+                let columns = table.columns.map(|column| -> TemplateValue {
                     let cmap = std.OrderedMap.new<str, TemplateValue>()
                     cmap.insert("title", .Str(column.title.clone()))
                     cmap.insert("binding", .Str(column.binding.clone()))
-                    columns.push(.Map(move cmap))
-                }
+                    .Map(move cmap)
+                })
                 let tmap = std.OrderedMap.new<str, TemplateValue>()
                 tmap.insert("source", .Str(table.source.clone()))
-                tmap.insert("columns", .List(move columns))
-                tables.push(.Map(move tmap))
-            }
+                tmap.insert("columns", .List(columns))
+                .Map(move tmap)
+            })
             let map = std.OrderedMap.new<str, TemplateValue>()
             map.insert("name", .Str(section.name.clone()))
             map.insert("layout", TemplateWrappers.optional_null(section.layout))
             map.insert("rows", TemplateWrappers.body_line_values(section.rows))
-            map.insert("tables", .List(move tables))
-            items.push(.Map(move map))
-        }
+            map.insert("tables", .List(tables))
+            .Map(move map)
+        })
         return .Some(.List(items))
     }
     if TemplateWrappers.is(member, "conditionals") {
-        let items = Vec.new<TemplateValue>()
-        for conditional in obj.conditionals {
+        let items = obj.conditionals.map(|conditional| -> TemplateValue {
             let map = std.OrderedMap.new<str, TemplateValue>()
             map.insert("condition", .Str(conditional.condition.clone()))
-            items.push(.Map(move map))
-        }
+            .Map(move map)
+        })
         return .Some(.List(items))
     }
     if TemplateWrappers.is(member, "page-breaks") {
-        let items = Vec.new<TemplateValue>()
-        for page_break in obj.page_breaks {
+        let items = obj.page_breaks.map(|page_break| -> TemplateValue {
             let map = std.OrderedMap.new<str, TemplateValue>()
             map.insert("rule", .Str(page_break.rule.clone()))
-            items.push(.Map(move map))
-        }
+            .Map(move map)
+        })
         return .Some(.List(items))
     }
-    for attr in obj.attributes {
-        if TemplateWrappers.is(attr.given_key, member) || TemplateWrappers.is(attr.key, member) { return .Some(.Str(attr.value.clone())) }
-    }
-    .None
+    TemplateWrappers.attributes_lookup(obj.attributes, member)
 }
 
 priv fn TemplateWrappers.entity_value(ms: ModelSpace, id: EntityId, ent: DomainObject, member: str) -> Option<TemplateValue> {
@@ -1456,14 +1237,10 @@ priv fn TemplateWrappers.entity_value(ms: ModelSpace, id: EntityId, ent: DomainO
     if TemplateWrappers.is(member, "description") { return .Some(if ent.description is .Some(d) { .Str(d.clone()) } else { .Str("") }) }
     if TemplateWrappers.is(member, "has-description") { return .Some(.Bool(if ent.description is .Some(d) { !d.is_empty() } else { false })) }
     if TemplateWrappers.is(member, "properties") {
-        let vals = Vec.new<TemplateValue>()
-        for i in 0..ent.properties.len() { vals.push(.PropertyRef { entity: id, prop_idx: i }) }
-        return .Some(.List(vals))
+        return .Some(.List(Vec.from_fn(ent.properties.len(), |i| .PropertyRef { entity: id, prop_idx: i })))
     }
     if TemplateWrappers.is(member, "methods") {
-        let vals = Vec.new<TemplateValue>()
-        for i in 0..ent.methods.len() { vals.push(.MethodRef { entity: id, method_idx: i }) }
-        return .Some(.List(vals))
+        return .Some(.List(Vec.from_fn(ent.methods.len(), |i| .MethodRef { entity: id, method_idx: i })))
     }
     if TemplateWrappers.is(member, "has-methods") { return .Some(.Bool(!ent.methods.is_empty())) }
     if TemplateWrappers.is(member, "apis") { return .Some(TemplateWrappers.entity_apis(ent, id)) }
@@ -1476,13 +1253,11 @@ priv fn TemplateWrappers.entity_value(ms: ModelSpace, id: EntityId, ent: DomainO
         return .Some(.List(vals))
     }
     if TemplateWrappers.is(member, "has-push-apis") {
-        for api in ent.apis { if api.api_type == .PushData || api.api_type == .PushDataList { return .Some(.Bool(true)) } }
-        return .Some(.Bool(false))
+        return .Some(.Bool(ent.apis.any(|api| api.api_type == .PushData || api.api_type == .PushDataList)))
     }
     if std.text.lower(member).starts_with("has-prop-") || std.text.lower(member).starts_with("has-prop_") {
         let wanted = TextUtil.slice(member, 9, member.len())
-        for prop in ent.properties { if TemplateWrappers.is(prop.name, wanted) || TemplateWrappers.is(prop.givenname, wanted) { return .Some(.Bool(true)) } }
-        return .Some(.Bool(false))
+        return .Some(.Bool(ent.properties.any(|prop| TemplateWrappers.is(prop.name, wanted) || TemplateWrappers.is(prop.givenname, wanted))))
     }
     if TemplateWrappers.is(member, "entity") { return .Some(.Bool(ent.artifact_kind == .Entity)) }
     if TemplateWrappers.is(member, "service") { return .Some(.Bool(ent.artifact_kind == .Service)) }
@@ -1508,10 +1283,7 @@ priv fn TemplateWrappers.entity_value(ms: ModelSpace, id: EntityId, ent: DomainO
         if TemplateWrappers.entity_value(ms, id, ent, "hierarchies") is .Some(value) && value is .List(items) { return .Some(.Bool(!items.is_empty())) }
         return .Some(.Bool(false))
     }
-    for attr in ent.attributes {
-        if TemplateWrappers.is(attr.given_key, member) || TemplateWrappers.is(attr.key, member) { return .Some(.Str(attr.value.clone())) }
-    }
-    .None
+    TemplateWrappers.attributes_lookup(ent.attributes, member)
 }
 
 /// All property names `resolve_member` can resolve for a value, used for
@@ -1539,37 +1311,33 @@ pub fn TemplateValue.known_members(v: TemplateValue) -> Vec<str> {
         .MockData => ["object-id"].to_vec(),
         .TypeValue(_) => ["kind", "type-name", "name", "is-array"].to_vec(),
         .List(_) => ["count", "length", "first", "last"].to_vec(),
-        .Map(map) => {
-            let out = Vec.new<str>()
-            map.for_each(|key: str, _value: TemplateValue| {
-                out.push(key.clone())
-            })
-            out
-        },
+        .Map(map) => map.keys(),
         _ => Vec.new<str>(),
     }
+}
+
+priv fn TemplateWrappers.add_member_candidate(mut out: Vec<str>, candidate: str) {
+    if !out.any(|existing| existing == candidate) { out.push(candidate.clone()) }
 }
 
 pub fn TemplateValue.member_candidates(v: TemplateValue, ms: ModelSpace) -> Vec<str> {
     let out = v.known_members()
     if v is .EntityRef(id) && id.index() < ms.entities.len() {
         for attr in ms.entities[id.index()].attributes {
-            if !out.contains(attr.given_key) { out.push(attr.given_key.clone()) }
-            if !out.contains(attr.key) { out.push(attr.key.clone()) }
+            TemplateWrappers.add_member_candidate(mut out, attr.given_key)
+            TemplateWrappers.add_member_candidate(mut out, attr.key)
         }
-        for prop in ms.entities[id.index()].properties {
-            let key = "has-prop-${prop.name}"
-            if !out.contains(key) { out.push(key) }
+        for candidate in ms.entities[id.index()].properties.map(|prop| "has-prop-${prop.name}") {
+            TemplateWrappers.add_member_candidate(mut out, candidate)
         }
     }
     if v is .DtoRef(id) && id.index() < ms.dtos.len() {
         for attr in ms.dtos[id.index()].attributes {
-            if !out.contains(attr.given_key) { out.push(attr.given_key.clone()) }
-            if !out.contains(attr.key) { out.push(attr.key.clone()) }
+            TemplateWrappers.add_member_candidate(mut out, attr.given_key)
+            TemplateWrappers.add_member_candidate(mut out, attr.key)
         }
-        for prop in ms.dtos[id.index()].properties {
-            let key = "has-prop-${prop.name}"
-            if !out.contains(key) { out.push(key) }
+        for candidate in ms.dtos[id.index()].properties.map(|prop| "has-prop-${prop.name}") {
+            TemplateWrappers.add_member_candidate(mut out, candidate)
         }
     }
     out
@@ -1581,11 +1349,8 @@ pub fn TemplateValue.resolve_member(v: TemplateValue, member: str, ms: ModelSpac
         if ctx.object_values.get_cloned("${identity}.${member}") is .Some(dynamic_value) { return .Some(move dynamic_value) }
         let dynamic_hit: Option<TemplateValue> = .None
         ctx.object_values.for_each(|key: str, stored: TemplateValue| {
-            if dynamic_hit is .None && key.starts_with("${identity}.") {
-                let kb = std.text.Builder.new()
-                let prefix_len = identity.len() + 1
-                if key.len() > prefix_len { kb.push_str_range(key, prefix_len, key.len() - prefix_len) }
-                if TemplateWrappers.is(kb.finish(), member) { dynamic_hit = .Some(stored.clone()) }
+            if dynamic_hit is .None && (try std.text.strip_prefix(key, "${identity}.")).ok() is .Some(suffix) {
+                if TemplateWrappers.is(suffix, member) { dynamic_hit = .Some(stored.clone()) }
             }
         })
         if dynamic_hit is .Some(hit) { return .Some(move hit) }
@@ -1640,11 +1405,11 @@ pub fn TemplateValue.resolve_member(v: TemplateValue, member: str, ms: ModelSpac
                 let seen_dtos = Vec.new<DtoId>()
                 for module_id in TemplateWrappers.container_module_ids(ms, c) {
                     if module_id.index() < ms.modules.len() {
-                        for entity_id in TemplateWrappers.module_entity_ids(ms, ms.modules[module_id.index()]) {
-                            if !seen_entities.contains(entity_id) { seen_entities.push(entity_id); vals.push(.EntityRef(entity_id)) }
+                        for entity_id in TemplateWrappers.collect_module_ids(ms, ms.modules[module_id.index()], |m| m.entity_ids.clone()) {
+                            if !seen_entities.any(|seen| seen == entity_id) { seen_entities.push(entity_id); vals.push(.EntityRef(entity_id)) }
                         }
-                        for dto_id in TemplateWrappers.module_dto_ids(ms, ms.modules[module_id.index()]) {
-                            if !seen_dtos.contains(dto_id) { seen_dtos.push(dto_id); vals.push(.DtoRef(dto_id)) }
+                        for dto_id in TemplateWrappers.collect_module_ids(ms, ms.modules[module_id.index()], |m| m.dto_ids.clone()) {
+                            if !seen_dtos.any(|seen| seen == dto_id) { seen_dtos.push(dto_id); vals.push(.DtoRef(dto_id)) }
                         }
                     }
                 }
@@ -1653,19 +1418,16 @@ pub fn TemplateValue.resolve_member(v: TemplateValue, member: str, ms: ModelSpac
             if TemplateWrappers.is(member, "has-any-apis") {
                 for module_id in TemplateWrappers.container_module_ids(ms, c) {
                     let module = ms.modules[module_id.index()]
-                    for entity_id in TemplateWrappers.module_entity_ids(ms, module) {
+                    for entity_id in TemplateWrappers.collect_module_ids(ms, module, |m| m.entity_ids.clone()) {
                         if !ms.entities[entity_id.index()].apis.is_empty() { return .Some(.Bool(true)) }
                     }
-                    for dto_id in TemplateWrappers.module_dto_ids(ms, module) {
+                    for dto_id in TemplateWrappers.collect_module_ids(ms, module, |m| m.dto_ids.clone()) {
                         if !ms.dtos[dto_id.index()].apis.is_empty() { return .Some(.Bool(true)) }
                     }
                 }
                 return .Some(.Bool(false))
             }
-            for attr in c.attributes {
-                if TemplateWrappers.is(attr.given_key, member) || TemplateWrappers.is(attr.key, member) { return .Some(.Str(attr.value.clone())) }
-            }
-            .None
+            TemplateWrappers.attributes_lookup(c.attributes, member)
         },
         .ModuleRef(id) => {
             if id.index() >= ms.modules.len() { .None } else { TemplateWrappers.module_value(ms, ms.modules[id.index()], id, member) }
@@ -1681,21 +1443,16 @@ pub fn TemplateValue.resolve_member(v: TemplateValue, member: str, ms: ModelSpac
             if TemplateWrappers.is(member, "description") { return .Some(if dto.description is .Some(d) { .Str(d.clone()) } else { .Str("") }) }
             if TemplateWrappers.is(member, "has-description") { return .Some(.Bool(if dto.description is .Some(d) { !d.is_empty() } else { false })) }
             if TemplateWrappers.is(member, "properties") {
-                let vals = Vec.new<TemplateValue>()
-                for i in 0..dto.properties.len() { vals.push(.DtoPropertyRef { dto: id, prop_idx: i }) }
-                return .Some(.List(vals))
+                return .Some(.List(Vec.from_fn(dto.properties.len(), |i| .DtoPropertyRef { dto: id, prop_idx: i })))
             }
             if std.text.lower(member).starts_with("has-prop-") || std.text.lower(member).starts_with("has-prop_") {
                 let wanted = TextUtil.slice(member, 9, member.len())
-                for prop in dto.properties { if TemplateWrappers.is(prop.name, wanted) || TemplateWrappers.is(prop.givenname, wanted) { return .Some(.Bool(true)) } }
-                return .Some(.Bool(false))
+                return .Some(.Bool(dto.properties.any(|prop| TemplateWrappers.is(prop.name, wanted) || TemplateWrappers.is(prop.givenname, wanted))))
             }
             if TemplateWrappers.is(member, "entity") || TemplateWrappers.is(member, "service") || TemplateWrappers.is(member, "common") || TemplateWrappers.is(member, "cache") || TemplateWrappers.is(member, "workflow") { return .Some(.Bool(false)) }
             if TemplateWrappers.is(member, "dto") { return .Some(.Bool(dto.artifact_kind == .Dto)) }
             if TemplateWrappers.is(member, "apis") {
-                let vals = Vec.new<TemplateValue>()
-                for i in 0..dto.apis.len() { vals.push(.DtoApiRef { dto: id, api_idx: i }) }
-                return .Some(.List(vals))
+                return .Some(.List(Vec.from_fn(dto.apis.len(), |i| .DtoApiRef { dto: id, api_idx: i })))
             }
             if TemplateWrappers.is(member, "has-any-apis") { return .Some(.Bool(!dto.apis.is_empty())) }
             if TemplateWrappers.is(member, "push-data-apis") {
@@ -1706,8 +1463,7 @@ pub fn TemplateValue.resolve_member(v: TemplateValue, member: str, ms: ModelSpac
                 return .Some(.List(vals))
             }
             if TemplateWrappers.is(member, "has-push-apis") {
-                for api in dto.apis { if api.api_type == .PushData || api.api_type == .PushDataList { return .Some(.Bool(true)) } }
-                return .Some(.Bool(false))
+                return .Some(.Bool(dto.apis.any(|api| api.api_type == .PushData || api.api_type == .PushDataList)))
             }
             if TemplateWrappers.is(member, "hierarchy") || TemplateWrappers.is(member, "hierarchies") || TemplateWrappers.is(member, "has-hierarchy") {
                 let vals = Vec.new<TemplateValue>()
@@ -1719,21 +1475,13 @@ pub fn TemplateValue.resolve_member(v: TemplateValue, member: str, ms: ModelSpac
                 return .Some(.List(vals))
             }
             if TemplateWrappers.is(member, "has-db-logic") || TemplateWrappers.is(member, "has-db-txn-logic") || TemplateWrappers.is(member, "has-http-logic") || TemplateWrappers.is(member, "has-ws-logic") || TemplateWrappers.is(member, "has-grpc-logic") {
-                for method in dto.methods {
-                    if TemplateWrappers.method_value(method, member) is .Some(value) && value.as_bool() == .Some(true) { return .Some(.Bool(true)) }
-                }
-                return .Some(.Bool(false))
+                return .Some(.Bool(dto.methods.any(|method| TemplateWrappers.method_value(method, member) is .Some(value) && value.as_bool() == .Some(true))))
             }
             if TemplateWrappers.is(member, "methods") {
-                let vals = Vec.new<TemplateValue>()
-                for i in 0..dto.methods.len() { vals.push(.DtoMethodRef { dto: id, method_idx: i }) }
-                return .Some(.List(vals))
+                return .Some(.List(Vec.from_fn(dto.methods.len(), |i| .DtoMethodRef { dto: id, method_idx: i })))
             }
             if TemplateWrappers.is(member, "has-methods") { return .Some(.Bool(!dto.methods.is_empty())) }
-            for attr in dto.attributes {
-                if TemplateWrappers.is(attr.given_key, member) || TemplateWrappers.is(attr.key, member) { return .Some(.Str(attr.value.clone())) }
-            }
-            .None
+            TemplateWrappers.attributes_lookup(dto.attributes, member)
         },
         .PropertyRef { entity, prop_idx } => {
             if entity.index() >= ms.entities.len() || prop_idx >= ms.entities[entity.index()].properties.len() { .None } else { TemplateWrappers.property_value(ms.entities[entity.index()].properties[prop_idx], member, ms) }
@@ -1745,9 +1493,7 @@ pub fn TemplateValue.resolve_member(v: TemplateValue, member: str, ms: ModelSpac
             if entity.index() >= ms.entities.len() || method_idx >= ms.entities[entity.index()].methods.len() { return .None }
             let method = ms.entities[entity.index()].methods[method_idx]
             if TemplateWrappers.is(member, "parameters") {
-                let vals = Vec.new<TemplateValue>()
-                for i in 0..method.params.len() { vals.push(.ParamRef { entity, method_idx, param_idx: i }) }
-                return .Some(.List(vals))
+                return .Some(.List(Vec.from_fn(method.params.len(), |i| .ParamRef { entity, method_idx, param_idx: i })))
             }
             TemplateWrappers.method_value(method, member)
         },
@@ -1761,9 +1507,7 @@ pub fn TemplateValue.resolve_member(v: TemplateValue, member: str, ms: ModelSpac
             if module.index() >= ms.modules.len() || method_idx >= ms.modules[module.index()].methods.len() { return .None }
             let method = ms.modules[module.index()].methods[method_idx]
             if TemplateWrappers.is(member, "parameters") {
-                let vals = Vec.new<TemplateValue>()
-                for i in 0..method.params.len() { vals.push(.ModuleParamRef { module, method_idx, param_idx: i }) }
-                return .Some(.List(vals))
+                return .Some(.List(Vec.from_fn(method.params.len(), |i| .ModuleParamRef { module, method_idx, param_idx: i })))
             }
             TemplateWrappers.method_value(method, member)
         },
@@ -1774,9 +1518,7 @@ pub fn TemplateValue.resolve_member(v: TemplateValue, member: str, ms: ModelSpac
             if dto.index() >= ms.dtos.len() || method_idx >= ms.dtos[dto.index()].methods.len() { return .None }
             let method = ms.dtos[dto.index()].methods[method_idx]
             if TemplateWrappers.is(member, "parameters") {
-                let vals = Vec.new<TemplateValue>()
-                for i in 0..method.params.len() { vals.push(.DtoParamRef { dto, method_idx, param_idx: i }) }
-                return .Some(.List(vals))
+                return .Some(.List(Vec.from_fn(method.params.len(), |i| .DtoParamRef { dto, method_idx, param_idx: i })))
             }
             TemplateWrappers.method_value(method, member)
         },

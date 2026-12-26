@@ -23,13 +23,12 @@ pub fn AssetContent.binary(move bytes: Vec<u8>) -> AssetContent {
 }
 
 pub fn AssetContent.binary_base64(encoded: str) -> AssetContent {
-    let out: buf<u8> = std.buf.new<u8>()
     let decoded = try {
-        std.enc.base64_decode(std.bytes.of_str(encoded), std.enc.Base64.Standard, mut out)?
+        std.enc.base64_decode_vec(std.bytes.of_str(encoded), std.enc.Base64.Standard)?
     } catch {
         std.Malformed { .. } => assert false,
     }
-    .Binary(std.buf.slice_u8(out, 0u64, decoded).to_vec())
+    .Binary(decoded)
 }
 
 pub fn EmbeddedAsset.new(path: str, mode: u32, sha256: str, move content: AssetContent) -> EmbeddedAsset {
@@ -72,11 +71,7 @@ pub fn BlueprintAssetBundle.new(name: str, move assets: Vec<EmbeddedAsset>) -> B
 }
 
 pub fn BlueprintAssetBundle.list_paths(b: BlueprintAssetBundle) -> Vec<str> {
-    let out = Vec.new<str>()
-    for asset in b.assets {
-        out.push(asset.path.clone())
-    }
-    out
+    b.assets.map(|a| a.path.clone())
 }
 
 pub fn BlueprintAssetBundle.get_view(b: BlueprintAssetBundle, path: str) -> Option<view EmbeddedAsset> from { b } {

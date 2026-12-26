@@ -58,51 +58,53 @@ pub enum ModifierKind {
 
 pub fn ModifierKind.parse(name0: str) -> ModifierKind {
     let name = std.text.lower(std.text.trim(name0))
-    if name == "lowercase" { return .Lowercase }
-    if name == "uppercase" { return .Uppercase }
-    if name == "lowerfirst" { return .LowerFirst }
-    if name == "upperfirst" { return .UpperFirst }
-    if name == "capitalise" { return .Capitalise }
-    if name == "trim" { return .Trim }
-    if name == "replace" { return .Replace }
-    if name == "nl2br" { return .Nl2br }
-    if name == "length" { return .Length }
-    if name == "urlencode" { return .UrlEncode }
-    if name == "urldecode" { return .UrlDecode }
-    if name == "abs" { return .Abs }
-    if name == "min" { return .Min }
-    if name == "max" { return .Max }
-    if name == "sort" { return .Sort }
-    if name == "reverse" { return .Reverse }
-    if name == "first" { return .First }
-    if name == "last" { return .Last }
-    if name == "join" { return .Join }
-    if name == "sum" { return .Sum }
-    if name == "avg" { return .Avg }
-    if name == "count" { return .Count }
-    if name == "sqrt" { return .Sqrt }
-    if name == "round" { return .Round }
-    if name == "date" { return .Date }
-    if name == "format" { return .Format }
-    if name == "keys" { return .Keys }
-    if name == "values" { return .Values }
-    if name == "kebabcase" { return .KebabCase }
-    if name == "split-camel-to-kebabcase" { return .SplitCamelToKebabCase }
-    if name == "snakecase" { return .SnakeCase }
-    if name == "identifier-case" { return .IdentifierCase }
-    if name == "package-case" { return .PackageCase }
-    if name == "plural" { return .Plural }
-    if name == "typename" { return .Typename }
-    if name == "default-value" { return .DefaultValue }
-    if name == "graphql-typename" { return .GraphqlTypename }
-    if name == "filter-string" { return .FilterString }
-    if name == "sample-json" { return .SampleJson }
-    if name == "sample-value" { return .SampleValue }
-    if name == "sample-query" { return .SampleQuery }
-    if name == "get-object" { return .GetObject }
-    if name == "get-last-recursive-prop" { return .GetLastRecursiveProp }
-    if name == "apis" { return .Apis }
-    .Unknown
+    match name {
+        "lowercase" => .Lowercase,
+        "uppercase" => .Uppercase,
+        "lowerfirst" => .LowerFirst,
+        "upperfirst" => .UpperFirst,
+        "capitalise" => .Capitalise,
+        "trim" => .Trim,
+        "replace" => .Replace,
+        "nl2br" => .Nl2br,
+        "length" => .Length,
+        "urlencode" => .UrlEncode,
+        "urldecode" => .UrlDecode,
+        "abs" => .Abs,
+        "min" => .Min,
+        "max" => .Max,
+        "sort" => .Sort,
+        "reverse" => .Reverse,
+        "first" => .First,
+        "last" => .Last,
+        "join" => .Join,
+        "sum" => .Sum,
+        "avg" => .Avg,
+        "count" => .Count,
+        "sqrt" => .Sqrt,
+        "round" => .Round,
+        "date" => .Date,
+        "format" => .Format,
+        "keys" => .Keys,
+        "values" => .Values,
+        "kebabcase" => .KebabCase,
+        "split-camel-to-kebabcase" => .SplitCamelToKebabCase,
+        "snakecase" => .SnakeCase,
+        "identifier-case" => .IdentifierCase,
+        "package-case" => .PackageCase,
+        "plural" => .Plural,
+        "typename" => .Typename,
+        "default-value" => .DefaultValue,
+        "graphql-typename" => .GraphqlTypename,
+        "filter-string" => .FilterString,
+        "sample-json" => .SampleJson,
+        "sample-value" => .SampleValue,
+        "sample-query" => .SampleQuery,
+        "get-object" => .GetObject,
+        "get-last-recursive-prop" => .GetLastRecursiveProp,
+        "apis" => .Apis,
+        _ => .Unknown,
+    }
 }
 
 pub fn ModifierKind.is_known(kind: ModifierKind) -> bool {
@@ -183,22 +185,18 @@ priv fn TemplateModifiers.number(value: TemplateValue) -> f64 {
 priv fn TemplateModifiers.url_encode(s: str) -> str {
     let out = std.bytes.Bytes.new()
     for b in std.bytes.of_str(s) {
-        let safe = (b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z') || (b >= '0' && b <= '9')
+        let safe = std.text.is_ascii_upper(b) || std.text.is_ascii_lower(b) || std.text.is_ascii_digit(b)
         if safe { out.push_byte(b) } else {
-            let hex = "0123456789ABCDEF"
             out.push_byte('%')
-            out.push_byte(std.bytes.of_str(hex)[(b >> 4)])
-            out.push_byte(std.bytes.of_str(hex)[(b & 15u8)])
+            out.push_byte(std.enc.hex_digit_upper((b >> 4).to_u64()))
+            out.push_byte(std.enc.hex_digit_upper((b & 15u8).to_u64()))
         }
     }
     out.to_str() ?? s.clone()
 }
 
 priv fn TemplateModifiers.hex_digit(b: u8) -> Option<u8> {
-    if b >= '0' && b <= '9' { return .Some(b - '0') }
-    if b >= 'A' && b <= 'F' { return .Some(b - 'A' + 10u8) }
-    if b >= 'a' && b <= 'f' { return .Some(b - 'a' + 10u8) }
-    .None
+    std.enc.hex_nibble(b)
 }
 
 priv fn TemplateModifiers.url_decode(s: str) -> str {
@@ -229,18 +227,10 @@ priv fn TemplateModifiers.compare_values(a: TemplateValue, b: TemplateValue) -> 
 }
 
 priv fn TemplateModifiers.sort_list(move items: Vec<TemplateValue>) -> Vec<TemplateValue> {
-    let n = items.len()
-    for i in 0..n {
-        let j = i + 1
-        while j < n {
-            if TemplateModifiers.compare_values(items[i], items[j]) > 0 {
-                let tmp = items[i].clone()
-                items[i] = items[j].clone()
-                items[j] = tmp
-            }
-            j += 1
-        }
-    }
+    items.sort_by(|a: TemplateValue, b: TemplateValue| -> std.Ordering {
+        let order = TemplateModifiers.compare_values(a, b)
+        if order < 0 { .Less } else if order > 0 { .Greater } else { .Equal }
+    })
     items
 }
 
@@ -764,10 +754,10 @@ priv fn TemplateModifiers.not_found_message(name: str, ctx: GenerationContext) -
         candidates.push(known.clone())
     }
     for key in ctx.blueprint_assets.keys() {
-        if std.text.starts_with(key, "_modifiers_/") && std.text.ends_with(key, ".teso") {
-            let stripped = std.text.Builder.new()
-            stripped.push_str_range(key, 12, key.len() - 17)
-            candidates.push(stripped.finish())
+        if (try std.text.strip_prefix(key, "_modifiers_/")).ok() is .Some(rest) {
+            if (try std.text.strip_suffix(rest, ".teso")).ok() is .Some(candidate) {
+                candidates.push(candidate)
+            }
         }
     }
     "'${name}' not found${Suggestions.lookup_message_suffix(name, candidates, .Some("available modifiers"))}"
@@ -991,8 +981,7 @@ pub fn TemplateValue.apply_modifier(move value: TemplateValue, name: str, move a
         },
         .Keys => {
             if value is .Map(map) {
-                let keys = Vec.new<str>()
-                map.for_each(|key: str, _v: TemplateValue| { keys.push(key.clone()) })
+                let keys = map.keys()
                 keys.sort()
                 TemplateValue.str_list(move keys)
             } else { .List(Vec.new<TemplateValue>()) }

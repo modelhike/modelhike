@@ -109,6 +109,7 @@ test "monitor checkpoint round-trips pending out-of-order buffered payloads" {
         }
         assert mon.next_seq == 1
         let checkpoint = mon.to_checkpoint_json()
+        assert checkpoint.contains("\"action\":\"restock\",\"eventId\":\"e3\",\"redacted\":[],\"role\":\"any\",\"seq\":2,\"inputNames\":[\"stock\"],\"inputValues\":[5]")
         let restored = RuntimeMonitor.from_checkpoint(ir, checkpoint)
         // buffered payload survived the round trip
         assert restored.buffer_seqs.len() == 1
@@ -128,4 +129,62 @@ test "monitor checkpoint round-trips pending out-of-order buffered payloads" {
         assert restored.next_seq == reference.next_seq
         assert restored.violations.len() == reference.violations.len()
     }
+}
+
+test "monitor checkpoint malformed JSON falls back to a fresh monitor" {
+    let ir = SemanticIr.new()
+    let restored = RuntimeMonitor.from_checkpoint(ir, "{\"nextSeq\":")
+    assert restored.next_seq == 0
+    assert restored.seen_ids.is_empty()
+    assert restored.buffer_events.is_empty()
+    assert restored.violations.is_empty()
+    assert restored.to_checkpoint_json().contains("\"buffered\":[]")
+}
+
+test "monitor checkpoint tolerates missing and partial fields" {
+    let ir = SemanticIr.new()
+    let restored = RuntimeMonitor.from_checkpoint(ir, "{\"nextSeq\":7,\"seenIds\":[\"seen\"],\"buffered\":[{\"eventId\":\"partial\",\"seq\":3}]}")
+    assert restored.next_seq == 7
+    assert restored.seen_ids == ["seen"]
+    assert restored.buffer_seqs == [3]
+    assert restored.buffer_events.len() == 1
+    assert restored.buffer_events[0].event_id == "partial"
+    assert restored.buffer_events[0].action.is_empty()
+    assert restored.buffer_events[0].input_names.is_empty()
+    assert restored.buffer_events[0].input_values.is_empty()
+}
+
+test "monitor checkpoint round-trips escaped strings and empty collections" {
+    let ir = SemanticIr.new()
+    let mon = RuntimeMonitor.new(ir)
+    let event = MonitorEvent {
+        event_id: "e\"\\id",
+        seq: 1,
+        actor_role: "role\"\\name",
+        action: "action\"\\name",
+        input_names: ["input\"\\name"].to_vec(),
+        input_values: [-3i64].to_vec(),
+        redacted_fields: ["redacted\"\\name"].to_vec(),
+    }
+    mon.ingest(event)
+    let checkpoint = mon.to_checkpoint_json()
+    assert checkpoint.contains("\\\"")
+    assert checkpoint.contains("\\\\")
+    let restored = RuntimeMonitor.from_checkpoint(ir, checkpoint)
+    assert restored.buffer_events[0].event_id == "e\"\\id"
+    assert restored.buffer_events[0].actor_role == "role\"\\name"
+    assert restored.buffer_events[0].action == "action\"\\name"
+    assert restored.buffer_events[0].input_names == ["input\"\\name"]
+    assert restored.buffer_events[0].input_values == [-3]
+    assert restored.buffer_events[0].redacted_fields == ["redacted\"\\name"]
+    assert restored.to_checkpoint_json() == checkpoint
+
+    let empty = RuntimeMonitor.new(ir).to_checkpoint_json()
+    let from_empty_object = RuntimeMonitor.from_checkpoint(ir, "{}")
+    let from_empty_arrays = RuntimeMonitor.from_checkpoint(ir, "{\"buffered\":[],\"seenIds\":[],\"violations\":[]}")
+    assert from_empty_object.to_checkpoint_json() == empty
+    assert from_empty_arrays.to_checkpoint_json() == empty
+    assert empty.contains("\"buffered\":[]")
+    assert empty.contains("\"seenIds\":[]")
+    assert empty.contains("\"violations\":[]")
 }

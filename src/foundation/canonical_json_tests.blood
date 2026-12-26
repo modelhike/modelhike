@@ -25,3 +25,34 @@ test "foundation JsonValue pretty encoding" {
     let slash = JsonValue.object([JsonField.new("path", .Str("a/b"))])
     assert slash.encode_pretty().contains("a\\/b")
 }
+
+test "foundation JsonValue control character and slash escaping" {
+    let controls = std.bytes.Bytes.new()
+    for i in 0..32u64 {
+        controls.push_byte(i.to_u8())
+    }
+    let control_text = controls.to_str() ?? ""
+    let encoded_controls = "\"\\u0000\\u0001\\u0002\\u0003\\u0004\\u0005\\u0006\\u0007\\b\\t\\n\\u000b\\f\\r\\u000e\\u000f\\u0010\\u0011\\u0012\\u0013\\u0014\\u0015\\u0016\\u0017\\u0018\\u0019\\u001a\\u001b\\u001c\\u001d\\u001e\\u001f\""
+    assert JsonValue.Str(control_text.clone()).encode_canonical() == encoded_controls
+    assert JsonValue.Str(control_text).encode_pretty() == encoded_controls
+
+    assert JsonValue.Str("a/b\\c").encode_canonical() == "\"a/b\\\\c\""
+    assert JsonValue.Str("a/b\\c").encode_pretty() == "\"a\\/b\\\\c\""
+    assert JsonValue.Str("\\/").encode_canonical() == "\"\\\\/\""
+    assert JsonValue.Str("\\/").encode_pretty() == "\"\\\\\\/\""
+}
+
+test "foundation JsonValue compact float formatting" {
+    let zero: f64 = 0.0
+    let one_half: f64 = 1.5
+    let negative: f64 = -2.25
+    let hundred: f64 = 100.0
+    assert JsonValue.Float(zero).encode_canonical() == "${zero}"
+    assert JsonValue.Float(one_half).encode_canonical() == "${one_half}"
+    assert JsonValue.Float(negative).encode_canonical() == "${negative}"
+    assert JsonValue.Float(hundred).encode_canonical() == "${hundred}"
+}
+
+test "foundation JsonValue string array helper" {
+    assert JsonValue.str_array(["one", "two"]).encode_canonical() == "[\"one\",\"two\"]"
+}

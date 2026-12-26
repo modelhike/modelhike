@@ -97,9 +97,8 @@ pub fn ConfigObjectParser.parse(mut parser: LineParser) -> Option<ConfigObject> 
             item.directives.push(move directive)
             true
         } else if text.ends_with(":") && !text.contains("=") && !text.contains("->") {
-            let out = std.text.Builder.new()
-            out.push_str_range(text, 0, text.len() - 1)
-            item.groups.push(ConfigGroup { name: std.text.trim(out.finish()), properties: Vec.new<ConfigProperty>(), span: line_span.clone() })
+            let name = std.text.trim((try std.text.strip_suffix(text, ":")).ok() ?? "")
+            item.groups.push(ConfigGroup { name, properties: Vec.new<ConfigProperty>(), span: line_span.clone() })
             in_group = true
             true
         } else if ConfigObject.parse_property(text, depth, move line_span.clone()) is .Some(property) {

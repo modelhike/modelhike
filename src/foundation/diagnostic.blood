@@ -82,49 +82,11 @@ pub fn Diagnostic.new(severity: DiagnosticSeverity, code: Option<str>, message: 
 @derive(Copy)
 pub struct Suggestions {}
 
-priv fn Suggestions.min3(a: u64, b: u64, c: u64) -> u64 {
-    let m = if a < b { a } else { b }
-    if m < c { m } else { c }
-}
-
-/// Decodes UTF-8 bytes into Unicode scalar values (codepoints), matching
-/// Precomposed-string element semantics: one element per
-/// scalar rather than per byte.
-priv fn Suggestions.utf8_scalars(s: str) -> Vec<u32> {
-    let bytes = std.bytes.of_str(s)
-    let out = Vec.new<u32>()
-    let i: u64 = 0
-    while i < bytes.len() {
-        let b0 = bytes[i]
-        if b0 < 128u8 {
-            out.push(b0.to_u32())
-            i = i + 1
-        } else if b0 >= 194u8 && b0 < 224u8 && i + 1 < bytes.len() {
-            let b1 = bytes[i + 1]
-            out.push(((b0.to_u32() & 31) << 6) | (b1.to_u32() & 63))
-            i = i + 2
-        } else if b0 >= 224u8 && b0 < 240u8 && i + 2 < bytes.len() {
-            let b1 = bytes[i + 1]
-            let b2 = bytes[i + 2]
-            out.push(((b0.to_u32() & 15) << 12) | ((b1.to_u32() & 63) << 6) | (b2.to_u32() & 63))
-            i = i + 3
-        } else if b0 >= 240u8 && b0 < 245u8 && i + 3 < bytes.len() {
-            let b1 = bytes[i + 1]
-            let b2 = bytes[i + 2]
-            let b3 = bytes[i + 3]
-            out.push(((b0.to_u32() & 7) << 18) | ((b1.to_u32() & 63) << 12) | ((b2.to_u32() & 63) << 6) | (b3.to_u32() & 63))
-            i = i + 4
-        } else {
-            out.push(65533)
-            i = i + 1
-        }
-    }
-    out
-}
-
 pub fn Suggestions.levenshtein(a: str, b: str) -> u64 {
-    let ab = Suggestions.utf8_scalars(a)
-    let bb = Suggestions.utf8_scalars(b)
+    let ab = Vec.new<std.text.Char>()
+    for scalar in a.chars() { ab.push(scalar) }
+    let bb = Vec.new<std.text.Char>()
+    for scalar in b.chars() { bb.push(scalar) }
     let rows = ab.len() + 1
     let cols = bb.len() + 1
     let dp = Vec.new<u64>()
@@ -139,7 +101,7 @@ pub fn Suggestions.levenshtein(a: str, b: str) -> u64 {
                 let left = dp[i * cols + j - 1]
                 let diag = dp[(i - 1) * cols + j - 1]
                 let cost = if ab[i - 1] == bb[j - 1] { 0 } else { 1 }
-                dp.push(Suggestions.min3(above + 1, left + 1, diag + cost))
+                dp.push(std.num.min(std.num.min(above + 1, left + 1), diag + cost))
             }
         }
     }
@@ -177,33 +139,30 @@ pub fn Suggestions.did_you_mean(target: str, candidates: [str], max_distance: u6
         let one = matches[0].clone()
         return .Some(DiagnosticSuggestion.new(.DidYouMean, "did you mean '${one}'?", .Some(one.clone()), [one]))
     }
-    let quoted = std.bytes.Bytes.new()
-    for i in 0..matches.len() {
-        if i > 0 { quoted.push_str(", ") }
-        quoted.push_str("'${matches[i]}'")
-    }
-    let message = "did you mean one of: ${quoted.to_str() ?? ""}?"
+    let quoted = matches.map(|candidate| "'${candidate}'")
+    let message = "did you mean one of: ${std.text.join(quoted, ", ")}?"
     .Some(DiagnosticSuggestion.new(.DidYouMean, message, .None, matches))
 }
 
 /// Splits a lookup query before the first `.` — for nested lookups like
 /// `user.nmae` suggestion quality is better comparing only the root symbol.
 pub fn Suggestions.lookup_query_root(query: str) -> str {
-    let parts = std.text.split(query, ".")
-    if parts.len() > 0 { return parts[0].clone() }
-    query.clone()
+    if (try std.text.split_once(query, ".")).ok() is .Some(parts) {
+        parts.before.clone()
+    } else {
+        query.clone()
+    }
 }
 
 /// Formats the available-options note: sorted, at most 8 previewed,
 /// then `… (+N more)`.
 pub fn Suggestions.available_options_text(options: [str], label: str) -> str {
-    let sorted = Vec.new<str>()
-    for o in options { sorted.push(o.clone()) }
+    let sorted = options.to_vec()
     sorted.sort()
     if sorted.is_empty() { return "${label}: (none)" }
-    if sorted.len() <= 8 { return "${label}: ${std.text.join(sorted, ", ")}" }
-    let preview = Vec.new<str>()
-    for i in 0..8 { preview.push(sorted[i].clone()) }
+    let limit = std.num.min(8, sorted.len())
+    let preview = sorted[0..limit].to_vec()
+    if sorted.len() <= 8 { return "${label}: ${std.text.join(preview, ", ")}" }
     "${label}: ${std.text.join(preview, ", ")} … (+${sorted.len() - 8} more)"
 }
 
@@ -229,8 +188,7 @@ pub fn Suggestions.lookup_suggestions(query: str, candidates: [str], available_l
     let out = Vec.new<DiagnosticSuggestion>()
     if Suggestions.did_you_mean(query, candidates, 2) is .Some(hint) { out.push(move hint) }
     if available_label is .Some(label) {
-        let options = Vec.new<str>()
-        for c in candidates { options.push(c.clone()) }
+        let options = candidates.to_vec()
         options.sort()
         out.push(DiagnosticSuggestion.new(.AvailableOptions, Suggestions.available_options_text(candidates, label), .None, options))
     }

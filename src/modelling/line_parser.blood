@@ -110,9 +110,7 @@ pub fn LineParser.skip_line(mut p: LineParser) {
 }
 
 pub fn LineParser.skip_lines(mut p: LineParser, count: u64) {
-    for _ in 0..count {
-        p.skip_line()
-    }
+    p.cursor = std.num.min(p.cursor + count, p.lines.len())
 }
 
 pub fn LineParser.reset(mut p: LineParser) {

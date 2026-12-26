@@ -122,35 +122,21 @@ pub fn ConstraintExpr.render(expr: ConstraintExpr) -> str {
     match expr {
         .Identifier(name) => name.clone(),
         .Integer(value) => "${value}",
-        .Double(value) => ConstraintExpr.render_double(value),
+        .Double(value) => "${value}",
         .Str(value) => ConstraintExpr.quote(value),
         .Bool(value) => if value { "true" } else { "false" },
         .Null => "nil",
         .Function { name, arguments } => {
-            let parts = Vec.new<str>()
-            for i in 0..arguments.len() { parts.push(arguments[i].render()) }
-            "${name}(${std.text.join(parts, ", ")})"
+            "${name}(${std.text.join(arguments.map(|argument| argument.render()), ", ")})"
         },
         .List(items) => {
-            let parts = Vec.new<str>()
-            for i in 0..items.len() { parts.push(items[i].render()) }
-            "[${std.text.join(parts, ", ")}]"
+            "[${std.text.join(items.map(|item| item.render()), ", ")}]"
         },
         .Unary { op, expr: inner } => "${op.as_str()}${inner.render_unary_operand()}",
         .Binary { lhs, op, rhs } => "${lhs.render_binary_operand(op, false)} ${op.as_str()} ${rhs.render_binary_operand(op, true)}",
         .Between { value, lower, upper } => "${value.render()} between ${lower.render()} and ${upper.render()}",
         .Grouped(inner) => "(${inner.render()})",
     }
-}
-
-priv fn ConstraintExpr.render_double(value: f64) -> str {
-    let text = "${value}"
-    if text.ends_with(".0") {
-        let b = std.text.Builder.new()
-        b.push_str(text)
-        return b.finish()
-    }
-    text
 }
 
 @derive(Eq, Show, Copy)
@@ -206,15 +192,15 @@ priv fn CxParser.token(kind: CxTokenKind, text: str, op: CxOp) -> CxToken {
 }
 
 priv fn CxParser.is_ident_start(b: u8) -> bool {
-    b == '_' || b == '@' || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z')
+    b == '_' || b == '@' || std.text.is_ascii_alpha(b)
 }
 
 priv fn CxParser.is_ident_part(b: u8) -> bool {
-    CxParser.is_ident_start(b) || b == '.' || b == '-' || (b >= '0' && b <= '9')
+    CxParser.is_ident_start(b) || b == '.' || b == '-' || std.text.is_ascii_digit(b)
 }
 
 priv fn CxParser.is_digit(b: u8) -> bool {
-    b >= '0' && b <= '9'
+    std.text.is_ascii_digit(b)
 }
 
 priv fn CxParser.lex(source: str) -> Option<Vec<CxToken>> {
@@ -495,22 +481,27 @@ priv fn CxParser.parse_unary(mut p: CxParser) -> Option<ConstraintExpr> {
     p.parse_primary()
 }
 
+priv fn CxParser.parse_csv_until(mut p: CxParser, closing: CxTokenKind) -> Option<Vec<ConstraintExpr>> {
+    let items = Vec.new<ConstraintExpr>()
+    if !p.check(closing) {
+        let first = p.parse_expression() ?? return .None
+        items.push(move first)
+        while p.peek().kind == .Comma {
+            p.advance()
+            let next = p.parse_expression() ?? return .None
+            items.push(move next)
+        }
+    }
+    .Some(items)
+}
+
 priv fn CxParser.parse_primary(mut p: CxParser) -> Option<ConstraintExpr> {
     let t = p.peek()
     match t.kind {
         .Identifier => {
             p.advance()
             if p.match_op_brace(.LeftParen) {
-                let arguments = Vec.new<ConstraintExpr>()
-                if !p.check(.RightParen) {
-                    let first = p.parse_expression() ?? return .None
-                    arguments.push(move first)
-                    while p.peek().kind == .Comma {
-                        p.advance()
-                        let next = p.parse_expression() ?? return .None
-                        arguments.push(move next)
-                    }
-                }
+                let arguments = p.parse_csv_until(.RightParen) ?? return .None
                 if !p.match_op_brace(.RightParen) { return .None }
                 return .Some(ConstraintExpr.Function { name: t.text.clone(), arguments })
             }
@@ -538,16 +529,7 @@ priv fn CxParser.parse_primary(mut p: CxParser) -> Option<ConstraintExpr> {
         },
         .LeftBracket => {
             p.advance()
-            let items = Vec.new<ConstraintExpr>()
-            if !p.check(.RightBracket) {
-                let first = p.parse_expression() ?? return .None
-                items.push(move first)
-                while p.peek().kind == .Comma {
-                    p.advance()
-                    let next = p.parse_expression() ?? return .None
-                    items.push(move next)
-                }
-            }
+            let items = p.parse_csv_until(.RightBracket) ?? return .None
             if !p.match_op_brace(.RightBracket) { return .None }
             .Some(ConstraintExpr.List(items))
         },

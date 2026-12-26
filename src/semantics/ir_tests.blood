@@ -48,3 +48,18 @@ test "transition guard mutation changes both source and semantic digests" {
     assert canonical.contains("\"guardExpressionIds\":[\"flow:OrderFlow:submit:0:guard\"]")
     assert canonical.contains("\"id\":\"flow:OrderFlow:submit:0:guard\"")
 }
+
+test "BinOpKind symbols cover every operator" {
+    assert BinOpKind.Eq.symbol() == "=="
+    assert BinOpKind.Ne.symbol() == "!="
+    assert BinOpKind.Lt.symbol() == "<"
+    assert BinOpKind.Le.symbol() == "<="
+    assert BinOpKind.Gt.symbol() == ">"
+    assert BinOpKind.Ge.symbol() == ">="
+    assert BinOpKind.And.symbol() == "and"
+    assert BinOpKind.Or.symbol() == "or"
+    assert BinOpKind.Add.symbol() == "+"
+    assert BinOpKind.Sub.symbol() == "-"
+    assert BinOpKind.Mul.symbol() == "*"
+    assert BinOpKind.Div.symbol() == "/"
+}

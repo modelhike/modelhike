@@ -71,16 +71,6 @@ pub struct TypeInfo {
     pub given_name: Option<str>,
 }
 
-priv fn TypeParser.last_byte(s: str, wanted: u8) -> Option<u64> {
-    let bytes = std.bytes.of_str(s)
-    let i = s.len()
-    while i > 0 {
-        i -= 1
-        if bytes[i] == wanted { return .Some(i) }
-    }
-    .None
-}
-
 priv fn TypeParser.reference_components(value: str) -> (str, Option<str>) {
     let trimmed = std.text.trim(value)
     if trimmed.is_empty() { return ("", .None) }
@@ -94,8 +84,8 @@ priv fn TypeParser.reference_components(value: str) -> (str, Option<str>) {
             }
         }
     }
-    if TypeParser.last_byte(trimmed, '.') is .Some(at) {
-        return (TextUtil.slice(trimmed, 0, at), .Some(TextUtil.slice(trimmed, at + 1, trimmed.len())))
+    if (try std.text.rsplit_once(trimmed, ".")).ok() is .Some(parts) {
+        return (parts.before, .Some(parts.after))
     }
     (trimmed, .None)
 }
@@ -117,13 +107,10 @@ pub fn ReferenceTarget.parse(value: str) -> ReferenceTarget {
 
 pub fn TypeKind.parse(type_text: str) -> TypeKind {
     let trimmed = std.text.trim(type_text)
-    let bytes = std.bytes.of_str(trimmed)
-    let at_pos: Option<u64> = .None
-    for i in 0..trimmed.len() {
-        if bytes[i] == '@' { at_pos = .Some(i); break }
-    }
-    let head = if at_pos is .Some(at) { TextUtil.slice(trimmed, 0, at) } else { trimmed.clone() }
-    let tail = if at_pos is .Some(at) { TextUtil.slice(trimmed, at + 1, trimmed.len()) } else { trimmed.clone() }
+    let at_parts = (try std.text.split_once(trimmed, "@")).ok()
+    let has_at = at_parts is .Some(_)
+    let head = if at_parts is .Some(parts) { parts.before } else { trimmed.clone() }
+    let tail = if at_parts is .Some(parts) { parts.after } else { trimmed.clone() }
     let lower = std.text.lower(head)
     if lower == "int" || lower == "integer" || lower == "int8" || lower == "int16" || lower == "int32" || lower == "int64" || lower == "uint8" || lower == "uint16" || lower == "uint32" || lower == "uint64" || lower == "byte" || lower == "short" || lower == "long" || lower == "bigint" || lower == "smallint" || lower == "tinyint" { return .Int }
     if lower == "decimal" || lower == "money" || lower == "smallmoney" || lower == "currency" { return .Decimal }
@@ -136,20 +123,16 @@ pub fn TypeKind.parse(type_text: str) -> TypeKind {
     if lower == "id" { return .Id }
     if lower == "any" { return .Any }
     if lower == "reference" || lower == "ref" {
-        if at_pos is .None { return .Reference(ReferenceTarget.new("", .None, .None)) }
+        if !has_at { return .Reference(ReferenceTarget.new("", .None, .None)) }
         if tail.contains(",") {
-            let targets = Vec.new<ReferenceTarget>()
-            for piece in ParserUtil.split_top_level_commas(tail) { targets.push(ReferenceTarget.parse(piece)) }
-            return .MultiReference(targets)
+            return .MultiReference(ParserUtil.split_top_level_commas(tail).map(|piece| ReferenceTarget.parse(piece)))
         }
         return .Reference(ReferenceTarget.parse(tail))
     }
     if lower == "extendedreference" {
-        if at_pos is .None { return .ExtendedReference(ReferenceTarget.new("", .None, .None)) }
+        if !has_at { return .ExtendedReference(ReferenceTarget.new("", .None, .None)) }
         if tail.contains(",") {
-            let targets = Vec.new<ReferenceTarget>()
-            for piece in ParserUtil.split_top_level_commas(tail) { targets.push(ReferenceTarget.parse(piece)) }
-            return .MultiExtendedReference(targets)
+            return .MultiExtendedReference(ParserUtil.split_top_level_commas(tail).map(|piece| ReferenceTarget.parse(piece)))
         }
         return .ExtendedReference(ReferenceTarget.parse(tail))
     }
@@ -160,7 +143,7 @@ pub fn TypeKind.parse(type_text: str) -> TypeKind {
 pub fn TypeInfo.parse(type_text: str) -> TypeInfo {
     let trimmed = std.text.trim(type_text)
     let is_array = trimmed.ends_with("[]")
-    let alone = if is_array { TextUtil.slice(trimmed, 0, trimmed.len() - 2) } else { trimmed.clone() }
+    let alone = if is_array { (try std.text.strip_suffix(trimmed, "[]")).ok() ?? trimmed.clone() } else { trimmed.clone() }
     let kind = TypeKind.parse(alone)
     let given: Option<str> = match kind {
         .CustomType(_) => if std.text.trim(alone).is_empty() { .None } else { .Some(std.text.trim(alone)) },
@@ -191,9 +174,7 @@ priv fn ReferenceTarget.object_string(t: ReferenceTarget) -> str {
 }
 
 priv fn TypeParser.join_reference_targets(targets: [ReferenceTarget]) -> str {
-    let rendered = Vec.new<str>()
-    for target in targets { rendered.push(target.object_string()) }
-    std.text.join(rendered, ",")
+    std.text.join(targets.to_vec().map(|target| target.object_string()), ",")
 }
 
 pub fn TypeInfo.object_string(t: TypeInfo) -> str {

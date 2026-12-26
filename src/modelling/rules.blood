@@ -143,9 +143,7 @@ pub fn RulesObject.new(givenname: str, move span: SourceSpan) -> RulesObject {
 
 priv fn RulesObject.after(text: str, prefix: str) -> str {
     if !text.starts_with(prefix) || text.len() < prefix.len() { return text.clone() }
-    let out = std.text.Builder.new()
-    out.push_str_range(text, prefix.len(), text.len() - prefix.len())
-    std.text.trim(out.finish())
+    std.text.trim((try std.text.strip_prefix(text, prefix)).ok() ?? "")
 }
 
 priv fn RulesObject.table_cells(text: str) -> Vec<str> {
@@ -192,9 +190,7 @@ priv fn RulesObject.is_tree_line(text: str) -> bool {
         } else if i + 2 < bytes.len() && bytes[i] == 0xe2u8 && bytes[i + 1] == 0x94u8 && bytes[i + 2] == 0x82u8 { i += 3
         } else { break }
     }
-    let out = std.text.Builder.new()
-    out.push_str_range(text, i, text.len() - i)
-    let tail = out.finish()
+    let tail = text[i..text.len()].clone()
     tail.starts_with("├──") || tail.starts_with("└──") || tail.starts_with("+--") || tail.starts_with("\\--")
 }
 
@@ -208,9 +204,7 @@ priv fn RulesObject.tree_node(text0: str, move span: SourceSpan) -> DecisionTree
         } else { break }
         count += 1
     }
-    let out = std.text.Builder.new()
-    out.push_str_range(text0, i, text0.len() - i)
-    let text = std.text.trim(out.finish())
+    let text = std.text.trim(text0[i..text0.len()].clone())
     let is_condition = text.contains("[")
     let normalized = std.text.trim(std.text.replace(std.text.replace(std.text.replace(std.text.replace(std.text.replace(text, "├──", ""), "└──", ""), "+--", ""), "\\--", ""), "[", ""))
     DecisionTreeNode { condition_or_action: normalized, is_condition, depth: count / 4, span }

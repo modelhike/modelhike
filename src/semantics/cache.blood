@@ -13,21 +13,7 @@ pub struct CacheKey {
 }
 
 pub fn CacheKey.digest(k: CacheKey) -> str {
-    let out = std.text.Builder.new()
-    out.push_str("source:")
-    out.push_str(k.source_digest)
-    out.push_str("\nsemantic:")
-    out.push_str(k.semantic_digest)
-    out.push_str("\nblueprint:")
-    out.push_str(k.blueprint_digest)
-    out.push_str("\nprofile:")
-    out.push_str(k.profile_digest)
-    out.push_str("\nengine:")
-    out.push_str(k.engine_digest)
-    out.push_str("\npolicy:")
-    out.push_str(k.policy_digest)
-    out.push_str("\n")
-    Digest.sha256_str(out.finish())
+    Digest.sha256_str("source:${k.source_digest}\nsemantic:${k.semantic_digest}\nblueprint:${k.blueprint_digest}\nprofile:${k.profile_digest}\nengine:${k.engine_digest}\npolicy:${k.policy_digest}\n")
 }
 
 pub struct CacheEntry {
@@ -86,9 +72,7 @@ pub fn ArtifactManifestBuilder.add(mut b: ArtifactManifestBuilder, family: str, 
 pub fn ArtifactManifestBuilder.families_present(b: ArtifactManifestBuilder) -> Vec<str> {
     let out = Vec.new<str>()
     for family in ArtifactManifestBuilder.all_families() {
-        for f in b.files {
-            if f.family == family && !out.contains(family) { out.push(family.clone()) }
-        }
+        if b.files.any(|f| f.family == family) { out.push(family.clone()) }
     }
     out
 }

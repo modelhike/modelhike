@@ -92,89 +92,91 @@ pub enum CodeLogicStmtKind {
 
 pub fn CodeLogicStmtKind.parse(keyword0: str) -> CodeLogicStmtKind {
     let keyword = std.text.lower(std.text.trim(keyword0))
-    if keyword == "if" { return .If }
-    if keyword == "elseif" { return .ElseIf }
-    if keyword == "else" { return .Else }
-    if keyword == "for" { return .For }
-    if keyword == "while" { return .While }
-    if keyword == "break" { return .Break }
-    if keyword == "continue" { return .Continue }
-    if keyword == "try" { return .Try }
-    if keyword == "catch" { return .Catch }
-    if keyword == "finally" { return .Finally }
-    if keyword == "throw" { return .Throw }
-    if keyword == "switch" { return .Switch }
-    if keyword == "case" { return .Case }
-    if keyword == "default" { return .Default }
-    if keyword == "#if" { return .CompilerIf }
-    if keyword == "#else" { return .CompilerElse }
-    if keyword == "#endif" { return .CompilerEndIf }
-    if keyword == "call" { return .Call }
-    if keyword == "assign" { return .Assign }
-    if keyword == "return" { return .Return }
-    if keyword == "expr" { return .Expr }
-    if keyword == "raw" { return .Raw }
-    if keyword == "pipe" { return .Pipe }
-    if keyword == "filter" { return .Filter }
-    if keyword == "select" { return .Select }
-    if keyword == "map" { return .Map }
-    if keyword == "reduce" { return .Reduce }
-    if keyword == "let" { return .Let }
-    if keyword == "match" { return .Match }
-    if keyword == "when" { return .When }
-    if keyword == "endmatch" { return .EndMatch }
-    if keyword == "db" { return .Db }
-    if keyword == "where" { return .Where }
-    if keyword == "include" { return .Include }
-    if keyword == "order-by" { return .OrderBy }
-    if keyword == "skip" { return .Skip }
-    if keyword == "take" { return .Take }
-    if keyword == "to-list" { return .ToList }
-    if keyword == "first" { return .First }
-    if keyword == "single" { return .Single }
-    if keyword == "db-insert" { return .DbInsert }
-    if keyword == "db-update" { return .DbUpdate }
-    if keyword == "db-delete" { return .DbDelete }
-    if keyword == "set" { return .Set }
-    if keyword == "group-by" { return .GroupBy }
-    if keyword == "aggregate" { return .Aggregate }
-    if keyword == "db-proc-call" { return .DbProcCall }
-    if keyword == "params" { return .Params }
-    if keyword == "sql" { return .Sql }
-    if keyword == "db-raw" { return .DbRaw }
-    if keyword == "transaction" { return .Transaction }
-    if keyword == "savepoint" { return .Savepoint }
-    if keyword == "commit" { return .Commit }
-    if keyword == "rollback" { return .Rollback }
-    if keyword == "db-env" { return .DbEnv }
-    if keyword == "needs-review" { return .NeedsReview }
-    if keyword == "http" { return .Http }
-    if keyword == "websocket" { return .WebSocket }
-    if keyword == "path" { return .Path }
-    if keyword == "query" { return .Query }
-    if keyword == "headers" { return .Headers }
-    if keyword == "auth" { return .Auth }
-    if keyword == "expect" { return .Expect }
-    if keyword == "body" { return .Body }
-    if keyword == "http-graphql" { return .HttpGraphQL }
-    if keyword == "variables" { return .Variables }
-    if keyword == "grpc" { return .Grpc }
-    if keyword == "payload" { return .Payload }
-    if keyword == "metadata" { return .Metadata }
-    if keyword == "http-raw" { return .HttpRaw }
-    if keyword == "note" { return .Note }
-    if keyword == "notify" { return .Notify }
-    if keyword == "to" { return .To }
-    if keyword == "subject" { return .Subject }
-    if keyword == "title" { return .Title }
-    if keyword == "message" { return .Message }
-    if keyword == "priority" { return .Priority }
-    if keyword == "severity" { return .Severity }
-    if keyword == "channel" { return .Channel }
-    if keyword == "data" { return .Data }
-    if keyword == "template" { return .Template }
-    if keyword == "publish" { return .Publish }
-    .Unknown
+    match keyword {
+        "if" => .If,
+        "elseif" => .ElseIf,
+        "else" => .Else,
+        "for" => .For,
+        "while" => .While,
+        "break" => .Break,
+        "continue" => .Continue,
+        "try" => .Try,
+        "catch" => .Catch,
+        "finally" => .Finally,
+        "throw" => .Throw,
+        "switch" => .Switch,
+        "case" => .Case,
+        "default" => .Default,
+        "#if" => .CompilerIf,
+        "#else" => .CompilerElse,
+        "#endif" => .CompilerEndIf,
+        "call" => .Call,
+        "assign" => .Assign,
+        "return" => .Return,
+        "expr" => .Expr,
+        "raw" => .Raw,
+        "pipe" => .Pipe,
+        "filter" => .Filter,
+        "select" => .Select,
+        "map" => .Map,
+        "reduce" => .Reduce,
+        "let" => .Let,
+        "match" => .Match,
+        "when" => .When,
+        "endmatch" => .EndMatch,
+        "db" => .Db,
+        "where" => .Where,
+        "include" => .Include,
+        "order-by" => .OrderBy,
+        "skip" => .Skip,
+        "take" => .Take,
+        "to-list" => .ToList,
+        "first" => .First,
+        "single" => .Single,
+        "db-insert" => .DbInsert,
+        "db-update" => .DbUpdate,
+        "db-delete" => .DbDelete,
+        "set" => .Set,
+        "group-by" => .GroupBy,
+        "aggregate" => .Aggregate,
+        "db-proc-call" => .DbProcCall,
+        "params" => .Params,
+        "sql" => .Sql,
+        "db-raw" => .DbRaw,
+        "transaction" => .Transaction,
+        "savepoint" => .Savepoint,
+        "commit" => .Commit,
+        "rollback" => .Rollback,
+        "db-env" => .DbEnv,
+        "needs-review" => .NeedsReview,
+        "http" => .Http,
+        "websocket" => .WebSocket,
+        "path" => .Path,
+        "query" => .Query,
+        "headers" => .Headers,
+        "auth" => .Auth,
+        "expect" => .Expect,
+        "body" => .Body,
+        "http-graphql" => .HttpGraphQL,
+        "variables" => .Variables,
+        "grpc" => .Grpc,
+        "payload" => .Payload,
+        "metadata" => .Metadata,
+        "http-raw" => .HttpRaw,
+        "note" => .Note,
+        "notify" => .Notify,
+        "to" => .To,
+        "subject" => .Subject,
+        "title" => .Title,
+        "message" => .Message,
+        "priority" => .Priority,
+        "severity" => .Severity,
+        "channel" => .Channel,
+        "data" => .Data,
+        "template" => .Template,
+        "publish" => .Publish,
+        _ => .Unknown,
+    }
 }
 
 pub fn CodeLogicStmtKind.is_data_access(k: CodeLogicStmtKind) -> bool {
@@ -214,10 +216,7 @@ pub fn CodeLogicStmt.new(kind: CodeLogicStmtKind, keyword: str, text: str, depth
 pub fn CodeLogicStmt.subtree_has(stmt: CodeLogicStmt, pred_kind: u8) -> bool {
     let hit = if pred_kind == 1u8 { stmt.kind.is_data_access() } else if pred_kind == 2u8 { stmt.kind.is_transaction_control() } else if pred_kind == 3u8 { stmt.kind.is_http_client() } else if pred_kind == 4u8 { stmt.kind.is_grpc_client() } else { stmt.kind == .WebSocket }
     if hit { return true }
-    for child in stmt.children {
-        if child.subtree_has(pred_kind) { return true }
-    }
-    false
+    stmt.children.any(|child| child.subtree_has(pred_kind))
 }
 
 @derive(Eq, Show)
@@ -323,22 +322,16 @@ pub fn CodeLogic.parse_lines(move lines: Vec<str>) -> CodeLogic {
 
 pub fn CodeLogic.parse_text(text: str) -> CodeLogic {
     let parser = LineParser.new("codelogic", text)
-    let lines = Vec.new<str>()
-    while parser.lines_remaining() {
-        lines.push(parser.current_raw())
-        parser.skip_line()
-    }
+    let lines = parser.lines.map(|line| line.raw.clone())
     CodeLogic.parse_lines(move lines)
 }
 
 pub fn CodeLogic.contains_data_access(c: CodeLogic) -> bool {
-    for stmt in c.statements { if stmt.subtree_has(1) { return true } }
-    false
+    c.statements.any(|stmt| stmt.subtree_has(1))
 }
 
 pub fn CodeLogic.contains_transaction_control(c: CodeLogic) -> bool {
-    for stmt in c.statements { if stmt.subtree_has(2) { return true } }
-    false
+    c.statements.any(|stmt| stmt.subtree_has(2))
 }
 
 pub fn CodeLogic.contains_database(c: CodeLogic) -> bool {
@@ -346,18 +339,15 @@ pub fn CodeLogic.contains_database(c: CodeLogic) -> bool {
 }
 
 pub fn CodeLogic.contains_http_client(c: CodeLogic) -> bool {
-    for stmt in c.statements { if stmt.subtree_has(3) { return true } }
-    false
+    c.statements.any(|stmt| stmt.subtree_has(3))
 }
 
 pub fn CodeLogic.contains_grpc_client(c: CodeLogic) -> bool {
-    for stmt in c.statements { if stmt.subtree_has(4) { return true } }
-    false
+    c.statements.any(|stmt| stmt.subtree_has(4))
 }
 
 pub fn CodeLogic.contains_websocket(c: CodeLogic) -> bool {
-    for stmt in c.statements { if stmt.subtree_has(5) { return true } }
-    false
+    c.statements.any(|stmt| stmt.subtree_has(5))
 }
 
 /// Same-depth continuation kinds owned by each block opener (part kinds

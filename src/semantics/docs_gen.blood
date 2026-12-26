@@ -13,31 +13,27 @@ pub struct BusinessDocBundle {
 @derive(Copy)
 pub struct BusinessDocGenerator {}
 
+@derive(std.Json)
+priv struct TraceEntryDto {
+    id: str,
+    kind: str,
+    line: u64,
+    source: str,
+    span: Vec<u64>,
+}
+
 priv fn BusinessDocGenerator.source_ref(src: IrSource) -> str {
     "${src.source_id}:${src.line} (bytes ${src.start_byte}..${src.end_byte})"
 }
 
-priv fn BusinessDocGenerator.trace_entry(mut entries: Vec<str>, kind: str, id: str, src: IrSource) {
-    let entry = std.text.Builder.new()
-    entry.push_str("{")
-    entry.push_str("\"id\":")
-    entry.push_str(JsonEncoding.escape_text(id))
-    entry.push_str(",")
-    entry.push_str("\"kind\":")
-    entry.push_str(JsonEncoding.escape_text(kind))
-    entry.push_str(",")
-    entry.push_str("\"line\":")
-    entry.push_u64(src.line)
-    entry.push_str(",")
-    entry.push_str("\"source\":")
-    entry.push_str(JsonEncoding.escape_text(src.source_id))
-    entry.push_str(",")
-    entry.push_str("\"span\":[")
-    entry.push_u64(src.start_byte)
-    entry.push_str(",")
-    entry.push_u64(src.end_byte)
-    entry.push_str("]}")
-    entries.push(entry.finish())
+priv fn BusinessDocGenerator.trace_entry(mut entries: Vec<TraceEntryDto>, kind: str, id: str, src: IrSource) {
+    entries.push(TraceEntryDto {
+        id: id.clone(),
+        kind: kind.clone(),
+        line: src.line,
+        source: src.source_id.clone(),
+        span: [src.start_byte, src.end_byte].to_vec(),
+    })
 }
 
 priv fn BusinessDocGenerator.expr_text(e: Expr) -> str {
@@ -54,20 +50,7 @@ priv fn BusinessDocGenerator.expr_text(e: Expr) -> str {
         },
         .BinOp(op, operands) => {
             if operands.len() == 2 {
-                let sym = match op {
-                    .Eq => "==",
-                    .Ne => "!=",
-                    .Lt => "<",
-                    .Le => "<=",
-                    .Gt => ">",
-                    .Ge => ">=",
-                    .And => "and",
-                    .Or => "or",
-                    .Add => "+",
-                    .Sub => "-",
-                    .Mul => "*",
-                    .Div => "/",
-                }
+                let sym = op.symbol()
                 "(${BusinessDocGenerator.expr_text(operands[0].clone())} ${sym} ${BusinessDocGenerator.expr_text(operands[1].clone())})"
             } else { "(?)" }
         },
@@ -83,7 +66,7 @@ priv fn BusinessDocGenerator.expr_text(e: Expr) -> str {
 /// are surfaced explicitly in both outputs.
 pub fn BusinessDocGenerator.generate(ir: SemanticIr) -> BusinessDocBundle {
     let doc = std.text.Builder.new()
-    let entries = Vec.new<str>()
+    let entries = Vec.new<TraceEntryDto>()
     let opaque = Vec.new<str>()
 
     doc.push_str("# Business Specification\n\n")
@@ -169,13 +152,5 @@ pub fn BusinessDocGenerator.generate(ir: SemanticIr) -> BusinessDocBundle {
         doc.push_str("\n")
     }
 
-    let index = std.text.Builder.new()
-    index.push_str("[")
-    for i in 0..entries.len() {
-        if i > 0 { index.push_str(",") }
-        index.push_str(entries[i])
-    }
-    index.push_str("]")
-
-    BusinessDocBundle { markdown: doc.finish(), traceability_json: index.finish(), opaque_notes: opaque.clone() }
+    BusinessDocBundle { markdown: doc.finish(), traceability_json: std.json.encode(entries), opaque_notes: opaque.clone() }
 }

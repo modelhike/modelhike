@@ -32,14 +32,14 @@ priv fn BuiltinCommonTypes.mark_property_types(kind: TypeKind, mut used: Vec<str
 /// Injects the built-in common type definitions for every referenced type
 /// that the model does not already define itself.
 pub fn BuiltinCommonTypes.append_used(mut ms: ModelSpace) {
-    let defined = Vec.new<str>()
+    let defined = std.Set.new<str>()
     for entity in ms.entities {
-        defined.push(entity.givenname.clone())
-        defined.push(entity.name.clone())
+        defined.insert_str_view(entity.givenname)
+        defined.insert_str_view(entity.name)
     }
     for dto in ms.dtos {
-        defined.push(dto.givenname.clone())
-        defined.push(dto.name.clone())
+        defined.insert_str_view(dto.givenname)
+        defined.insert_str_view(dto.name)
     }
     let used = Vec.new<str>()
     for entity in ms.entities {
@@ -56,13 +56,13 @@ pub fn BuiltinCommonTypes.append_used(mut ms: ModelSpace) {
             }
         }
     }
-    if used.contains("Reference") && !defined.contains("Reference") {
+    if used.contains("Reference") && !defined.contains_str("Reference") {
         ModelFileParser.parse_into_space(mut ms, "builtin-Reference.modelhike", "=== Commons ===\n\n${BuiltinCommonTypes.reference_dsl()}\n")
     }
-    if used.contains("CodedValue") && !defined.contains("CodedValue") {
+    if used.contains("CodedValue") && !defined.contains_str("CodedValue") {
         ModelFileParser.parse_into_space(mut ms, "builtin-CodedValue.modelhike", "=== Commons ===\n\n${BuiltinCommonTypes.coded_value_dsl()}\n")
     }
-    if used.contains("ExtendedReference") && !defined.contains("ExtendedReference") {
+    if used.contains("ExtendedReference") && !defined.contains_str("ExtendedReference") {
         ModelFileParser.parse_into_space(mut ms, "builtin-ExtendedReference.modelhike", "=== Commons ===\n\n${BuiltinCommonTypes.extended_reference_dsl()}\n")
     }
 }

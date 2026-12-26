@@ -95,13 +95,7 @@ pub fn ConformanceHarness.compile_expr_js(e: Expr) -> str {
     match e {
         .LitInt(v) => "${v}",
         .LitBool(v) => if v { "true" } else { "false" },
-        .LitStr(v) => {
-            let out = std.text.Builder.new()
-            out.push_str("\"")
-            out.push_str(std.text.replace(std.text.replace(v, "\\", "\\\\"), "\"", "\\\""))
-            out.push_str("\"")
-            out.finish()
-        },
+        .LitStr(v) => "\"${ConformanceHarness.js_escape(v)}\"",
         .LitNull => "null",
         .Field(name) => "fv(s, \"${name}\")",
         .Input(name) => "iv(s, inp, \"${name}\")",
@@ -122,20 +116,14 @@ pub fn ConformanceHarness.compile_expr_js(e: Expr) -> str {
             let left = ConformanceHarness.compile_expr_js(operands[0].clone())
             let right = ConformanceHarness.compile_expr_js(operands[1].clone())
             if left.is_empty() || right.is_empty() { return "" }
-            match op {
-                .Eq => "((${left}) === (${right}))",
-                .Ne => "((${left}) !== (${right}))",
-                .Lt => "((${left}) < (${right}))",
-                .Le => "((${left}) <= (${right}))",
-                .Gt => "((${left}) > (${right}))",
-                .Ge => "((${left}) >= (${right}))",
-                .And => "((${left}) && (${right}))",
-                .Or => "((${left}) || (${right}))",
-                .Add => "((${left}) + (${right}))",
-                .Sub => "((${left}) - (${right}))",
-                .Mul => "((${left}) * (${right}))",
-                .Div => "((${left}) / (${right}))",
+            let symbol = match op {
+                .Eq => "===",
+                .Ne => "!==",
+                .And => "&&",
+                .Or => "||",
+                _ => op.symbol(),
             }
+            "((${left}) ${symbol} (${right}))"
         },
         _ => "",
     }
@@ -199,10 +187,7 @@ pub fn ConformanceHarness.emit_js_harness(ir: SemanticIr) -> str {
         out.push_str("    { name: \"${ConformanceHarness.js_escape(flow.name)}\", initial: \"${ConformanceHarness.js_escape(flow.initial_state)}\", transitions: [\n")
         for transition in flow.transitions {
             out.push_str("      { from: \"${ConformanceHarness.js_escape(transition.from_state)}\", to: \"${ConformanceHarness.js_escape(transition.to_state)}\", trigger: \"${ConformanceHarness.js_escape(transition.trigger)}\", roles: [")
-            for i in 0..transition.roles.len() {
-                if i > 0 { out.push_str(", ") }
-                out.push_str("\"${ConformanceHarness.js_escape(transition.roles[i])}\"")
-            }
+            out.push_str(std.text.join(transition.roles.map(|role| "\"${ConformanceHarness.js_escape(role)}\""), ", "))
             out.push_str("] },\n")
         }
         out.push_str("    ] },\n")
@@ -427,8 +412,8 @@ pub fn ConformanceRunner.check_node_source(fixture: str, ir: SemanticIr, events:
         mismatch_step: 0 - 1,
         detail: "",
     }
-    let harness_path = "${workdir}/${harness_name}"
-    let events_path = "${workdir}/events.txt"
+    let harness_path = std.path.join(workdir, harness_name)
+    let events_path = std.path.join(workdir, "events.txt")
     try {
         std.sys.write_text(harness_path, harness)?
         std.sys.write_text(events_path, ConformanceHarness.encode_events(events))?

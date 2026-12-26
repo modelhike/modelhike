@@ -42,6 +42,8 @@ pub struct BehavioralDiff {}
 priv struct DiffSpace {
     states: Vec<str>,
     edges: Vec<str>,
+    state_set: std.Set<str>,
+    edge_set: std.Set<str>,
     paths: std.Map<str, Vec<str>>,
     cutoff: bool,
     violation_id: str,
@@ -51,24 +53,22 @@ priv fn BehavioralDiff.explore(ir: SemanticIr, profile: FiniteProfile) -> DiffSp
     let model = IrVerifyModel { ir: ir.clone(), profile: profile.clone() }
     let initial = FiniteExploration.initial_state(ir)
     let initial_key = FiniteExploration.encode_state(initial)
-    let visited = std.Map.new<str, bool>()
+    let state_set = std.Set.new<str>()
     let state_keys = Vec.new<str>()
     let edge_keys = Vec.new<str>()
-    let edge_set = std.Map.new<str, bool>()
+    let edge_set = std.Set.new<str>()
     let paths = std.Map.new<str, Vec<str>>()
     let depths = std.Map.new<str, u64>()
-    let queue = Vec.new<str>()
-    queue.push(initial_key.clone())
-    visited.insert(initial_key.clone(), true)
+    let queue = std.VecDeque.new<str>()
+    queue.push_back(initial_key.clone())
+    state_set.insert(initial_key.clone())
     state_keys.push(initial_key.clone())
     paths.insert(initial_key.clone(), Vec.new<str>())
     depths.insert(initial_key.clone(), 0u64)
     let cutoff = false
     let violation_id = ""
-    let head: u64 = 0
-    while head < queue.len() {
-        let key = queue[head].clone()
-        head += 1
+    while !queue.is_empty() {
+        let key = queue.pop_front() ?? break
         let depth = depths.lookup_str(key) ?? 0u64
         if profile.max_depth > 0 && depth >= profile.max_depth { cutoff = true; continue }
         let state = FiniteExploration.decode_state(key)
@@ -79,37 +79,25 @@ priv fn BehavioralDiff.explore(ir: SemanticIr, profile: FiniteProfile) -> DiffSp
             if BfsExplorer.apply(model, state, action) is .Some(next) {
                 let next_key = FiniteExploration.encode_state(next)
                 let edge_key = "${key}\n==${action.key}==>\n${next_key}"
-                if edge_set.lookup_str(edge_key) is .None {
-                    edge_set.insert(edge_key.clone(), true)
+                if !edge_set.contains_str(edge_key) {
+                    edge_set.insert(edge_key.clone())
                     edge_keys.push(edge_key.clone())
                 }
-                if visited.lookup_str(next_key) is .None {
-                    visited.insert(next_key.clone(), true)
+                if !state_set.contains_str(next_key) {
+                    state_set.insert(next_key.clone())
                     state_keys.push(next_key.clone())
                     depths.insert(next_key.clone(), depth + 1)
                     let path = paths.lookup_str(key) ?? Vec.new<str>()
                     path.push(action.key.clone())
                     paths.insert(next_key.clone(), path)
-                    queue.push(next_key.clone())
-                    if profile.max_states > 0 && visited.len() >= profile.max_states { cutoff = true }
+                    queue.push_back(next_key.clone())
+                    if profile.max_states > 0 && state_set.len() >= profile.max_states { cutoff = true }
                 }
             }
         }
-        if profile.max_states > 0 && visited.len() >= profile.max_states { cutoff = true; break }
+        if profile.max_states > 0 && state_set.len() >= profile.max_states { cutoff = true; break }
     }
-    DiffSpace { states: state_keys, edges: edge_keys, paths, cutoff, violation_id }
-}
-
-priv fn BehavioralDiff.state_set(space: DiffSpace) -> std.Map<str, bool> {
-    let out = std.Map.new<str, bool>()
-    for k in space.states { out.insert(k.clone(), true) }
-    out
-}
-
-priv fn BehavioralDiff.edge_set(space: DiffSpace) -> std.Map<str, bool> {
-    let out = std.Map.new<str, bool>()
-    for k in space.edges { out.insert(k.clone(), true) }
-    out
+    DiffSpace { states: state_keys, edges: edge_keys, state_set, edge_set, paths, cutoff, violation_id }
 }
 
 priv fn BehavioralDiff.questions(old_ir: SemanticIr, new_ir: SemanticIr) -> Vec<ChangeReviewQuestion> {
@@ -215,11 +203,9 @@ pub fn BehavioralDiff.compare(old_ir: SemanticIr, new_ir: SemanticIr, profile: F
             ..base
         }
     }
-    let old_states = BehavioralDiff.state_set(old_space)
-    let new_states = BehavioralDiff.state_set(new_space)
     // state present in new but not old, or vice versa
     for k in new_space.states {
-        if old_states.lookup_str(k) is .None {
+        if !old_space.state_set.contains_str(k) {
             let path = new_space.paths.lookup_str(k) ?? Vec.new<str>()
             return DiffReport {
                 verdict: DiffVerdict.Changed,
@@ -230,7 +216,7 @@ pub fn BehavioralDiff.compare(old_ir: SemanticIr, new_ir: SemanticIr, profile: F
         }
     }
     for k in old_space.states {
-        if new_states.lookup_str(k) is .None {
+        if !new_space.state_set.contains_str(k) {
             let path = old_space.paths.lookup_str(k) ?? Vec.new<str>()
             return DiffReport {
                 verdict: DiffVerdict.Changed,
@@ -240,10 +226,8 @@ pub fn BehavioralDiff.compare(old_ir: SemanticIr, new_ir: SemanticIr, profile: F
             }
         }
     }
-    let old_edges = BehavioralDiff.edge_set(old_space)
-    let new_edges = BehavioralDiff.edge_set(new_space)
     for e in old_space.edges {
-        if new_edges.lookup_str(e) is .None {
+        if !new_space.edge_set.contains_str(e) {
             return DiffReport {
                 verdict: DiffVerdict.Changed,
                 witness_detail: "transition edge present in OLD model but not in new",
@@ -252,7 +236,7 @@ pub fn BehavioralDiff.compare(old_ir: SemanticIr, new_ir: SemanticIr, profile: F
         }
     }
     for e in new_space.edges {
-        if old_edges.lookup_str(e) is .None {
+        if !old_space.edge_set.contains_str(e) {
             return DiffReport {
                 verdict: DiffVerdict.Changed,
                 witness_detail: "transition edge present in NEW model but not in old",

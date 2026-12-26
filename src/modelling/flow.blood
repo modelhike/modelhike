@@ -147,9 +147,7 @@ pub fn FlowObject.new(givenname: str, move span: SourceSpan) -> FlowObject {
 
 priv fn FlowObject.after_prefix(text: str, prefix: str) -> str {
     if !text.starts_with(prefix) || text.len() < prefix.len() { return text.clone() }
-    let out = std.text.Builder.new()
-    out.push_str_range(text, prefix.len(), text.len() - prefix.len())
-    std.text.trim(out.finish())
+    std.text.trim((try std.text.strip_prefix(text, prefix)).ok() ?? "")
 }
 
 priv fn FlowObject.split_arrow(text: str) -> Vec<str> {
@@ -169,9 +167,7 @@ priv fn FlowObject.parse_transition(text0: str, move span: SourceSpan) -> Option
         let bytes = std.bytes.of_str(event_text)
         let pos: u64 = event_text.len()
         for i in 0..event_text.len() { if bytes[i] == '[' || bytes[i] == '{' { pos = i; break } }
-        let outb = std.text.Builder.new()
-        outb.push_str_range(event_text, 0, pos)
-        let cut = std.text.trim(outb.finish())
+        let cut = std.text.trim(event_text[0..pos].clone())
         if cut.is_empty() { .None } else { .Some(cut) }
     }
     let route = FlowObject.split_arrow(route_text)
@@ -190,10 +186,7 @@ priv fn FlowObject.parse_transition(text0: str, move span: SourceSpan) -> Option
 priv fn FlowObject.parse_participant(text: str, move span: SourceSpan) -> Option<FlowParticipant> {
     if !text.starts_with("[") { return .None }
     if ExtendedDsl.extract_between(text, '[', ']') is .Some(name) {
-        let close = text.find("]") ?? return .None
-        let rest = std.text.Builder.new()
-        rest.push_str_range(text, close + 1, text.len() - close - 1)
-        let after = std.text.trim(rest.finish())
+        let after = std.text.trim((try std.text.split_once(text, "]")).ok()?.after)
         if after.starts_with("as ") {
             return .Some(FlowParticipant { name, kind: FlowObject.after_prefix(after, "as"), span })
         }
@@ -241,9 +234,7 @@ priv fn FlowObject.parse_call(text: str, move span: SourceSpan) -> Option<FlowCa
         }
     }
     if quote_count < 2 { return .None }
-    let restb = std.text.Builder.new()
-    restb.push_str_range(text, rest_start + 1, text.len() - rest_start - 1)
-    let rest = std.text.trim(restb.finish())
+    let rest = std.text.trim(text[(rest_start + 1)..text.len()].clone())
     let result_parts = std.text.split(rest, "->")
     let args0 = std.text.trim(std.text.replace(result_parts[0], "with", ""))
     let arguments: Option<str> = if args0.is_empty() { .None } else { .Some(args0) }

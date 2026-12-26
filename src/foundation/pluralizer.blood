@@ -111,61 +111,12 @@ pub fn Pluralizer.rules() -> Vec<PluralRule> {
     rules
 }
 
-/// Expands a `$N` template against one match: absent or unmatched
-/// capture groups expand to the empty string.
-priv fn Pluralizer.expand(template: str, m: regex_builder.Match, hay: str) -> str {
-    let out = std.text.Builder.new()
-    let bytes = std.bytes.of_str(template)
-    let n = bytes.len()
-    let i: u64 = 0
-    while i < n {
-        let c = bytes[i]
-        if c == '$' && i + 1 < n {
-            let d = bytes[i + 1]
-            if d >= '0' && d <= '9' {
-                let gidx: u64 = (d - '0').to_u64()
-                if gidx == 0 {
-                    let sp = m.span()
-                    out.push_str_range(hay, sp.lo, sp.hi - sp.lo)
-                } else if m.group_span(gidx) is .Some(sp) {
-                    out.push_str_range(hay, sp.lo, sp.hi - sp.lo)
-                }
-                i = i + 2
-                continue
-            }
-        }
-        out.push_byte(c)
-        i = i + 1
-    }
-    out.finish()
-}
-
-/// Global regex replacement of all non-overlapping matches in `input`.
-priv fn Pluralizer.replace_all(rx: regex_builder.Regex, template: str, input: str) -> str {
-    let matches = rx.find_all(input)
-    if matches.len() == 0 { return input.clone() }
-    let out = std.text.Builder.new()
-    let cursor: u64 = 0
-    for m in matches {
-        let sp = m.span()
-        if sp.lo > cursor {
-            out.push_str_range(input, cursor, sp.lo - cursor)
-        }
-        out.push_str(Pluralizer.expand(template, m, input))
-        cursor = sp.hi
-    }
-    if cursor < input.len() {
-        out.push_str_range(input, cursor, input.len() - cursor)
-    }
-    out.finish()
-}
-
 /// Applies one rule; yields a new string only when the replacement output
 /// differs from the input.
 priv fn Pluralizer.apply_rule(pattern: str, template: str, word: str) -> Option<str> {
     let options = regex_builder.Options { case_insensitive: true }
     if (try regex_builder.raw(pattern).compile_with(options)).ok() is .Some(rx) {
-        let replaced = Pluralizer.replace_all(rx, template, word)
+        let replaced = rx.replace_all_template(word, template)
         if replaced != word { return .Some(replaced) }
     }
     .None

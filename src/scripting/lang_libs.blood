@@ -12,18 +12,12 @@ pub struct JavaTypes {}
 @derive(Copy)
 pub struct GraphqlTypes {}
 
-priv fn TemplateText.is_upper(b: u8) -> bool { b >= 'A' && b <= 'Z' }
-priv fn TemplateText.is_lower(b: u8) -> bool { b >= 'a' && b <= 'z' }
-priv fn TemplateText.is_digit(b: u8) -> bool { b >= '0' && b <= '9' }
-priv fn TemplateText.is_alpha(b: u8) -> bool { TemplateText.is_upper(b) || TemplateText.is_lower(b) }
-priv fn TemplateText.lower_byte(b: u8) -> u8 { if TemplateText.is_upper(b) { b + 32u8 } else { b } }
-
 pub fn TemplateText.upper_first(s: str) -> str {
     if s.is_empty() { return "" }
     let bytes = std.bytes.of_str(s)
     let out = std.bytes.Bytes.new()
     let first = bytes[0]
-    if TemplateText.is_lower(first) { out.push_byte(first - 32u8) } else { out.push_byte(first) }
+    out.push_byte(std.text.ascii_upper(first))
     for i in 1..s.len() { out.push_byte(bytes[i]) }
     out.to_str() ?? s.clone()
 }
@@ -32,7 +26,7 @@ pub fn TemplateText.lower_first(s: str) -> str {
     if s.is_empty() { return "" }
     let bytes = std.bytes.of_str(s)
     let out = std.bytes.Bytes.new()
-    out.push_byte(TemplateText.lower_byte(bytes[0]))
+    out.push_byte(std.text.ascii_lower(bytes[0]))
     for i in 1..s.len() { out.push_byte(bytes[i]) }
     out.to_str() ?? s.clone()
 }
@@ -42,8 +36,8 @@ pub fn TemplateText.capitalise_words(s: str) -> str {
     let out = std.bytes.Bytes.new()
     let boundary = true
     for b in bytes {
-        if TemplateText.is_alpha(b) {
-            if boundary { out.push_byte(if TemplateText.is_lower(b) { b - 32u8 } else { b }) } else { out.push_byte(TemplateText.lower_byte(b)) }
+        if std.text.is_ascii_alpha(b) {
+            if boundary { out.push_byte(std.text.ascii_upper(b)) } else { out.push_byte(std.text.ascii_lower(b)) }
             boundary = false
         } else {
             out.push_byte(b)
@@ -68,7 +62,7 @@ pub fn TemplateText.normalize_for_package_name(s: str) -> str {
     let normalized = if (try regex_builder.raw("[^A-Za-z_.0-9]+").compile()).ok() is .Some(rx) {
         rx.replace_all(spaced, "_")
     } else { spaced }
-    if !normalized.is_empty() && TemplateText.is_digit(std.bytes.of_str(normalized)[0]) { "value${normalized}" } else { normalized }
+    if !normalized.is_empty() && std.text.is_ascii_digit(std.bytes.of_str(normalized)[0]) { "value${normalized}" } else { normalized }
 }
 
 priv fn TemplateText.replace_camel_boundaries(s: str, pattern: str, template: str) -> str {

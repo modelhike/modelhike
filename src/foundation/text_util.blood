@@ -3,28 +3,8 @@ namespace modelhike
 @derive(Copy)
 pub struct TextUtil {}
 
-priv fn TextUtil.is_upper(b: u8) -> bool {
-    b >= 'A' && b <= 'Z'
-}
-
-priv fn TextUtil.is_lower(b: u8) -> bool {
-    b >= 'a' && b <= 'z'
-}
-
-priv fn TextUtil.is_digit(b: u8) -> bool {
-    b >= '0' && b <= '9'
-}
-
 priv fn TextUtil.is_alnum(b: u8) -> bool {
-    TextUtil.is_upper(b) || TextUtil.is_lower(b) || TextUtil.is_digit(b) || b >= 128u8
-}
-
-priv fn TextUtil.lower_byte(b: u8) -> u8 {
-    if TextUtil.is_upper(b) { b + 32u8 } else { b }
-}
-
-priv fn TextUtil.upper_byte(b: u8) -> u8 {
-    if TextUtil.is_lower(b) { b - 32u8 } else { b }
+    std.text.is_ascii_alnum(b) || b >= 128u8
 }
 
 priv fn TextUtil.words(s: str) -> Vec<str> {
@@ -40,12 +20,12 @@ priv fn TextUtil.words(s: str) -> Vec<str> {
             }
         } else {
             let boundary = cur.len() > 0 && (
-                (TextUtil.is_upper(b) && (
-                    TextUtil.is_lower(bytes[i - 1]) || TextUtil.is_digit(bytes[i - 1]) ||
-                    (i + 1 < bytes.len() && TextUtil.is_lower(bytes[i + 1]) && TextUtil.is_upper(bytes[i - 1]))
+                (std.text.is_ascii_upper(b) && (
+                    std.text.is_ascii_lower(bytes[i - 1]) || std.text.is_ascii_digit(bytes[i - 1]) ||
+                    (i + 1 < bytes.len() && std.text.is_ascii_lower(bytes[i + 1]) && std.text.is_ascii_upper(bytes[i - 1]))
                 )) ||
-                (TextUtil.is_digit(b) && (TextUtil.is_lower(bytes[i - 1]) || TextUtil.is_upper(bytes[i - 1]))) ||
-                (TextUtil.is_upper(b) && TextUtil.is_digit(bytes[i - 1]))
+                (std.text.is_ascii_digit(b) && (std.text.is_ascii_lower(bytes[i - 1]) || std.text.is_ascii_upper(bytes[i - 1]))) ||
+                (std.text.is_ascii_upper(b) && std.text.is_ascii_digit(bytes[i - 1]))
             )
             if boundary {
                 words.push(cur.to_str() ?? "")
@@ -60,34 +40,23 @@ priv fn TextUtil.words(s: str) -> Vec<str> {
     words
 }
 
-priv fn TextUtil.push_lower_word(mut out: std.bytes.Bytes, word: str) {
-    out.push_str(std.text.lower(word))
-}
-
-priv fn TextUtil.push_upper_word(mut out: std.bytes.Bytes, word: str) {
-    out.push_str(std.text.upper(word))
-}
-
 priv fn TextUtil.push_capitalized_word(mut out: std.bytes.Bytes, word: str) {
     let bytes = std.bytes.of_str(word)
     for i in 0..bytes.len() {
-        out.push_byte(if i == 0 { TextUtil.upper_byte(bytes[i]) } else { TextUtil.lower_byte(bytes[i]) })
+        out.push_byte(if i == 0 { std.text.ascii_upper(bytes[i]) } else { std.text.ascii_lower(bytes[i]) })
     }
 }
 
 /// Byte-range slicing helper shared by parsers and template modifiers.
 pub fn TextUtil.slice(s: str, from: u64, to: u64) -> str {
-    let out = std.text.Builder.new()
-    if from < to { out.push_str_range(s, from, to - from) }
-    out.finish()
+    let hi = std.num.min(to, s.len())
+    if from < hi { s[from..hi].clone() } else { "" }
 }
 
 /// Slices from byte offset `from` through the end, returning empty when the
 /// offset is beyond the input.
 pub fn TextUtil.slice_from(s: str, from: u64) -> str {
-    let out = std.text.Builder.new()
-    if from < s.len() { out.push_str_range(s, from, s.len() - from) }
-    out.finish()
+    if from < s.len() { s[from..s.len()].clone() } else { "" }
 }
 
 pub fn TextUtil.to_camel(s: str) -> str {
@@ -95,7 +64,7 @@ pub fn TextUtil.to_camel(s: str) -> str {
     let out = std.bytes.Bytes.new()
     for i in 0..words.len() {
         if i == 0 {
-            TextUtil.push_lower_word(mut out, words[i])
+            out.push_str(std.text.lower(words[i]))
         } else {
             TextUtil.push_capitalized_word(mut out, words[i])
         }
@@ -112,63 +81,32 @@ pub fn TextUtil.to_pascal(s: str) -> str {
     out.to_str() ?? ""
 }
 
-priv fn TextUtil.join_words(s: str, sep: u8, upper: bool) -> str {
-    let words = TextUtil.words(s)
-    let out = std.bytes.Bytes.new()
-    for i in 0..words.len() {
-        if i > 0 { out.push_byte(sep) }
-        if upper {
-            TextUtil.push_upper_word(mut out, words[i])
-        } else {
-            TextUtil.push_lower_word(mut out, words[i])
-        }
-    }
-    out.to_str() ?? ""
+priv fn TextUtil.join_words(s: str, sep: str, upper: bool) -> str {
+    std.text.join(TextUtil.words(s).map(|w| if upper { std.text.upper(w) } else { std.text.lower(w) }), sep)
 }
 
 pub fn TextUtil.to_snake(s: str) -> str {
-    TextUtil.join_words(s, '_', false)
+    TextUtil.join_words(s, "_", false)
 }
 
 pub fn TextUtil.to_kebab(s: str) -> str {
-    TextUtil.join_words(s, '-', false)
+    TextUtil.join_words(s, "-", false)
 }
 
 pub fn TextUtil.to_upper_snake(s: str) -> str {
-    TextUtil.join_words(s, '_', true)
-}
-
-priv fn TextUtil.first_char_len(bytes: [u8]) -> u64 {
-    if bytes.is_empty() { return 0 }
-    let b = bytes[0]
-    if b < 0x80u8 { return 1 }
-    if b < 0xe0u8 { return 2 }
-    if b < 0xf0u8 { return 3 }
-    4
+    TextUtil.join_words(s, "_", true)
 }
 
 pub fn TextUtil.capitalize_first(s: str) -> str {
-    let bytes = std.bytes.of_str(s)
-    if bytes.is_empty() { return "" }
-    let n = TextUtil.first_char_len(bytes)
-    let out = std.bytes.Bytes.with_capacity(bytes.len())
-    out.push_str(std.text.upper(s[0..n]))
-    for i in n..bytes.len() {
-        out.push_byte(bytes[i])
-    }
-    out.to_str() ?? ""
+    if s.is_empty() { return "" }
+    let n = std.text.decode_char(s, 0).len
+    "${std.text.upper(s[0..n])}${s[n..s.len()]}"
 }
 
 pub fn TextUtil.lowercase_first(s: str) -> str {
-    let bytes = std.bytes.of_str(s)
-    if bytes.is_empty() { return "" }
-    let n = TextUtil.first_char_len(bytes)
-    let out = std.bytes.Bytes.with_capacity(bytes.len())
-    out.push_str(std.text.lower(s[0..n]))
-    for i in n..bytes.len() {
-        out.push_byte(bytes[i])
-    }
-    out.to_str() ?? ""
+    if s.is_empty() { return "" }
+    let n = std.text.decode_char(s, 0).len
+    "${std.text.lower(s[0..n])}${s[n..s.len()]}"
 }
 
 pub fn TextUtil.pluralize(s: str) -> str {

@@ -43,26 +43,28 @@ pub enum OperatorKind {
 
 pub fn OperatorKind.parse(text0: str) -> Option<OperatorKind> {
     let text = std.text.lower(text0)
-    if text == "and" || text == "&&" { return .Some(.And) }
-    if text == "or" || text == "||" { return .Some(.Or) }
-    if text == "==" { return .Some(.Eq) }
-    if text == "!=" { return .Some(.NotEq) }
-    if text == "<" { return .Some(.Lt) }
-    if text == "<=" { return .Some(.Le) }
-    if text == ">" { return .Some(.Gt) }
-    if text == ">=" { return .Some(.Ge) }
-    if text == "in" { return .Some(.In) }
-    if text == "not-in" { return .Some(.NotIn) }
-    if text == "contains" { return .Some(.Contains) }
-    if text == "starts-with" { return .Some(.StartsWith) }
-    if text == "ends-with" { return .Some(.EndsWith) }
-    if text == "matches" { return .Some(.Matches) }
-    if text == "+" { return .Some(.Add) }
-    if text == "-" { return .Some(.Sub) }
-    if text == "*" { return .Some(.Mul) }
-    if text == "/" { return .Some(.Div) }
-    if text == "not" || text == "!" { return .Some(.Not) }
-    .None
+    match text {
+        "and" | "&&" => .Some(.And),
+        "or" | "||" => .Some(.Or),
+        "==" => .Some(.Eq),
+        "!=" => .Some(.NotEq),
+        "<" => .Some(.Lt),
+        "<=" => .Some(.Le),
+        ">" => .Some(.Gt),
+        ">=" => .Some(.Ge),
+        "in" => .Some(.In),
+        "not-in" => .Some(.NotIn),
+        "contains" => .Some(.Contains),
+        "starts-with" => .Some(.StartsWith),
+        "ends-with" => .Some(.EndsWith),
+        "matches" => .Some(.Matches),
+        "+" => .Some(.Add),
+        "-" => .Some(.Sub),
+        "*" => .Some(.Mul),
+        "/" => .Some(.Div),
+        "not" | "!" => .Some(.Not),
+        _ => .None,
+    }
 }
 
 pub struct ExpressionToken {
@@ -76,7 +78,7 @@ pub fn ExpressionToken.new(kind: ExpressionTokenKind, text: str) -> ExpressionTo
 
 priv fn TemplateExpressions.space(b: u8) -> bool { b == ' ' || b == '\t' || b == '\r' || b == '\n' }
 priv fn TemplateExpressions.identish(b: u8) -> bool {
-    (b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z') || (b >= '0' && b <= '9') || b == '_' || b == '.' || b == '@' || b == '#'
+    std.text.is_ascii_alnum(b) || b == '_' || b == '.' || b == '@' || b == '#'
 }
 
 priv fn TemplateExpressions.consume_balanced_array(text: str, start: u64) -> u64 {
@@ -147,7 +149,7 @@ priv fn TemplateExpressions.emit_word_segment(segment: str, mut tokens: Vec<Expr
         if b == '&' && i + 1 < segment.len() && bytes[i + 1] == '&' {
             tokens.push(ExpressionToken.new(.Value, "&&")); i += 2; continue
         }
-        if b == '-' && !(i + 1 < segment.len() && bytes[i + 1] >= '0' && bytes[i + 1] <= '9') {
+        if b == '-' && !(i + 1 < segment.len() && std.text.is_ascii_digit(bytes[i + 1])) {
             let prev_ident = i > 0 && TemplateExpressions.identish(bytes[i - 1])
             let next_ident = i + 1 < segment.len() && TemplateExpressions.identish(bytes[i + 1])
             if prev_ident && next_ident {
@@ -241,7 +243,7 @@ pub fn ExpressionParser.take(mut p: ExpressionParser) -> Option<ExpressionToken>
 }
 
 priv fn TemplateExpressions.is_op_token(t: ExpressionToken, op: str) -> bool {
-    t.kind == .Value && std.text.lower(t.text) == std.text.lower(op)
+    t.kind == .Value && std.text.eq_ignore_ascii_case(t.text, op)
 }
 
 priv fn TemplateExpressions.precedence(op: OperatorKind) -> u64 {
@@ -301,18 +303,8 @@ priv fn TemplateExpressions.apply_infix(op: OperatorKind, move lhs: TemplateValu
         }
     }
     if op == .Add || op == .Sub || op == .Mul || op == .Div {
-        let lhs_num = TemplateExpressions.operand_is_numeric(lhs)
-        let rhs_num = TemplateExpressions.operand_is_numeric(rhs)
-        if !lhs_num && !rhs_num {
-            ctx.diagnostics.push("Operator '${op.as_str()}' cannot be applied to (${lhs.type_name()}, ${rhs.type_name()}). Expected one of: (Int, Int), (Double, Double).")
-            return .Null
-        }
-        if !lhs_num {
-            ctx.diagnostics.push("Operator '${op.as_str()}' cannot be applied: left-hand side has unexpected type '${lhs.type_name()}'.")
-            return .Null
-        }
-        if !rhs_num {
-            ctx.diagnostics.push("Operator '${op.as_str()}' cannot be applied: right-hand side has unexpected type '${rhs.type_name()}'.")
+        if !TemplateExpressions.numeric_pair(lhs, rhs) {
+            TemplateExpressions.infix_type_error(op, lhs, rhs, mut ctx)
             return .Null
         }
     }
@@ -366,8 +358,7 @@ priv fn TemplateExpressions.apply_infix(op: OperatorKind, move lhs: TemplateValu
                     return .Bool(false)
                 }
             }
-            let hit = false
-            for item in items { if lhs.equals(item) { hit = true } }
+            let hit = items.any(|item| lhs.equals(item))
             return .Bool(if op == .In { hit } else { !hit })
         }
         return .Bool(false)
@@ -377,7 +368,7 @@ priv fn TemplateExpressions.apply_infix(op: OperatorKind, move lhs: TemplateValu
     if op == .EndsWith { return .Bool(lhs.to_display_str().ends_with(rhs.to_display_str())) }
     if op == .Matches {
         if (try regex_builder.raw(rhs.to_display_str()).compile()).ok() is .Some(rx) {
-            return .Bool(!rx.find_all(lhs.to_display_str()).is_empty())
+            return .Bool(rx.is_match(lhs.to_display_str()))
         }
         return .Bool(false)
     }

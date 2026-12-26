@@ -1,19 +1,5 @@
 namespace modelhike
 
-priv fn C4System.split_once_byte(s: str, wanted: u8) -> Option<(str, str)> {
-    let bytes = std.bytes.of_str(s)
-    for i in 0..s.len() {
-        if bytes[i] == wanted {
-            let left = std.text.Builder.new()
-            left.push_str_range(s, 0, i)
-            let right = std.text.Builder.new()
-            right.push_str_range(s, i + 1, s.len() - i - 1)
-            return .Some((left.finish(), right.finish()))
-        }
-    }
-    .None
-}
-
 @derive(Eq, Show)
 pub struct InfraProperty {
     pub key: str,
@@ -52,7 +38,7 @@ pub fn InfraNodeParser.can_parse(parser: LineParser) -> bool {
     if line.is_empty() || SystemParser.is_system_fence(line) { return false }
     let bytes = std.bytes.of_str(line)
     let first = bytes[0]
-    if !((first >= 'A' && first <= 'Z') || (first >= 'a' && first <= 'z') || first == '_') { return false }
+    if !(std.text.is_ascii_alpha(first) || first == '_') { return false }
     LineParser.has_only(parser.lookahead_line(1), '+')
 }
 
@@ -73,7 +59,9 @@ pub fn InfraNodeParser.parse(mut parser: LineParser) -> Option<InfraNode> {
             let line = std.text.trim(parser.current_line())
             if line.is_empty() || SystemParser.is_system_fence(line) || line.starts_with("+") { break }
             if line.starts_with("//") { parser.skip_line(); continue }
-            if C4System.split_once_byte(line, '=') is .Some((key, value)) {
+            if (try std.text.split_once(line, "=")).ok() is .Some(parts) {
+                let key = parts.before
+                let value = parts.after
                 let key_trimmed = std.text.trim(key)
                 if key_trimmed.is_empty() { break }
                 node.properties.push(InfraProperty { key: key_trimmed, value: std.text.trim(value) })
@@ -154,9 +142,7 @@ pub fn VirtualGroupParser.parse(mut parser: LineParser) -> Option<VirtualGroup> 
     if !VirtualGroupParser.is_opening_fence(parser.current_line()) { return .None }
     let span = parser.current_span(0)
     let (header, inline_desc) = ParserUtil.extract_inline_description(parser.current_line())
-    let out = std.text.Builder.new()
-    if header.len() > 4 { out.push_str_range(header, 4, header.len() - 4) }
-    let body = std.text.trim(out.finish())
+    let body = std.text.trim((try std.text.strip_prefix(header, "+---")).ok() ?? "")
     let group_name = ""
     let tags = Vec.new<Tag>()
     let technical_implications = Vec.new<str>()
@@ -185,15 +171,12 @@ pub fn VirtualGroupParser.parse(mut parser: LineParser) -> Option<VirtualGroup> 
         }
         if !trimmed.starts_with("|") { break }
         let stripped0 = std.text.trim_start(trimmed)
-        let body_out = std.text.Builder.new()
-        if stripped0.len() > 1 {
-            if stripped0.starts_with("| ") {
-                body_out.push_str_range(stripped0, 2, stripped0.len() - 2)
-            } else {
-                body_out.push_str_range(stripped0, 1, stripped0.len() - 1)
-            }
-        }
-        body_lines.push(body_out.finish())
+        let body = if stripped0.len() > 1 && stripped0.starts_with("| ") {
+            (try std.text.strip_prefix(stripped0, "| ")).ok() ?? ""
+        } else if stripped0.len() > 1 {
+            (try std.text.strip_prefix(stripped0, "|")).ok() ?? ""
+        } else { "" }
+        body_lines.push(body)
         parser.skip_line()
     }
     let sub_parser = LineParser.new("${parser.file.clone()}/group-${group.name}", std.text.join(body_lines, "\n"))

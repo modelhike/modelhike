@@ -105,11 +105,7 @@ pub fn FlatLogicLineData.close_line(kind: str, depth: u64, parent_kind: str) -> 
 }
 
 pub fn FlatLogicLineData.indent(line: FlatLogicLineData) -> str {
-    let out = std.text.Builder.new()
-    for _ in 0..line.depth {
-        out.push_str("    ")
-    }
-    out.finish()
+    std.text.repeat("    ", line.depth)
 }
 
 /// Tagged dynamic template value. Model objects are represented by arena IDs,
@@ -179,11 +175,7 @@ pub fn TemplateValue.to_display_str(v: TemplateValue) -> str {
         .Int(i) => "${i}",
         .Float(f) => TemplateValue.float_str(f),
         .Str(s) => s.clone(),
-        .List(items) => {
-            let parts = Vec.new<str>()
-            for item in items { parts.push(item.to_display_str()) }
-            std.text.join(parts, ", ")
-        },
+        .List(items) => std.text.join(items.map(|item| item.to_display_str()), ", "),
         .Map(_) => "[object]",
         .SystemRef(_) => "[system]",
         .ContainerRef(_) => "[container]",
@@ -302,9 +294,7 @@ pub fn TemplateValue.list(move items: Vec<TemplateValue>) -> TemplateValue {
 /// Converts plain strings into a template list without requiring callers to
 /// repeat the `.Str` wrapping loop.
 pub fn TemplateValue.str_list(move values: Vec<str>) -> TemplateValue {
-    let items = Vec.new<TemplateValue>()
-    for value in values { items.push(.Str(value.clone())) }
-    .List(items)
+    .List(values.map(|value| .Str(value.clone())))
 }
 
 pub fn TemplateValue.map() -> TemplateValue {

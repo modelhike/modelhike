@@ -65,7 +65,7 @@ priv fn RefEmitter.compile_expr(e: Expr, ir: SemanticIr, field_types: std.Map<st
         },
         .LitNull => "",
         .Field(name) => {
-            if field_types.lookup_str(name) is .Some(_) { return "s.${name}" }
+            if field_types.contains_str(name) { return "s.${name}" }
             ""
         },
         .Input(name) => "ref_input_${name}(cmd, env, s.${name})",
@@ -80,20 +80,12 @@ priv fn RefEmitter.compile_expr(e: Expr, ir: SemanticIr, field_types: std.Map<st
             let left = RefEmitter.compile_expr(operands[0].clone(), ir, field_types)
             let right = RefEmitter.compile_expr(operands[1].clone(), ir, field_types)
             if left.is_empty() || right.is_empty() { return "" }
-            match op {
-                .Eq => "((${left}) == (${right}))",
-                .Ne => "((${left}) != (${right}))",
-                .Lt => "((${left}) < (${right}))",
-                .Le => "((${left}) <= (${right}))",
-                .Gt => "((${left}) > (${right}))",
-                .Ge => "((${left}) >= (${right}))",
-                .And => "((${left}) && (${right}))",
-                .Or => "((${left}) || (${right}))",
-                .Add => "((${left}) + (${right}))",
-                .Sub => "((${left}) - (${right}))",
-                .Mul => "((${left}) * (${right}))",
-                .Div => "((${left}) / (${right}))",
+            let symbol = match op {
+                .And => "&&",
+                .Or => "||",
+                _ => op.symbol(),
             }
+            "((${left}) ${symbol} (${right}))"
         },
         _ => "",
     }
@@ -135,16 +127,7 @@ priv fn RefEmitSink.close(mut sink: RefEmitSink) {
 
 priv fn RefEmitter.roles_guard(roles: Vec<str>) -> str {
     if roles.is_empty() { return "" }
-    let out = std.text.Builder.new()
-    for i in 0..roles.len() {
-        if i > 0 { out.push_str(" || ") }
-        if roles[i] == "any" {
-            out.push_str("true")
-        } else {
-            out.push_str("role == \"${roles[i]}\"")
-        }
-    }
-    out.finish()
+    std.text.join(roles.map(|role| if role == "any" { "true" } else { "role == \"${role}\"" }), " || ")
 }
 
 /// Emits the reference module for one IR. `prefix` namespaces all emitted

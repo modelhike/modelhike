@@ -15,7 +15,7 @@ pub fn SystemId.index(id: SystemId) -> u64 {
 }
 
 pub fn SystemId.is_valid(id: SystemId) -> bool {
-    id.value < 18446744073709551615u64
+    id.value < std.u64.MAX
 }
 
 
@@ -33,7 +33,7 @@ pub fn VirtualGroupId.index(id: VirtualGroupId) -> u64 {
 }
 
 pub fn VirtualGroupId.is_valid(id: VirtualGroupId) -> bool {
-    id.value < 18446744073709551615u64
+    id.value < std.u64.MAX
 }
 
 
@@ -51,7 +51,7 @@ pub fn InfraNodeId.index(id: InfraNodeId) -> u64 {
 }
 
 pub fn InfraNodeId.is_valid(id: InfraNodeId) -> bool {
-    id.value < 18446744073709551615u64
+    id.value < std.u64.MAX
 }
 
 
@@ -69,7 +69,7 @@ pub fn ContainerId.index(id: ContainerId) -> u64 {
 }
 
 pub fn ContainerId.is_valid(id: ContainerId) -> bool {
-    id.value < 18446744073709551615u64
+    id.value < std.u64.MAX
 }
 
 
@@ -87,7 +87,7 @@ pub fn ModuleId.index(id: ModuleId) -> u64 {
 }
 
 pub fn ModuleId.is_valid(id: ModuleId) -> bool {
-    id.value < 18446744073709551615u64
+    id.value < std.u64.MAX
 }
 
 
@@ -105,7 +105,7 @@ pub fn EntityId.index(id: EntityId) -> u64 {
 }
 
 pub fn EntityId.is_valid(id: EntityId) -> bool {
-    id.value < 18446744073709551615u64
+    id.value < std.u64.MAX
 }
 
 
@@ -123,7 +123,7 @@ pub fn DtoId.index(id: DtoId) -> u64 {
 }
 
 pub fn DtoId.is_valid(id: DtoId) -> bool {
-    id.value < 18446744073709551615u64
+    id.value < std.u64.MAX
 }
 
 
@@ -141,7 +141,7 @@ pub fn FlowId.index(id: FlowId) -> u64 {
 }
 
 pub fn FlowId.is_valid(id: FlowId) -> bool {
-    id.value < 18446744073709551615u64
+    id.value < std.u64.MAX
 }
 
 
@@ -159,7 +159,7 @@ pub fn RulesId.index(id: RulesId) -> u64 {
 }
 
 pub fn RulesId.is_valid(id: RulesId) -> bool {
-    id.value < 18446744073709551615u64
+    id.value < std.u64.MAX
 }
 
 
@@ -177,7 +177,7 @@ pub fn UiViewId.index(id: UiViewId) -> u64 {
 }
 
 pub fn UiViewId.is_valid(id: UiViewId) -> bool {
-    id.value < 18446744073709551615u64
+    id.value < std.u64.MAX
 }
 
 
@@ -195,7 +195,7 @@ pub fn PrintableId.index(id: PrintableId) -> u64 {
 }
 
 pub fn PrintableId.is_valid(id: PrintableId) -> bool {
-    id.value < 18446744073709551615u64
+    id.value < std.u64.MAX
 }
 
 
@@ -213,7 +213,7 @@ pub fn ConfigId.index(id: ConfigId) -> u64 {
 }
 
 pub fn ConfigId.is_valid(id: ConfigId) -> bool {
-    id.value < 18446744073709551615u64
+    id.value < std.u64.MAX
 }
 
 
@@ -231,7 +231,7 @@ pub fn HierarchyId.index(id: HierarchyId) -> u64 {
 }
 
 pub fn HierarchyId.is_valid(id: HierarchyId) -> bool {
-    id.value < 18446744073709551615u64
+    id.value < std.u64.MAX
 }
 
 
@@ -249,7 +249,7 @@ pub fn AgentId.index(id: AgentId) -> u64 {
 }
 
 pub fn AgentId.is_valid(id: AgentId) -> bool {
-    id.value < 18446744073709551615u64
+    id.value < std.u64.MAX
 }
 
 
@@ -267,5 +267,5 @@ pub fn ApiId.index(id: ApiId) -> u64 {
 }
 
 pub fn ApiId.is_valid(id: ApiId) -> bool {
-    id.value < 18446744073709551615u64
+    id.value < std.u64.MAX
 }

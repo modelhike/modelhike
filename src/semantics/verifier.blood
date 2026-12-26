@@ -104,22 +104,6 @@ pub fn FiniteExploration.encode_state(state: DomainState) -> str {
     out.finish()
 }
 
-priv fn FiniteExploration.split_once(text: str, at: u64) -> (str, str) {
-    let head_b = std.text.Builder.new()
-    head_b.push_str_range(text, 0, at)
-    let tail_b = std.text.Builder.new()
-    if at + 1 < text.len() { tail_b.push_str_range(text, at + 1, text.len() - at - 1) }
-    (head_b.finish(), tail_b.finish())
-}
-
-priv fn FiniteExploration.find(text: str, needle: u8) -> Option<u64> {
-    let bytes = std.bytes.of_str(text)
-    for i in 0..text.len() {
-        if bytes[i] == needle { return .Some(i) }
-    }
-    .None
-}
-
 /// Decodes one canonical exploration key back into an interpreter state.
 /// Inverse of `FiniteExploration.encode_state` for the documented value alphabet.
 pub fn FiniteExploration.decode_state(key: str) -> DomainState {
@@ -130,8 +114,9 @@ pub fn FiniteExploration.decode_state(key: str) -> DomainState {
         if !flow_part.is_empty() {
             for pair in std.text.split(flow_part, ",") {
                 if pair.is_empty() { continue }
-                if FiniteExploration.find(pair, '>') is .Some(at) {
-                    let (name, value) = FiniteExploration.split_once(pair, at)
+                if (try std.text.split_once(pair, ">")).ok() is .Some(parts) {
+                    let name = parts.before
+                    let value = parts.after
                     if !name.is_empty() { state.lifecycles.insert(name.clone(), value.clone()) }
                 }
             }
@@ -142,25 +127,16 @@ pub fn FiniteExploration.decode_state(key: str) -> DomainState {
         if !val_part.is_empty() {
             for pair in std.text.split(val_part, ",") {
                 if pair.is_empty() { continue }
-                if FiniteExploration.find(pair, ':') is .Some(at) {
-                    let (name, typed) = FiniteExploration.split_once(pair, at)
+                if (try std.text.split_once(pair, ":")).ok() is .Some(parts) {
+                    let name = parts.before
+                    let typed = parts.after
                     if typed.len() >= 1 {
                         let tag = std.bytes.of_str(typed)[0]
-                        let rest_b = std.text.Builder.new()
-                        if typed.len() > 1 { rest_b.push_str_range(typed, 1, typed.len() - 1) }
-                        let rest = rest_b.finish()
+                        let rest = if typed.len() > 1 { typed[1..typed.len()].clone() } else { "" }
                         if tag == 'i' {
-                            let value: i64 = 0
-                            let negative = rest.len() > 0 && std.bytes.of_str(rest)[0] == '-'
-                            let digits = if negative {
-                                let b = std.text.Builder.new()
-                                if rest.len() > 1 { b.push_str_range(rest, 1, rest.len() - 1) }
-                                b.finish()
-                            } else { rest.clone() }
-                            for ch in std.bytes.of_str(digits) {
-                                if ch >= '0' && ch <= '9' { value = value * 10 + (ch - '0').to_i64() }
+                            if (try std.text.parse_i64(rest)).ok() is .Some(value) {
+                                state.values.insert(name.clone(), .Int(value))
                             }
-                            state.values.insert(name.clone(), .Int(if negative { 0 - value } else { value }))
                         } else if tag == 'b' {
                             state.values.insert(name.clone(), .Bool(rest == "1"))
                         } else if tag == 's' {
@@ -210,8 +186,7 @@ pub fn FiniteExploration.input_combos(bounds: Vec<DomainBound>) -> Vec<Vec<i64>>
         for combo in combos {
             let value = bound.lo
             while value <= bound.hi {
-                let extended = Vec.new<i64>()
-                for existing in combo { extended.push(existing) }
+                let extended = combo.clone()
                 extended.push(value)
                 next.push(move extended)
                 value += 1
@@ -259,8 +234,8 @@ pub fn FiniteExploration.action_key(trigger: str, role: str, input_names: Vec<st
 /// source state is live, qualified by role and bounded input assignments.
 pub fn FiniteExploration.actions_for(ir: SemanticIr, state: DomainState, profile: FiniteProfile) -> Vec<IrExplAction> {
     let out = Vec.new<IrExplAction>()
-    let input_names = Vec.new<str>()
-    for bound in profile.domain_bounds { input_names.push(bound.input.clone()) }
+    let input_names = profile.domain_bounds.map(|bound| bound.input.clone())
+    let input_combos = FiniteExploration.input_combos(profile.domain_bounds)
     for flow in ir.flows {
         let current = match state.lifecycles.lookup_str(flow.name) {
             .Some(existing) => existing.clone(),
@@ -269,7 +244,8 @@ pub fn FiniteExploration.actions_for(ir: SemanticIr, state: DomainState, profile
         for transition in flow.transitions {
             if transition.from_state != current { continue }
             for role in FiniteExploration.transition_roles(transition, profile) {
-                for combo in FiniteExploration.input_combos(profile.domain_bounds) {
+                for combo_index in 0..input_combos.len() {
+                    let combo = input_combos[combo_index]
                     out.push(IrExplAction {
                         key: FiniteExploration.action_key(transition.trigger, role, input_names, combo),
                         trigger: transition.trigger.clone(),
@@ -380,22 +356,20 @@ pub fn BfsExplorer.explore(ir: SemanticIr, profile: FiniteProfile) -> BfsResult 
     let model = IrVerifyModel { ir: ir.clone(), profile: profile.clone() }
     let initial = FiniteExploration.initial_state(ir)
     let initial_key = FiniteExploration.encode_state(initial)
-    let visited = std.Map.new<str, u64>()
+    let visited = std.Set.new<str>()
     let parent_keys = std.Map.new<str, str>()
     let parent_actions = std.Map.new<str, str>()
-    let queue = Vec.new<str>()
-    queue.push(initial_key.clone())
-    visited.insert(initial_key.clone(), 0u64)
+    let queue = std.VecDeque.new<str>()
+    queue.push_back(initial_key.clone())
+    visited.insert(initial_key.clone())
     let depths = std.Map.new<str, u64>()
     depths.insert(initial_key.clone(), 0u64)
     let edges: u64 = 0
     let cutoff = false
     let violation_id = ""
     let violation_trace = Vec.new<str>()
-    let head: u64 = 0
-    while head < queue.len() {
-        let key = queue[head].clone()
-        head += 1
+    while !queue.is_empty() {
+        let key = queue.pop_front() ?? break
         let depth = depths.lookup_str(key) ?? 0u64
         if profile.max_depth > 0 && depth >= profile.max_depth { cutoff = true; continue }
         let state = FiniteExploration.decode_state(key)
@@ -410,18 +384,19 @@ pub fn BfsExplorer.explore(ir: SemanticIr, profile: FiniteProfile) -> BfsResult 
                 rev.push(act.clone())
                 if parent_keys.lookup_str(cursor) is .Some(prev) { cursor = prev.clone() } else { break }
             }
-            for i in 0..rev.len() { violation_trace.push(rev[rev.len() - 1 - i].clone()) }
+            rev.reverse()
+            violation_trace.append_move(rev)
         }
         for action in FiniteExploration.actions_for(ir, state, profile) {
             if BfsExplorer.apply(model, state, action) is .Some(next) {
                 edges += 1
                 let next_key = FiniteExploration.encode_state(next)
-                if visited.lookup_str(next_key) is .None {
-                    visited.insert(next_key.clone(), visited.len() + 1)
+                if !visited.contains_str(next_key) {
+                    visited.insert(next_key.clone())
                     depths.insert(next_key.clone(), depth + 1)
                     parent_keys.insert(next_key.clone(), key.clone())
                     parent_actions.insert(next_key.clone(), action.key.clone())
-                    queue.push(next_key.clone())
+                    queue.push_back(next_key.clone())
                     if profile.max_states > 0 && visited.len() >= profile.max_states { cutoff = true }
                 }
             }

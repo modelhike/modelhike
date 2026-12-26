@@ -32,11 +32,11 @@ pub fn SourceSpan.merge(a: SourceSpan, b: SourceSpan) -> SourceSpan {
     }
     SourceSpan {
         file: a.file.clone(),
-        start_byte: if a.start_byte < b.start_byte { a.start_byte } else { b.start_byte },
-        end_byte: if a.end_byte > b.end_byte { a.end_byte } else { b.end_byte },
-        line: if a.line < b.line { a.line } else { b.line },
+        start_byte: std.num.min(a.start_byte, b.start_byte),
+        end_byte: std.num.max(a.end_byte, b.end_byte),
+        line: std.num.min(a.line, b.line),
         col: if a.line <= b.line { a.col } else { b.col },
         line_content: a.line_content.clone(),
-        level: if a.level > b.level { a.level } else { b.level },
+        level: std.num.max(a.level, b.level),
     }
 }

@@ -88,9 +88,7 @@ pub fn PrintableObject.new(givenname: str, move span: SourceSpan) -> PrintableOb
 
 priv fn PrintableObject.after(text: str, prefix: str) -> str {
     if !text.starts_with(prefix) || text.len() < prefix.len() { return text.clone() }
-    let out = std.text.Builder.new()
-    out.push_str_range(text, prefix.len(), text.len() - prefix.len())
-    std.text.trim(out.finish())
+    std.text.trim((try std.text.strip_prefix(text, prefix)).ok() ?? "")
 }
 
 priv fn PrintableObject.parse_section(text: str, move span: SourceSpan) -> PrintableSection {
@@ -100,9 +98,7 @@ priv fn PrintableObject.parse_section(text: str, move span: SourceSpan) -> Print
     let layout = ExtendedDsl.extract_between(name0, '(', ')')
     let name = if layout is .Some(_) {
         let pos = name0.find("(") ?? name0.len()
-        let out = std.text.Builder.new()
-        out.push_str_range(name0, 0, pos)
-        std.text.trim(out.finish())
+        std.text.trim(name0[0..pos].clone())
     } else { name0.clone() }
     PrintableSection { name, layout, rows: Vec.new<DslBodyLine>(), tables: Vec.new<PrintableTable>(), span }
 }

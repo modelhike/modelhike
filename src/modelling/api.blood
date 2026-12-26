@@ -17,17 +17,19 @@ pub enum ApiType {
 
 pub fn ApiType.parse(name0: str) -> ApiType {
     let name = std.text.lower(std.text.trim(name0))
-    if name == "create" { return .Create }
-    if name == "list" { return .List }
-    if name == "get-by-id" || name == "get" { return .GetById }
-    if name == "update" { return .Update }
-    if name == "delete" { return .Delete }
-    if name == "custom-list" { return .CustomList }
-    if name == "custom-get" { return .CustomGet }
-    if name == "custom-logic" { return .CustomLogic }
-    if name == "subscribe" || name == "push-data" { return .PushData }
-    if name == "subscribe-list" || name == "push-datalist" { return .PushDataList }
-    .Unknown
+    match name {
+        "create" => .Create,
+        "list" => .List,
+        "get-by-id" | "get" => .GetById,
+        "update" => .Update,
+        "delete" => .Delete,
+        "custom-list" => .CustomList,
+        "custom-get" => .CustomGet,
+        "custom-logic" => .CustomLogic,
+        "subscribe" | "push-data" => .PushData,
+        "subscribe-list" | "push-datalist" => .PushDataList,
+        _ => .Unknown,
+    }
 }
 
 pub fn ApiType.as_str(t: ApiType) -> str {
@@ -116,13 +118,16 @@ pub fn Api.parse_standard_annotations_full(annotations: Vec<Annotation>, route_p
                     }
                 } else if v == "none" {
                     suppress = true
-                } else if ApiType.parse(v) != .Unknown {
-                    let api = Api.new(ApiType.parse(v), v, span.clone())
-                    api.route_prefix = route_prefix.clone()
-                    out.push(api)
                 } else {
-                    let message = if !annotation.raw_line.is_empty() { "invalid annotation: ${annotation.raw_line}" } else { "invalid annotation: @ apis:: ${raw_value}" }
-                    diagnostics.push(Diagnostic.new(.Error, .Some(DIAGNOSTIC_E615), message, .Some(annotation.span.clone()), Vec.new<DiagnosticSuggestion>()))
+                    let api_type = ApiType.parse(v)
+                    if api_type != .Unknown {
+                        let api = Api.new(api_type, v, span.clone())
+                        api.route_prefix = route_prefix.clone()
+                        out.push(api)
+                    } else {
+                        let message = if !annotation.raw_line.is_empty() { "invalid annotation: ${annotation.raw_line}" } else { "invalid annotation: @ apis:: ${raw_value}" }
+                        diagnostics.push(Diagnostic.new(.Error, .Some(DIAGNOSTIC_E615), message, .Some(annotation.span.clone()), Vec.new<DiagnosticSuggestion>()))
+                    }
                 }
             }
         }
@@ -139,25 +144,25 @@ pub fn Api.parse_custom_line(line0: str, move span: SourceSpan) -> Option<Api> {
     if !original.starts_with("##") { return .None }
     let line = std.text.trim(TextUtil.slice_from(original, 2))
     let options = regex_builder.Options { case_insensitive: true }
-    let conditional_rx = (try ModelRegex.custom_list_api_with_condition().compile_with(options)).ok()
-    let conditional_found: Option<regex_builder.Match> = if conditional_rx is .Some(rx) { rx.whole_match(line) } else { .None }
-    if conditional_found is .Some(m) {
-        let prop1 = if m.group_owned(1, line) is .Some(v) { std.text.trim(v) } else { return .None }
-        let op = if m.group_owned(2, line) is .Some(v) { std.text.trim(v) } else { return .None }
-        let prop2 = if m.group_owned(3, line) is .Some(v) { std.text.trim(v) } else { return .None }
-        let api = Api.new(.CustomList, "list by", move span)
-        api.properties.push(prop1)
-        api.properties.push(prop2)
-        api.condition_and = std.text.lower(op) == "and"
-        return .Some(api)
-    }
-    let single_rx = (try ModelRegex.custom_list_api_single_property().compile_with(options)).ok()
-    let single_found: Option<regex_builder.Match> = if single_rx is .Some(rx) { rx.whole_match(line) } else { .None }
-    if single_found is .Some(m) {
-        if m.group_owned(1, line) is .Some(prop) {
+    if (try ModelRegex.custom_list_api_with_condition().compile_with(options)).ok() is .Some(rx) {
+        if rx.whole_match(line) is .Some(m) {
+            let prop1 = if m.group_owned(1, line) is .Some(v) { std.text.trim(v) } else { return .None }
+            let op = if m.group_owned(2, line) is .Some(v) { std.text.trim(v) } else { return .None }
+            let prop2 = if m.group_owned(3, line) is .Some(v) { std.text.trim(v) } else { return .None }
             let api = Api.new(.CustomList, "list by", move span)
-            api.properties.push(std.text.trim(prop))
+            api.properties.push(prop1)
+            api.properties.push(prop2)
+            api.condition_and = std.text.lower(op) == "and"
             return .Some(api)
+        }
+    }
+    if (try ModelRegex.custom_list_api_single_property().compile_with(options)).ok() is .Some(rx) {
+        if rx.whole_match(line) is .Some(m) {
+            if m.group_owned(1, line) is .Some(prop) {
+                let api = Api.new(.CustomList, "list by", move span)
+                api.properties.push(std.text.trim(prop))
+                return .Some(api)
+            }
         }
     }
     if MethodObject.parse_signature(line, move span.clone()) is .Some(method) {

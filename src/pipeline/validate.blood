@@ -96,20 +96,20 @@ priv fn ValidateModelsPass.duplicate_type_names(mut out: Vec<Diagnostic>, ms: Mo
 }
 
 priv fn ValidateModelsPass.duplicate_members_for_type(mut out: Vec<Diagnostic>, type_name: str, properties: [Property], methods: [MethodObject]) {
-    let seen_props = std.Map.new<str, bool>()
+    let seen_props = std.Set.new<str>()
     for prop in properties {
         if seen_props.contains_str(prop.name) {
             out.push(Diagnostic.new(.Warning, .Some(DIAGNOSTIC_W305), "Duplicate property '${prop.givenname}' in type '${type_name}'.", .Some(prop.span.clone()), Vec.new<DiagnosticSuggestion>()))
         } else {
-            seen_props.insert(prop.name.clone(), true)
+            seen_props.insert_str_view(prop.name)
         }
     }
-    let seen_methods = std.Map.new<str, bool>()
+    let seen_methods = std.Set.new<str>()
     for method in methods {
         if seen_methods.contains_str(method.name) {
             out.push(Diagnostic.new(.Warning, .Some(DIAGNOSTIC_W306), "Duplicate method '${method.givenname}' in type '${type_name}'.", .Some(method.span.clone()), Vec.new<DiagnosticSuggestion>()))
         } else {
-            seen_methods.insert(method.name.clone(), true)
+            seen_methods.insert_str_view(method.name)
         }
     }
 }
@@ -272,10 +272,9 @@ priv fn ValidateModelsPass.remove_first_brace_block(line: str) -> str {
             if depth == 0 { close = i; break }
         }
     }
-    let out = std.text.Builder.new()
-    out.push_str_range(line, 0, open)
-    if close + 1 < line.len() { out.push_str_range(line, close + 1, line.len() - close - 1) }
-    out.finish()
+    let before = line[0..open].clone()
+    let after = if close + 1 < line.len() { line[(close + 1)..line.len()].clone() } else { "" }
+    "${before}${after}"
 }
 
 priv fn ValidateModelsPass.push_e621(mut out: Vec<Diagnostic>, parser: LineParser, tag: str) {
@@ -331,16 +330,12 @@ priv fn ValidateModelsPass.parse_line(raw: str, line_no: u64, sep: bool) -> Opti
         if c == ' ' || c == '\t' { i += 1; continue }
         break
     }
-    let rest_b = std.text.Builder.new()
-    if i < raw.len() { rest_b.push_str_range(raw, i, raw.len() - i) }
-    let rest = rest_b.finish()
+    let rest = if i < raw.len() { raw[i..raw.len()].clone() } else { "" }
     if rest.is_empty() { return .None }
     let is_block = rest.starts_with(">")
     if is_block && n < 1 { return .None }
     let content = if is_block {
-        let cb = std.text.Builder.new()
-        if rest.len() > 1 { cb.push_str_range(rest, 1, rest.len() - 1) }
-        std.text.trim(cb.finish())
+        std.text.trim(if rest.len() > 1 { rest[1..rest.len()].clone() } else { "" })
     } else {
         rest.clone()
     }
@@ -548,9 +543,7 @@ priv fn ValidateModelsPass.e618_file(file: ModelSourceFile) -> Option<Diagnostic
 priv fn ValidateModelsPass.strip_pipe(line0: str) -> str {
     let line = std.text.trim(line0)
     if !line.starts_with("|") { return line }
-    let rest = std.text.Builder.new()
-    if line.len() > 1 { rest.push_str_range(line, 1, line.len() - 1) }
-    std.text.trim(rest.finish())
+    std.text.trim((try std.text.strip_prefix(line, "|")).ok() ?? "")
 }
 
 /// Scans system regions for virtual-group body shape (`W621`) and infra node
@@ -601,9 +594,7 @@ priv fn ValidateModelsPass.system_regions(mut out: Vec<Diagnostic>, file: ModelS
             }
         } else if in_system && is_opening {
             group_depth = 1
-            let name_part = std.text.Builder.new()
-            if stripped.len() > 4 { name_part.push_str_range(stripped, 4, stripped.len() - 4) }
-            let meta = std.text.trim(name_part.finish())
+            let meta = std.text.trim((try std.text.strip_prefix(stripped, "+---")).ok() ?? "")
             group_name = meta.clone()
             i += 1
             continue
@@ -613,7 +604,7 @@ priv fn ValidateModelsPass.system_regions(mut out: Vec<Diagnostic>, file: ModelS
             if LineParser.has_only(next_stripped, '+') && !stripped.starts_with("+") {
                 let bytes = std.bytes.of_str(stripped)
                 let first = if stripped.is_empty() { 32u8 } else { bytes[0] }
-                let starts_ok = (first >= 'A' && first <= 'Z') || (first >= 'a' && first <= 'z') || first == '_'
+                let starts_ok = std.text.is_ascii_alpha(first) || first == '_'
                 if !starts_ok {
                     let span = SourceSpan { file: file.identifier.clone(), start_byte: 0, end_byte: 0, line: i + 1, col: 1, line_content: raw.clone(), level: 0 }
                     out.push(Diagnostic.new(.Warning, .Some(DIAGNOSTIC_W620), "Infra node header '${trimmed}' could not be parsed — name must start with a letter.", .Some(move span), Vec.new<DiagnosticSuggestion>()))
@@ -890,9 +881,7 @@ pub fn ValidateModelsPass.api_annotation_values(mut out: Vec<Diagnostic>, ms: Mo
 /// property lookup.
 priv fn ValidateModelsPass.has_prop(properties: [Property], raw_prop0: str) -> bool {
     let raw_prop = if raw_prop0.ends_with("[]") && raw_prop0.len() > 2 {
-        let b = std.text.Builder.new()
-        b.push_str_range(raw_prop0, 0, raw_prop0.len() - 2)
-        std.text.trim(b.finish())
+        std.text.trim((try std.text.strip_suffix(raw_prop0, "[]")).ok() ?? "")
     } else { std.text.trim(raw_prop0) }
     let wanted = std.text.lower(raw_prop)
     let normalized_wanted = std.text.lower(ParserUtil.normalize_for_variable_name(raw_prop))
@@ -938,15 +927,15 @@ priv fn ValidateModelsPass.collect_invalid_annotation_lines(mut out: Vec<Diagnos
         ValidateModelsPass.invalid_mapping_annotations(mut local, dto.annotations)
         for section in dto.attached_sections { ValidateModelsPass.invalid_mapping_annotations(mut local, section.annotations) }
     }
-    let seen = Vec.new<str>()
+    let seen = std.Set.new<str>()
     for d in local {
         let code = if d.code is .Some(c) { c.clone() } else { "" }
         let file = if d.source is .Some(span) { span.file.clone() } else { "" }
         let line: u64 = if d.source is .Some(span) { span.line } else { 0 }
         let col: u64 = if d.source is .Some(span) { span.col } else { 0 }
         let key = "${code}|${d.message}|${file}|${line}|${col}"
-        if !seen.contains(key) {
-            seen.push(key)
+        if !seen.contains_str(key) {
+            seen.insert_str_view(key)
             out.push(d.clone())
         }
     }
@@ -976,11 +965,8 @@ priv fn ValidateModelsPass.invalid_mapping_annotations(mut out: Vec<Diagnostic>,
 }
 
 priv fn ValidateModelsPass.after_first(text: str, needle: str) -> str {
-    if (try text.find(needle)).ok() is .Some(at) {
-        let out = std.text.Builder.new()
-        let start = at + needle.len()
-        if start < text.len() { out.push_str_range(text, start, text.len() - start) }
-        return out.finish()
+    if (try std.text.split_once(text, needle)).ok() is .Some(parts) {
+        return parts.after
     }
     text.clone()
 }
