@@ -148,6 +148,15 @@ priv fn GenerateCodePass.seed_config(ms: ModelSpace, mut ctx: GenerationContext)
     }
 }
 
+/// Seeds the canonical semantic fingerprint JSON under `model_json` so a
+/// blueprint can emit the model's executable semantics (entities, fields,
+/// invariants, flows, rules) without re-parsing the source text. Also seeds
+/// `model_document_json` with the lossless full `ModelSpace` document.
+priv fn GenerateCodePass.seed_semantic_context(ms: ModelSpace, mut ctx: GenerationContext) {
+    ctx.set_str("model_json", SemanticLowerer.semantic_fingerprint_json(ms))
+    ctx.set_str("model_document_json", ModelDocument.to_json(ms))
+}
+
 pub fn GenerateCodePass.render_container(ms: ModelSpace, container_id: ContainerId, bundle: BlueprintAssetBundle) -> ArtifactPlan {
     GenerateCodePass.render_container_with_shell(ms, container_id, bundle, false)
 }
@@ -164,6 +173,7 @@ pub fn GenerateCodePass.render_container_with_shell(ms: ModelSpace, container_id
     GenerateCodePass.seed_config(ms, mut ctx)
     ctx.set(if container.is_composite() { "@composite-container" } else { "@container" }, .ContainerRef(container_id))
     ctx.set("@mock", .MockData)
+    GenerateCodePass.seed_semantic_context(ms, mut ctx)
     ctx.set_str("working_dir", "/")
     ctx.shell_enabled = allow_shell
     let ok = bundle.execute(ms, mut ctx)
@@ -182,6 +192,7 @@ pub fn GenerateCodePass.render_inline(ms: ModelSpace, container_id: ContainerId,
         ctx.set(if container.is_composite() { "@composite-container" } else { "@container" }, .ContainerRef(container_id))
     }
     ctx.set("@mock", .MockData)
+    GenerateCodePass.seed_semantic_context(ms, mut ctx)
     ctx.set_str("working_dir", "/")
     let ok = snapshot.execute(ms, mut ctx)
     GenerateCodePass.finalize_plan(move plan, move ctx, ok, snapshot.name)

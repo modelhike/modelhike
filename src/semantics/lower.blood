@@ -249,12 +249,28 @@ priv fn SemanticLowerer.expression_or_opaque(mut ir: SemanticIr, text: str, pref
     Expr.Opaque(text.trim())
 }
 
-priv fn SemanticLowerer.entity(mut ir: SemanticIr, entity: DomainObject) {
+priv fn SemanticLowerer.module_constraints_for_entity(ms: ModelSpace, entity_idx: u64) -> Vec<NamedConstraint> {
+    let out = Vec.new<NamedConstraint>()
+    for module in ms.modules {
+        if module.entity_ids.contains(EntityId.new(entity_idx)) {
+            for constraint in module.named_constraints { out.push(constraint.clone()) }
+        }
+    }
+    out
+}
+
+priv fn SemanticLowerer.entity(mut ir: SemanticIr, entity: DomainObject, module_constraints: Vec<NamedConstraint>) {
     let entity_id = "entity:${entity.name}"
     let fields = Vec.new<IrField>()
     let invariants = Vec.new<Expr>()
     for prop in entity.properties {
         let type_id = SemanticLowerer.register_type(mut ir, prop.type_info, prop.span.clone())
+        if prop.required == .Conditional {
+            SemanticLowerer.opaque(mut ir, "${entity_id}.${prop.name}:conditional-required", .Opaque, "conditional required marker is not lowered to executable IR", prop.span.clone())
+        }
+        if prop.applied_default_expression is .Some(expr_name) {
+            SemanticLowerer.opaque(mut ir, "${entity_id}.${prop.name}:applied-default-expression", .Opaque, "default expression '@${expr_name}' is not lowered into IR; blueprints may resolve it", prop.span.clone())
+        }
         let valid_values = Vec.new<Expr>()
         for value in prop.valid_value_set { valid_values.push(SemanticLowerer.literal_text(value)) }
         let constraints = Vec.new<Expr>()
@@ -273,6 +289,16 @@ priv fn SemanticLowerer.entity(mut ir: SemanticIr, entity: DomainObject) {
                     if SemanticExpression.parse(named.expression, false) is .Some(expr) {
                         constraints.push(move expr)
                         resolved = true
+                    }
+                }
+            }
+            if !resolved {
+                for named in module_constraints {
+                    if named.name.lower() == applied.lower() {
+                        if SemanticExpression.parse(named.expression, false) is .Some(expr) {
+                            constraints.push(move expr)
+                            resolved = true
+                        }
                     }
                 }
             }
@@ -297,6 +323,21 @@ priv fn SemanticLowerer.entity(mut ir: SemanticIr, entity: DomainObject) {
             SemanticLowerer.opaque(mut ir, "${entity_id}.${method.name}:codelogic", .Opaque, "CodeLogic implementation body is intentionally uninterpreted", method.span.clone())
         } else {
             SemanticLowerer.opaque(mut ir, "${entity_id}.${method.name}:method-signature", .Unsupported, "method signature has no executable body in the model and is not treated as an invariant-preserving action", method.span.clone())
+        }
+    }
+    for section in entity.attached_sections {
+        let lower = section.name.lower()
+        if lower == "apis" {
+            for attr in section.attributes {
+                if attr.key.lower() == "protocol" {
+                    let protocol = attr.value.replace("\"", "").replace("'", "").trim().lower()
+                    if !protocol.is_empty() && protocol != "rest" {
+                        SemanticLowerer.opaque(mut ir, "${entity_id}:api-protocol:${protocol}", .Opaque, "API protocol '${protocol}' is not executed by REST-route blueprints", section.span.clone())
+                    }
+                }
+            }
+        } else if lower != "hierarchy" {
+            SemanticLowerer.opaque(mut ir, "${entity_id}:section:${section.name}", .Opaque, "attached section '${section.name}' is structural and not executable IR", section.span.clone())
         }
     }
 }
@@ -333,11 +374,21 @@ priv fn SemanticLowerer.flow(mut ir: SemanticIr, flow: FlowObject) {
     for transition in flow.transitions {
         if !transition.actions.is_empty() { has_transition_actions = true }
     }
+    let has_state_actions = false
+    for state in flow.states {
+        if !state.actions.is_empty() { has_state_actions = true }
+    }
     if has_transition_actions {
         SemanticLowerer.opaque(mut ir, "${flow_id}:transition-actions", .Opaque, "transition action bodies are preserved structurally but their effects are not executable IR yet", flow.span.clone())
     }
+    if has_state_actions {
+        SemanticLowerer.opaque(mut ir, "${flow_id}:state-actions", .Opaque, "state entry/exit actions are preserved structurally but their effects are not executable IR yet", flow.span.clone())
+    }
     if !flow.waits.is_empty() || !flow.calls.is_empty() || !flow.messages.is_empty() {
         SemanticLowerer.opaque(mut ir, "${flow_id}:workflow-effects", .Opaque, "workflow participants waits calls and messages are structural but not executable transition semantics", flow.span.clone())
+    }
+    if !flow.parallel_regions.is_empty() || !flow.branches.is_empty() || !flow.steps.is_empty() || !flow.returns.is_empty() || !flow.directives.is_empty() {
+        SemanticLowerer.opaque(mut ir, "${flow_id}:orchestration", .Opaque, "parallel regions branches steps returns and flow directives are structural and not executable transition semantics", flow.span.clone())
     }
 }
 
@@ -376,6 +427,18 @@ priv fn SemanticLowerer.decision_table(mut ir: SemanticIr, table: DecisionTable,
     .Some(IrDecisionTable { input_columns: table.input_columns.clone(), output_columns: table.output_columns.clone(), rows })
 }
 
+/// Classification rules are first-match: once the output has a value, later
+/// classification rules must not overwrite it.
+priv fn SemanticLowerer.classification_guard(condition: Expr, output_name: str) -> Expr {
+    let present_operands = Vec.new<Expr>()
+    present_operands.push(Expr.Field(output_name.clone()))
+    let absent = Expr.Not([Expr.IsPresent(present_operands)].to_vec())
+    let operands = Vec.new<Expr>()
+    operands.push(condition.clone())
+    operands.push(absent)
+    Expr.BinOp(.And, operands)
+}
+
 priv fn SemanticLowerer.rules_object(mut ir: SemanticIr, rules: RulesObject) {
     let rules_id = "rules:${rules.name}"
     let default_output = if rules.outputs.len() == 1 { Option<str>.Some(rules.outputs[0].name.clone()) } else { Option<str>.None }
@@ -411,15 +474,17 @@ priv fn SemanticLowerer.rules_object(mut ir: SemanticIr, rules: RulesObject) {
         }
     }
     for score_rule in rules.scoring {
+        let pending_when: Option<str> = .None
+        let pending_points: Option<i64> = .None
         for clause in score_rule.clauses {
-            let text = clause.text.clone()
+            let text = clause.text.trim()
             let parts = text.split(" when ")
             if parts.len() == 2 && (parts[0].starts_with("+") || parts[0].starts_with("-")) {
                 let magnitude_text = parts[0].replace("+", "").replace("-", "").trim()
                 let sign: i64 = if parts[0].starts_with("-") { -1 } else { 1 }
                 let magnitude = (try std.text.parse_i64(magnitude_text)).ok() ?? 0i64
                 let condition_text = parts[1]
-                let when_expr = SemanticLowerer.expression_or_opaque(mut ir, condition_text, true, "${rules_id}.${score_rule.name}:score-when", clause.span.clone())
+                let when_expr = SemanticLowerer.expression_or_opaque(mut ir, condition_text, true, "${rules_id}.${ParserUtil.normalize_for_variable_name(score_rule.name)}:score-when", clause.span.clone())
                 let base = Expr.Field("score")
                 let increment = Expr.LitInt(sign * magnitude)
                 let add_operands = Vec.new<Expr>()
@@ -438,16 +503,81 @@ priv fn SemanticLowerer.rules_object(mut ir: SemanticIr, rules: RulesObject) {
                     then_assignments: [IrRuleAssignment { target: "score", expression: Expr.Conditional(conditional_operands) }].to_vec(),
                     source: IrSource.from_span(clause.span.clone()),
                 })
-            } else {
-                SemanticLowerer.opaque(mut ir, "${rules_id}.${score_rule.name}:score-clause", .Opaque, "scoring clause is not in the executable '+N when condition' form: ${text}", clause.span.clone())
+                continue
             }
+            let lower_text = text.lower()
+            if lower_text.starts_with("when:") || lower_text.starts_with("when ") {
+                let condition_text = if lower_text.starts_with("when:") { ParserUtil.after_prefix(text, "when:") } else { ParserUtil.after_prefix(text, "when") }
+                pending_when = .Some(condition_text.trim().clone())
+            } else if lower_text.starts_with("points:") || lower_text.starts_with("points ") {
+                let raw = if lower_text.starts_with("points:") { ParserUtil.after_prefix(text, "points:") } else { ParserUtil.after_prefix(text, "points") }
+                let trimmed = raw.trim()
+                let magnitude_text = trimmed.replace("+", "").replace("-", "").trim()
+                if (try std.text.parse_i64(magnitude_text)).ok() is .Some(magnitude) {
+                    let sign: i64 = if trimmed.starts_with("-") { -1 } else { 1 }
+                    pending_points = .Some(sign * magnitude)
+                } else {
+                    SemanticLowerer.opaque(mut ir, "${rules_id}.${score_rule.name}:score-clause", .Opaque, "scoring points are not an integer: ${text}", clause.span.clone())
+                }
+            } else {
+                SemanticLowerer.opaque(mut ir, "${rules_id}.${score_rule.name}:score-clause", .Opaque, "scoring clause is not a when/points pair or '+N when condition': ${text}", clause.span.clone())
+            }
+            if pending_when is .Some(condition_text) && pending_points is .Some(points) {
+                let when_expr = SemanticLowerer.expression_or_opaque(mut ir, condition_text, true, "${rules_id}.${ParserUtil.normalize_for_variable_name(score_rule.name)}:score-when", clause.span.clone())
+                let base = Expr.Field("score")
+                let increment = Expr.LitInt(points)
+                let add_operands = Vec.new<Expr>()
+                add_operands.push(base.clone())
+                add_operands.push(increment.clone())
+                let conditional_operands = Vec.new<Expr>()
+                let present_operands = Vec.new<Expr>()
+                present_operands.push(base.clone())
+                conditional_operands.push(Expr.IsPresent(present_operands))
+                conditional_operands.push(Expr.BinOp(.Add, add_operands))
+                conditional_operands.push(move increment)
+                ir.rules.push(IrRule {
+                    id: "${rules_id}.${ParserUtil.normalize_for_variable_name(score_rule.name)}:score${ir.rules.len()}",
+                    name: score_rule.name.clone(),
+                    when_clauses: [move when_expr].to_vec(),
+                    then_assignments: [IrRuleAssignment { target: "score", expression: Expr.Conditional(conditional_operands) }].to_vec(),
+                    source: IrSource.from_span(clause.span.clone()),
+                })
+                pending_when = .None
+                pending_points = .None
+            }
+        }
+        if pending_when is .Some(_) || pending_points is .Some(_) {
+            SemanticLowerer.opaque(mut ir, "${rules_id}.${score_rule.name}:score-pair", .Opaque, "scoring clause has an unmatched when/points pair", score_rule.span.clone())
         }
     }
     for classification in rules.classifications {
         for clause in classification.clauses {
-            let parts = clause.text.split(" when ")
+            let text = clause.text.trim()
+            let handled = false
+            if (try text.split_once("->")).ok() is .Some(arrow) {
+                let left = arrow.before.trim()
+                let label = arrow.after.trim()
+                let lower_left = left.lower()
+                let cond_text = if lower_left.starts_with("when:") { ParserUtil.after_prefix(left, "when:") } else if lower_left.starts_with("when ") { ParserUtil.after_prefix(left, "when") } else if lower_left == "otherwise" { "true" } else { "" }
+                if !cond_text.trim().is_empty() {
+                    let raw_when = SemanticLowerer.expression_or_opaque(mut ir, cond_text.trim(), true, "${rules_id}.${classification.output_name}:classify-when", clause.span.clone())
+                    let when_expr = SemanticLowerer.classification_guard(raw_when, classification.output_name)
+                    let label_expr = SemanticLowerer.literal_text(label)
+                    ir.rules.push(IrRule {
+                        id: "${rules_id}.${ParserUtil.normalize_for_variable_name(classification.output_name)}:classify${ir.rules.len()}",
+                        name: classification.output_name.clone(),
+                        when_clauses: [move when_expr].to_vec(),
+                        then_assignments: [IrRuleAssignment { target: classification.output_name.clone(), expression: label_expr }].to_vec(),
+                        source: IrSource.from_span(clause.span.clone()),
+                    })
+                    handled = true
+                }
+            }
+            if handled { continue }
+            let parts = text.split(" when ")
             if parts.len() == 2 {
-                let when_expr = SemanticLowerer.expression_or_opaque(mut ir, parts[1], true, "${rules_id}.${classification.output_name}:classify-when", clause.span.clone())
+                let raw_when = SemanticLowerer.expression_or_opaque(mut ir, parts[1], true, "${rules_id}.${classification.output_name}:classify-when", clause.span.clone())
+                let when_expr = SemanticLowerer.classification_guard(raw_when, classification.output_name)
                 ir.rules.push(IrRule {
                     id: "${rules_id}.${ParserUtil.normalize_for_variable_name(classification.output_name)}:classify${ir.rules.len()}",
                     name: classification.output_name.clone(),
@@ -456,11 +586,10 @@ priv fn SemanticLowerer.rules_object(mut ir: SemanticIr, rules: RulesObject) {
                     source: IrSource.from_span(clause.span.clone()),
                 })
             } else {
-                SemanticLowerer.opaque(mut ir, "${rules_id}.${classification.output_name}:classify-clause", .Opaque, "classification clause is not in the executable 'label when condition' form", clause.span.clone())
+                SemanticLowerer.opaque(mut ir, "${rules_id}.${classification.output_name}:classify-clause", .Opaque, "classification clause is not in the executable 'label when condition' or 'when condition -> label' form", clause.span.clone())
             }
         }
     }
-
     for directive in rules.directives {
         let directive_name = directive.name.lower()
         if directive_name == "hit" && directive.value.lower() != "first" {
@@ -486,6 +615,17 @@ priv fn SemanticLowerer.rules_object(mut ir: SemanticIr, rules: RulesObject) {
 
 @derive(Copy)
 pub struct SemanticLowerer {}
+
+/// Canonical semantic fingerprint JSON for blueprint templates and generated
+/// runtimes. The fingerprint carries entities, fields, invariants, flows, and
+/// rules as JSON expression ASTs, so consumers do not need to re-parse model
+/// text. Source-file digests are intentionally empty because rendering only
+/// holds the hydrated `ModelSpace`.
+pub fn SemanticLowerer.semantic_fingerprint_json(ms: ModelSpace) -> str {
+    let input = LoadedInput.empty()
+    let ir = SemanticLowerer.lower(ms, move input)
+    ir.semantic_fingerprint().encode_canonical()
+}
 
 pub fn SemanticLowerer.lower(ms: ModelSpace, move input: LoadedInput) -> SemanticIr {
     let ir = SemanticIr.new()
@@ -513,7 +653,37 @@ pub fn SemanticLowerer.lower(ms: ModelSpace, move input: LoadedInput) -> Semanti
     }
     ir.stored_source_digest = Digest.sha256_bytes(snapshot)
 
-    for entity in ms.entities { SemanticLowerer.entity(mut ir, entity) }
+    for module in ms.modules {
+        let module_id = "module:${module.name}"
+        for expr in module.expressions {
+            SemanticLowerer.opaque(mut ir, "${module_id}:expression:${expr.name}", .Opaque, "module expression is structural input and not executable IR", expr.span.clone())
+        }
+        for method in module.methods {
+            if method.logic is .Some(_) {
+                SemanticLowerer.opaque(mut ir, "${module_id}:function:${method.name}", .Opaque, "module CodeLogic function body is intentionally uninterpreted", method.span.clone())
+            } else {
+                SemanticLowerer.opaque(mut ir, "${module_id}:function:${method.name}", .Unsupported, "module function signature has no executable body in the model", method.span.clone())
+            }
+        }
+        for section in module.attached_sections {
+            if section.name.lower() == "apis" {
+                for attr in section.attributes {
+                    if attr.key.lower() == "protocol" {
+                        let protocol = attr.value.replace("\"", "").replace("'", "").trim().lower()
+                        if !protocol.is_empty() && protocol != "rest" {
+                            SemanticLowerer.opaque(mut ir, "${module_id}:api-protocol:${protocol}", .Opaque, "API protocol '${protocol}' is not executed by REST-route blueprints", section.span.clone())
+                        }
+                    }
+                }
+            } else {
+                SemanticLowerer.opaque(mut ir, "${module_id}:section:${section.name}", .Opaque, "attached section '${section.name}' is structural and not executable IR", section.span.clone())
+            }
+        }
+    }
+    for i in 0..ms.entities.len() {
+        let module_constraints = SemanticLowerer.module_constraints_for_entity(ms, i)
+        SemanticLowerer.entity(mut ir, ms.entities[i], module_constraints)
+    }
     for flow in ms.flows { SemanticLowerer.flow(mut ir, flow) }
     for rules in ms.rules { SemanticLowerer.rules_object(mut ir, rules) }
     for dto in ms.dtos { SemanticLowerer.opaque(mut ir, "dto:${dto.name}", .Opaque, "DTO projection semantics are structural type information but not executable entity/flow/rule IR", dto.span.clone()) }

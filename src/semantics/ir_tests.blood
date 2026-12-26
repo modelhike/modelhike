@@ -63,3 +63,60 @@ test "BinOpKind symbols cover every operator" {
     assert BinOpKind.Mul.symbol() == "*"
     assert BinOpKind.Div.symbol() == "/"
 }
+
+test "semantic fingerprint json is canonical and carries executable model data" {
+    let prefix = "===\nApp\n====\n+ Ops\n\n=== Ops ===\n\nOrder\n=====\n** id: ID\n* total: Int { total >= 0 }\n\nOrder Flow\n>>>>>>>>>>\nstate DRAFT\nstate SUBMITTED\n[*] --> DRAFT\n\\__ DRAFT -> SUBMITTED : submit {total > 0} [clerk]\n\nPricing Rules\n?????????????\n@ input:: total: Int\nrule positive total\n| when total > 0\n| then ok\nconstraint reject negative total\n| when total < 0\n| reject negative total\n"
+    let loaded = InlineModelLoader.single("fingerprint.modelhike", prefix).load()
+    let ms = PassDownAndProcessAnnotationsPass.run(HydrateModelsPass.hydrate(ModelFileParser.parse_loaded(loaded.clone())))
+    let json = SemanticLowerer.semantic_fingerprint_json(ms)
+    let ir = SemanticLowerer.lower(ms, move loaded)
+    assert json == ir.semantic_fingerprint().encode_canonical()
+    assert json.contains("\"semanticVersion\":\"modelhike-ir/1\"")
+    assert json.contains("\"entities\":")
+    assert json.contains("\"flows\":")
+    assert json.contains("\"rules\":")
+    assert json.contains("\"id\":\"entity:Order\"")
+    assert json.contains("\"trigger\":\"submit\"")
+    assert json.contains("\"name\":\"positive total\"")
+}
+
+test "lowering covers module named constraints scoring classifications and decision tables" {
+    let text = "===\nApp\n====\n+ Ops\n\n=== Ops ===\n= positiveAmount : { amount > 0 }\n\nOrder\n=====\n** id: ID\n- amount: Float { @positiveAmount }\n\nPricing Rules\n?????????????\n@ input:: amount: Float, quantity: Int\n@ output:: discount: Float\nrule loyalty\n| when: amount > 100\n| then: discount = 10\nscore Score\n| when: amount > 50\n| points: 5\n| when: quantity == 0\n| points: -2\nclassify Tier\n| when: amount > 100 -> \"gold\"\n| otherwise -> \"bronze\"\nDecision Table\n??????????????\n@ input:: amount: Float\n@ output:: rate: Float\n| amount || rate |\n| --- || --- |\n| > 100 || 5 |\n| - || 1 |\n"
+    let ir = IrTestSupport.test_lower(text)
+    assert ir.entities[0].fields[1].constraints.len() == 1
+    let score_count: u64 = 0
+    let classify_count: u64 = 0
+    let table_count: u64 = 0
+    for rule in ir.rules {
+        if rule.id.contains(":score") { score_count += 1 }
+        if rule.id.contains(":classify") { classify_count += 1 }
+        if rule.decision_table is .Some(_) { table_count += 1 }
+    }
+    assert score_count == 2
+    assert classify_count == 2
+    assert table_count == 1
+    for item in ir.coverage {
+        assert !item.id.contains(":applied-constraint")
+        assert !item.id.contains(":score-clause")
+        assert !item.id.contains(":classify-clause")
+        assert !item.id.contains(":free-assignments")
+    }
+}
+
+test "lowering surfaces opaque syntax coverage for structural constructs" {
+    let text = "===\nApp\n====\n+ Ops\n\n=== Ops ===\n= LIMIT : Int = 5\n\nOrder\n=====\n** id: ID\n*? approval: Bool = false\n- code: String = @LIMIT\n\n# APIs [\"/orders\"]\n@ apis:: create, list, get-by-id\n#\n\n# Import\n#\n\nOrder Flow\n>>>>>>>>>>\nstate DRAFT\n| entry / emit Drafted\nstate DONE\n[*] --> DRAFT\n\\__ DRAFT -> DONE : finish [any]\n| api POST /orders/{id}/finish\n"
+    let ir = IrTestSupport.test_lower(text)
+    let has = false
+    for item in ir.coverage {
+        if item.id == "module:Ops:expression:LIMIT" && item.status == .Opaque { has = true }
+        if item.id == "entity:Order.approval:conditional-required" && item.status == .Opaque { has = true }
+        if item.id == "entity:Order.code:applied-default-expression" && item.status == .Opaque { has = true }
+        if item.id == "entity:Order:section:Import" && item.status == .Opaque { has = true }
+        if item.id == "flow:OrderFlow:transition-actions" && item.status == .Opaque { has = true }
+        if item.id == "flow:OrderFlow:state-actions" && item.status == .Opaque { has = true }
+    }
+    assert has
+    let found_expression = false
+    for item in ir.coverage { if item.id == "module:Ops:expression:LIMIT" { found_expression = true } }
+    assert found_expression
+}

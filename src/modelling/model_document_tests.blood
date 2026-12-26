@@ -1,0 +1,24 @@
+namespace modelhike
+
+test "model document preserves all constructs losslessly" {
+    let text = "===\nDocApp\n====\n+ Ops\n\n=== Ops ===\n@ apis:: list\n\nOrder\n=====\n** id: ID\n* amount: Float\n= doubled : Float = amount * 2\n\n# APIs [\"/orders\"]\n@ apis:: create, list\n#\n\n# Import\n#\n\n~ total() : Float\n```\n|> RETURN amount * 2\n```\n\nOrder DTO (Order)\n/===/\n. id\n. amount\n\n# APIs [\"/order-dtos\"]\n@ apis:: list\n#\n\nOrder Screen (Order)\n/;;;;;;;;;;;;;;;;;;;\n* amount: Float\n\nInvoice Report (Order)\n/#####################/\n@ output:: pdf\n\nBusiness Calendar (calendar)\n::::::::::::::::::::::::::::\ntimezone = UTC\n\nWorkflow Flow\n>>>>>>>>>>>>>\n[Reviewer] as human\nsystem --> Reviewer : review(order)\nReviewer <-- system : decision\nreturn decision\n\nOrder Flow\n>>>>>>>>>>\nstate DRAFT\nstate DONE\n[*] --> DRAFT\n\\__ DRAFT -> DONE : finish [any]\n| api POST /orders/{id}/finish\n\nPricing Rules\n?????????????\n@ input:: amount: Float\n@ output:: discount: Float\nrule loyalty\n| when: amount > 100\n| then: discount = 10\n\nDecision Tree\n?????????????\n@ input:: amount: Float\n@ output:: tier: String\n├──[ amount > 100\n│   └── tier = \"gold\"\n└──[ otherwise\n    └── tier = \"silver\"\n"
+    let loaded = InlineModelLoader.single("doc.modelhike", text).load()
+    let ms = PassDownAndProcessAnnotationsPass.run(HydrateModelsPass.hydrate(ModelFileParser.parse_loaded(loaded)))
+    let doc = ModelDocument.to_json(ms)
+    assert doc.contains("\"entities\":")
+    assert doc.contains("\"dtos\":")
+    assert doc.contains("\"flows\":")
+    assert doc.contains("\"rules\":")
+    assert doc.contains("\"uiViews\":")
+    assert doc.contains("\"printables\":")
+    assert doc.contains("\"configs\":")
+    assert doc.contains("\"methods\":")
+    assert doc.contains("\"attachedSections\":")
+    assert doc.contains("\"participants\":")
+    assert doc.contains("\"messages\":")
+    assert doc.contains("\"decisionTree\":")
+    assert doc.contains("\"derivedProperties\":")
+    assert doc.contains("\"logic\":")
+    assert doc.contains("\"statements\":")
+    assert doc.contains("\"rawLines\":")
+}
