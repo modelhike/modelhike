@@ -173,6 +173,7 @@ priv fn TemplateWrappers.property_value(prop: Property, member: str, ms: ModelSp
         }
         return .Some(.Str(""))
     }
+    if TemplateWrappers.is(member, "is-derived") { return .Some(.Bool(prop.raw_line.trim().starts_with("="))) }
     if TemplateWrappers.is(member, "is-required") { return .Some(.Bool(prop.required == .Mandatory || prop.required == .PrimaryKey)) }
     if TemplateWrappers.is(member, "is-primary-key") { return .Some(.Bool(prop.required == .PrimaryKey)) }
     if TemplateWrappers.is(member, "is-unique") { return .Some(.Bool(prop.is_unique)) }
@@ -427,6 +428,19 @@ priv fn TemplateWrappers.api_type_is(api: Api, member: str) -> Option<bool> {
     .None
 }
 
+priv fn TemplateWrappers.api_attribute(attrs: Vec<Attribute>, name: str) -> Option<str> {
+    if TemplateWrappers.attributes_lookup(attrs, name) is .Some(value) {
+        if value is .Str(raw) {
+            let text = raw.trim()
+            if text.len() >= 2 && ((text.starts_with("\"") && text.ends_with("\"")) || (text.starts_with("'") && text.ends_with("'"))) {
+                text = TextUtil.slice(text, 1, text.len() - 1)
+            }
+            return .Some(text)
+        }
+    }
+    .None
+}
+
 priv fn TemplateWrappers.api_value(api: Api, entity_opt: Option<EntityId>, member: str, ms: ModelSpace) -> Option<TemplateValue> {
     if TemplateWrappers.is(member, "entity") {
         if entity_opt is .Some(entity_id) { return .Some(.EntityRef(entity_id)) }
@@ -465,6 +479,27 @@ priv fn TemplateWrappers.api_value(api: Api, entity_opt: Option<EntityId>, membe
     }
     if TemplateWrappers.is(member, "has-path") { return .Some(.Bool(!api.path.is_empty())) }
     if TemplateWrappers.is(member, "path") { return .Some(.Str(api.path.clone())) }
+    if TemplateWrappers.is(member, "route") {
+        if api.method is .Some(method) {
+            if TemplateWrappers.api_attribute(method.attributes, "route") is .Some(text) { return .Some(.Str(text)) }
+        }
+        if TemplateWrappers.api_attribute(api.attributes, "route") is .Some(text) { return .Some(.Str(text)) }
+        return .Some(.Str(""))
+    }
+    if TemplateWrappers.is(member, "http-method") {
+        if api.method is .Some(method) {
+            if TemplateWrappers.api_attribute(method.attributes, "method") is .Some(text) { return .Some(.Str(text)) }
+        }
+        if TemplateWrappers.api_attribute(api.attributes, "method") is .Some(text) { return .Some(.Str(text)) }
+        return .Some(.Str(""))
+    }
+    if TemplateWrappers.is(member, "protocol") {
+        if api.method is .Some(method) {
+            if TemplateWrappers.api_attribute(method.attributes, "protocol") is .Some(text) { return .Some(.Str(text)) }
+        }
+        if TemplateWrappers.api_attribute(api.attributes, "protocol") is .Some(text) { return .Some(.Str(text)) }
+        return .Some(.Str(""))
+    }
     if TemplateWrappers.is(member, "route-prefix") { return .Some(if api.route_prefix is .Some(p) { .Str(p.clone()) } else { .Str("") }) }
     if TemplateWrappers.is(member, "base-url") { return .Some(.Str(api.base_url.clone())) }
     if TemplateWrappers.is(member, "version") { return .Some(.Int(api.version)) }
@@ -702,6 +737,9 @@ priv fn TemplateWrappers.module_value(ms: ModelSpace, module: C4Component, modul
     if TemplateWrappers.is(member, "has-configs") { return .Some(.Bool(!TemplateWrappers.collect_module_ids(ms, module) { m => m.config_ids.clone() }.is_empty())) }
     if TemplateWrappers.is(member, "has-ui-views") { return .Some(.Bool(!TemplateWrappers.collect_module_ids(ms, module) { m => m.ui_view_ids.clone() }.is_empty())) }
     if TemplateWrappers.is(member, "has-agents") { return .Some(.Bool(!TemplateWrappers.collect_module_ids(ms, module) { m => m.agent_ids.clone() }.is_empty())) }
+    if TemplateWrappers.is(member, "module-level-apis") {
+        return .Some(.List(Vec.from_fn(module.apis.len()) { i => .ModuleApiRef { module: module_id, api_idx: i } }))
+    }
     if TemplateWrappers.is(member, "apis") || TemplateWrappers.is(member, "push-apis") || TemplateWrappers.is(member, "query-apis") || TemplateWrappers.is(member, "mutation-apis") {
         let vals = Vec.new<TemplateValue>()
         for ai in 0..module.apis.len() {
@@ -1169,6 +1207,22 @@ priv fn TemplateWrappers.entity_value(ms: ModelSpace, id: EntityId, ent: DomainO
         return .Some(.List(Vec.from_fn(ent.methods.len()) { i => .MethodRef { entity: id, method_idx: i } }))
     }
     if TemplateWrappers.is(member, "has-methods") { return .Some(.Bool(!ent.methods.is_empty())) }
+    if TemplateWrappers.is(member, "api-route-prefix") {
+        for section in ent.attached_sections {
+            if section.name.lower() == "apis" {
+                if section.route_prefix is .Some(rp) { return .Some(.Str(rp.clone())) }
+            }
+        }
+        return .Some(.Str(""))
+    }
+    if TemplateWrappers.is(member, "api-protocol") {
+        for section in ent.attached_sections {
+            if section.name.lower() == "apis" {
+                if TemplateWrappers.api_attribute(section.attributes, "protocol") is .Some(text) { return .Some(.Str(text)) }
+            }
+        }
+        return .Some(.Str(""))
+    }
     if TemplateWrappers.is(member, "apis") { return .Some(TemplateWrappers.entity_apis(ent, id)) }
     if TemplateWrappers.is(member, "has-any-apis") { return .Some(.Bool(!ent.apis.is_empty())) }
     if TemplateWrappers.is(member, "push-data-apis") {
@@ -1212,14 +1266,14 @@ priv fn TemplateWrappers.entity_value(ms: ModelSpace, id: EntityId, ent: DomainO
 pub fn TemplateValue.known_members(v: TemplateValue) -> Vec<str> {
     match v {
         .ContainerRef(_) => ["name", "given-name", "givenname", "description", "has-description", "modules", "commons", "default-module", "types", "has-any-apis"].to_vec(),
-        .ModuleRef(_) => ["agent-prompts", "agent-tools", "agents", "apis", "configs", "description", "dtos", "embedded-types", "entities", "entities-and-dtos", "expressions", "flows", "functions", "given-name", "givenname", "guardrails", "has-agents", "has-any-apis", "has-configs", "has-description", "has-dtos", "has-embedded-types", "has-entities", "has-expressions", "has-flows", "has-functions", "has-mutation-apis", "has-named-constraints", "has-printables", "has-push-apis", "has-query-apis", "has-rules", "has-services", "has-ui-views", "methods", "mutation-apis", "name", "named-constraints", "printables", "push-apis", "query-apis", "rules", "services", "slash-commands", "types", "ui-views"].to_vec(),
-        .EntityRef(_) => ["apis", "cache", "common", "description", "dto", "entity", "folder-name", "folder_name", "given-name", "givenname", "has-any-apis", "has-db-logic", "has-db-txn-logic", "has-description", "has-grpc-logic", "has-hierarchy", "has-http-logic", "has-methods", "has-push-apis", "has-ws-logic", "hierarchies", "hierarchy", "methods", "name", "properties", "push-data-apis", "service", "workflow"].to_vec(),
-        .DtoRef(_) => ["name", "given-name", "givenname", "description", "has-description", "properties", "entity", "service", "dto", "common", "cache", "workflow", "apis", "has-any-apis", "has-push-apis", "push-data-apis", "hierarchies", "hierarchy", "has-hierarchy", "methods", "has-methods", "has-db-logic", "has-db-txn-logic", "has-http-logic", "has-ws-logic", "has-grpc-logic"].to_vec(),
-        .PropertyRef { .. } | .DtoPropertyRef { .. } | .ModulePropertyRef { .. } => ["applied-constraints", "applied-default-expression", "constraints", "custom-type", "default-value", "description", "given-name", "givenname", "has-applied-constraints", "has-applied-default-expression", "has-constraints", "has-default-value", "has-description", "has-valid-value-set", "is-any", "is-array", "is-bool", "is-boolean", "is-buffer", "is-coded-value", "is-custom-type", "is-date", "is-extended-reference", "is-id", "is-number", "is-object", "is-primary-key", "is-reference", "is-required", "is-searchable", "is-string", "is-unique", "is-yesno", "name", "obj-type", "reference-field", "reference-field-type", "reference-target", "type", "type-info", "type-name", "valid-value-set"].to_vec(),
+        .ModuleRef(_) => ["agent-prompts", "agent-tools", "agents", "apis", "configs", "module-level-apis", "description", "dtos", "embedded-types", "entities", "entities-and-dtos", "expressions", "flows", "functions", "given-name", "givenname", "guardrails", "has-agents", "has-any-apis", "has-configs", "has-description", "has-dtos", "has-embedded-types", "has-entities", "has-expressions", "has-flows", "has-functions", "has-mutation-apis", "has-named-constraints", "has-printables", "has-push-apis", "has-query-apis", "has-rules", "has-services", "has-ui-views", "methods", "mutation-apis", "name", "named-constraints", "printables", "push-apis", "query-apis", "rules", "services", "slash-commands", "types", "ui-views"].to_vec(),
+        .EntityRef(_) => ["api-protocol", "api-route-prefix", "apis", "cache", "common", "description", "dto", "entity", "folder-name", "folder_name", "given-name", "givenname", "has-any-apis", "has-db-logic", "has-db-txn-logic", "has-description", "has-grpc-logic", "has-hierarchy", "has-http-logic", "has-methods", "has-push-apis", "has-ws-logic", "hierarchies", "hierarchy", "methods", "name", "properties", "push-data-apis", "service", "workflow"].to_vec(),
+        .DtoRef(_) => ["api-protocol", "api-route-prefix", "name", "given-name", "givenname", "description", "has-description", "properties", "entity", "service", "dto", "common", "cache", "workflow", "apis", "has-any-apis", "has-push-apis", "push-data-apis", "hierarchies", "hierarchy", "has-hierarchy", "methods", "has-methods", "has-db-logic", "has-db-txn-logic", "has-http-logic", "has-ws-logic", "has-grpc-logic"].to_vec(),
+        .PropertyRef { .. } | .DtoPropertyRef { .. } | .ModulePropertyRef { .. } => ["applied-constraints", "applied-default-expression", "constraints", "custom-type", "default-value", "description", "given-name", "givenname", "has-applied-constraints", "has-applied-default-expression", "has-constraints", "has-default-value", "has-description", "has-valid-value-set", "is-any", "is-array", "is-bool", "is-boolean", "is-buffer", "is-coded-value", "is-custom-type", "is-date", "is-derived", "is-extended-reference", "is-id", "is-number", "is-object", "is-primary-key", "is-reference", "is-required", "is-searchable", "is-string", "is-unique", "is-yesno", "name", "obj-type", "reference-field", "reference-field-type", "reference-target", "type", "type-info", "type-name", "valid-value-set"].to_vec(),
         .MethodRef { .. } | .ModuleMethodRef { .. } | .DtoMethodRef { .. } => ["description", "given-name", "givenname", "has-db-logic", "has-db-txn-logic", "has-description", "has-grpc-logic", "has-http-logic", "has-logic", "has-parameters", "has-return-type", "has-ws-logic", "logic-lines", "name", "parameters", "return-type"].to_vec(),
         .ParamRef { .. } | .ModuleParamRef { .. } | .DtoParamRef { .. } => ["default-value", "description", "has-default-value", "has-description", "is-array", "is-inout", "is-output", "is-required", "name", "type", "type-name"].to_vec(),
-        .ModuleApiRef { .. } => ["base-url", "custom-params", "entity", "given-name", "givenname", "has-path", "input-type", "is-and-condition-for-properties-involved", "name", "path", "properties-involved", "query-params", "return-type", "route-prefix", "type", "version", "is-create", "is-delete", "is-get-by-custom-logic", "is-get-by-custom-props", "is-get-by-id", "is-list", "is-list-by-custom-logic", "is-list-by-custom-props", "is-mutation-by-custom-logic", "is-push-data", "is-push-datalist", "is-update"].to_vec(),
-        .ApiRef { .. } | .DtoApiRef { .. } => ["base-url", "custom-params", "entity", "given-name", "givenname", "has-path", "input-type", "is-and-condition-for-properties-involved", "name", "path", "properties-involved", "query-params", "return-type", "route-prefix", "type", "version", "is-create", "is-delete", "is-get-by-custom-logic", "is-get-by-custom-props", "is-get-by-id", "is-list", "is-list-by-custom-logic", "is-list-by-custom-props", "is-mutation-by-custom-logic", "is-push-data", "is-push-datalist", "is-update"].to_vec(),
+        .ModuleApiRef { .. } => ["base-url", "custom-params", "entity", "given-name", "givenname", "has-path", "http-method", "input-type", "is-and-condition-for-properties-involved", "name", "path", "properties-involved", "protocol", "query-params", "return-type", "route", "route-prefix", "type", "version", "is-create", "is-delete", "is-get-by-custom-logic", "is-get-by-custom-props", "is-get-by-id", "is-list", "is-list-by-custom-logic", "is-list-by-custom-props", "is-mutation-by-custom-logic", "is-push-data", "is-push-datalist", "is-update"].to_vec(),
+        .ApiRef { .. } | .DtoApiRef { .. } => ["base-url", "custom-params", "entity", "given-name", "givenname", "has-path", "http-method", "input-type", "is-and-condition-for-properties-involved", "name", "path", "properties-involved", "protocol", "query-params", "return-type", "route", "route-prefix", "type", "version", "is-create", "is-delete", "is-get-by-custom-logic", "is-get-by-custom-props", "is-get-by-id", "is-list", "is-list-by-custom-logic", "is-list-by-custom-props", "is-mutation-by-custom-logic", "is-push-data", "is-push-datalist", "is-update"].to_vec(),
         .FlowRef(_) => ["description", "flow-mode", "given-name", "givenname", "has-description", "kind", "mode", "name", "branches", "calls", "messages", "participants", "returns", "states", "steps", "transitions", "waits"].to_vec(),
         .RulesRef(_) => ["classifications", "composition-calls", "conditional-rules", "constraint-rules", "decision-table", "description", "formulas", "given-name", "givenname", "has-description", "hit-policy", "inputs", "matching-rule", "name", "outputs", "rule-type", "score-rules", "source", "tree-nodes"].to_vec(),
         .UiViewRef(_) => ["actions", "bindings", "description", "given-name", "givenname", "has-actions", "has-bindings", "has-description", "has-sections", "name", "sections", "title"].to_vec(),
@@ -1398,6 +1452,22 @@ pub fn TemplateValue.resolve_member(v: TemplateValue, member: str, ms: ModelSpac
             if id.index() >= ms.dtos.len() { return .None }
             let dto = ms.dtos[id.index()]
     if TemplateWrappers.common_value(dto.name, dto.givenname, dto.description, member) is .Some(value) { return .Some(move value) }
+            if TemplateWrappers.is(member, "api-route-prefix") {
+                for section in dto.attached_sections {
+                    if section.name.lower() == "apis" {
+                        if section.route_prefix is .Some(rp) { return .Some(.Str(rp.clone())) }
+                    }
+                }
+                return .Some(.Str(""))
+            }
+            if TemplateWrappers.is(member, "api-protocol") {
+                for section in dto.attached_sections {
+                    if section.name.lower() == "apis" {
+                        if TemplateWrappers.api_attribute(section.attributes, "protocol") is .Some(text) { return .Some(.Str(text)) }
+                    }
+                }
+                return .Some(.Str(""))
+            }
             if TemplateWrappers.is(member, "properties") {
                 return .Some(.List(Vec.from_fn(dto.properties.len()) { i => .DtoPropertyRef { dto: id, prop_idx: i } }))
             }

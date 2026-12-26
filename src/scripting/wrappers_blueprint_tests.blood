@@ -925,3 +925,69 @@ test "agent module is its own module" {
     assert ms.modules[billing_idx].agent_ids.is_empty()
     assert ms.modules[agent_idx].agent_ids.len() == 1
 }
+
+test "module-level-apis member exposes only module-level apis" {
+    let ms = WrappersBlueprintTestSupport.module_ms()
+    let ctx = GenerationContext.new()
+    let module_idx: u64 = 0
+    for i in 0..ms.modules.len() {
+        if ms.modules[i].name == "Billing" { module_idx = i }
+    }
+    let own = WrappersBlueprintTestSupport.member(.ModuleRef(ModuleId.new(module_idx)), "module-level-apis", ms, ctx)
+    if own is .List(items) {
+        assert items.len() == 1
+        assert items[0] is .ModuleApiRef { .. }
+    } else { assert false }
+}
+
+test "custom logic api exposes route and http-method attributes" {
+    let text = "===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nInvoice\n=======\n** id: ID\n\n# APIs [\"/invoices\"]\n## approve(id: ID): Invoice (route=\"/invoices/{id}/approve\", method=POST)\n#\n"
+    let parsed = ModelFileParser.parse("custom.modelhike", text)
+    let ms = PassDownAndProcessAnnotationsPass.run(move HydrateModelsPass.hydrate(move parsed))
+    let ctx = GenerationContext.new()
+    let found = false
+    for i in 0..ms.entities.len() {
+        if ms.entities[i].name == "Invoice" {
+            for ai in 0..ms.entities[i].apis.len() {
+                if ms.entities[i].apis[ai].api_type == .CustomLogic {
+                    let api: TemplateValue = .ApiRef { entity: EntityId.new(i), api_idx: ai }
+                    assert WrappersBlueprintTestSupport.str(api.clone(), "route", ms, ctx) == "/invoices/{id}/approve"
+                    assert WrappersBlueprintTestSupport.str(api.clone(), "http-method", ms, ctx) == "POST"
+                    assert WrappersBlueprintTestSupport.bool(api.clone(), "is-get-by-custom-logic", ms, ctx)
+                    found = true
+                }
+            }
+        }
+    }
+    assert found
+}
+
+test "property attribute members expose unique and searchable flags" {
+    let parsed = ModelFileParser.parse("attrs.modelhike", "===\nApp\n====\n+ Billing\n\n=== Billing ===\n\nItem\n====\n** id: ID\n- number: String { number != \"\" } (unique = true)\n")
+    let ms = PassDownAndProcessAnnotationsPass.run(move HydrateModelsPass.hydrate(move parsed))
+    let ctx = GenerationContext.new()
+    let prop: TemplateValue = .PropertyRef { entity: EntityId.new(0), prop_idx: 1 }
+    assert WrappersBlueprintTestSupport.bool(prop.clone(), "has-attrib-unique", ms, ctx)
+    assert !WrappersBlueprintTestSupport.bool(prop.clone(), "has-attrib-searchable", ms, ctx)
+    assert WrappersBlueprintTestSupport.str(prop, "attrib-unique", ms, ctx) == "true"
+}
+
+test "derived property member distinguishes derived expressions from literal defaults" {
+    let parsed = ModelFileParser.parse("derived.modelhike", "===\nApp\n====\n+ Billing\n\n=== Billing ===\n\nItem\n====\n** id: ID\n* amount: Float\n= doubled : Float = amount * 2\n- status: String = \"NEW\"\n")
+    let ms = PassDownAndProcessAnnotationsPass.run(move HydrateModelsPass.hydrate(move parsed))
+    let ctx = GenerationContext.new()
+    let derived: TemplateValue = .PropertyRef { entity: EntityId.new(0), prop_idx: 2 }
+    assert WrappersBlueprintTestSupport.bool(derived.clone(), "is-derived", ms, ctx)
+    assert WrappersBlueprintTestSupport.str(derived, "default-value", ms, ctx) == "amount * 2"
+    let literal: TemplateValue = .PropertyRef { entity: EntityId.new(0), prop_idx: 3 }
+    assert !WrappersBlueprintTestSupport.bool(literal, "is-derived", ms, ctx)
+}
+
+test "entity api section exposes route prefix and protocol" {
+    let parsed = ModelFileParser.parse("proto.modelhike", "===\nApp\n====\n+ Ops\n\n=== Ops ===\n\nOrder\n=====\n** id: ID\n\n# APIs (protocol=\"graphql\") [\"/orders\"]\n@ apis:: create, list\n#\n")
+    let ms = PassDownAndProcessAnnotationsPass.run(move HydrateModelsPass.hydrate(move parsed))
+    let ctx = GenerationContext.new()
+    let entity: TemplateValue = .EntityRef(EntityId.new(0))
+    assert WrappersBlueprintTestSupport.str(entity.clone(), "api-protocol", ms, ctx) == "graphql"
+    assert WrappersBlueprintTestSupport.str(entity, "api-route-prefix", ms, ctx) == "/orders"
+}

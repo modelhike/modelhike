@@ -46,6 +46,7 @@ pub enum ModifierKind {
     @std.Name(text: "default-value") DefaultValue,
     @std.Name(text: "graphql-typename") GraphqlTypename,
     @std.Name(text: "filter-string") FilterString,
+    @std.Name(text: "json-string") JsonString,
     @std.Name(text: "sample-json") SampleJson,
     @std.Name(text: "sample-value") SampleValue,
     @std.Name(text: "sample-query") SampleQuery,
@@ -354,6 +355,25 @@ priv fn TemplateModifiers.sample_query_for_api(api: Api, entity: Option<EntityId
             out.push_str("${first}=${sample_end}")
         }
     }
+    out.finish()
+}
+
+pub fn TemplateModifiers.json_string(s: str) -> str {
+    let out = std.text.Builder.new()
+    out.push_str("\"")
+    for c in s.chars() {
+        if c == '\\' { out.push_str("\\\\") }
+        else if c == '"' { out.push_str("\\\"") }
+        else if c == '\n' { out.push_str("\\n") }
+        else if c == '\r' { out.push_str("\\r") }
+        else if c == '\t' { out.push_str("\\t") }
+        else if c < 32u32 {
+            out.push_str("\\u00")
+            out.push_char(std.text.Char(std.enc.hex_digit_lower((c >> 4u32).to_u64()).to_u32()))
+            out.push_char(std.text.Char(std.enc.hex_digit_lower((c & 15u32).to_u64()).to_u32()))
+        } else { out.push_char(c) }
+    }
+    out.push_str("\"")
     out.finish()
 }
 
@@ -852,6 +872,7 @@ pub fn TemplateValue.apply_modifier(move value: TemplateValue, name: str, move a
         .FilterString => {
             if value is .Map(map) { .Str(TemplateModifiers.filter_string(map, ms)) } else { .Null }
         },
+        .JsonString => .Str(TemplateModifiers.json_string(TemplateModifiers.string(value))),
         .SampleJson => {
             if value is .EntityRef(id) { .Str(TemplateModifiers.sample_json_for_entity(ms, id)) } else if value is .DtoRef(id) { .Str(TemplateModifiers.sample_json_for_dto(ms, id)) } else { .Null }
         },

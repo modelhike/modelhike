@@ -552,3 +552,12 @@ test "url modifiers percent-encode and decode" {
     assert TemplateValue.Str("%zz").apply_modifier("urlDecode", [], ms, mut ctx).as_str() == .Some("%zz")
     assert TemplateValue.Str("100%").apply_modifier("urlDecode", [], ms, mut ctx).as_str() == .Some("100%")
 }
+
+test "json-string modifier escapes embedded text" {
+    let ms = ModelSpace.new("json")
+    let ctx = GenerationContext.new()
+    let raw = "line\n\"quoted\"\\tab\t"
+    let expected = "\"line\\n\\\"quoted\\\"\\\\tab\\t\""
+    assert TemplateModifiers.json_string(raw) == expected
+    assert TemplateValue.Str(raw).apply_modifier("json-string", [], ms, mut ctx).as_str() == .Some(expected)
+}

@@ -432,3 +432,13 @@ test "agent parser does not treat knowledge config objects as tools by name" {
     assert agent.tools[0].name == "Lookup"
     assert agent.tools[0].method is .Some(_)
 }
+
+test "rules parser captures documented decision table rows" {
+    let text = "Shipping Table\n??????????????\n@ input:: weight: Float, destination: String\n@ output:: rate: Float\n| weight | destination || rate |\n| --- | --- | --- |\n| < 1 | \"DOMESTIC\" || 5.99 |\n| > 1 | \"INTL\" || 10 |\n"
+    let parser = LineParser.new("table.modelhike", text)
+    let rules = RulesParser.parse(mut parser) ?? return assert false
+    assert rules.decision_table.input_columns == ["weight", "destination"]
+    assert rules.decision_table.output_columns == ["rate"]
+    assert rules.decision_table.rows.len() == 2
+    assert rules.decision_table.rows[0].cells == ["< 1", "\"DOMESTIC\"", "5.99"]
+}

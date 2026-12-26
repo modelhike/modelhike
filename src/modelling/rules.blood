@@ -231,7 +231,9 @@ priv fn RulesObject.composition(text: str, move span: SourceSpan) -> Option<Rule
 priv fn RulesObject.append_clause(mut item: RulesObject, block: str, line: DslBodyLine) {
     if block == "rule" && !item.rules.is_empty() {
         let text = line.text.clone()
-        if text.starts_with("when ") { item.rules[item.rules.len() - 1].when_clauses.push(ParserUtil.after_prefix(text, "when")) }
+        if text.starts_with("when:") { item.rules[item.rules.len() - 1].when_clauses.push(ParserUtil.after_prefix(text, "when:")) }
+        else if text.starts_with("when ") { item.rules[item.rules.len() - 1].when_clauses.push(ParserUtil.after_prefix(text, "when")) }
+        else if text.starts_with("then:") { item.rules[item.rules.len() - 1].then_clauses.push(ParserUtil.after_prefix(text, "then:")) }
         else if text.starts_with("then ") { item.rules[item.rules.len() - 1].then_clauses.push(ParserUtil.after_prefix(text, "then")) }
     } else if block == "score" && !item.scoring.is_empty() {
         item.scoring[item.scoring.len() - 1].clauses.push(line.clone())
@@ -245,7 +247,9 @@ priv fn RulesObject.append_clause(mut item: RulesObject, block: str, line: DslBo
         item.formulas[item.formulas.len() - 1].clauses.push(line.clone())
     } else if block == "constraint" && !item.constraints.is_empty() {
         let text = line.text.clone()
-        if text.starts_with("when ") { item.constraints[item.constraints.len() - 1].when_clauses.push(ParserUtil.after_prefix(text, "when")) }
+        if text.starts_with("when:") { item.constraints[item.constraints.len() - 1].when_clauses.push(ParserUtil.after_prefix(text, "when:")) }
+        else if text.starts_with("when ") { item.constraints[item.constraints.len() - 1].when_clauses.push(ParserUtil.after_prefix(text, "when")) }
+        else if text.starts_with("reject:") { item.constraints[item.constraints.len() - 1].reject_clauses.push(ParserUtil.after_prefix(text, "reject:")) }
         else if text.starts_with("reject ") { item.constraints[item.constraints.len() - 1].reject_clauses.push(ParserUtil.after_prefix(text, "reject")) }
     } else {
         item.assignments.push(line.clone())
@@ -277,7 +281,7 @@ pub fn RulesParser.parse(mut parser: LineParser) -> Option<RulesObject> {
         let recognized = if RulesObject.is_tree_line(parser.current_line_trim_trailing()) {
             item.decision_tree.push(RulesObject.tree_node(parser.current_line_trim_trailing(), move line_span.clone()))
             true
-        } else if line.trim().starts_with("||") {
+        } else if line.trim().starts_with("|") && line.contains("||") {
             item.parse_table(line.trim(), line, move line_span.clone())
             true
         } else if DslDirective.parse_line(text, move line_span.clone()) is .Some(directive) {

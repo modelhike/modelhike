@@ -185,6 +185,20 @@ pub fn HydrateModelsPass.hydrate(move ms: ModelSpace) -> ModelSpace {
         }
     }
 
+    for i in 0..ms.modules.len() {
+        let direct = Vec.new<Annotation>()
+        for annotation in ms.modules[i].annotations {
+            if annotation.name.lower() == "apis" { direct.push(annotation.clone()) }
+        }
+        if !direct.is_empty() {
+            let res = Api.parse_standard_annotations_full(direct, .None, ms.modules[i].span.clone())
+            let apis = res.apis.clone()
+            for api in move apis {
+                let exists = ms.modules[i].apis.any { existing => existing.api_type == api.api_type && existing.name == api.name }
+                if !exists { ms.modules[i].apis.push(move api) }
+            }
+        }
+    }
     let start_port = HydrateModelsPass.config_port(ms)
     let component_index: u64 = 0
     for container in ms.containers.clone() {

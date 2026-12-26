@@ -234,3 +234,12 @@ test "invalid hierarchy line emits E614" {
     assert out[0].code == .Some("E614")
     assert out[0].message == "invalid hierarchy: not a hierarchy line"
 }
+
+test "module level apis annotation populates module apis" {
+    let ms = ApiAnnotationsTestSupport.hydrated("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n@ apis:: list, get-by-id\n\nCustomer\n========\n** id: ID\n")
+    let found = false
+    for module in ms.modules {
+        if module.name == "Billing" && module.apis.len() == 2 { found = true }
+    }
+    assert found
+}
