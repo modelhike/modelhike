@@ -99,13 +99,13 @@ RoleIn, Conditional, Opaque
   - conditional `when`/`then` rules whose `then` clause is an assignment with a known output target;
   - `constraint ... reject` rules, lowered into invariants;
   - single-clause formulas (only the first expression clause is executable);
-  - scoring rules in the exact `+N when condition` / `-N when condition` clause form;
-  - classification rules in the exact `label when condition` clause form;
+  - scoring rules in the `when`/`points` pair form or the legacy `+N when condition` / `-N when condition` clause form;
+  - classification rules in the `when ... -> label` / `otherwise -> label` form or the legacy `label when condition` clause form (first match wins);
   - first-hit decision tables whose row cell counts match the declared input/output columns.
 
-### What is preserved as coverage, never silently dropped
+### What is outside the executable fragment
 
-Everything outside the executable fragment is preserved in `ir.coverage` as an `Opaque` or `Unsupported` item with source linkage and an explanatory reason string — nothing is silently discarded:
+Constructs outside the executable fragment are recorded in `ir.coverage` as `Opaque` or `Unsupported` items with source linkage and a reason string. Coverage describes **executable-IR lowering only** — it is not data loss: every parsed construct is also preserved losslessly in the model document (`ModelDocument.to_json`, seeded into blueprints as `model_document_json`, and exposed by generated runtimes as `MODEL.document` / `/api/v1/document`).
 
 | Construct | Status | Reason (abridged) |
 |---|---|---|
@@ -115,7 +115,7 @@ Everything outside the executable fragment is preserved in `ir.coverage` as an `
 | Config objects | `Opaque` | structural input, not executable transition semantics |
 | Hierarchies | `Opaque` | relational semantics, not executable transition IR yet |
 | Agents | `Opaque` | orchestration is structural, not interpreted as domain semantics |
-| `CodeLogic` method bodies | `Opaque` | intentionally uninterpreted |
+| `CodeLogic` method bodies | `Opaque` | not lowered into executable IR; preserved in the full model document and compilable by blueprints (e.g. `playground-mock-backend-js` renders JavaScript) |
 | Method signatures without bodies | `Unsupported` | no executable body; not treated as invariant-preserving actions |
 | Transition action bodies | `Opaque` | preserved structurally; effects not executable IR yet |
 | Workflow participants/waits/calls/messages | `Opaque` | structural but not executable transition semantics |

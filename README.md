@@ -149,7 +149,7 @@ bin/modelhike generate --input flights.modelhike --container APIs --output ./gen
 )
 ```
 
-All 16 generated tests pass without a database. The coverage flag is for the tagged `v0.2.0` scaffold; current blueprint sources run plain `npm test`. The [Quickstart guide](docs/quickstart.md) shows how to [start the API with MongoDB](docs/quickstart.md#run-the-api) and [try all three stacks](docs/quickstart.md#7-change-the-target-stack).
+All 16 generated tests pass without a database. The coverage flag is for the tagged `v0.2.0` scaffold; current blueprint sources run plain `npm test`. The [Quickstart guide](docs/quickstart.md) shows how to [start the API with MongoDB](docs/quickstart.md#run-the-api) and [try all four blueprints](docs/quickstart.md#7-change-the-target-stack).
 
 > [!IMPORTANT]
 > Generated projects are starting points, not hardened deployments. Review dependencies, authentication, authorization, secrets, CORS, and network exposure before you ship. Regenerating can overwrite direct edits, so make recurring changes in the model or the blueprint.

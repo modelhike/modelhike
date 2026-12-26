@@ -45,8 +45,8 @@ In the monorepo, run package-directory workflows through the overlay, for exampl
 | Path | Responsibility |
 |---|---|
 | `src/foundation/` | source spans, diagnostics, canonical JSON, digests, assets, regex helpers, pluralization, text utilities |
-| `src/modelling/` | input loading, parsing, `ModelSpace` arenas and typed IDs, architecture/domain objects, APIs, annotations, CodeLogic, extended DSL objects |
-| `src/scripting/` | TemplateSoup/SoupyScript values, contexts, expressions, statements, modifiers, operators, wrappers, blueprint loading and aggregation |
+| `src/modelling/` | input loading, parsing, `ModelSpace` arenas and typed IDs, architecture/domain objects, APIs, annotations, CodeLogic, extended DSL objects, and lossless `ModelDocument` JSON |
+| `src/scripting/` | TemplateSoup/SoupyScript values, contexts, expressions, statements, modifiers, operators, wrappers, blueprint loading/aggregation, and `BlueprintCapabilities` manifests |
 | `src/pipeline/` | hydration, annotation processing, validation, rendering, artifact plans, lenient and strict persistence |
 | `src/semantics/` | Canonical IR, lowering, interpreter, finite verification, reference emission, diffing, conformance, monitoring, docs/evidence/cache/orchestration |
 | `dsl/` | canonical DSL specifications (`*.dsl.md`); these are the grammar source of truth. `README.md` is the language index and `detailed-examples.md` is an illustrative showcase, not grammar |
@@ -89,6 +89,7 @@ The expected files encode two deliberate behavior contracts: contiguous tag runs
 ## DSL and semantics notes
 
 - The canonical grammar documents live in `dsl/`; update them in the same change as any syntax behavior change.
+- Blueprint rendering seeds `model_json` with `SemanticLowerer.semantic_fingerprint_json(ms)` and `model_document_json` with `ModelDocument.to_json(ms)`. Keep the fingerprint JSON shape compatible with blueprint runtimes that embed it (for example `playground-mock-backend-js`); `ModelDocument` must preserve every `ModelSpace` construct without loss.
 - `IrVerifyModel` and `BfsExplorer` are independent finite-exploration paths and must agree exactly on exhaustive state/edge counts and counterexample traces.
 - `RefEmitter` support boundaries are explicit and recorded as coverage notes. Do not claim broader verification/emission coverage in docs than the implementation actually provides.
 - The core package declares no `@export` functions and owns no playground bridge. `modelhike-blueprints/src/wasm` owns the pure request handler, browser worker/UI, and `modelhike-blueprints.wasm_playground` `pg_*` ABI; keep native and WASM canonical JSON behavior identical there.

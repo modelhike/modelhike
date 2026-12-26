@@ -211,13 +211,14 @@ The output is ordinary source code that you can read, test, and change. Generati
 
 ## 7. Change the target stack
 
-There are three official blueprints. `bin/modelhike list-blueprints` prints them.
+There are four official blueprints. `bin/modelhike list-blueprints` prints them.
 
 | Blueprint | Output | Files from this model |
 |:--|:--|--:|
 | `api-springboot-monorepo` | Spring Boot + Java: GraphQL, reactive WebFlux, MongoDB | 39 |
 | `api-nestjs-monorepo` | NestJS + TypeScript: REST, CQRS, MongoDB, Yup validation, Jest | 54 |
 | `web-react-app` | Vite + React + TypeScript: typed models, mock data, views | 12 |
+| `playground-mock-backend-js` | Plain JavaScript: portable mock backend, in-memory store, simulated HTTP, rules, flows, and coverage | 5 |
 
 Edit the `#blueprint(...)` tag, or override it from the command line. An override also needs `--container`:
 

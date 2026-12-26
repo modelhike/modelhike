@@ -118,6 +118,17 @@ Important methods include `push_snapshot`, `pop_snapshot`, `set`, `set_local`, `
 
 Artifacts are `GeneratedArtifact { path, content, mode, template_name, object_name }`. Paths are normalized by `GeneratedArtifact.normalize_path_for_blueprint_output`: blueprint-root `/` means generation root, not host filesystem root.
 
+Blueprint rendering seeds these context variables before `main.ss` executes:
+
+| Variable | Value |
+|---|---|
+| `@container` / `@composite-container` | The target container reference |
+| `@mock` | Mock-data provider used by `sample-*` modifiers |
+| `working_dir` | Current output folder (default `/`) |
+| `model_json` | Canonical semantic fingerprint JSON (entities, fields, invariants, flows, rules) for executable model data |
+| `model_document_json` | Lossless full `ModelSpace` document (all parsed constructs, CodeLogic ASTs, workflows, DTOs, UIViews, printables, configs, hierarchies, agents, attached sections, APIs, source spans) |
+| `main.tconfig` entries | Configuration defaults such as `Product-name` |
+
 ---
 
 ## Expressions and operators
