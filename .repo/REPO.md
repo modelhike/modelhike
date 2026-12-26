@@ -8,20 +8,24 @@ modelhike/
 ├── AGENTS.md
 ├── README.md
 ├── .github/
+│   └── assets/                  # README logos (light and dark)
 ├── .repo/
 ├── docs/
 │   ├── architecture.md
 │   ├── modelling-and-dsl.md
 │   ├── pipeline-and-diagnostics.md
+│   ├── quickstart.md
 │   ├── scripting-and-templates.md
 │   ├── semantics-and-verification.md
 │   ├── using-with-blood.md
 │   └── wasm-playground.md
 ├── dsl/
+│   ├── README.md                # language index
 │   ├── agent.dsl.md
 │   ├── attached-sections.dsl.md
 │   ├── codelogic.dsl.md
 │   ├── config.dsl.md
+│   ├── detailed-examples.md     # worked examples; not normative
 │   ├── flow.dsl.md
 │   ├── hierarchy.dsl.md
 │   ├── modelHike.dsl.md

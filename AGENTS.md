@@ -50,12 +50,14 @@ In the monorepo, run package-directory workflows through the overlay, for exampl
 | `src/pipeline/` | hydration, annotation processing, validation, rendering, artifact plans, lenient and strict persistence |
 | `src/semantics/` | Canonical IR, lowering, interpreter, finite verification, reference emission, diffing, conformance, monitoring, docs/evidence/cache/orchestration |
 | `src/wasm/` | pure playground request handler, WASM export shim, browser worker assets |
-| `dsl/` | canonical DSL specifications; these are the grammar source of truth |
+| `dsl/` | canonical DSL specifications (`*.dsl.md`); these are the grammar source of truth. `README.md` is the language index and `detailed-examples.md` is an illustrative showcase, not grammar |
 | `src/fixtures/` | checked-in react, verification, and regex golden-corpus fixtures |
 | `devtester/` | executable smoke harness for parse → hydrate → annotations → validate plus leave-workflow verification |
 | `src/embedding/`, `tools/` | committed generated DSL embedding and its generator |
 
 The detailed subsystem documentation is in `docs/`; read the relevant guide before editing a subsystem.
+
+`README.md` is the landing page and `docs/quickstart.md` is the guided walkthrough. Their commands, file counts, and output come from a clean clone of `modelhike-cli` at the release tag they name; re-run them when that tag changes. Keep implementation detail in `docs/`.
 
 ## Architectural invariants
 
