@@ -1,0 +1,18 @@
+namespace modelhike
+
+test "blueprint capabilities parse feature statuses and serialize canonically" {
+    let text = "{\"schemaVersion\":1,\"name\":\"demo\",\"title\":\"Demo\",\"description\":\"A demo blueprint\",\"kind\":\"api\",\"language\":\"javascript\",\"stack\":\"plain-js\",\"playground\":\"api\",\"entry\":\"app.js\",\"simulated\":true,\"outputs\":[\"app.js\"],\"features\":[{\"key\":\"apis.create\",\"status\":\"full\"},{\"key\":\"rules.decisionTree\",\"status\":\"opaque\"}],\"notes\":[\"note\"]}"
+    let caps = BlueprintCapabilities.parse(text) ?? return assert false
+    assert caps.schema_version == 1
+    assert caps.name == "demo"
+    assert caps.playground == "api"
+    assert caps.simulated
+    assert caps.supports("apis.create")
+    assert !caps.supports("rules.decisionTree")
+    assert caps.feature_status("rules.decisionTree") == "opaque"
+    assert caps.feature_status("missing") == "none"
+    let json = caps.to_json_value().encode_canonical()
+    assert json.contains("\"playground\":\"api\"")
+    assert json.contains("\"status\":\"opaque\"")
+    assert json.contains("\"simulated\":true")
+}

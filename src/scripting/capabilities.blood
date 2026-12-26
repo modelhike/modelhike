@@ -1,0 +1,71 @@
+namespace modelhike
+
+/// One capability entry from a blueprint's `blueprint.json` manifest.
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+pub struct BlueprintFeature {
+    pub key: str,
+    pub status: str,
+    pub note: str = "",
+}
+
+/// Declarative capabilities for one blueprint. Every official blueprint ships
+/// a `blueprint.json` manifest with this shape; local blueprints may include
+/// one too. Status values: `full`, `partial`, `opaque` (accepted/reported,
+/// not executed), `unsupported` (rejected or 501), and `none` (not applicable).
+@derive(std.Json)
+@std.Json(rename_all: "camelCase")
+pub struct BlueprintCapabilities {
+    pub schema_version: u64,
+    pub name: str,
+    pub title: str,
+    pub description: str,
+    pub kind: str,
+    pub language: str,
+    pub stack: str,
+    pub playground: str,
+    pub entry: str,
+    pub simulated: bool,
+    pub outputs: Vec<str>,
+    pub features: Vec<BlueprintFeature>,
+    pub notes: Vec<str> = [],
+}
+
+pub fn BlueprintCapabilities.parse(text: str) -> Option<BlueprintCapabilities> {
+    (try std.json.decode<BlueprintCapabilities>(text)).ok()
+}
+
+pub fn BlueprintCapabilities.feature_status(caps: BlueprintCapabilities, key: str) -> str {
+    for feature in caps.features {
+        if feature.key == key { return feature.status.clone() }
+    }
+    "none"
+}
+
+pub fn BlueprintCapabilities.supports(caps: BlueprintCapabilities, key: str) -> bool {
+    let status = caps.feature_status(key)
+    status == "full" || status == "partial"
+}
+
+pub fn BlueprintCapabilities.to_json_value(caps: BlueprintCapabilities) -> JsonValue {
+    let features = caps.features.map { feature => JsonValue.object([
+        JsonField.new("key", .Str(feature.key.clone())),
+        JsonField.new("status", .Str(feature.status.clone())),
+        JsonField.new("note", .Str(feature.note.clone())),
+    ].to_vec()) }
+    JsonValue.object([
+        JsonField.new("schemaVersion", .Int(caps.schema_version.to_i64())),
+        JsonField.new("name", .Str(caps.name.clone())),
+        JsonField.new("title", .Str(caps.title.clone())),
+        JsonField.new("description", .Str(caps.description.clone())),
+        JsonField.new("kind", .Str(caps.kind.clone())),
+        JsonField.new("language", .Str(caps.language.clone())),
+        JsonField.new("stack", .Str(caps.stack.clone())),
+        JsonField.new("playground", .Str(caps.playground.clone())),
+        JsonField.new("entry", .Str(caps.entry.clone())),
+        JsonField.new("simulated", .Bool(caps.simulated)),
+        JsonField.new("outputs", JsonValue.str_array(caps.outputs)),
+        JsonField.new("features", .Array(features)),
+        JsonField.new("notes", JsonValue.str_array(caps.notes)),
+    ].to_vec())
+}
