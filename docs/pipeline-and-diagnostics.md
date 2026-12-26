@@ -276,7 +276,7 @@ Use `StrictPublisher` when:
 ## Minimal orchestration example
 
 ```blood
-let input = InlineModelLoader.single("shop.modelhike", source).load()
+let input = InlineModelLoader.single("helpdesk.modelhike", source).load()
 let ms = PassDownAndProcessAnnotationsPass.run(
     move HydrateModelsPass.hydrate(move ModelFileParser.parse_loaded(input.clone()))
 )

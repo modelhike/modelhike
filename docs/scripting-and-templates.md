@@ -25,7 +25,7 @@ Typical hosts do not call these directly for every blueprint file; `BlueprintAss
 
 ```blood
 let ctx = GenerationContext.new()
-ctx.set_str("project", "Shop")
+ctx.set_str("project", "HelpDesk")
 let text = TemplateEngine.render("Hello {{ project | uppercase }}\n", ms, mut ctx)
 ```
 

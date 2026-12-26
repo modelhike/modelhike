@@ -1,0 +1,32 @@
+===
+HelpDesk #blueprint(web-react-app)
+====
++ Support
+
+=== Support ===
+
+Requester
+=========
+** id: ID
+* email: String
+- display Name: String
+
+Ticket
+======
+** id: ID
+* title: String
+* requester: Reference@Requester
+- urgency: Int { urgency >= 0 }
+
+# APIs ["/ticket"]
+@ apis:: create, list, get-by-id
+#
+
+Ticket Lifecycle
+>>>>>>>>>>>>>>>>
+state OPEN
+state IN_PROGRESS
+state RESOLVED
+[*] --> OPEN
+\__ OPEN -> IN_PROGRESS : start {urgency >= 0} [agent]
+\__ IN_PROGRESS -> RESOLVED : resolve {urgency >= 0} [agent]

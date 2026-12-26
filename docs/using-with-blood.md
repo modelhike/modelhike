@@ -33,10 +33,12 @@ The package name is `modelhike`, version `0.1.0`, entry `modelhike.main`, and it
 
 ### Parse, hydrate, process annotations, and validate
 
+This inline snippet shows the requester entity from the devtester’s [HelpDesk model](../devtester/examples/helpdesk.modelhike). The full example includes tickets, API declarations, and a lifecycle.
+
 ```blood
 let input = InlineModelLoader.single(
-    "shop.modelhike",
-    "===\nShop API\n====\n+ Ordering\n\n=== Ordering ===\n\nOrder\n=====\n** id: ID\n* status: String\n"
+    "helpdesk.modelhike",
+    "===\nHelpDesk\n====\n+ Support\n\n=== Support ===\n\nRequester\n=========\n** id: ID\n* email: String\n"
 ).load()
 
 let ms0 = ModelFileParser.parse_loaded(input.clone())
