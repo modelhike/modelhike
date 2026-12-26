@@ -1,7 +1,6 @@
 namespace modelhike
 
-
-@derive(Copy, Eq, Ord, Hash, Show, std.Json)
+@derive(Copy, Eq, Ord, Hash, Show, std.Json, std.arena.Ordinal)
 pub struct SystemId {
     priv value: u64,
 }
@@ -10,16 +9,11 @@ pub fn SystemId.new(index: u64) -> SystemId {
     SystemId { value: index }
 }
 
-pub fn SystemId.index(id: SystemId) -> u64 {
-    id.value
-}
-
 pub fn SystemId.is_valid(id: SystemId) -> bool {
     id.value < std.u64.MAX
 }
 
-
-@derive(Copy, Eq, Ord, Hash, Show, std.Json)
+@derive(Copy, Eq, Ord, Hash, Show, std.Json, std.arena.Ordinal)
 pub struct VirtualGroupId {
     priv value: u64,
 }
@@ -28,16 +22,11 @@ pub fn VirtualGroupId.new(index: u64) -> VirtualGroupId {
     VirtualGroupId { value: index }
 }
 
-pub fn VirtualGroupId.index(id: VirtualGroupId) -> u64 {
-    id.value
-}
-
 pub fn VirtualGroupId.is_valid(id: VirtualGroupId) -> bool {
     id.value < std.u64.MAX
 }
 
-
-@derive(Copy, Eq, Ord, Hash, Show, std.Json)
+@derive(Copy, Eq, Ord, Hash, Show, std.Json, std.arena.Ordinal)
 pub struct InfraNodeId {
     priv value: u64,
 }
@@ -46,16 +35,11 @@ pub fn InfraNodeId.new(index: u64) -> InfraNodeId {
     InfraNodeId { value: index }
 }
 
-pub fn InfraNodeId.index(id: InfraNodeId) -> u64 {
-    id.value
-}
-
 pub fn InfraNodeId.is_valid(id: InfraNodeId) -> bool {
     id.value < std.u64.MAX
 }
 
-
-@derive(Copy, Eq, Ord, Hash, Show, std.Json)
+@derive(Copy, Eq, Ord, Hash, Show, std.Json, std.arena.Ordinal)
 pub struct ContainerId {
     priv value: u64,
 }
@@ -64,16 +48,11 @@ pub fn ContainerId.new(index: u64) -> ContainerId {
     ContainerId { value: index }
 }
 
-pub fn ContainerId.index(id: ContainerId) -> u64 {
-    id.value
-}
-
 pub fn ContainerId.is_valid(id: ContainerId) -> bool {
     id.value < std.u64.MAX
 }
 
-
-@derive(Copy, Eq, Ord, Hash, Show, std.Json)
+@derive(Copy, Eq, Ord, Hash, Show, std.Json, std.arena.Ordinal)
 pub struct ModuleId {
     priv value: u64,
 }
@@ -82,16 +61,11 @@ pub fn ModuleId.new(index: u64) -> ModuleId {
     ModuleId { value: index }
 }
 
-pub fn ModuleId.index(id: ModuleId) -> u64 {
-    id.value
-}
-
 pub fn ModuleId.is_valid(id: ModuleId) -> bool {
     id.value < std.u64.MAX
 }
 
-
-@derive(Copy, Eq, Ord, Hash, Show, std.Json)
+@derive(Copy, Eq, Ord, Hash, Show, std.Json, std.arena.Ordinal)
 pub struct EntityId {
     priv value: u64,
 }
@@ -100,16 +74,11 @@ pub fn EntityId.new(index: u64) -> EntityId {
     EntityId { value: index }
 }
 
-pub fn EntityId.index(id: EntityId) -> u64 {
-    id.value
-}
-
 pub fn EntityId.is_valid(id: EntityId) -> bool {
     id.value < std.u64.MAX
 }
 
-
-@derive(Copy, Eq, Ord, Hash, Show, std.Json)
+@derive(Copy, Eq, Ord, Hash, Show, std.Json, std.arena.Ordinal)
 pub struct DtoId {
     priv value: u64,
 }
@@ -118,16 +87,11 @@ pub fn DtoId.new(index: u64) -> DtoId {
     DtoId { value: index }
 }
 
-pub fn DtoId.index(id: DtoId) -> u64 {
-    id.value
-}
-
 pub fn DtoId.is_valid(id: DtoId) -> bool {
     id.value < std.u64.MAX
 }
 
-
-@derive(Copy, Eq, Ord, Hash, Show, std.Json)
+@derive(Copy, Eq, Ord, Hash, Show, std.Json, std.arena.Ordinal)
 pub struct FlowId {
     priv value: u64,
 }
@@ -136,16 +100,11 @@ pub fn FlowId.new(index: u64) -> FlowId {
     FlowId { value: index }
 }
 
-pub fn FlowId.index(id: FlowId) -> u64 {
-    id.value
-}
-
 pub fn FlowId.is_valid(id: FlowId) -> bool {
     id.value < std.u64.MAX
 }
 
-
-@derive(Copy, Eq, Ord, Hash, Show, std.Json)
+@derive(Copy, Eq, Ord, Hash, Show, std.Json, std.arena.Ordinal)
 pub struct RulesId {
     priv value: u64,
 }
@@ -154,16 +113,11 @@ pub fn RulesId.new(index: u64) -> RulesId {
     RulesId { value: index }
 }
 
-pub fn RulesId.index(id: RulesId) -> u64 {
-    id.value
-}
-
 pub fn RulesId.is_valid(id: RulesId) -> bool {
     id.value < std.u64.MAX
 }
 
-
-@derive(Copy, Eq, Ord, Hash, Show, std.Json)
+@derive(Copy, Eq, Ord, Hash, Show, std.Json, std.arena.Ordinal)
 pub struct UiViewId {
     priv value: u64,
 }
@@ -172,16 +126,11 @@ pub fn UiViewId.new(index: u64) -> UiViewId {
     UiViewId { value: index }
 }
 
-pub fn UiViewId.index(id: UiViewId) -> u64 {
-    id.value
-}
-
 pub fn UiViewId.is_valid(id: UiViewId) -> bool {
     id.value < std.u64.MAX
 }
 
-
-@derive(Copy, Eq, Ord, Hash, Show, std.Json)
+@derive(Copy, Eq, Ord, Hash, Show, std.Json, std.arena.Ordinal)
 pub struct PrintableId {
     priv value: u64,
 }
@@ -190,16 +139,11 @@ pub fn PrintableId.new(index: u64) -> PrintableId {
     PrintableId { value: index }
 }
 
-pub fn PrintableId.index(id: PrintableId) -> u64 {
-    id.value
-}
-
 pub fn PrintableId.is_valid(id: PrintableId) -> bool {
     id.value < std.u64.MAX
 }
 
-
-@derive(Copy, Eq, Ord, Hash, Show, std.Json)
+@derive(Copy, Eq, Ord, Hash, Show, std.Json, std.arena.Ordinal)
 pub struct ConfigId {
     priv value: u64,
 }
@@ -208,16 +152,11 @@ pub fn ConfigId.new(index: u64) -> ConfigId {
     ConfigId { value: index }
 }
 
-pub fn ConfigId.index(id: ConfigId) -> u64 {
-    id.value
-}
-
 pub fn ConfigId.is_valid(id: ConfigId) -> bool {
     id.value < std.u64.MAX
 }
 
-
-@derive(Copy, Eq, Ord, Hash, Show, std.Json)
+@derive(Copy, Eq, Ord, Hash, Show, std.Json, std.arena.Ordinal)
 pub struct HierarchyId {
     priv value: u64,
 }
@@ -226,16 +165,11 @@ pub fn HierarchyId.new(index: u64) -> HierarchyId {
     HierarchyId { value: index }
 }
 
-pub fn HierarchyId.index(id: HierarchyId) -> u64 {
-    id.value
-}
-
 pub fn HierarchyId.is_valid(id: HierarchyId) -> bool {
     id.value < std.u64.MAX
 }
 
-
-@derive(Copy, Eq, Ord, Hash, Show, std.Json)
+@derive(Copy, Eq, Ord, Hash, Show, std.Json, std.arena.Ordinal)
 pub struct AgentId {
     priv value: u64,
 }
@@ -244,26 +178,17 @@ pub fn AgentId.new(index: u64) -> AgentId {
     AgentId { value: index }
 }
 
-pub fn AgentId.index(id: AgentId) -> u64 {
-    id.value
-}
-
 pub fn AgentId.is_valid(id: AgentId) -> bool {
     id.value < std.u64.MAX
 }
 
-
-@derive(Copy, Eq, Ord, Hash, Show, std.Json)
+@derive(Copy, Eq, Ord, Hash, Show, std.Json, std.arena.Ordinal)
 pub struct ApiId {
     priv value: u64,
 }
 
 pub fn ApiId.new(index: u64) -> ApiId {
     ApiId { value: index }
-}
-
-pub fn ApiId.index(id: ApiId) -> u64 {
-    id.value
 }
 
 pub fn ApiId.is_valid(id: ApiId) -> bool {

@@ -387,7 +387,7 @@ test "rendered artifact paths are prefixed with the output-folder value" {
 }
 
 test "artifact plan add prefix rebases pending shell command working directories" {
-    let plan = ArtifactPlan { artifacts: Vec.new<GeneratedArtifact>(), diagnostics: Vec.new<Diagnostic>(), shell_commands: [PendingShellCommand { working_dir: ".", command: "echo hi" }].to_vec(), aborted: false }
+    let plan = ArtifactPlan { artifacts: [], diagnostics: [], shell_commands: [PendingShellCommand { working_dir: ".", command: "echo hi" }].to_vec(), aborted: false }
     let rebased = plan.add_prefix("apiserver")
     assert rebased.shell_commands.len() == 1
     assert rebased.shell_commands[0].working_dir == "apiserver"

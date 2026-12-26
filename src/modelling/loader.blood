@@ -18,7 +18,7 @@ pub struct LoadedInput {
 }
 
 pub fn LoadedInput.empty() -> LoadedInput {
-    LoadedInput { domain_files: Vec.new<ModelSourceFile>(), common_model: .None, generation_config: .None }
+    LoadedInput { domain_files: [], common_model: .None, generation_config: .None }
 }
 
 pub fn LoadedInput.has_domain_files(input: LoadedInput) -> bool {
@@ -103,7 +103,7 @@ pub fn InputResolver.load_file_or_directory(path: str) -> LoadedInput needs { st
                 input.domain_files.push(ModelSourceFile.new(file_path, std.sys.Fs.read_text(file_path)?))
             }
         }
-        input.domain_files.sort_by(|a: ModelSourceFile, b: ModelSourceFile| -> std.Ordering { a.identifier.cmp(b.identifier) })
+        input.domain_files.sort_by { a, b => a.identifier.cmp(b.identifier) }
         return input
     }
 

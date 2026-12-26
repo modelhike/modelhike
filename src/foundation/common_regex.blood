@@ -34,12 +34,6 @@ pub fn CommonRegex.whitespace() -> regex_builder.Pat {
     }
 }
 
-pub fn CommonRegex.whitespace1() -> regex_builder.Pat {
-    regex_builder.build { p =>
-        p.whitespaces1()
-    }
-}
-
 pub fn CommonRegex.non_whitespace() -> regex_builder.Pat {
     regex_builder.build { p =>
         p.one_or_more { q =>

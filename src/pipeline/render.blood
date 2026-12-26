@@ -13,7 +13,7 @@ pub struct ArtifactPlan {
 }
 
 pub fn ArtifactPlan.new() -> ArtifactPlan {
-    ArtifactPlan { artifacts: Vec.new<GeneratedArtifact>(), diagnostics: Vec.new<Diagnostic>(), shell_commands: Vec.new<PendingShellCommand>(), aborted: false }
+    ArtifactPlan { artifacts: [], diagnostics: [], shell_commands: [], aborted: false }
 }
 
 priv fn GenerateCodePass.join(base: str, leaf: str) -> str {
@@ -24,7 +24,7 @@ priv fn GenerateCodePass.join(base: str, leaf: str) -> str {
 
 pub fn ArtifactPlan.sorted_artifacts(plan: ArtifactPlan) -> Vec<GeneratedArtifact> {
     let out = plan.artifacts.clone()
-    out.sort_by_key(|artifact| artifact.path.clone())
+    out.sort_by_key { artifact => artifact.path.clone() }
     out
 }
 
@@ -43,16 +43,16 @@ priv fn GenerateCodePass.tree_children(paths: [str], prefix: str) -> Vec<Artifac
     let out = Vec.new<ArtifactTreeNode>()
     for path in paths {
         if !path.starts_with(prefix) { continue }
-        let rest = (try std.text.strip_prefix(path, prefix)).ok() ?? continue
+        let rest = (try path.strip_prefix(prefix)).ok() ?? continue
         if rest.is_empty() { continue }
-        let parts = (try std.text.split_once(rest, "/")).ok()
+        let parts = (try rest.split_once("/")).ok()
         let name = if parts is .Some(pair) { pair.before } else { rest.clone() }
         let is_dir = parts is .Some(_)
         let found = false
         for node in out { if node.name == name { found = true } }
         if !found { out.push(ArtifactTreeNode { name, is_dir }) }
     }
-    out.sort_by_key(|node| node.name.clone())
+    out.sort_by_key { node => node.name.clone() }
     out
 }
 
@@ -88,7 +88,7 @@ pub fn ArtifactPlan.tree(plan: ArtifactPlan) -> str {
 }
 
 pub fn ArtifactPlan.add_prefix(plan: ArtifactPlan, prefix: str) -> ArtifactPlan {
-    let out = ArtifactPlan { artifacts: Vec.new<GeneratedArtifact>(), diagnostics: plan.diagnostics.clone(), shell_commands: Vec.new<PendingShellCommand>(), aborted: plan.aborted }
+    let out = ArtifactPlan { artifacts: [], diagnostics: plan.diagnostics.clone(), shell_commands: [], aborted: plan.aborted }
     for artifact in plan.artifacts {
         let copy = artifact.clone()
         copy.path = GenerateCodePass.join(prefix, artifact.path)
@@ -113,7 +113,7 @@ pub fn GenerateCodePass.output_folder_suffix(container: C4Container) -> str {
 
 priv fn GenerateCodePass.container_output_folder(container: C4Container) -> str {
     for tag in container.tags {
-        if std.text.lower(tag.name) == "output-folder" && tag.arg is .Some(arg) && !std.text.trim(arg).is_empty() {
+        if tag.name.lower() == "output-folder" && tag.arg is .Some(arg) && !arg.trim().is_empty() {
             return TemplateText.normalize_for_folder_name(arg)
         }
     }
@@ -121,16 +121,16 @@ priv fn GenerateCodePass.container_output_folder(container: C4Container) -> str 
 }
 
 priv fn GenerateCodePass.diagnostic_error(message: str) -> Diagnostic {
-    Diagnostic.new(.Error, .None, message, .None, Vec.new<DiagnosticSuggestion>())
+    Diagnostic.new(.Error, .None, message, .None, [])
 }
 
 priv fn GenerateCodePass.finalize_plan(move plan: ArtifactPlan, move ctx: GenerationContext, ok: bool, entry_name: str) -> ArtifactPlan {
     let has_no_diagnostics = ctx.diagnostics.is_empty()
     let aborted = ctx.aborted
-    let errors = ctx.diagnostics.map(|message| GenerateCodePass.diagnostic_error(message))
+    let errors = ctx.diagnostics.map { message => GenerateCodePass.diagnostic_error(message) }
     plan.diagnostics.append_move(move errors)
     if !ok && has_no_diagnostics {
-        plan.diagnostics.push(Diagnostic.new(.Error, .Some(DIAGNOSTIC_E101), "Blueprint '${entry_name}' is missing required entry-point 'main.ss'. Generation cannot proceed.", .None, Vec.new<DiagnosticSuggestion>()))
+        plan.diagnostics.push(Diagnostic.new(.Error, .Some(DIAGNOSTIC_E101), "Blueprint '${entry_name}' is missing required entry-point 'main.ss'. Generation cannot proceed.", .None, []))
     }
     plan.diagnostics.append_move(move ctx.warnings)
     plan.artifacts.append_move(move ctx.artifacts)

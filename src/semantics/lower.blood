@@ -61,12 +61,12 @@ priv fn ExprCursor.parse_primary(mut c: ExprCursor) -> Option<Expr> {
     c.skip_ws()
     if c.pos >= c.text.len() { return .None }
     if c.match("(") {
-        let inner = c.parse_expr(1) ?? return .None
+        let inner = c.parse_expr(1)?
         if !c.match(")") { return .None }
         return .Some(inner)
     }
     if c.match("!") {
-        let inner = c.parse_primary() ?? return .None
+        let inner = c.parse_primary()?
         let operands = Vec.new<Expr>()
         operands.push(move inner)
         return .Some(Expr.Not(operands))
@@ -78,7 +78,7 @@ priv fn ExprCursor.parse_primary(mut c: ExprCursor) -> Option<Expr> {
     let start = c.pos
     while c.pos < c.text.len() && ExprCursor.is_ident(bytes[c.pos]) { c.pos += 1 }
     let word = TextUtil.slice(c.text, start, c.pos)
-    let lower = std.text.lower(word)
+    let lower = word.lower()
     if lower == "true" { return .Some(Expr.LitBool(true)) }
     if lower == "false" { return .Some(Expr.LitBool(false)) }
     if lower == "null" || lower == "nil" { return .Some(Expr.LitNull) }
@@ -116,7 +116,7 @@ priv fn ExprCursor.binary_operator(c: ExprCursor) -> Option<(BinOpKind, u64, u64
 }
 
 priv fn ExprCursor.parse_expr(mut c: ExprCursor, min_precedence: u64) -> Option<Expr> {
-    let lhs0 = c.parse_primary() ?? return .None
+    let lhs0 = c.parse_primary()?
     while true {
         let save = c.pos
         c.skip_ws()
@@ -140,13 +140,13 @@ priv fn ExprCursor.parse_expr(mut c: ExprCursor, min_precedence: u64) -> Option<
             let operands = Vec.new<Expr>()
             operands.push(move lhs0)
             if close_token.is_empty() {
-                let rhs = c.parse_expr(4) ?? return .None
+                let rhs = c.parse_expr(4)?
                 operands.push(move rhs)
             } else {
                 while true {
                     c.skip_ws()
                     if c.match(close_token) { break }
-                    let item = c.parse_expr(1) ?? return .None
+                    let item = c.parse_expr(1)?
                     operands.push(move item)
                     c.skip_ws()
                     if c.match(close_token) { break }
@@ -163,7 +163,7 @@ priv fn ExprCursor.parse_expr(mut c: ExprCursor, min_precedence: u64) -> Option<
                 break
             }
             c.pos += width
-            let rhs = c.parse_expr(precedence + 1) ?? return .None
+            let rhs = c.parse_expr(precedence + 1)?
             let operands = Vec.new<Expr>()
             operands.push(move lhs0)
             operands.push(move rhs)
@@ -177,8 +177,8 @@ priv fn ExprCursor.parse_expr(mut c: ExprCursor, min_precedence: u64) -> Option<
 }
 
 pub fn SemanticExpression.parse(text: str, prefer_input: bool) -> Option<Expr> {
-    let cursor = ExprCursor { text: std.text.trim(text), pos: 0, prefer_input }
-    let parsed = cursor.parse_expr(1) ?? return .None
+    let cursor = ExprCursor { text: text.trim(), pos: 0, prefer_input }
+    let parsed = cursor.parse_expr(1)?
     cursor.skip_ws()
     if cursor.pos != cursor.text.len() { return .None }
     .Some(move parsed)
@@ -228,16 +228,16 @@ priv fn SemanticLowerer.register_type(mut ir: SemanticIr, type_info: TypeInfo, m
 }
 
 priv fn SemanticLowerer.literal_text(text0: str) -> Expr {
-    let text = std.text.trim(text0)
+    let text = text0.trim()
     if text == "null" || text == "nil" { return Expr.LitNull }
-    if std.text.lower(text) == "true" { return Expr.LitBool(true) }
-    if std.text.lower(text) == "false" { return Expr.LitBool(false) }
+    if text.lower() == "true" { return Expr.LitBool(true) }
+    if text.lower() == "false" { return Expr.LitBool(false) }
     if !text.is_empty() {
         let numeric = true
         for b in std.bytes.of_str(text) { if !std.text.is_ascii_digit(b) { numeric = false } }
         if numeric && (try std.text.parse_i64(text)).ok() is .Some(value) { return Expr.LitInt(value) }
     }
-    let unquoted = std.text.replace(std.text.replace(text, "\"", ""), "'", "")
+    let unquoted = text.replace("\"", "").replace("'", "")
     Expr.LitStr(unquoted)
 }
 
@@ -245,8 +245,8 @@ priv fn SemanticLowerer.expression_or_opaque(mut ir: SemanticIr, text: str, pref
     if SemanticExpression.parse(text, prefer_input) is .Some(expr) {
         return move expr
     }
-    SemanticLowerer.opaque(mut ir, "${owner_id}:unparsed-expression", .Opaque, "expression could not be lowered: ${std.text.trim(text)}", move span)
-    Expr.Opaque(std.text.trim(text))
+    SemanticLowerer.opaque(mut ir, "${owner_id}:unparsed-expression", .Opaque, "expression could not be lowered: ${text.trim()}", move span)
+    Expr.Opaque(text.trim())
 }
 
 priv fn SemanticLowerer.entity(mut ir: SemanticIr, entity: DomainObject) {
@@ -269,7 +269,7 @@ priv fn SemanticLowerer.entity(mut ir: SemanticIr, entity: DomainObject) {
         for applied in prop.applied_constraints {
             let resolved = false
             for named in entity.named_constraints {
-                if std.text.lower(named.name) == std.text.lower(applied) {
+                if named.name.lower() == applied.lower() {
                     if SemanticExpression.parse(named.expression, false) is .Some(expr) {
                         constraints.push(move expr)
                         resolved = true
@@ -303,10 +303,7 @@ priv fn SemanticLowerer.entity(mut ir: SemanticIr, entity: DomainObject) {
 
 priv fn SemanticLowerer.flow(mut ir: SemanticIr, flow: FlowObject) {
     let flow_id = "flow:${flow.name}"
-    let states = Vec.new<str>()
-    for state in flow.states {
-        if state.name != "[*]" { states.push(state.name.clone()) }
-    }
+    let states = [state.name.clone() for state in flow.states if state.name != "[*]"]
     let transitions = Vec.new<IrTransition>()
     for item in flow.transitions {
         if item.from == "[*]" {
@@ -345,11 +342,11 @@ priv fn SemanticLowerer.flow(mut ir: SemanticIr, flow: FlowObject) {
 }
 
 priv fn SemanticLowerer.assignment(mut ir: SemanticIr, text0: str, owner_id: str, move span: SourceSpan, default_output: Option<str>) -> Option<IrRuleAssignment> {
-    let text = std.text.trim(text0)
+    let text = text0.trim()
     if text.contains("=") {
         let pos = text.find("=") ?? 0
-        let target = std.text.trim(TextUtil.slice(text, 0, pos))
-        let rhs_text = std.text.trim(TextUtil.slice(text, pos + 1, text.len()))
+        let target = TextUtil.slice(text, 0, pos).trim()
+        let rhs_text = TextUtil.slice(text, pos + 1, text.len()).trim()
         let expression = SemanticLowerer.expression_or_opaque(mut ir, rhs_text, true, "${owner_id}:then", move span)
         return .Some(IrRuleAssignment { target, expression })
     }
@@ -385,32 +382,23 @@ priv fn SemanticLowerer.rules_object(mut ir: SemanticIr, rules: RulesObject) {
     let shared_table = SemanticLowerer.decision_table(mut ir, rules.decision_table, rules_id, rules.span.clone())
     for conditional in rules.rules {
         let id = "${rules_id}.${ParserUtil.normalize_for_variable_name(conditional.name)}"
-        let whens = Vec.new<Expr>()
-        for text in conditional.when_clauses {
-            whens.push(SemanticLowerer.expression_or_opaque(mut ir, text, true, "${id}:when", conditional.span.clone()))
-        }
+        let whens = [SemanticLowerer.expression_or_opaque(mut ir, text, true, "${id}:when", conditional.span.clone()) for text in conditional.when_clauses]
         let assignments = Vec.new<IrRuleAssignment>()
         for text in conditional.then_clauses {
             if SemanticLowerer.assignment(mut ir, text, "${id}:then", conditional.span.clone(), default_output) is .Some(assignment) {
                 assignments.push(move assignment)
             }
         }
-        ir.rules.push(IrRule { id: id.clone(), name: conditional.name.clone(), when_clauses: whens, then_assignments: assignments, reject_clauses: Vec.new<Expr>(), reject_messages: Vec.new<str>(), decision_table: .None, source: IrSource.from_span(conditional.span.clone()) })
+        ir.rules.push(IrRule { id: id.clone(), name: conditional.name.clone(), when_clauses: whens, then_assignments: assignments, reject_clauses: [], reject_messages: [], decision_table: .None, source: IrSource.from_span(conditional.span.clone()) })
     }
     for constraint in rules.constraints {
         let id = "${rules_id}.${ParserUtil.normalize_for_variable_name(constraint.name)}"
-        let whens = Vec.new<Expr>()
-        for text in constraint.when_clauses {
-            whens.push(SemanticLowerer.expression_or_opaque(mut ir, text, true, "${id}:when", constraint.span.clone()))
-        }
-        let reject_messages = Vec.new<str>()
-        for text in constraint.reject_clauses {
-            reject_messages.push(std.text.trim(text))
-        }
-        ir.rules.push(IrRule { id: id.clone(), name: constraint.name.clone(), when_clauses: whens, then_assignments: Vec.new<IrRuleAssignment>(), reject_clauses: Vec.new<Expr>(), reject_messages, decision_table: .None, source: IrSource.from_span(constraint.span.clone()) })
+        let whens = [SemanticLowerer.expression_or_opaque(mut ir, text, true, "${id}:when", constraint.span.clone()) for text in constraint.when_clauses]
+        let reject_messages = [text.trim() for text in constraint.reject_clauses]
+        ir.rules.push(IrRule { id: id.clone(), name: constraint.name.clone(), when_clauses: whens, then_assignments: [], reject_clauses: [], reject_messages, decision_table: .None, source: IrSource.from_span(constraint.span.clone()) })
     }
     if shared_table is .Some(table) {
-        ir.rules.push(IrRule { id: "${rules_id}.decisionTable", name: rules.givenname.clone(), when_clauses: Vec.new<Expr>(), then_assignments: Vec.new<IrRuleAssignment>(), reject_clauses: Vec.new<Expr>(), reject_messages: Vec.new<str>(), decision_table: .Some(move table), source: IrSource.from_span(rules.span.clone()) })
+        ir.rules.push(IrRule { id: "${rules_id}.decisionTable", name: rules.givenname.clone(), when_clauses: [], then_assignments: [], reject_clauses: [], reject_messages: [], decision_table: .Some(move table), source: IrSource.from_span(rules.span.clone()) })
     }
     for formula in rules.formulas {
         if !formula.clauses.is_empty() {
@@ -419,15 +407,15 @@ priv fn SemanticLowerer.rules_object(mut ir: SemanticIr, rules: RulesObject) {
             }
             let first = formula.clauses[0].text.clone()
             let expression = SemanticLowerer.expression_or_opaque(mut ir, first, true, "${rules_id}.${formula.name}:formula", formula.span.clone())
-            ir.rules.push(IrRule { id: "${rules_id}.${ParserUtil.normalize_for_variable_name(formula.name)}", name: formula.name.clone(), when_clauses: Vec.new<Expr>(), then_assignments: [IrRuleAssignment { target: formula.name.clone(), expression }].to_vec(), reject_clauses: Vec.new<Expr>(), reject_messages: Vec.new<str>(), decision_table: .None, source: IrSource.from_span(formula.span.clone()) })
+            ir.rules.push(IrRule { id: "${rules_id}.${ParserUtil.normalize_for_variable_name(formula.name)}", name: formula.name.clone(), when_clauses: [], then_assignments: [IrRuleAssignment { target: formula.name.clone(), expression }].to_vec(), reject_clauses: [], reject_messages: [], decision_table: .None, source: IrSource.from_span(formula.span.clone()) })
         }
     }
     for score_rule in rules.scoring {
         for clause in score_rule.clauses {
             let text = clause.text.clone()
-            let parts = std.text.split(text, " when ")
+            let parts = text.split(" when ")
             if parts.len() == 2 && (parts[0].starts_with("+") || parts[0].starts_with("-")) {
-                let magnitude_text = std.text.trim(std.text.replace(std.text.replace(parts[0], "+", ""), "-", ""))
+                let magnitude_text = parts[0].replace("+", "").replace("-", "").trim()
                 let sign: i64 = if parts[0].starts_with("-") { -1 } else { 1 }
                 let magnitude = (try std.text.parse_i64(magnitude_text)).ok() ?? 0i64
                 let condition_text = parts[1]
@@ -448,9 +436,6 @@ priv fn SemanticLowerer.rules_object(mut ir: SemanticIr, rules: RulesObject) {
                     name: score_rule.name.clone(),
                     when_clauses: [move when_expr].to_vec(),
                     then_assignments: [IrRuleAssignment { target: "score", expression: Expr.Conditional(conditional_operands) }].to_vec(),
-                    reject_clauses: Vec.new<Expr>(),
-                    reject_messages: Vec.new<str>(),
-                    decision_table: .None,
                     source: IrSource.from_span(clause.span.clone()),
                 })
             } else {
@@ -460,7 +445,7 @@ priv fn SemanticLowerer.rules_object(mut ir: SemanticIr, rules: RulesObject) {
     }
     for classification in rules.classifications {
         for clause in classification.clauses {
-            let parts = std.text.split(clause.text, " when ")
+            let parts = clause.text.split(" when ")
             if parts.len() == 2 {
                 let when_expr = SemanticLowerer.expression_or_opaque(mut ir, parts[1], true, "${rules_id}.${classification.output_name}:classify-when", clause.span.clone())
                 ir.rules.push(IrRule {
@@ -468,9 +453,6 @@ priv fn SemanticLowerer.rules_object(mut ir: SemanticIr, rules: RulesObject) {
                     name: classification.output_name.clone(),
                     when_clauses: [move when_expr].to_vec(),
                     then_assignments: [IrRuleAssignment { target: classification.output_name.clone(), expression: Expr.LitStr(parts[0].clone()) }].to_vec(),
-                    reject_clauses: Vec.new<Expr>(),
-                    reject_messages: Vec.new<str>(),
-                    decision_table: .None,
                     source: IrSource.from_span(clause.span.clone()),
                 })
             } else {
@@ -480,8 +462,8 @@ priv fn SemanticLowerer.rules_object(mut ir: SemanticIr, rules: RulesObject) {
     }
 
     for directive in rules.directives {
-        let directive_name = std.text.lower(directive.name)
-        if directive_name == "hit" && std.text.lower(directive.value) != "first" {
+        let directive_name = directive.name.lower()
+        if directive_name == "hit" && directive.value.lower() != "first" {
             SemanticLowerer.opaque(mut ir, "${rules_id}:hit-policy", .Unsupported, "decision-table hit policy '${directive.value}' is represented but only first-hit execution is implemented", directive.span.clone())
         } else if directive_name == "source" {
             SemanticLowerer.opaque(mut ir, "${rules_id}:source-directive", .Opaque, "rules source selection is structural matching semantics and is not executable IR yet", directive.span.clone())

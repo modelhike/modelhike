@@ -1,59 +1,38 @@
 namespace modelhike
 
-@derive(Eq, Show, Copy)
+@derive(Eq, Show, Copy, std.Name)
 pub enum ConstraintUnaryOp {
-    Not,
-    Positive,
-    Negative,
-    BitwiseNot,
+    @std.Name(text: "!") Not,
+    @std.Name(text: "+") Positive,
+    @std.Name(text: "-") Negative,
+    @std.Name(text: "~") BitwiseNot,
 }
 
 pub fn ConstraintUnaryOp.as_str(op: ConstraintUnaryOp) -> str {
-    match op {
-        .Not => "!",
-        .Positive => "+",
-        .Negative => "-",
-        .BitwiseNot => "~",
-    }
+    op.name()
 }
 
-@derive(Eq, Show, Copy)
+@derive(Eq, Show, Copy, std.Name)
 pub enum ConstraintBinaryOp {
-    Equals,
-    NotEquals,
-    GreaterThan,
-    GreaterThanOrEqual,
-    LessThan,
-    LessThanOrEqual,
-    And,
-    Or,
-    Add,
-    Subtract,
-    Multiply,
-    Divide,
-    Modulo,
+    @std.Name(text: "==") Equals,
+    @std.Name(text: "!=") NotEquals,
+    @std.Name(text: ">") GreaterThan,
+    @std.Name(text: ">=") GreaterThanOrEqual,
+    @std.Name(text: "<") LessThan,
+    @std.Name(text: "<=") LessThanOrEqual,
+    @std.Name(text: "&&") And,
+    @std.Name(text: "||") Or,
+    @std.Name(text: "+") Add,
+    @std.Name(text: "-") Subtract,
+    @std.Name(text: "*") Multiply,
+    @std.Name(text: "/") Divide,
+    @std.Name(text: "%") Modulo,
     Like,
-    InList,
+    @std.Name(text: "in") InList,
 }
 
 pub fn ConstraintBinaryOp.as_str(op: ConstraintBinaryOp) -> str {
-    match op {
-        .Equals => "==",
-        .NotEquals => "!=",
-        .GreaterThan => ">",
-        .GreaterThanOrEqual => ">=",
-        .LessThan => "<",
-        .LessThanOrEqual => "<=",
-        .And => "&&",
-        .Or => "||",
-        .Add => "+",
-        .Subtract => "-",
-        .Multiply => "*",
-        .Divide => "/",
-        .Modulo => "%",
-        .Like => "like",
-        .InList => "in",
-    }
+    op.name()
 }
 
 pub fn ConstraintBinaryOp.precedence(op: ConstraintBinaryOp) -> u64 {
@@ -127,10 +106,10 @@ pub fn ConstraintExpr.render(expr: ConstraintExpr) -> str {
         .Bool(value) => if value { "true" } else { "false" },
         .Null => "nil",
         .Function { name, arguments } => {
-            "${name}(${std.text.join(arguments.map(|argument| argument.render()), ", ")})"
+            "${name}(${std.text.join(arguments.map { argument => argument.render() }, ", ")})"
         },
         .List(items) => {
-            "[${std.text.join(items.map(|item| item.render()), ", ")}]"
+            "[${std.text.join(items.map { item => item.render() }, ", ")}]"
         },
         .Unary { op, expr: inner } => "${op.as_str()}${inner.render_unary_operand()}",
         .Binary { lhs, op, rhs } => "${lhs.render_binary_operand(op, false)} ${op.as_str()} ${rhs.render_binary_operand(op, true)}",
@@ -312,7 +291,7 @@ priv fn CxParser.lex(source: str) -> Option<Vec<CxToken>> {
             i += 1
             while i < n && CxParser.is_ident_part(bytes[i]) { i += 1 }
             let raw = TextUtil.slice(source, start, i)
-            let lower = std.text.lower(raw)
+            let lower = raw.lower()
             if lower == "and" { tokens.push(CxParser.token(.Op, "and", .And))
             } else if lower == "or" { tokens.push(CxParser.token(.Op, "or", .Or))
             } else if lower == "not" { tokens.push(CxParser.token(.Op, "not", .Not))
@@ -362,120 +341,66 @@ priv fn CxParser.check(p: CxParser, kind: CxTokenKind) -> bool {
     p.peek().kind == kind
 }
 
-priv fn CxParser.parse_expression(mut p: CxParser) -> Option<ConstraintExpr> {
-    p.parse_or()
-}
+priv fn CxParser.parse_expression(mut p: CxParser) -> Option<ConstraintExpr> { p.parse_binary(1) }
 
-priv fn CxParser.parse_or(mut p: CxParser) -> Option<ConstraintExpr> {
-    let expr = p.parse_and() ?? return .None
-    while p.match_op(.Or) {
-        let rhs = p.parse_and() ?? return .None
-        expr = ConstraintExpr.Binary { lhs: move expr, op: .Or, rhs: move rhs }
-    }
-    .Some(move expr)
-}
-
-priv fn CxParser.parse_and(mut p: CxParser) -> Option<ConstraintExpr> {
-    let expr = p.parse_comparison() ?? return .None
-    while p.match_op(.And) {
-        let rhs = p.parse_comparison() ?? return .None
-        expr = ConstraintExpr.Binary { lhs: move expr, op: .And, rhs: move rhs }
-    }
-    .Some(move expr)
-}
-
-priv fn CxParser.binary_op_for(op: CxOp) -> ConstraintBinaryOp {
+priv fn CxOp.binary(op: CxOp) -> Option<ConstraintBinaryOp> {
     match op {
-        .Equals => .Equals,
-        .NotEquals => .NotEquals,
-        .GreaterThan => .GreaterThan,
-        .GreaterThanOrEqual => .GreaterThanOrEqual,
-        .LessThan => .LessThan,
-        .LessThanOrEqual => .LessThanOrEqual,
-        .Like => .Like,
-        .InList => .InList,
-        _ => .Equals,
+        .Equals => .Some(.Equals), .NotEquals => .Some(.NotEquals),
+        .GreaterThan => .Some(.GreaterThan), .GreaterThanOrEqual => .Some(.GreaterThanOrEqual),
+        .LessThan => .Some(.LessThan), .LessThanOrEqual => .Some(.LessThanOrEqual),
+        .And => .Some(.And), .Or => .Some(.Or), .Plus => .Some(.Add), .Minus => .Some(.Subtract),
+        .Multiply => .Some(.Multiply), .Divide => .Some(.Divide), .Modulo => .Some(.Modulo),
+        .Like => .Some(.Like), .InList => .Some(.InList),
+        _ => .None,
     }
 }
 
-priv fn CxParser.parse_comparison(mut p: CxParser) -> Option<ConstraintExpr> {
-    let expr = p.parse_additive() ?? return .None
-    while true {
-        let t = p.peek()
-        if t.kind == .Op && (t.op == .Equals || t.op == .NotEquals || t.op == .GreaterThan || t.op == .GreaterThanOrEqual || t.op == .LessThan || t.op == .LessThanOrEqual || t.op == .Like || t.op == .InList) {
-            let op = t.op
+priv fn CxParser.parse_binary(mut p: CxParser, min: u64) -> Option<ConstraintExpr> {
+    let expr = p.parse_unary()?
+    let ceiling: u64 = 5
+    while p.check(.Op) {
+        let op = p.peek().op
+        if op == .Between || op == .IsValue {
+            if min > 3 { break }
             p.advance()
-            let rhs = p.parse_additive() ?? return .None
-            expr = ConstraintExpr.Binary { lhs: move expr, op: CxParser.binary_op_for(op), rhs: move rhs }
-        } else if t.kind == .Op && t.op == .Between {
-            p.advance()
-            let lower = p.parse_additive() ?? return .None
-            if !p.match_op(.And) { return .None }
-            let upper = p.parse_additive() ?? return .None
-            expr = ConstraintExpr.Between { value: move expr, lower: move lower, upper: move upper }
-        } else if t.kind == .Op && t.op == .IsValue {
-            p.advance()
-            let negated = p.match_op(.Not)
-            if !(p.peek().kind == .NullLit) { return .None }
-            p.advance()
-            expr = ConstraintExpr.Binary { lhs: move expr, op: if negated { .NotEquals } else { .Equals }, rhs: .Null }
-        } else {
-            break
+            if op == .Between {
+                let lower = p.parse_binary(4)?
+                if !p.match_op(.And) { return .None }
+                let upper = p.parse_binary(4)?
+                expr = ConstraintExpr.Between { value: move expr, lower: move lower, upper: move upper }
+            } else {
+                let negated = p.match_op(.Not)
+                if !p.match_op_brace(.NullLit) { return .None }
+                expr = ConstraintExpr.Binary { lhs: move expr, op: if negated { .NotEquals } else { .Equals }, rhs: .Null }
+                ceiling = 3
+            }
+            continue
         }
-    }
-    .Some(move expr)
-}
-
-priv fn CxParser.parse_additive(mut p: CxParser) -> Option<ConstraintExpr> {
-    let expr = p.parse_multiplicative() ?? return .None
-    while true {
-        if p.match_op(.Plus) {
-            let rhs = p.parse_multiplicative() ?? return .None
-            expr = ConstraintExpr.Binary { lhs: move expr, op: .Add, rhs: move rhs }
-        } else if p.match_op(.Minus) {
-            let rhs = p.parse_multiplicative() ?? return .None
-            expr = ConstraintExpr.Binary { lhs: move expr, op: .Subtract, rhs: move rhs }
-        } else {
-            break
-        }
-    }
-    .Some(move expr)
-}
-
-priv fn CxParser.parse_multiplicative(mut p: CxParser) -> Option<ConstraintExpr> {
-    let expr = p.parse_unary() ?? return .None
-    while true {
-        if p.match_op(.Multiply) {
-            let rhs = p.parse_unary() ?? return .None
-            expr = ConstraintExpr.Binary { lhs: move expr, op: .Multiply, rhs: move rhs }
-        } else if p.match_op(.Divide) {
-            let rhs = p.parse_unary() ?? return .None
-            expr = ConstraintExpr.Binary { lhs: move expr, op: .Divide, rhs: move rhs }
-        } else if p.match_op(.Modulo) {
-            let rhs = p.parse_unary() ?? return .None
-            expr = ConstraintExpr.Binary { lhs: move expr, op: .Modulo, rhs: move rhs }
-        } else {
-            break
-        }
+        let binary = op.binary() ?? break
+        let prec = binary.precedence()
+        if prec < min || prec > ceiling { break }
+        p.advance()
+        let rhs = p.parse_binary(prec + 1)?
+        expr = ConstraintExpr.Binary { lhs: move expr, op: binary, rhs: move rhs }
     }
     .Some(move expr)
 }
 
 priv fn CxParser.parse_unary(mut p: CxParser) -> Option<ConstraintExpr> {
     if p.match_op(.Not) {
-        let inner = p.parse_unary() ?? return .None
+        let inner = p.parse_unary()?
         return .Some(ConstraintExpr.Unary { op: .Not, expr: move inner })
     }
     if p.match_op(.Minus) {
-        let inner = p.parse_unary() ?? return .None
+        let inner = p.parse_unary()?
         return .Some(ConstraintExpr.Unary { op: .Negative, expr: move inner })
     }
     if p.match_op(.Plus) {
-        let inner = p.parse_unary() ?? return .None
+        let inner = p.parse_unary()?
         return .Some(ConstraintExpr.Unary { op: .Positive, expr: move inner })
     }
     if p.match_op(.BitwiseNot) {
-        let inner = p.parse_unary() ?? return .None
+        let inner = p.parse_unary()?
         return .Some(ConstraintExpr.Unary { op: .BitwiseNot, expr: move inner })
     }
     p.parse_primary()
@@ -484,11 +409,11 @@ priv fn CxParser.parse_unary(mut p: CxParser) -> Option<ConstraintExpr> {
 priv fn CxParser.parse_csv_until(mut p: CxParser, closing: CxTokenKind) -> Option<Vec<ConstraintExpr>> {
     let items = Vec.new<ConstraintExpr>()
     if !p.check(closing) {
-        let first = p.parse_expression() ?? return .None
+        let first = p.parse_expression()?
         items.push(move first)
         while p.peek().kind == .Comma {
             p.advance()
-            let next = p.parse_expression() ?? return .None
+            let next = p.parse_expression()?
             items.push(move next)
         }
     }
@@ -501,7 +426,7 @@ priv fn CxParser.parse_primary(mut p: CxParser) -> Option<ConstraintExpr> {
         .Identifier => {
             p.advance()
             if p.match_op_brace(.LeftParen) {
-                let arguments = p.parse_csv_until(.RightParen) ?? return .None
+                let arguments = p.parse_csv_until(.RightParen)?
                 if !p.match_op_brace(.RightParen) { return .None }
                 return .Some(ConstraintExpr.Function { name: t.text.clone(), arguments })
             }
@@ -529,13 +454,13 @@ priv fn CxParser.parse_primary(mut p: CxParser) -> Option<ConstraintExpr> {
         },
         .LeftBracket => {
             p.advance()
-            let items = p.parse_csv_until(.RightBracket) ?? return .None
+            let items = p.parse_csv_until(.RightBracket)?
             if !p.match_op_brace(.RightBracket) { return .None }
             .Some(ConstraintExpr.List(items))
         },
         .LeftParen => {
             p.advance()
-            let inner = p.parse_expression() ?? return .None
+            let inner = p.parse_expression()?
             if !p.match_op_brace(.RightParen) { return .None }
             .Some(ConstraintExpr.Grouped(move inner))
         },
@@ -554,11 +479,11 @@ priv fn CxParser.match_op_brace(mut p: CxParser, kind: CxTokenKind) -> bool {
 /// Parses a single constraint expression; returns `.None` when the source is
 /// not a well-formed constraint expression or has trailing tokens.
 pub fn ConstraintExpr.parse(source0: str) -> Option<ConstraintExpr> {
-    let source = std.text.trim(source0)
+    let source = source0.trim()
     if source.is_empty() { return .None }
-    let tokens = CxParser.lex(source) ?? return .None
+    let tokens = CxParser.lex(source)?
     let parser = CxParser.new(move tokens)
-    let expr = parser.parse_expression() ?? return .None
+    let expr = parser.parse_expression()?
     if parser.peek().kind != .Eof { return .None }
     .Some(move expr)
 }

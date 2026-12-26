@@ -9,42 +9,30 @@ pub struct ConformanceHarness {}
 // outcomes and canonical states against the pure `Interpreter`. Constructs
 // outside the supported fragment flip the verdict to `NotRun` honestly.
 
-@derive(Copy, Eq, Show)
+@derive(Copy, Eq, Show, std.Name)
 pub enum TargetKind {
-    TypeScriptNode,
-    JavaSpring,
-    ReactWeb,
-    SqlitePersistence,
-    MongoPersistence,
-    BloodReference,
+    @std.Name(text: "typescript-node") TypeScriptNode,
+    @std.Name(text: "java-spring") JavaSpring,
+    @std.Name(text: "react-web") ReactWeb,
+    @std.Name(text: "sqlite-persistence") SqlitePersistence,
+    @std.Name(text: "mongo-persistence") MongoPersistence,
+    @std.Name(text: "blood-reference") BloodReference,
 }
 
 pub fn TargetKind.as_str(t: TargetKind) -> str {
-    match t {
-        .TypeScriptNode => "typescript-node",
-        .JavaSpring => "java-spring",
-        .ReactWeb => "react-web",
-        .SqlitePersistence => "sqlite-persistence",
-        .MongoPersistence => "mongo-persistence",
-        .BloodReference => "blood-reference",
-    }
+    t.name()
 }
 
-@derive(Copy, Eq, Show)
+@derive(Copy, Eq, Show, std.Name)
 pub enum ConformanceVerdict {
     Pass,
     Violated,
-    NotRun,
+    @std.Name(text: "not-run") NotRun,
     Error,
 }
 
 pub fn ConformanceVerdict.as_str(v: ConformanceVerdict) -> str {
-    match v {
-        .Pass => "pass",
-        .Violated => "violated",
-        .NotRun => "not-run",
-        .Error => "error",
-    }
+    v.name()
 }
 
 pub struct ConformanceReport {
@@ -130,7 +118,7 @@ pub fn ConformanceHarness.compile_expr_js(e: Expr) -> str {
 }
 
 priv fn ConformanceHarness.js_escape(text: str) -> str {
-    std.text.replace(std.text.replace(text, "\\", "\\\\"), "\"", "\\\"")
+    text.replace("\\", "\\\\").replace("\"", "\\\"")
 }
 
 /// Emits a self-contained Node.js harness implementing the fixture semantics
@@ -187,7 +175,7 @@ pub fn ConformanceHarness.emit_js_harness(ir: SemanticIr) -> str {
         out.push_str("    { name: \"${ConformanceHarness.js_escape(flow.name)}\", initial: \"${ConformanceHarness.js_escape(flow.initial_state)}\", transitions: [\n")
         for transition in flow.transitions {
             out.push_str("      { from: \"${ConformanceHarness.js_escape(transition.from_state)}\", to: \"${ConformanceHarness.js_escape(transition.to_state)}\", trigger: \"${ConformanceHarness.js_escape(transition.trigger)}\", roles: [")
-            out.push_str(std.text.join(transition.roles.map(|role| "\"${ConformanceHarness.js_escape(role)}\""), ", "))
+            out.push_str(std.text.join(transition.roles.map { role => "\"${ConformanceHarness.js_escape(role)}\"" }, ", "))
             out.push_str("] },\n")
         }
         out.push_str("    ] },\n")
@@ -432,7 +420,7 @@ pub fn ConformanceRunner.check_node_source(fixture: str, ir: SemanticIr, events:
     if code != 0 {
         return ConformanceReport { verdict: ConformanceVerdict.Error, detail: "node exited ${code}: ${stderr_text}", ..report }
     }
-    let observed = std.text.split(std.text.trim(stdout_text), "\n")
+    let observed = stdout_text.trim().split("\n")
     let matched: u64 = 0
     let mismatch: i64 = 0 - 1
     for i in 0..expected.len() {

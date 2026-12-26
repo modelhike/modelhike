@@ -29,10 +29,7 @@ priv fn StrictPublisher.content_digest(content: AssetContent) -> str {
 }
 
 priv fn StrictPublisher.bytes_to_vec(bytes: std.bytes.Bytes) -> Vec<u8> {
-    let out = Vec.new<u8>()
-    for i in 0..bytes.len() {
-        out.push(bytes.byte(i))
-    }
+    let out = [bytes.byte(i) for i in 0..bytes.len()]
     out
 }
 
@@ -43,7 +40,7 @@ priv fn StrictPublisher.join(root: str, rel: str) -> str {
 /// Deterministic candidate digest: sha256 over sorted `path:digest` lines.
 pub fn StrictPublisher.candidate_digest(entries: Vec<(str, str)>) -> str {
     let sorted = entries.clone()
-    sorted.sort_by(|a: (str, str), b: (str, str)| -> std.Ordering { a.0.cmp(b.0) })
+    sorted.sort_by { a, b => a.0.cmp(b.0) }
     let out = std.text.Builder.new()
     for (path, digest) in sorted {
         out.push_str(path)
@@ -52,40 +49,6 @@ pub fn StrictPublisher.candidate_digest(entries: Vec<(str, str)>) -> str {
         out.push_str("\n")
     }
     Digest.sha256_str(out.finish())
-}
-
-priv fn StrictPublisher.write_bytes(target: str, bytes: Vec<u8>) -> bool needs { std.sys.Fs } {
-    let parent = Publisher.parent_path(target)
-    if !parent.is_empty() {
-        let made = try {
-            std.sys.Fs.make_dir_all(parent)?
-            true
-        } catch {
-            std.sys.IoError { .. } => false,
-        }
-        if !made { return false }
-    }
-    let file = try {
-        std.sys.AtomicFile.create(target, 0o644u32)?
-    } catch {
-        std.sys.IoError { .. } => return false,
-    }
-    let wrote = try {
-        std.sys.AtomicFile.write_all(file, bytes)?
-        true
-    } catch {
-        std.sys.IoError { .. } => false,
-    }
-    if !wrote {
-        std.sys.AtomicFile.abort(move file)
-        return false
-    }
-    try {
-        std.sys.AtomicFile.commit(move file)?
-        true
-    } catch {
-        std.sys.IoError { .. } => false,
-    }
 }
 
 /// Stages every artifact into the isolated staging directory and returns the
@@ -102,7 +65,7 @@ pub fn StrictPublisher.stage(plan: ArtifactPlan, staging_dir: str) -> StagedPlan
             .Text(text) => std.bytes.of_str(text),
             .Binary(binary) => binary.clone(),
         }
-        if !StrictPublisher.write_bytes(target, bytes) { fail PublishError.IoFailure(artifact.path.clone()) }
+        if !Publisher.write_bytes(target, bytes) { fail PublishError.IoFailure(artifact.path.clone()) }
         entries.push((artifact.path.clone(), StrictPublisher.content_digest(artifact.content)))
         paths.push(artifact.path.clone())
     }
@@ -151,7 +114,7 @@ pub fn StrictPublisher.promote(staged: StagedPlan, dest: str) -> u64 needs { std
                 fail PublishError.IoFailure(rel.clone())
             },
         }
-        if !StrictPublisher.write_bytes(target, StrictPublisher.bytes_to_vec(raw)) {
+        if !Publisher.write_bytes(target, StrictPublisher.bytes_to_vec(raw)) {
             for w in written { if !StrictPublisher.remove_quiet(w) { } }
             fail PublishError.IoFailure(rel.clone())
         }

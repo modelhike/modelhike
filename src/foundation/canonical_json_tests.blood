@@ -21,9 +21,9 @@ test "foundation JsonValue pretty encoding" {
         JsonField.new("blueprints", .Array([JsonValue.object([JsonField.new("name", .Str("x"))])])),
         JsonField.new("diagnostics", .Array([])),
     ])
-    assert value.encode_pretty() == "{\n  \"blueprints\" : [\n    {\n      \"name\" : \"x\"\n    }\n  ],\n  \"diagnostics\" : [\n\n  ]\n}"
+    assert value.encode_pretty() == "{\n  \"blueprints\": [\n    {\n      \"name\": \"x\"\n    }\n  ],\n  \"diagnostics\": []\n}"
     let slash = JsonValue.object([JsonField.new("path", .Str("a/b"))])
-    assert slash.encode_pretty().contains("a\\/b")
+    assert slash.encode_pretty().contains("a/b")
 }
 
 test "foundation JsonValue control character and slash escaping" {
@@ -37,9 +37,9 @@ test "foundation JsonValue control character and slash escaping" {
     assert JsonValue.Str(control_text).encode_pretty() == encoded_controls
 
     assert JsonValue.Str("a/b\\c").encode_canonical() == "\"a/b\\\\c\""
-    assert JsonValue.Str("a/b\\c").encode_pretty() == "\"a\\/b\\\\c\""
+    assert JsonValue.Str("a/b\\c").encode_pretty() == "\"a/b\\\\c\""
     assert JsonValue.Str("\\/").encode_canonical() == "\"\\\\/\""
-    assert JsonValue.Str("\\/").encode_pretty() == "\"\\\\\\/\""
+    assert JsonValue.Str("\\/").encode_pretty() == "\"\\\\/\""
 }
 
 test "foundation JsonValue compact float formatting" {

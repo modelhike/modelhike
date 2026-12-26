@@ -124,7 +124,7 @@ Core types:
 - `DiagnosticSuggestion`: `kind`, `message`, `replacement`, `options`
 - `Diagnostic`: `severity`, optional `code`, `message`, optional `source`, `suggestions`
 
-`Suggestions` implements Unicode-scalar-aware Levenshtein matching through `closest_matches`, `did_you_mean`, `lookup_suggestions`, and `lookup_failure_message`. These helpers produce consistent messages such as "Did you mean ...?" and "available ..." option lists.
+`Suggestions` delegates to `std.text.damerau_levenshtein` (byte-based, adjacent transpositions count as one edit) for matching through `closest_matches`, `did_you_mean`, `lookup_suggestions`, and `lookup_failure_message`. These helpers produce consistent messages such as "Did you mean ...?" and "available ..." option lists.
 
 The diagnostic constants are centralized in this file. The complete semantic catalog is documented in [pipeline and diagnostics](pipeline-and-diagnostics.md#diagnostic-code-catalog).
 

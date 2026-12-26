@@ -139,12 +139,15 @@ test "render file and fill and copy honor inclusion and drop empty renders" {
         render-file "empty.teso" as "empty"
         fill-and-copy-file "excluded.teso" to "copy-excluded"
         fill-and-copy-file "included.teso" to "copy-included"
+        fill-and-copy-file "included.teso"
         """, ms, mut ctx)
-    assert ctx.artifacts.len() == 2
+    assert ctx.artifacts.len() == 3
     assert ctx.artifacts[0].path == "included"
     assert ctx.artifacts[0].content == AssetContent.text("yes\n")
     assert ctx.artifacts[1].path == "copy-included"
     assert ctx.artifacts[1].content == AssetContent.text("yes\n")
+    assert ctx.artifacts[2].path == "included.teso"
+    assert ctx.artifacts[2].content == AssetContent.text("yes\n")
 }
 
 test "template call accepts positional and named arguments" {
@@ -307,7 +310,7 @@ test "nested for loops restore outer loop state" {
     assert out.contains("outer-first")
     assert out.contains("inner")
     assert out.contains("restored-first")
-    assert std.text.split(out, "restored-first").len() == 2
+    assert out.split("restored-first").len() == 2
     assert !ctx.memory.has("@loop")
 }
 

@@ -15,7 +15,7 @@ pub struct DebugRecorder {
 }
 
 pub fn DebugRecorder.new() -> DebugRecorder {
-    DebugRecorder { events: Vec.new<DebugEvent>(), diagnostics: Vec.new<Diagnostic>() }
+    DebugRecorder { events: [], diagnostics: [] }
 }
 
 pub fn DebugRecorder.record(mut r: DebugRecorder, move event: DebugEvent) {

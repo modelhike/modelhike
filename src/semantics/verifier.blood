@@ -5,7 +5,7 @@ pub struct FiniteExploration {}
 
 /// Verdict taxonomy for finite verification reporting. Wire strings match the
 /// Evidence schema status enum.
-@derive(Copy, Eq)
+@derive(Copy, Eq, std.Name)
 pub enum VerdictStatus {
     ExhaustiveFinite,
     Bounded,
@@ -17,15 +17,7 @@ pub enum VerdictStatus {
 }
 
 pub fn VerdictStatus.as_str(v: VerdictStatus) -> str {
-    match v {
-        .ExhaustiveFinite => "exhaustive_finite",
-        .Bounded => "bounded",
-        .Violated => "violated",
-        .Unknown => "unknown",
-        .Unsupported => "unsupported",
-        .NotRun => "not_run",
-        .Stale => "stale",
-    }
+    v.name()
 }
 
 /// One inclusive integer domain bound for a rule/transition input.
@@ -108,13 +100,13 @@ pub fn FiniteExploration.encode_state(state: DomainState) -> str {
 /// Inverse of `FiniteExploration.encode_state` for the documented value alphabet.
 pub fn FiniteExploration.decode_state(key: str) -> DomainState {
     let state = DomainState.new()
-    let parts = std.text.split(key, "|")
+    let parts = key.split("|")
     if parts.len() >= 2 {
         let flow_part = parts[1]
         if !flow_part.is_empty() {
-            for pair in std.text.split(flow_part, ",") {
+            for pair in flow_part.split(",") {
                 if pair.is_empty() { continue }
-                if (try std.text.split_once(pair, ">")).ok() is .Some(parts) {
+                if (try pair.split_once(">")).ok() is .Some(parts) {
                     let name = parts.before
                     let value = parts.after
                     if !name.is_empty() { state.lifecycles.insert(name.clone(), value.clone()) }
@@ -125,9 +117,9 @@ pub fn FiniteExploration.decode_state(key: str) -> DomainState {
     if parts.len() >= 4 {
         let val_part = parts[3]
         if !val_part.is_empty() {
-            for pair in std.text.split(val_part, ",") {
+            for pair in val_part.split(",") {
                 if pair.is_empty() { continue }
-                if (try std.text.split_once(pair, ":")).ok() is .Some(parts) {
+                if (try pair.split_once(":")).ok() is .Some(parts) {
                     let name = parts.before
                     let typed = parts.after
                     if typed.len() >= 1 {
@@ -180,7 +172,7 @@ pub fn IrExplAction.to_command(a: IrExplAction) -> Command {
 /// result is a single empty assignment (input-free actions).
 pub fn FiniteExploration.input_combos(bounds: Vec<DomainBound>) -> Vec<Vec<i64>> {
     let combos = Vec.new<Vec<i64>>()
-    combos.push(Vec.new<i64>())
+    combos.push([])
     for bound in bounds {
         let next = Vec.new<Vec<i64>>()
         for combo in combos {
@@ -234,7 +226,7 @@ pub fn FiniteExploration.action_key(trigger: str, role: str, input_names: Vec<st
 /// source state is live, qualified by role and bounded input assignments.
 pub fn FiniteExploration.actions_for(ir: SemanticIr, state: DomainState, profile: FiniteProfile) -> Vec<IrExplAction> {
     let out = Vec.new<IrExplAction>()
-    let input_names = profile.domain_bounds.map(|bound| bound.input.clone())
+    let input_names = profile.domain_bounds.map { bound => bound.input.clone() }
     let input_combos = FiniteExploration.input_combos(profile.domain_bounds)
     for flow in ir.flows {
         let current = match state.lifecycles.lookup_str(flow.name) {
@@ -416,7 +408,7 @@ pub fn BfsExplorer.explore(ir: SemanticIr, profile: FiniteProfile) -> BfsResult 
 
 // ---------- deterministic scenario generation ----------
 
-@derive(Copy, Eq, Show)
+@derive(Copy, Eq, Show, std.Name)
 pub enum ScenarioKind {
     Reachability,
     Boundary,
@@ -425,12 +417,7 @@ pub enum ScenarioKind {
 }
 
 pub fn ScenarioKind.as_str(k: ScenarioKind) -> str {
-    match k {
-        .Reachability => "reachability",
-        .Boundary => "boundary",
-        .Counterexample => "counterexample",
-        .Acceptance => "acceptance",
-    }
+    k.name()
 }
 
 pub struct Scenario {

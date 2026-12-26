@@ -50,7 +50,7 @@ test "sample json and sample value support dtos arrays and direct special scalar
     order.properties.push(move alternate)
     let order_id = ms.add_dto(move order)
     let ctx = GenerationContext.new()
-    let json = TemplateValue.DtoRef(order_id).apply_modifier("sample-json", Vec.new<TemplateValue>(), ms, mut ctx).as_str() ?? return assert false
+    let json = TemplateValue.DtoRef(order_id).apply_modifier("sample-json", [], ms, mut ctx).as_str() ?? return assert false
     assert json.contains("\"address\": [{\n    \"city\": \"city 42\"")
     assert json.contains("\"city\": \"city 42\"")
     let object_sample = TemplateModifiers.sample_value(.DtoPropertyRef { dto: order_id, prop_idx: 0 }, ms).as_str() ?? return assert false
@@ -150,11 +150,11 @@ test "typescript java graphql and mockdata helpers resolve through language libr
     let ctx = ExprModifiersTestSupport.context()
     let entity: TemplateValue = .PropertyRef { entity: EntityId.new(0), prop_idx: 1 }
     assert entity.type_kind(ms) is .Some(_)
-    assert entity.clone().apply_modifier("typename", Vec.new<TemplateValue>(), ms, mut ctx).as_str() == .Some("string")
-        assert entity.clone().apply_modifier("graphql-typename", Vec.new<TemplateValue>(), ms, mut ctx).as_str() == .Some("String")
-    assert entity.clone().apply_modifier("sample-value", Vec.new<TemplateValue>(), ms, mut ctx).as_str() is .Some(_)
+    assert entity.clone().apply_modifier("typename", [], ms, mut ctx).as_str() == .Some("string")
+        assert entity.clone().apply_modifier("graphql-typename", [], ms, mut ctx).as_str() == .Some("String")
+    assert entity.clone().apply_modifier("sample-value", [], ms, mut ctx).as_str() is .Some(_)
     ctx.load_symbols(["java"])
-    assert entity.clone().apply_modifier("typename", Vec.new<TemplateValue>(), ms, mut ctx).as_str() == .Some("String")
+    assert entity.clone().apply_modifier("typename", [], ms, mut ctx).as_str() == .Some("String")
 }
 
 
@@ -244,7 +244,7 @@ test "E207 custom modifier requiring params called without arguments reports gui
     let snap = InlineBlueprintSnapshot.new("paramsmod")
     snap.add_file("_modifiers_", "wrap.teso", "-----\ninput : value\nparams : left, right\n-----\n{{left}}{{value}}{{right}}")
     ctx.prepare_for_blueprint(snap.to_asset_bundle())
-    let _ = TemplateValue.Str("x").apply_modifier_checked("wrap", Vec.new<TemplateValue>(), false, ms, mut ctx)
+    let _ = TemplateValue.Str("x").apply_modifier_checked("wrap", [], false, ms, mut ctx)
     assert ExprModifiersTestSupport.join(ctx.diagnostics).contains("'wrap' requires arguments")
 }
 
@@ -254,7 +254,7 @@ test "E208 type restricted custom modifier reports expected versus found" {
     let snap = InlineBlueprintSnapshot.new("typemod")
     snap.add_file("_modifiers_", "shouty.teso", "-----\ninput : value\ntype : String\n-----\n{{value}}")
     ctx.prepare_for_blueprint(snap.to_asset_bundle())
-    let _ = TemplateValue.Float(42.0).apply_modifier_checked("shouty", Vec.new<TemplateValue>(), false, ms, mut ctx)
+    let _ = TemplateValue.Float(42.0).apply_modifier_checked("shouty", [], false, ms, mut ctx)
     let joined = ExprModifiersTestSupport.join(ctx.diagnostics)
     assert joined.contains("Modifier 'shouty' cannot be applied to a value of type 'Double'")
 }
@@ -396,24 +396,24 @@ test "and or require bool operands" {
 test "modifiers reject mismatched input types" {
     let ms = ExprModifiersTestSupport.model_space()
     let ctx = ExprModifiersTestSupport.context()
-    let _ = TemplateValue.Int(5).apply_modifier_checked("lowercase", Vec.new<TemplateValue>(), false, ms, mut ctx)
+    let _ = TemplateValue.Int(5).apply_modifier_checked("lowercase", [], false, ms, mut ctx)
     assert ctx.diagnostics.len() == 1
     assert ctx.diagnostics[0] == "Modifier 'lowercase' cannot be applied to a value of type 'Int'. Expected 'String'."
 
     let ctx2 = ExprModifiersTestSupport.context()
-    let _ = TemplateValue.Str("x").apply_modifier_checked("sort", Vec.new<TemplateValue>(), false, ms, mut ctx2)
+    let _ = TemplateValue.Str("x").apply_modifier_checked("sort", [], false, ms, mut ctx2)
     assert ctx2.diagnostics[0].contains("Expected 'Array'")
 
     let ctx3 = ExprModifiersTestSupport.context()
-    let _ = TemplateValue.Str("x").apply_modifier_checked("abs", Vec.new<TemplateValue>(), false, ms, mut ctx3)
+    let _ = TemplateValue.Str("x").apply_modifier_checked("abs", [], false, ms, mut ctx3)
     assert ctx3.diagnostics[0].contains("Expected 'Int' or 'Double'")
 
     let ctx4 = ExprModifiersTestSupport.context()
-    let _ = TemplateValue.Str("x").apply_modifier_checked("keys", Vec.new<TemplateValue>(), false, ms, mut ctx4)
+    let _ = TemplateValue.Str("x").apply_modifier_checked("keys", [], false, ms, mut ctx4)
     assert ctx4.diagnostics[0].contains("Expected 'Object'")
 
     let ctx5 = ExprModifiersTestSupport.context()
-    let _ = TemplateValue.Str("x").apply_modifier_checked("count", Vec.new<TemplateValue>(), false, ms, mut ctx5)
+    let _ = TemplateValue.Str("x").apply_modifier_checked("count", [], false, ms, mut ctx5)
     assert ctx5.diagnostics[0].contains("Expected 'Array' or 'Object'")
 }
 
@@ -450,12 +450,12 @@ test "format renders iso date strings with tokens" {
 }
 
 test "sample value scalars for buffer any unknown" {
-    assert TemplateModifiers.sample_scalar(.Buffer, "blob", Vec.new<str>()) == "[]"
-    assert TemplateModifiers.sample_scalar(.Any, "anything", Vec.new<str>()) == ""
-    assert TemplateModifiers.sample_scalar(.Unknown, "mystery", Vec.new<str>()) == "----ERROR-------"
-    assert TemplateModifiers.sample_scalar(.Int, "count", Vec.new<str>()) == "42"
-    assert TemplateModifiers.sample_scalar(.Bool, "flag", Vec.new<str>()) == "true"
-    assert TemplateModifiers.sample_scalar(.Id, "id", Vec.new<str>()) == "\"000000000000000000000001\""
+    assert TemplateModifiers.sample_scalar(.Buffer, "blob", []) == "[]"
+    assert TemplateModifiers.sample_scalar(.Any, "anything", []) == ""
+    assert TemplateModifiers.sample_scalar(.Unknown, "mystery", []) == "----ERROR-------"
+    assert TemplateModifiers.sample_scalar(.Int, "count", []) == "42"
+    assert TemplateModifiers.sample_scalar(.Bool, "flag", []) == "true"
+    assert TemplateModifiers.sample_scalar(.Id, "id", []) == "\"000000000000000000000001\""
 }
 
 priv fn ExprModifiersTestSupport.filter_lookup_model_space() -> ModelSpace {
@@ -541,4 +541,14 @@ test "regex replacement semantics for normalization and camel splitting" {
     assert TemplateText.camel_to_snake("ABC123def") == "abc_123def"
     assert TemplateText.camel_to_kebab("HTTP2Server") == "http-2-server"
     assert TemplateText.camel_to_snake("CustomerOrder") == "customer_order"
+}
+
+test "url modifiers percent-encode and decode" {
+    let ms = ModelSpace.new("url")
+    let ctx = GenerationContext.new()
+    let encoded = TemplateValue.Str("a-b_c.d~e f").apply_modifier("urlEncode", [], ms, mut ctx).as_str() ?? return assert false
+    assert encoded == "a-b_c.d~e%20f"
+    assert TemplateValue.Str("%C3%A9").apply_modifier("urlDecode", [], ms, mut ctx).as_str() == .Some("é")
+    assert TemplateValue.Str("%zz").apply_modifier("urlDecode", [], ms, mut ctx).as_str() == .Some("%zz")
+    assert TemplateValue.Str("100%").apply_modifier("urlDecode", [], ms, mut ctx).as_str() == .Some("100%")
 }

@@ -78,10 +78,10 @@ priv fn BlueprintJson.add_canonical_files(mut snap: InlineBlueprintSnapshot, fil
 /// strict RFC 8259 JSON: unicode escapes are materialized and trailing bytes
 /// after the root object are rejected.
 pub fn InlineBlueprintSnapshot.from_json(json: str) -> Option<InlineBlueprintSnapshot> {
-    let root = (try std.json.Value.parse(json)).ok() ?? return .None
+    let root = (try std.json.Value.parse(json)).ok()?
     if !(root is .Object { .. }) { return .None }
-    let namev = root.get_view("name") ?? return .None
-    let name = namev.as_str() ?? return .None
+    let namev = root.get_view("name")?
+    let name = namev.as_str()?
     let snap = InlineBlueprintSnapshot.new(name)
     if root.get_view("files") is .Some(filesv) {
         if !BlueprintJson.add_canonical_files(mut snap, filesv) { return .None }
@@ -107,12 +107,8 @@ pub fn InlineBlueprintSnapshot.from_json(json: str) -> Option<InlineBlueprintSna
 
 pub fn InlineBlueprintSnapshot.to_asset_bundle(snap: InlineBlueprintSnapshot) -> BlueprintAssetBundle {
     let assets = Vec.new<EmbeddedAsset>()
-    snap.files.for_each(|folder: str, files: std.OrderedMap<str, str>| {
-        files.for_each(|filename: str, content: str| {
-            let rel = if folder.is_empty() { filename.clone() } else { "${folder}/${filename}" }
-            assets.push(EmbeddedAsset.new(rel, 420u32, "", AssetContent.text(content)))
-        })
-    })
+    snap.files.for_each { folder, files => files.for_each { filename, content => let rel = if folder.is_empty() { filename.clone() } else { "${folder}/${filename}" }
+            assets.push(EmbeddedAsset.new(rel, 420u32, "", AssetContent.text(content))) } }
     BlueprintAssetBundle.new(snap.name, move assets)
 }
 
@@ -136,7 +132,7 @@ priv fn BlueprintAssetBundle.load_dir_recursive(root: str, rel: str, move assets
 /// operation in the scripting package.
 pub fn BlueprintAssetBundle.load_local_dir(path: str, name: str) -> Option<BlueprintAssetBundle> needs { std.sys.Fs } fails { std.sys.IoError } {
     if !std.sys.Fs.exists(path)? { return .None }
-    let assets = BlueprintAssetBundle.load_dir_recursive(path, "", Vec.new<EmbeddedAsset>())?
+    let assets = BlueprintAssetBundle.load_dir_recursive(path, "", [])?
     .Some(BlueprintAssetBundle.new(name, move assets))
 }
 
@@ -147,7 +143,7 @@ pub struct BlueprintAggregator {
 }
 
 pub fn BlueprintAggregator.new() -> BlueprintAggregator {
-    BlueprintAggregator { embedded: Vec.new<BlueprintAssetBundle>(), local_paths: Vec.new<str>(), local_names: Vec.new<str>() }
+    BlueprintAggregator { embedded: [], local_paths: [], local_names: [] }
 }
 
 
@@ -182,7 +178,7 @@ pub fn BlueprintAggregator.names(agg: BlueprintAggregator) -> Vec<str> {
 }
 
 pub fn BlueprintAggregator.embedded_bundle(agg: BlueprintAggregator, name: str) -> Option<BlueprintAssetBundle> {
-    agg.embedded.find(|bundle| bundle.name == name)
+    agg.embedded.find { bundle => bundle.name == name }
 }
 
 
@@ -205,7 +201,7 @@ pub struct InlineBlueprint {
 }
 
 pub fn InlineBlueprint.parse(json: str) -> Option<InlineBlueprint> {
-    let snapshot = InlineBlueprintSnapshot.from_json(json) ?? return .None
+    let snapshot = InlineBlueprintSnapshot.from_json(json)?
     let bundle = snapshot.to_asset_bundle()
     .Some(InlineBlueprint { snapshot, bundle })
 }
@@ -228,14 +224,9 @@ pub fn BlueprintAssetBundle.execute(bundle: BlueprintAssetBundle, ms: ModelSpace
     ctx.prepare_for_blueprint(bundle)
     if ctx.blueprint_assets.get_cloned("main.ss") is .Some(main0) && main0.as_text() is .Some(main_source0) {
         let main_fm = FrontMatter.parse(main_source0)
-        main_fm.values.for_each(|key: str, value: str| { ctx.set_str(key, value) })
-        let main_symbols = main_fm.symbols_to_load()
-        if !main_symbols.is_empty() {
-            if !FrontMatter.validate_symbols_to_load(main_symbols, mut ctx) { ctx.aborted = true }
-            ctx.load_symbols(main_symbols)
-        }
+        FrontMatter.load_into(main_fm, mut ctx)
     }
-    let has_root = ctx.blueprint_assets.keys().any(|path| path.starts_with("_root_/"))
+    let has_root = ctx.blueprint_assets.keys().any { path => path.starts_with("_root_/") }
     if has_root && !ctx.aborted { let _ = TemplateEngine.execute_script("render-folder \"_root_\" to \"/\"", ms, mut ctx) }
     if ctx.blueprint_assets.get_cloned("main.ss") is .Some(main) && main.as_text() is .Some(source) {
         if !ctx.aborted { let _ = TemplateEngine.execute_script(source, ms, mut ctx) }

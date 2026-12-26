@@ -15,10 +15,6 @@ pub fn EvidenceSchema.kind_valid(kind: str) -> bool {
     ["model_check", "reachability", "property_test", "conformance", "integration", "independent_acceptance", "translation", "monitor"].to_vec().contains(kind)
 }
 
-pub fn EvidenceSchema.status_valid(status: str) -> bool {
-    ["exhaustive_finite", "bounded", "reachable", "tested", "violated", "unknown", "unsupported", "not_run", "stale"].to_vec().contains(status)
-}
-
 /// Statuses a kind may pass with under the strict gate: model_check allows
 /// exhaustive_finite (bounded is never an implicit pass — it must be explicitly
 /// present in allowedStatuses AND complete=false per the gate contract), reachability
@@ -102,7 +98,7 @@ pub struct CheckRecord {
 }
 
 pub fn CheckRecord.to_json_value(c: CheckRecord) -> JsonValue {
-    let items = c.evidence.map(|f| f.to_json_value())
+    let items = c.evidence.map { f => f.to_json_value() }
     JsonValue.object([
         JsonField.new("id", .Str(c.id.clone())),
         JsonField.new("kind", .Str(c.kind.clone())),
@@ -137,17 +133,6 @@ pub fn CoverageRecord.to_json_value(c: CoverageRecord) -> JsonValue {
     ].to_vec())
 }
 
-pub fn CoverageRecord.from_ir_item(item: IrCoverageItem) -> CoverageRecord {
-    CoverageRecord {
-        id: item.id.clone(),
-        supported: item.is_supported(),
-        reason: if item.reason.is_empty() { item.status.as_str() } else { "${item.status.as_str()}: ${item.reason}" },
-        source_id: item.source.source_id.clone(),
-        start_byte: item.source.start_byte,
-        end_byte: item.source.end_byte,
-    }
-}
-
 @derive(Eq, Show)
 pub struct EvidenceBundle {
     pub identity: EvidenceIdentity,
@@ -156,8 +141,8 @@ pub struct EvidenceBundle {
 }
 
 pub fn EvidenceBundle.to_json_value(b: EvidenceBundle) -> JsonValue {
-    let results = b.results.map(|r| r.to_json_value())
-    let coverage = b.coverage.map(|c| c.to_json_value())
+    let results = b.results.map { r => r.to_json_value() }
+    let coverage = b.coverage.map { c => c.to_json_value() }
     JsonValue.object([
         JsonField.new("schemaVersion", .Int(1)),
         JsonField.new("kind", .Str("strict-evidence")),
@@ -195,7 +180,7 @@ pub struct GatePolicy {
 }
 
 pub fn GatePolicy.to_json_value(p: GatePolicy) -> JsonValue {
-    let reqs = p.requirements.map(|r| r.to_json_value())
+    let reqs = p.requirements.map { r => r.to_json_value() }
     JsonValue.object([
         JsonField.new("schemaVersion", .Int(1)),
         JsonField.new("kind", .Str("strict-policy")),
@@ -240,7 +225,7 @@ pub struct ArtifactsBundle {
 }
 
 pub fn ArtifactsBundle.to_json_value(b: ArtifactsBundle) -> JsonValue {
-    let files = b.files.map(|f| f.to_json_value())
+    let files = b.files.map { f => f.to_json_value() }
     JsonValue.object([
         JsonField.new("schemaVersion", .Int(1)),
         JsonField.new("identity", b.identity.to_json_value()),
@@ -270,7 +255,7 @@ pub struct WitnessStep {
 }
 
 pub fn WitnessStep.to_json_value(s: WitnessStep) -> JsonValue {
-    let effects = s.effects.map(|e| e.clone())
+    let effects = s.effects.map { e => e.clone() }
     JsonValue.object([
         JsonField.new("actionId", .Str(s.action_id.clone())),
         JsonField.new("actor", .Str(s.actor.clone())),
@@ -299,7 +284,7 @@ pub struct TraceWitness {
 }
 
 pub fn TraceWitness.to_json_value(t: TraceWitness) -> JsonValue {
-    let steps = t.steps.map(|s| s.to_json_value())
+    let steps = t.steps.map { s => s.to_json_value() }
     JsonValue.object([
         JsonField.new("schemaVersion", .Int(1)),
         JsonField.new("modelDigest", .Str(t.model_digest.clone())),
@@ -346,7 +331,7 @@ priv fn GatePolicy.path_unsafe(path: str) -> bool {
     if path.len() >= 2 && bytes[0] == '.' && bytes[1] == '.' {
         if path.len() == 2 || bytes[2] == '/' { return true }
     }
-    for part in std.text.split(path, "/") {
+    for part in path.split("/") {
         if part == ".." { return true }
     }
     false
@@ -432,7 +417,7 @@ pub fn GatePolicy.evaluate(policy: GatePolicy, expected: EvidenceIdentity, bundl
                 if !EvidenceSchema.kind_valid(r.kind) || !allowed_ok {
                     GatePolicy.reason(mut reasons, mut seen, "status:${label}")
                 } else {
-                    if !r.allowed_statuses.all(|s| good.contains(s)) {
+                    if !(r.allowed_statuses.all { s => good.contains(s) }) {
                         GatePolicy.reason(mut reasons, mut seen, "status:${label}")
                     }
                     if !r.allowed_statuses.contains(a.status) {
@@ -454,7 +439,7 @@ pub fn GatePolicy.evaluate(policy: GatePolicy, expected: EvidenceIdentity, bundl
                 if a.evidence.is_empty() {
                     GatePolicy.reason(mut reasons, mut seen, "raw:${label}")
                 } else {
-                    if !a.evidence.all(|f| f.is_safe_within(root)) {
+                    if !(a.evidence.all { f => f.is_safe_within(root) }) {
                         GatePolicy.reason(mut reasons, mut seen, "raw:${label}")
                     }
                 }

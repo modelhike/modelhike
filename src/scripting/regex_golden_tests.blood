@@ -25,7 +25,7 @@ priv fn RegexGoldenTestSupport.fixture_text(rel: str) -> str needs { std.sys.Fs 
 
 priv fn RegexGoldenTestSupport.lines(text: str) -> Vec<str> {
     let out = Vec.new<str>()
-    for line in std.text.split(text, "\n") {
+    for line in text.split("\n") {
         if !line.is_empty() { out.push(line.clone()) }
     }
     out
@@ -60,7 +60,7 @@ priv fn RegexGoldenTestSupport.whole(mut out: std.text.Builder, name: str, pat: 
             let parts = Vec.new<str>()
             for i in 1..(count + 1) {
                 let raw = RegexGoldenTestSupport.opt_group(m, line, i)
-                let trimmed = if RegexGoldenTestSupport.should_trim(i, trim_groups) && raw != "<nil>" { std.text.trim(raw) } else { raw }
+                let trimmed = if RegexGoldenTestSupport.should_trim(i, trim_groups) && raw != "<nil>" { raw.trim() } else { raw }
                 parts.push(trimmed)
             }
             RegexGoldenTestSupport.push_caps(mut out, parts)
@@ -76,8 +76,8 @@ priv fn RegexGoldenTestSupport.whole(mut out: std.text.Builder, name: str, pat: 
 /// exact corpus input and pattern that drifted.
 priv fn RegexGoldenTestSupport.assert_equal(actual: str, expected: str, label: str) needs { std.sys.Stdio } {
     if actual == expected { return }
-    let a_lines = std.text.split(actual, "\n")
-    let e_lines = std.text.split(expected, "\n")
+    let a_lines = actual.split("\n")
+    let e_lines = expected.split("\n")
     let report = std.text.Builder.new()
     report.push_str("regex golden-corpus regression in ${label}\n")
     let limit = if a_lines.len() < e_lines.len() { a_lines.len() } else { e_lines.len() }
@@ -140,7 +140,7 @@ priv fn RegexGoldenTestSupport.compute_enumerations(line: str, mut out_a: std.te
     out_a.push_str("tech_impl_enum\t${line}\t")
     let tparts = Vec.new<str>()
     for m in ti_rx.find_all(line) {
-        if m.group_owned(1, line) is .Some(v) { tparts.push(std.text.trim(v)) }
+        if m.group_owned(1, line) is .Some(v) { tparts.push(v.trim()) }
     }
     RegexGoldenTestSupport.push_caps(mut out_a, tparts)
     out_a.push_byte(10)

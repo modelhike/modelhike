@@ -70,23 +70,48 @@ pub fn TemplateRegex.for_stmt_expression_extended() -> regex_builder.Pat {
     }
 }
 
+priv fn TemplateRegex.keyword_anything(mut p: regex_builder.Builder, keyword: str) {
+    p.lit(keyword)
+    p.whitespaces1()
+    p.capture_pat(CommonRegex.anything())
+    p.whitespaces()
+    p.add(ModelRegex.comments())
+}
+
+priv fn TemplateRegex.file_operands(mut p: regex_builder.Builder, keyword: str, join: str) {
+    p.lit(keyword)
+    p.whitespaces1()
+    p.capture_pat(ModelRegex.valid_string_value())
+    p.optional { q =>
+        q.whitespaces1()
+        q.lit(join)
+        q.whitespaces1()
+        q.capture_pat(ModelRegex.valid_string_value())
+    }
+    p.add(ModelRegex.comments())
+}
+
+priv fn TemplateRegex.set_str_line(mut p: regex_builder.Builder, value: regex_builder.Pat) {
+    p.lit("set-str")
+    p.whitespaces1()
+    p.capture_pat(CommonRegex.variable_or_object_property())
+    p.whitespaces1()
+    p.lit("=")
+    p.whitespaces1()
+    p.capture_pat(value)
+    p.add(ModelRegex.modifiers_for_expression_capturing())
+    p.add(ModelRegex.comments())
+}
+
 pub fn TemplateRegex.if_stmt() -> regex_builder.Pat {
     regex_builder.build { p =>
-        p.lit("if")
-        p.whitespaces1()
-        p.capture_pat(CommonRegex.anything())
-        p.whitespaces()
-        p.add(ModelRegex.comments())
+        TemplateRegex.keyword_anything(mut p, "if")
     }
 }
 
 pub fn TemplateRegex.else_if_stmt() -> regex_builder.Pat {
     regex_builder.build { p =>
-        p.lit("else-if")
-        p.whitespaces1()
-        p.capture_pat(CommonRegex.anything())
-        p.whitespaces()
-        p.add(ModelRegex.comments())
+        TemplateRegex.keyword_anything(mut p, "else-if")
     }
 }
 /// Complete `func name(params)` template-function declaration line. Execution
@@ -123,31 +148,13 @@ pub fn TemplateRegex.function_call_any_args_stmt() -> regex_builder.Pat {
 
 pub fn TemplateRegex.copy_file_stmt() -> regex_builder.Pat {
     regex_builder.build { p =>
-        p.lit("copy-file")
-        p.whitespaces1()
-        p.capture_pat(ModelRegex.valid_string_value())
-        p.optional { q =>
-            q.whitespaces1()
-            q.lit("as")
-            q.whitespaces1()
-            q.capture_pat(ModelRegex.valid_string_value())
-        }
-        p.add(ModelRegex.comments())
+        TemplateRegex.file_operands(mut p, "copy-file", "as")
     }
 }
 
 pub fn TemplateRegex.render_file_stmt() -> regex_builder.Pat {
     regex_builder.build { p =>
-        p.lit("render-file")
-        p.whitespaces1()
-        p.capture_pat(ModelRegex.valid_string_value())
-        p.optional { q =>
-            q.whitespaces1()
-            q.lit("as")
-            q.whitespaces1()
-            q.capture_pat(ModelRegex.valid_string_value())
-        }
-        p.add(ModelRegex.comments())
+        TemplateRegex.file_operands(mut p, "render-file", "as")
     }
 }
 
@@ -162,56 +169,25 @@ pub fn TemplateRegex.import_file_stmt() -> regex_builder.Pat {
 
 pub fn TemplateRegex.fill_and_copy_file_stmt() -> regex_builder.Pat {
     regex_builder.build { p =>
-        p.lit("fill-and-copy-file")
-        p.whitespaces1()
-        p.capture_pat(ModelRegex.valid_string_value())
-        p.whitespaces1()
-        p.optional { q =>
-            q.lit("to")
-            q.whitespaces1()
-            q.capture_pat(ModelRegex.valid_string_value())
-        }
-        p.add(ModelRegex.comments())
+        TemplateRegex.file_operands(mut p, "fill-and-copy-file", "to")
     }
 }
 
 pub fn TemplateRegex.copy_folder_stmt() -> regex_builder.Pat {
     regex_builder.build { p =>
-        p.lit("copy-folder")
-        p.whitespaces1()
-        p.capture_pat(ModelRegex.valid_string_value())
-        p.optional { q =>
-            q.whitespaces1()
-            q.lit("to")
-            q.whitespaces1()
-            q.capture_pat(ModelRegex.valid_string_value())
-        }
-        p.add(ModelRegex.comments())
+        TemplateRegex.file_operands(mut p, "copy-folder", "to")
     }
 }
 
 pub fn TemplateRegex.render_folder_stmt() -> regex_builder.Pat {
     regex_builder.build { p =>
-        p.lit("render-folder")
-        p.whitespaces1()
-        p.capture_pat(ModelRegex.valid_string_value())
-        p.optional { q =>
-            q.whitespaces1()
-            q.lit("to")
-            q.whitespaces1()
-            q.capture_pat(ModelRegex.valid_string_value())
-        }
-        p.add(ModelRegex.comments())
+        TemplateRegex.file_operands(mut p, "render-folder", "to")
     }
 }
 
 pub fn TemplateRegex.run_shell_cmd_stmt() -> regex_builder.Pat {
     regex_builder.build { p =>
-        p.lit("run-shell-cmd")
-        p.whitespaces1()
-        p.capture_pat(CommonRegex.anything())
-        p.whitespaces()
-        p.add(ModelRegex.comments())
+        TemplateRegex.keyword_anything(mut p, "run-shell-cmd")
     }
 }
 
@@ -235,21 +211,13 @@ pub fn TemplateRegex.run_shell_cmd_stmt_extended() -> regex_builder.Pat {
 
 pub fn TemplateRegex.console_log_stmt() -> regex_builder.Pat {
     regex_builder.build { p =>
-        p.lit("console-log")
-        p.whitespaces1()
-        p.capture_pat(CommonRegex.anything())
-        p.whitespaces()
-        p.add(ModelRegex.comments())
+        TemplateRegex.keyword_anything(mut p, "console-log")
     }
 }
 
 pub fn TemplateRegex.announce_stmt() -> regex_builder.Pat {
     regex_builder.build { p =>
-        p.lit("announce")
-        p.whitespaces1()
-        p.capture_pat(CommonRegex.anything())
-        p.whitespaces()
-        p.add(ModelRegex.comments())
+        TemplateRegex.keyword_anything(mut p, "announce")
     }
 }
 
@@ -279,15 +247,7 @@ pub fn TemplateRegex.set_str_block_stmt() -> regex_builder.Pat {
 
 pub fn TemplateRegex.set_str_line_stmt() -> regex_builder.Pat {
     regex_builder.build { p =>
-        p.lit("set-str")
-        p.whitespaces1()
-        p.capture_pat(CommonRegex.variable_or_object_property())
-        p.whitespaces1()
-        p.lit("=")
-        p.whitespaces1()
-        p.capture_pat(CommonRegex.anything())
-        p.add(ModelRegex.modifiers_for_expression_capturing())
-        p.add(ModelRegex.comments())
+        TemplateRegex.set_str_line(mut p, CommonRegex.anything())
     }
 }
 /// Mustache-aware value text used by the extended single-line `set-str`. The
@@ -310,25 +270,13 @@ pub fn TemplateRegex.mustache_aware_anything() -> regex_builder.Pat {
 
 pub fn TemplateRegex.set_str_line_stmt_extended() -> regex_builder.Pat {
     regex_builder.build { p =>
-        p.lit("set-str")
-        p.whitespaces1()
-        p.capture_pat(CommonRegex.variable_or_object_property())
-        p.whitespaces1()
-        p.lit("=")
-        p.whitespaces1()
-        p.capture_pat(TemplateRegex.mustache_aware_anything())
-        p.add(ModelRegex.modifiers_for_expression_capturing())
-        p.add(ModelRegex.comments())
+        TemplateRegex.set_str_line(mut p, TemplateRegex.mustache_aware_anything())
     }
 }
 
 pub fn TemplateRegex.throw_error_stmt() -> regex_builder.Pat {
     regex_builder.build { p =>
-        p.lit("fatal-error")
-        p.whitespaces1()
-        p.capture_pat(CommonRegex.anything())
-        p.whitespaces()
-        p.add(ModelRegex.comments())
+        TemplateRegex.keyword_anything(mut p, "fatal-error")
     }
 }
 
@@ -365,7 +313,7 @@ pub fn TemplateRegex.word_run() -> regex_builder.Pat {
 /// patterns. Malformed executable statements intentionally fall through to
 /// `.Content`/`.Unknown` instead of being partially accepted.
 pub fn TemplateStatements.kind_for_line(line0: str) -> StatementKind {
-    let line = std.text.trim(line0)
+    let line = line0.trim()
     if line.is_empty() { return .Empty }
     if RegexUtil.whole_match(TemplateRegex.for_stmt(), line) is .Some(_) || RegexUtil.whole_match(TemplateRegex.for_stmt_expression_extended(), line) is .Some(_) { return .For }
     if RegexUtil.whole_match(TemplateRegex.if_stmt(), line) is .Some(_) { return .If }

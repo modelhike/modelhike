@@ -17,50 +17,50 @@ pub struct ConfigGroup {
 
 @derive(Eq, Show)
 pub struct ConfigObject {
-    pub givenname: str,
-    pub name: str,
-    pub config_kind: Option<str>,
-    pub attributes: Vec<Attribute>,
-    pub technical_implications: Vec<str>,
-    pub tags: Vec<Tag>,
-    pub annotations: Vec<Annotation>,
-    pub description: Option<str>,
-    pub directives: Vec<DslDirective>,
-    pub properties: Vec<ConfigProperty>,
-    pub groups: Vec<ConfigGroup>,
-    pub raw_lines: Vec<str>,
+    pub givenname: str = "",
+    pub name: str = "",
+    pub config_kind: Option<str> = .None,
+    pub attributes: Vec<Attribute> = [],
+    pub technical_implications: Vec<str> = [],
+    pub tags: Vec<Tag> = [],
+    pub annotations: Vec<Annotation> = [],
+    pub description: Option<str> = .None,
+    pub directives: Vec<DslDirective> = [],
+    pub properties: Vec<ConfigProperty> = [],
+    pub groups: Vec<ConfigGroup> = [],
+    pub raw_lines: Vec<str> = [],
     /// Raw body lines no config construct claimed — warns
     /// `Unrecognized line in Config: <line>` (W620) for each of these.
-    pub unrecognized_lines: Vec<DslBodyLine>,
+    pub unrecognized_lines: Vec<DslBodyLine> = [],
     pub span: SourceSpan,
 }
 
 pub fn ConfigObject.new(givenname: str, move span: SourceSpan) -> ConfigObject {
     ConfigObject {
-        givenname: std.text.trim(givenname),
+        givenname: givenname.trim(),
         name: ParserUtil.normalize_for_variable_name(givenname),
         config_kind: .None,
-        attributes: Vec.new<Attribute>(),
-        technical_implications: Vec.new<str>(),
-        tags: Vec.new<Tag>(),
-        annotations: Vec.new<Annotation>(),
+        attributes: [],
+        technical_implications: [],
+        tags: [],
+        annotations: [],
         description: .None,
-        directives: Vec.new<DslDirective>(),
-        properties: Vec.new<ConfigProperty>(),
-        groups: Vec.new<ConfigGroup>(),
-        raw_lines: Vec.new<str>(),
-        unrecognized_lines: Vec.new<DslBodyLine>(),
+        directives: [],
+        properties: [],
+        groups: [],
+        raw_lines: [],
+        unrecognized_lines: [],
         span,
     }
 }
 
 priv fn ConfigObject.parse_property(text: str, depth: u64, move span: SourceSpan) -> Option<ConfigProperty> {
     let separator = if text.contains("=") { "=" } else if text.contains("->") { "->" } else if text.contains(":") { ":" } else { return .None }
-    let parts = std.text.split(text, separator)
+    let parts = text.split(separator)
     if parts.len() < 2 { return .None }
     let value_parts = Vec.new<str>()
     for i in 1..parts.len() { value_parts.push(parts[i].clone()) }
-    .Some(ConfigProperty { key: std.text.trim(parts[0]), value: std.text.trim(std.text.join(value_parts, separator)), depth, span })
+    .Some(ConfigProperty { key: parts[0].trim(), value: std.text.join(value_parts, separator).trim(), depth, span })
 }
 
 pub fn ConfigObjectParser.can_parse(parser: LineParser) -> bool {
@@ -71,18 +71,12 @@ pub fn ConfigObjectParser.parse(mut parser: LineParser) -> Option<ConfigObject> 
     if !ConfigObjectParser.can_parse(parser) { return .None }
     let span = parser.current_span(0)
     let (header_line, inline_desc) = ParserUtil.extract_inline_description(parser.current_line())
-    let item = if ParserUtil.parse_name_metadata(header_line) is .Some(meta) {
-        let o = ConfigObject.new(meta.name, move span)
-        o.attributes = meta.attributes.clone()
-        o.technical_implications = meta.technical_implications.clone()
-        o.tags = meta.tags.clone()
-        if meta.attribute_string is .Some(raw) {
-            let kinds = ExtendedDsl.split_comma_list(raw)
-            if kinds.len() > 0 { o.config_kind = .Some(kinds[0].clone()) }
-        }
-        o
-    } else { return .None }
-    item.description = inline_desc.clone()
+    let meta = ParserUtil.parse_name_metadata(header_line)?
+    let item = ConfigObject { attributes: meta.attributes.clone(), technical_implications: meta.technical_implications.clone(), tags: meta.tags.clone(), description: inline_desc, ..ConfigObject.new(meta.name, move span) }
+    if meta.attribute_string is .Some(raw) {
+        let kinds = ExtendedDsl.split_comma_list(raw)
+        if kinds.len() > 0 { item.config_kind = .Some(kinds[0].clone()) }
+    }
     parser.skip_lines(2)
     let in_group = false
     while parser.lines_remaining() {
@@ -97,8 +91,8 @@ pub fn ConfigObjectParser.parse(mut parser: LineParser) -> Option<ConfigObject> 
             item.directives.push(move directive)
             true
         } else if text.ends_with(":") && !text.contains("=") && !text.contains("->") {
-            let name = std.text.trim((try std.text.strip_suffix(text, ":")).ok() ?? "")
-            item.groups.push(ConfigGroup { name, properties: Vec.new<ConfigProperty>(), span: line_span.clone() })
+            let name = ((try text.strip_suffix(":")).ok() ?? "").trim()
+            item.groups.push(ConfigGroup { name, properties: [], span: line_span.clone() })
             in_group = true
             true
         } else if ConfigObject.parse_property(text, depth, move line_span.clone()) is .Some(property) {

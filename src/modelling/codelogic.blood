@@ -3,10 +3,10 @@ namespace modelhike
 @derive(Copy)
 pub struct CodeLogicSyntax {}
 
-@derive(Copy, Eq, Ord, Hash, Show, std.Json)
+@derive(Copy, Eq, Ord, Hash, Show, std.Json, std.Name, std.FromName)
 pub enum CodeLogicStmtKind {
     If,
-    ElseIf,
+    @std.Name(text: "elseif") ElseIf,
     Else,
     For,
     While,
@@ -19,9 +19,9 @@ pub enum CodeLogicStmtKind {
     Switch,
     Case,
     Default,
-    CompilerIf,
-    CompilerElse,
-    CompilerEndIf,
+    @std.Name(text: "#if") CompilerIf,
+    @std.Name(text: "#else") CompilerElse,
+    @std.Name(text: "#endif") CompilerEndIf,
     Call,
     Assign,
     Return,
@@ -35,46 +35,46 @@ pub enum CodeLogicStmtKind {
     Let,
     Match,
     When,
-    EndMatch,
+    @std.Name(text: "endmatch") EndMatch,
     Db,
     Where,
     Include,
-    OrderBy,
+    @std.Name(text: "order-by") OrderBy,
     Skip,
     Take,
-    ToList,
+    @std.Name(text: "to-list") ToList,
     First,
     Single,
-    DbInsert,
-    DbUpdate,
-    DbDelete,
+    @std.Name(text: "db-insert") DbInsert,
+    @std.Name(text: "db-update") DbUpdate,
+    @std.Name(text: "db-delete") DbDelete,
     Set,
-    GroupBy,
+    @std.Name(text: "group-by") GroupBy,
     Aggregate,
-    DbProcCall,
+    @std.Name(text: "db-proc-call") DbProcCall,
     Params,
     Sql,
-    DbRaw,
+    @std.Name(text: "db-raw") DbRaw,
     Transaction,
     Savepoint,
     Commit,
     Rollback,
-    DbEnv,
-    NeedsReview,
+    @std.Name(text: "db-env") DbEnv,
+    @std.Name(text: "needs-review") NeedsReview,
     Http,
-    WebSocket,
+    @std.Name(text: "websocket") WebSocket,
     Path,
     Query,
     Headers,
     Auth,
     Expect,
     Body,
-    HttpGraphQL,
+    @std.Name(text: "http-graphql") HttpGraphQL,
     Variables,
     Grpc,
     Payload,
     Metadata,
-    HttpRaw,
+    @std.Name(text: "http-raw") HttpRaw,
     Note,
     Notify,
     To,
@@ -91,92 +91,8 @@ pub enum CodeLogicStmtKind {
 }
 
 pub fn CodeLogicStmtKind.parse(keyword0: str) -> CodeLogicStmtKind {
-    let keyword = std.text.lower(std.text.trim(keyword0))
-    match keyword {
-        "if" => .If,
-        "elseif" => .ElseIf,
-        "else" => .Else,
-        "for" => .For,
-        "while" => .While,
-        "break" => .Break,
-        "continue" => .Continue,
-        "try" => .Try,
-        "catch" => .Catch,
-        "finally" => .Finally,
-        "throw" => .Throw,
-        "switch" => .Switch,
-        "case" => .Case,
-        "default" => .Default,
-        "#if" => .CompilerIf,
-        "#else" => .CompilerElse,
-        "#endif" => .CompilerEndIf,
-        "call" => .Call,
-        "assign" => .Assign,
-        "return" => .Return,
-        "expr" => .Expr,
-        "raw" => .Raw,
-        "pipe" => .Pipe,
-        "filter" => .Filter,
-        "select" => .Select,
-        "map" => .Map,
-        "reduce" => .Reduce,
-        "let" => .Let,
-        "match" => .Match,
-        "when" => .When,
-        "endmatch" => .EndMatch,
-        "db" => .Db,
-        "where" => .Where,
-        "include" => .Include,
-        "order-by" => .OrderBy,
-        "skip" => .Skip,
-        "take" => .Take,
-        "to-list" => .ToList,
-        "first" => .First,
-        "single" => .Single,
-        "db-insert" => .DbInsert,
-        "db-update" => .DbUpdate,
-        "db-delete" => .DbDelete,
-        "set" => .Set,
-        "group-by" => .GroupBy,
-        "aggregate" => .Aggregate,
-        "db-proc-call" => .DbProcCall,
-        "params" => .Params,
-        "sql" => .Sql,
-        "db-raw" => .DbRaw,
-        "transaction" => .Transaction,
-        "savepoint" => .Savepoint,
-        "commit" => .Commit,
-        "rollback" => .Rollback,
-        "db-env" => .DbEnv,
-        "needs-review" => .NeedsReview,
-        "http" => .Http,
-        "websocket" => .WebSocket,
-        "path" => .Path,
-        "query" => .Query,
-        "headers" => .Headers,
-        "auth" => .Auth,
-        "expect" => .Expect,
-        "body" => .Body,
-        "http-graphql" => .HttpGraphQL,
-        "variables" => .Variables,
-        "grpc" => .Grpc,
-        "payload" => .Payload,
-        "metadata" => .Metadata,
-        "http-raw" => .HttpRaw,
-        "note" => .Note,
-        "notify" => .Notify,
-        "to" => .To,
-        "subject" => .Subject,
-        "title" => .Title,
-        "message" => .Message,
-        "priority" => .Priority,
-        "severity" => .Severity,
-        "channel" => .Channel,
-        "data" => .Data,
-        "template" => .Template,
-        "publish" => .Publish,
-        _ => .Unknown,
-    }
+    let keyword = keyword0.trim().lower()
+    CodeLogicStmtKind.from_name(keyword) ?? .Unknown
 }
 
 pub fn CodeLogicStmtKind.is_data_access(k: CodeLogicStmtKind) -> bool {
@@ -210,13 +126,13 @@ pub struct CodeLogicStmt {
 }
 
 pub fn CodeLogicStmt.new(kind: CodeLogicStmtKind, keyword: str, text: str, depth: u64, is_block_opener: bool) -> CodeLogicStmt {
-    CodeLogicStmt { kind, keyword: keyword.clone(), text: text.clone(), depth, is_block_opener, children: Vec.new<CodeLogicStmt>() }
+    CodeLogicStmt { kind, keyword: keyword.clone(), text: text.clone(), depth, is_block_opener, children: [] }
 }
 
 pub fn CodeLogicStmt.subtree_has(stmt: CodeLogicStmt, pred_kind: u8) -> bool {
     let hit = if pred_kind == 1u8 { stmt.kind.is_data_access() } else if pred_kind == 2u8 { stmt.kind.is_transaction_control() } else if pred_kind == 3u8 { stmt.kind.is_http_client() } else if pred_kind == 4u8 { stmt.kind.is_grpc_client() } else { stmt.kind == .WebSocket }
     if hit { return true }
-    stmt.children.any(|child| child.subtree_has(pred_kind))
+    stmt.children.any { child => child.subtree_has(pred_kind) }
 }
 
 @derive(Eq, Show)
@@ -225,10 +141,10 @@ pub struct CodeLogic {
 }
 
 pub fn CodeLogic.empty() -> CodeLogic {
-    CodeLogic { statements: Vec.new<CodeLogicStmt>() }
+    CodeLogic { statements: [] }
 }
 
-priv fn CodeLogic.is_separator_line(line: str) -> bool {
+pub fn CodeLogic.is_separator_line(line: str) -> bool {
     for b in std.bytes.of_str(line) {
         if b != '|' && b != ' ' && b != '\t' { return false }
     }
@@ -259,17 +175,17 @@ priv fn CodeLogic.build_nodes(items: [ParsedLogicLine], start: u64, base_depth: 
         }
         i += 1
         if i < items.len() && items[i].depth > base_depth {
-            let (next, children) = CodeLogic.build_nodes(items, i, items[i].depth, std.text.lower(item.keyword) == "sql")
+            let (next, children) = CodeLogic.build_nodes(items, i, items[i].depth, item.keyword.lower() == "sql")
             node.children = children
             i = next
         }
-        let owned = CodeLogicSyntax.owned_continuations(std.text.lower(item.keyword))
-        while !owned.is_empty() && i < items.len() && items[i].depth == base_depth && !items[i].preceded_by_separator && owned.contains(std.text.lower(items[i].keyword)) {
+        let owned = CodeLogicSyntax.owned_continuations(item.keyword.lower())
+        while !owned.is_empty() && i < items.len() && items[i].depth == base_depth && !items[i].preceded_by_separator && owned.contains(items[i].keyword.lower()) {
             let cont = items[i]
             let cont_node = CodeLogicStmt.new(cont.kind, cont.keyword, cont.text, cont.depth, cont.is_block_opener)
             i += 1
             if i < items.len() && items[i].depth > base_depth {
-                let (next, children) = CodeLogic.build_nodes(items, i, items[i].depth, std.text.lower(cont.keyword) == "sql")
+                let (next, children) = CodeLogic.build_nodes(items, i, items[i].depth, cont.keyword.lower() == "sql")
                 cont_node.children = children
                 i = next
             }
@@ -293,15 +209,15 @@ pub fn CodeLogic.parse_lines(move lines: Vec<str>) -> CodeLogic {
             else if bytes[i] == ' ' || bytes[i] == '\t' { i += 1 }
             else { break }
         }
-        let rest = std.text.trim_end(TextUtil.slice_from(raw, i))
+        let rest = TextUtil.slice_from(raw, i).trim_end()
         if rest.is_empty() { preceded_by_separator = true; continue }
         let block = rest.starts_with(">")
         if block && n < 1 { continue }
-        let content = if block { std.text.trim(TextUtil.slice_from(rest, 1)) } else { rest.clone() }
+        let content = if block { TextUtil.slice_from(rest, 1).trim() } else { rest.clone() }
         if content.is_empty() { continue }
         let first = ParserUtil.first_word(content)
         let second = std.text.trim_start(ParserUtil.drop_first_word(content))
-        let lower = std.text.lower(first)
+        let lower = first.lower()
         let kind = CodeLogicStmtKind.parse(lower)
         let depth = if block { n } else { n + 1 }
         if !block && second.starts_with("=") {
@@ -322,16 +238,16 @@ pub fn CodeLogic.parse_lines(move lines: Vec<str>) -> CodeLogic {
 
 pub fn CodeLogic.parse_text(text: str) -> CodeLogic {
     let parser = LineParser.new("codelogic", text)
-    let lines = parser.lines.map(|line| line.raw.clone())
+    let lines = parser.lines.map { line => line.raw.clone() }
     CodeLogic.parse_lines(move lines)
 }
 
 pub fn CodeLogic.contains_data_access(c: CodeLogic) -> bool {
-    c.statements.any(|stmt| stmt.subtree_has(1))
+    c.statements.any { stmt => stmt.subtree_has(1) }
 }
 
 pub fn CodeLogic.contains_transaction_control(c: CodeLogic) -> bool {
-    c.statements.any(|stmt| stmt.subtree_has(2))
+    c.statements.any { stmt => stmt.subtree_has(2) }
 }
 
 pub fn CodeLogic.contains_database(c: CodeLogic) -> bool {
@@ -339,22 +255,22 @@ pub fn CodeLogic.contains_database(c: CodeLogic) -> bool {
 }
 
 pub fn CodeLogic.contains_http_client(c: CodeLogic) -> bool {
-    c.statements.any(|stmt| stmt.subtree_has(3))
+    c.statements.any { stmt => stmt.subtree_has(3) }
 }
 
 pub fn CodeLogic.contains_grpc_client(c: CodeLogic) -> bool {
-    c.statements.any(|stmt| stmt.subtree_has(4))
+    c.statements.any { stmt => stmt.subtree_has(4) }
 }
 
 pub fn CodeLogic.contains_websocket(c: CodeLogic) -> bool {
-    c.statements.any(|stmt| stmt.subtree_has(5))
+    c.statements.any { stmt => stmt.subtree_has(5) }
 }
 
 /// Same-depth continuation kinds owned by each block opener (part kinds
 /// and branch kinds unioned).
 /// Keywords are the canonical lowercase pipe-gutter forms.
 pub fn CodeLogicSyntax.owned_continuations(keyword: str) -> Vec<str> {
-    let k = std.text.lower(keyword)
+    let k = keyword.lower()
     if k == "if" { return ["elseif", "else"].to_vec() }
     if k == "try" { return ["catch", "finally"].to_vec() }
     if k == "switch" { return ["case", "default"].to_vec() }
@@ -367,14 +283,14 @@ pub fn CodeLogicSyntax.owned_continuations(keyword: str) -> Vec<str> {
     if k == "http-raw" { return ["raw", "note"].to_vec() }
     if k == "grpc" || k == "publish" { return ["payload", "metadata", "let"].to_vec() }
     if k == "notify" { return ["to", "subject", "body", "message", "title", "priority", "severity", "channel", "data", "template", "let"].to_vec() }
-    Vec.new<str>()
+    []
 }
 
 /// True when the keyword is only meaningful when claimed by a parent block
 /// at the same depth without a separating blank line (all claimable kinds
 /// minus the standalone `let`/`set`).
 pub fn CodeLogicSyntax.is_sub_statement_only(keyword: str) -> bool {
-    let k = std.text.lower(keyword)
+    let k = keyword.lower()
     if k == "let" || k == "set" { return false }
     let kw = k.clone()
     for owner in ["if", "try", "switch", "db", "db-update", "db-proc-call", "db-raw", "http", "websocket", "http-graphql", "http-raw", "grpc", "notify", "publish"] {
@@ -387,8 +303,8 @@ pub fn CodeLogicSyntax.is_sub_statement_only(keyword: str) -> bool {
 /// `parent_kind` (`elseif`/`else` under `if`, `catch`/`finally` under `try`,
 /// `case`/`default` under `switch`).
 pub fn CodeLogicSyntax.is_branch_child(parent_kind: str, child_kind: str) -> bool {
-    let p = std.text.lower(parent_kind)
-    let c = std.text.lower(child_kind)
+    let p = parent_kind.lower()
+    let c = child_kind.lower()
     if p == "if" { return c == "elseif" || c == "else-if" || c == "else" }
     if p == "try" { return c == "catch" || c == "finally" }
     if p == "switch" { return c == "case" || c == "default" }
@@ -398,6 +314,6 @@ pub fn CodeLogicSyntax.is_branch_child(parent_kind: str, child_kind: str) -> boo
 /// True for data-access and network block kinds that can absorb a direct
 /// `let` child as their result binding.
 pub fn CodeLogicSyntax.supports_result_let(kind: str) -> bool {
-    let k = std.text.lower(kind)
+    let k = kind.lower()
     k == "db" || k == "db-raw" || k == "db-proc-call" || k == "http" || k == "websocket" || k == "http-graphql" || k == "grpc"
 }

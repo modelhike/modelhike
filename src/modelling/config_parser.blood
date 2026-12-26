@@ -18,11 +18,11 @@ pub struct ConfigFile {
 }
 
 pub fn ConfigFile.new(identifier: str) -> ConfigFile {
-    ConfigFile { identifier: identifier.clone(), entries: Vec.new<ConfigEntry>() }
+    ConfigFile { identifier: identifier.clone(), entries: [] }
 }
 
 priv fn ConfigFile.unquote(value: str) -> str {
-    let t = std.text.trim(value)
+    let t = value.trim()
     if t.len() >= 2 && ((t.starts_with("\"") && t.ends_with("\"")) || (t.starts_with("'") && t.ends_with("'"))) {
         t[1..(t.len() - 1)].clone()
     } else {
@@ -31,19 +31,7 @@ priv fn ConfigFile.unquote(value: str) -> str {
 }
 
 priv fn ConfigFile.find_byte(line: str, wanted: u8) -> Option<u64> {
-    let bytes = std.bytes.of_str(line)
-    let quote: u8 = 0
-    for i in 0..line.len() {
-        let b = bytes[i]
-        if quote != 0u8 {
-            if b == quote { quote = 0 }
-        } else if b == '"' || b == '\'' {
-            quote = b
-        } else if b == wanted {
-            return .Some(i)
-        }
-    }
-    .None
+    TextUtil.find_unquoted(line) { _, b => b == wanted }
 }
 
 priv fn ConfigFile.piece(line: str, from: u64, to: u64) -> str {
@@ -52,7 +40,7 @@ priv fn ConfigFile.piece(line: str, from: u64, to: u64) -> str {
 
 priv fn ConfigFile.split_at(line: str, wanted: u8) -> Option<(str, str)> {
     if ConfigFile.find_byte(line, wanted) is .Some(at) {
-        return .Some((std.text.trim(ConfigFile.piece(line, 0, at)), ConfigFile.unquote(ConfigFile.piece(line, at + 1, line.len()))))
+        return .Some((ConfigFile.piece(line, 0, at).trim(), ConfigFile.unquote(ConfigFile.piece(line, at + 1, line.len()))))
     }
     .None
 }
@@ -94,9 +82,9 @@ pub fn ConfigFile.is_empty(c: ConfigFile) -> bool {
 }
 
 pub fn ConfigFile.get(c: ConfigFile, key: str) -> Option<str> {
-    let wanted = std.text.lower(key)
+    let wanted = key.lower()
     for entry in c.entries {
-        if std.text.lower(entry.key) == wanted { return .Some(entry.value.clone()) }
+        if entry.key.lower() == wanted { return .Some(entry.value.clone()) }
     }
     .None
 }
@@ -106,9 +94,6 @@ pub fn ConfigFile.has(c: ConfigFile, key: str) -> bool {
 }
 
 pub fn ConfigFile.keys(c: ConfigFile) -> Vec<str> {
-    let out = Vec.new<str>()
-    for entry in c.entries {
-        out.push(entry.key.clone())
-    }
+    let out = [entry.key.clone() for entry in c.entries]
     out
 }

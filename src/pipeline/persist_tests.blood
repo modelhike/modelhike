@@ -4,7 +4,7 @@ namespace modelhike
 priv struct PersistTestSupport {}
 
 priv fn PersistTestSupport.plan(move artifacts: Vec<GeneratedArtifact>) -> ArtifactPlan {
-    ArtifactPlan { artifacts, diagnostics: Vec.new<Diagnostic>(), shell_commands: Vec.new<PendingShellCommand>(), aborted: false }
+    ArtifactPlan { artifacts, diagnostics: [], shell_commands: [], aborted: false }
 }
 
 priv fn PersistTestSupport.text_artifact(path: str, content: str) -> GeneratedArtifact {
@@ -140,7 +140,7 @@ test "run shell commands executes in the working directory and captures output" 
         let temp = std.test.TempDir.with_prefix("modelhike-shell-run")?
         defer std.test.TempDir.close_quiet(move temp)
         let root = temp.path()
-        let plan = ArtifactPlan { artifacts: Vec.new<GeneratedArtifact>(), diagnostics: Vec.new<Diagnostic>(), shell_commands: [PendingShellCommand { working_dir: ".", command: "echo hello-shell" }].to_vec(), aborted: false }
+        let plan = ArtifactPlan { artifacts: [], diagnostics: [], shell_commands: [PendingShellCommand { working_dir: ".", command: "echo hello-shell" }].to_vec(), aborted: false }
         let results = PersistArtifactsPass.run_shell_commands(plan, root)?
         assert results.len() == 1
         assert results[0].exit_code == 0
@@ -154,7 +154,7 @@ test "run shell commands reports nonzero exit codes" {
         let temp = std.test.TempDir.with_prefix("modelhike-shell-exit")?
         defer std.test.TempDir.close_quiet(move temp)
         let root = temp.path()
-        let plan = ArtifactPlan { artifacts: Vec.new<GeneratedArtifact>(), diagnostics: Vec.new<Diagnostic>(), shell_commands: [PendingShellCommand { working_dir: ".", command: "exit 3" }].to_vec(), aborted: false }
+        let plan = ArtifactPlan { artifacts: [], diagnostics: [], shell_commands: [PendingShellCommand { working_dir: ".", command: "exit 3" }].to_vec(), aborted: false }
         let results = PersistArtifactsPass.run_shell_commands(plan, root)?
         assert results.len() == 1
         assert results[0].exit_code == 3
@@ -166,7 +166,7 @@ test "run shell commands creates nested working directories before executing" {
         let temp = std.test.TempDir.with_prefix("modelhike-shell-nested")?
         defer std.test.TempDir.close_quiet(move temp)
         let root = temp.path()
-        let plan = ArtifactPlan { artifacts: Vec.new<GeneratedArtifact>(), diagnostics: Vec.new<Diagnostic>(), shell_commands: [PendingShellCommand { working_dir: "apiserver", command: "echo nested-ok" }].to_vec(), aborted: false }
+        let plan = ArtifactPlan { artifacts: [], diagnostics: [], shell_commands: [PendingShellCommand { working_dir: "apiserver", command: "echo nested-ok" }].to_vec(), aborted: false }
         let results = PersistArtifactsPass.run_shell_commands(plan, root)?
         assert results.len() == 1
         assert results[0].exit_code == 0

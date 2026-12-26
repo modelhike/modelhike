@@ -10,7 +10,7 @@ pub struct PipelineConfig {
 }
 
 pub fn PipelineConfig.new() -> PipelineConfig {
-    PipelineConfig { blueprint_name: .None, containers: Vec.new<str>(), system_views: Vec.new<str>(), output_path: .None, local_blueprints_path: .None }
+    PipelineConfig { blueprint_name: .None, containers: [], system_views: [], output_path: .None, local_blueprints_path: .None }
 }
 
 pub fn PipelineConfig.with_blueprint(move c: PipelineConfig, name: str) -> PipelineConfig {

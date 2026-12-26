@@ -36,13 +36,13 @@ pub struct AgentDelegation {
 
 @derive(Eq, Show)
 pub struct AgentTool {
-    pub name: str,
+    pub name: str = "",
     pub resource_kind: AgentResourceKind,
-    pub description_lines: Vec<str>,
-    pub method: Option<MethodObject>,
-    pub directives: Vec<DslDirective>,
-    pub prompts: Vec<AgentPrompt>,
-    pub delegations: Vec<AgentDelegation>,
+    pub description_lines: Vec<str> = [],
+    pub method: Option<MethodObject> = .None,
+    pub directives: Vec<DslDirective> = [],
+    pub prompts: Vec<AgentPrompt> = [],
+    pub delegations: Vec<AgentDelegation> = [],
     pub span: SourceSpan,
 }
 
@@ -55,35 +55,35 @@ pub struct AgentSection {
 
 @derive(Eq, Show)
 pub struct AgentObject {
-    pub givenname: str,
-    pub name: str,
+    pub givenname: str = "",
+    pub name: str = "",
     pub component_kind: AgentComponentKind,
-    pub attributes: Vec<Attribute>,
-    pub technical_implications: Vec<str>,
-    pub tags: Vec<Tag>,
-    pub annotations: Vec<Annotation>,
-    pub description: Option<str>,
-    pub prompts: Vec<AgentPrompt>,
-    pub tools: Vec<AgentTool>,
-    pub sections: Vec<AgentSection>,
-    pub raw_lines: Vec<str>,
+    pub attributes: Vec<Attribute> = [],
+    pub technical_implications: Vec<str> = [],
+    pub tags: Vec<Tag> = [],
+    pub annotations: Vec<Annotation> = [],
+    pub description: Option<str> = .None,
+    pub prompts: Vec<AgentPrompt> = [],
+    pub tools: Vec<AgentTool> = [],
+    pub sections: Vec<AgentSection> = [],
+    pub raw_lines: Vec<str> = [],
     pub span: SourceSpan,
 }
 
 pub fn AgentObject.new(givenname: str, kind: AgentComponentKind, move span: SourceSpan) -> AgentObject {
     AgentObject {
-        givenname: std.text.trim(givenname),
+        givenname: givenname.trim(),
         name: ParserUtil.normalize_for_variable_name(givenname),
         component_kind: kind,
-        attributes: Vec.new<Attribute>(),
-        technical_implications: Vec.new<str>(),
-        tags: Vec.new<Tag>(),
-        annotations: Vec.new<Annotation>(),
+        attributes: [],
+        technical_implications: [],
+        tags: [],
+        annotations: [],
         description: .None,
-        prompts: Vec.new<AgentPrompt>(),
-        tools: Vec.new<AgentTool>(),
-        sections: Vec.new<AgentSection>(),
-        raw_lines: Vec.new<str>(),
+        prompts: [],
+        tools: [],
+        sections: [],
+        raw_lines: [],
         span,
     }
 }
@@ -142,13 +142,13 @@ priv fn AgentParser.parse_delegation(text: str, move span: SourceSpan) -> Option
     for keyword in words {
         if text.starts_with("${keyword} @\"") {
             let target = ExtendedDsl.extract_between(text, '"', '"')
-            let pieces = std.text.split(text, "->")
+            let pieces = text.split("->")
             let before = pieces[0]
-            let arguments: Option<str> = if (try std.text.split_once(before, " with ")).ok() is .Some(parts) {
-                let arg = std.text.trim(parts.after)
+            let arguments: Option<str> = if (try before.split_once(" with ")).ok() is .Some(parts) {
+                let arg = parts.after.trim()
                 if arg.is_empty() { .None } else { .Some(arg) }
             } else { .None }
-            let result: Option<str> = if pieces.len() > 1 && !std.text.trim(pieces[1]).is_empty() { .Some(std.text.trim(pieces[1])) } else { .None }
+            let result: Option<str> = if pieces.len() > 1 && !pieces[1].trim().is_empty() { .Some(pieces[1].trim()) } else { .None }
             return .Some(AgentDelegation { keyword: keyword.clone(), target, arguments, result, raw: text.clone(), span })
         }
     }
@@ -182,12 +182,12 @@ pub fn AgentParser.parse(mut parser: LineParser) -> Option<AgentObject> {
         item.raw_lines.push(line.clone())
         if text.starts_with("```system-prompt") || text.starts_with("```prompt") || text.starts_with("```skill-prompt") {
             let prompt_kind = if text.starts_with("```system-prompt") { "system-prompt" } else if text.starts_with("```skill-prompt") { "skill-prompt" } else { "prompt" }
-            let condition_text = std.text.trim(std.text.replace(std.text.replace(std.text.replace(text, "```system-prompt", ""), "```skill-prompt", ""), "```prompt", ""))
+            let condition_text = text.replace("```system-prompt", "").replace("```skill-prompt", "").replace("```prompt", "").trim()
             let body = Vec.new<str>()
             parser.skip_line()
             while parser.lines_remaining() {
                 let body_line = parser.current_line()
-                if std.text.trim(body_line) == "```" { parser.skip_line(); break }
+                if body_line.trim() == "```" { parser.skip_line(); break }
                 body.push(body_line.clone())
                 parser.skip_line()
             }
@@ -203,10 +203,9 @@ pub fn AgentParser.parse(mut parser: LineParser) -> Option<AgentObject> {
             let (tool_header, _) = ParserUtil.extract_inline_description(parser.current_line())
             if ParserUtil.parse_name_metadata(tool_header) is .Some(meta) {
                 let tool_span = parser.current_span(0)
-                let tool_name = meta.name.clone()
                 if AgentParser.resource_kind(meta.attribute_string) is .Some(resource) {
                     parser.skip_lines(2)
-                    let tool = AgentTool { name: tool_name, resource_kind: resource, description_lines: Vec.new<str>(), method: .None, directives: Vec.new<DslDirective>(), prompts: Vec.new<AgentPrompt>(), delegations: Vec.new<AgentDelegation>(), span: tool_span }
+                    let tool = AgentTool { name: meta.name.clone(), resource_kind: resource, span: tool_span }
                     item.tools.push(move tool)
                     current_tool = .Some(item.tools.len() - 1)
                     in_section = false
@@ -236,8 +235,8 @@ pub fn AgentParser.parse(mut parser: LineParser) -> Option<AgentObject> {
         if depth == 0 && line.starts_with("# ") {
             current_tool = .None
             in_section = true
-            let section_name = std.text.trim(ParserUtil.drop_first_word(line))
-            item.sections.push(AgentSection { name: section_name, lines: Vec.new<DslBodyLine>(), span: line_span.clone() })
+            let section_name = ParserUtil.drop_first_word(line).trim()
+            item.sections.push(AgentSection { name: section_name, lines: [], span: line_span.clone() })
             parser.skip_line()
             continue
         }
@@ -249,7 +248,7 @@ pub fn AgentParser.parse(mut parser: LineParser) -> Option<AgentObject> {
         }
         if current_tool is .Some(tool_index) {
             if text.starts_with("--") && !LineParser.has_only(text, '-') {
-                item.tools[tool_index].description_lines.push(std.text.trim(ParserUtil.drop_first_word(text)))
+                item.tools[tool_index].description_lines.push(ParserUtil.drop_first_word(text).trim())
             } else if DslDirective.parse_line(text, move line_span.clone()) is .Some(directive) {
                 item.tools[tool_index].directives.push(move directive)
             } else if depth > 0 && AgentParser.parse_delegation(text, move line_span.clone()) is .Some(delegation) {

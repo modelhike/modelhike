@@ -5,7 +5,7 @@ namespace modelhike
 // invalidating stale proofs, cancellation, crash + rollback, the dry-run
 // zero-write invariant, and strict gate authorization before publication.
 
-@derive(Eq, Ord, Hash, Copy)
+@derive(Eq, Ord, Hash, Copy, std.Name)
 pub enum OrchPhase {
     Idle,
     Snapshotted,
@@ -13,8 +13,8 @@ pub enum OrchPhase {
     Resolved,
     Lowered,
     Verified,
-    RenderStaged,
-    ConformanceChecked,
+    @std.Name(text: "render-staged") RenderStaged,
+    @std.Name(text: "conformance-checked") ConformanceChecked,
     Authorized,
     Published,
     Cancelled,
@@ -22,20 +22,7 @@ pub enum OrchPhase {
 }
 
 pub fn OrchPhase.as_str(p: OrchPhase) -> str {
-    match p {
-        .Idle => "idle",
-        .Snapshotted => "snapshotted",
-        .Parsed => "parsed",
-        .Resolved => "resolved",
-        .Lowered => "lowered",
-        .Verified => "verified",
-        .RenderStaged => "render-staged",
-        .ConformanceChecked => "conformance-checked",
-        .Authorized => "authorized",
-        .Published => "published",
-        .Cancelled => "cancelled",
-        .Crashed => "crashed",
-    }
+    p.name()
 }
 
 @derive(Eq, Ord, Hash, Copy)
@@ -47,39 +34,25 @@ pub struct OrchState {
     pub rolled_back: bool,
 }
 
-@derive(Eq, Ord, Hash, Copy)
+@derive(Eq, Ord, Hash, Copy, std.Name)
 pub enum OrchAction {
     Snapshot,
-    SnapshotDry,
+    @std.Name(text: "snapshot-dry") SnapshotDry,
     Parse,
     Resolve,
     Lower,
     Verify,
-    StageRender,
-    CheckConformance,
+    @std.Name(text: "stage-render") StageRender,
+    @std.Name(text: "check-conformance") CheckConformance,
     Authorize,
     Publish,
-    EditSource,
+    @std.Name(text: "edit-source") EditSource,
     Cancel,
     Crash,
 }
 
 pub fn OrchAction.as_str(a: OrchAction) -> str {
-    match a {
-        .Snapshot => "snapshot",
-        .SnapshotDry => "snapshot-dry",
-        .Parse => "parse",
-        .Resolve => "resolve",
-        .Lower => "lower",
-        .Verify => "verify",
-        .StageRender => "stage-render",
-        .CheckConformance => "check-conformance",
-        .Authorize => "authorize",
-        .Publish => "publish",
-        .EditSource => "edit-source",
-        .Cancel => "cancel",
-        .Crash => "crash",
-    }
+    a.name()
 }
 
 pub fn OrchState.initial() -> OrchState {

@@ -8,11 +8,11 @@ pub struct DslDirective {
 }
 
 pub fn DslDirective.parse_line(line0: str, move span: SourceSpan) -> Option<DslDirective> {
-    let line = std.text.trim(line0)
+    let line = line0.trim()
     if !line.starts_with("@") { return .None }
-    let text = std.text.trim((try std.text.strip_prefix(line, "@")).ok() ?? "")
-    if (try std.text.split_once(text, "::")).ok() is .Some(parts) {
-        return .Some(DslDirective { name: std.text.trim(parts.before), value: std.text.trim(parts.after), span })
+    let text = ((try line.strip_prefix("@")).ok() ?? "").trim()
+    if (try text.split_once("::")).ok() is .Some(parts) {
+        return .Some(DslDirective { name: parts.before.trim(), value: parts.after.trim(), span })
     }
     .None
 }
@@ -25,23 +25,23 @@ pub struct DslBodyLine {
 }
 
 pub fn DslBodyLine.new(text: str, depth: u64, move span: SourceSpan) -> DslBodyLine {
-    DslBodyLine { text: std.text.trim(text), depth, span }
+    DslBodyLine { text: text.trim(), depth, span }
 }
 
 pub fn ExtendedDsl.scope_depth_and_text(line0: str) -> (u64, str) {
-    let text = std.text.trim(line0)
+    let text = line0.trim()
     let depth: u64 = 0
     while text.starts_with("|") {
         depth += 1
-        text = std.text.trim((try std.text.strip_prefix(text, "|")).ok() ?? "")
+        text = ((try text.strip_prefix("|")).ok() ?? "").trim()
     }
     (depth, text)
 }
 
 pub fn ExtendedDsl.split_comma_list(value: str) -> Vec<str> {
     let out = Vec.new<str>()
-    for part in std.text.split(value, ",") {
-        let item = std.text.trim(part)
+    for part in value.split(",") {
+        let item = part.trim()
         if !item.is_empty() { out.push(item) }
     }
     out
@@ -63,18 +63,18 @@ pub fn ExtendedDsl.is_known_top_level_start(parser: LineParser) -> bool {
 }
 
 pub fn ExtendedDsl.drop_first_and_last_words(line0: str) -> str {
-    let line = std.text.trim(line0)
+    let line = line0.trim()
     let bytes = std.bytes.of_str(line)
     let first_end: u64 = 0
     while first_end < line.len() && bytes[first_end] != ' ' && bytes[first_end] != '\t' { first_end += 1 }
     let last_start = line.len()
     while last_start > 0 && bytes[last_start - 1] != ' ' && bytes[last_start - 1] != '\t' { last_start -= 1 }
     if first_end >= last_start { return "" }
-    std.text.trim(line[first_end..last_start].clone())
+    line[first_end..last_start].clone().trim()
 }
 
 pub fn ExtendedDsl.fence_has_prefix_filler_suffix(line0: str, fence: u8, filler: u8) -> bool {
-    let line = std.text.trim(line0)
+    let line = line0.trim()
     if line.len() < 3 { return false }
     let bytes = std.bytes.of_str(line)
     if bytes[0] != fence || bytes[line.len() - 1] != fence { return false }
@@ -94,7 +94,7 @@ pub fn ExtendedDsl.extract_between(text: str, open: u8, close: u8) -> Option<str
     if start is .Some(s) {
         for j in (s + 1)..text.len() {
             if bytes[j] == close {
-                return .Some(std.text.trim(text[(s + 1)..j].clone()))
+                return .Some(text[(s + 1)..j].clone().trim())
             }
         }
     }

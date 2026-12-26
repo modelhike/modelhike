@@ -3,7 +3,7 @@ namespace modelhike
 // Behavioral diff over two semantic IRs under the same finite profile.
 // Pure core: zero ambient effects.
 
-@derive(Copy, Eq, Show)
+@derive(Copy, Eq, Show, std.Name)
 pub enum DiffVerdict {
     Identical,
     Changed,
@@ -12,12 +12,7 @@ pub enum DiffVerdict {
 }
 
 pub fn DiffVerdict.as_str(v: DiffVerdict) -> str {
-    match v {
-        .Identical => "identical",
-        .Changed => "changed",
-        .Unknown => "unknown",
-        .Incomparable => "incomparable",
-    }
+    v.name()
 }
 
 pub struct ChangeReviewQuestion {
@@ -63,7 +58,7 @@ priv fn BehavioralDiff.explore(ir: SemanticIr, profile: FiniteProfile) -> DiffSp
     queue.push_back(initial_key.clone())
     state_set.insert(initial_key.clone())
     state_keys.push(initial_key.clone())
-    paths.insert(initial_key.clone(), Vec.new<str>())
+    paths.insert(initial_key.clone(), [])
     depths.insert(initial_key.clone(), 0u64)
     let cutoff = false
     let violation_id = ""
@@ -87,7 +82,7 @@ priv fn BehavioralDiff.explore(ir: SemanticIr, profile: FiniteProfile) -> DiffSp
                     state_set.insert(next_key.clone())
                     state_keys.push(next_key.clone())
                     depths.insert(next_key.clone(), depth + 1)
-                    let path = paths.lookup_str(key) ?? Vec.new<str>()
+                    let path = paths.lookup_str(key) ?? []
                     path.push(action.key.clone())
                     paths.insert(next_key.clone(), path)
                     queue.push_back(next_key.clone())
@@ -187,7 +182,7 @@ pub fn BehavioralDiff.compare(old_ir: SemanticIr, new_ir: SemanticIr, profile: F
     let new_space = BehavioralDiff.explore(new_ir, profile)
     let base = DiffReport {
         verdict: DiffVerdict.Unknown,
-        witness_actions: Vec.new<str>(),
+        witness_actions: [],
         witness_detail: "",
         old_states: old_space.states.len(),
         new_states: new_space.states.len(),
@@ -206,7 +201,7 @@ pub fn BehavioralDiff.compare(old_ir: SemanticIr, new_ir: SemanticIr, profile: F
     // state present in new but not old, or vice versa
     for k in new_space.states {
         if !old_space.state_set.contains_str(k) {
-            let path = new_space.paths.lookup_str(k) ?? Vec.new<str>()
+            let path = new_space.paths.lookup_str(k) ?? []
             return DiffReport {
                 verdict: DiffVerdict.Changed,
                 witness_actions: path.clone(),
@@ -217,7 +212,7 @@ pub fn BehavioralDiff.compare(old_ir: SemanticIr, new_ir: SemanticIr, profile: F
     }
     for k in old_space.states {
         if !new_space.state_set.contains_str(k) {
-            let path = old_space.paths.lookup_str(k) ?? Vec.new<str>()
+            let path = old_space.paths.lookup_str(k) ?? []
             return DiffReport {
                 verdict: DiffVerdict.Changed,
                 witness_actions: path.clone(),

@@ -48,6 +48,35 @@ priv fn TextUtil.push_capitalized_word(mut out: std.bytes.Bytes, word: str) {
 }
 
 /// Byte-range slicing helper shared by parsers and template modifiers.
+/// First byte offset outside quotes where `hit` answers true.
+pub fn TextUtil.find_unquoted(text: str, hit: (u64, u8) -> bool) -> Option<u64> {
+    let quote: u8 = 0
+    for i in 0..text.len() {
+        let b = text.byte(i)
+        if quote != 0 { if b == quote { quote = 0 } }
+        else if b == '\'' || b == '"' { quote = b }
+        else if hit(i, b) { return .Some(i) }
+    }
+    .None
+}
+
+/// Trimmed pieces between separators outside quotes, `()` and `[]`. The last
+/// piece is always returned, even when it is empty.
+pub fn TextUtil.split_top_level(text: str, sep: u8) -> Vec<str> {
+    let out: Vec<str> = []
+    let (start, depth, quote): (u64, u64, u8) = (0, 0, 0)
+    for i in 0..text.len() {
+        let b = text.byte(i)
+        if quote != 0 { if b == quote { quote = 0 } }
+        else if b == '\'' || b == '"' { quote = b }
+        else if b == '(' || b == '[' { depth += 1 }
+        else if b == ')' || b == ']' { if depth > 0 { depth -= 1 } }
+        else if b == sep && depth == 0 { out.push(TextUtil.slice(text, start, i).trim()); start = i + 1 }
+    }
+    out.push(TextUtil.slice(text, start, text.len()).trim())
+    out
+}
+
 pub fn TextUtil.slice(s: str, from: u64, to: u64) -> str {
     let hi = std.num.min(to, s.len())
     if from < hi { s[from..hi].clone() } else { "" }
@@ -64,7 +93,7 @@ pub fn TextUtil.to_camel(s: str) -> str {
     let out = std.bytes.Bytes.new()
     for i in 0..words.len() {
         if i == 0 {
-            out.push_str(std.text.lower(words[i]))
+            out.push_str(words[i].lower())
         } else {
             TextUtil.push_capitalized_word(mut out, words[i])
         }
@@ -82,7 +111,7 @@ pub fn TextUtil.to_pascal(s: str) -> str {
 }
 
 priv fn TextUtil.join_words(s: str, sep: str, upper: bool) -> str {
-    std.text.join(TextUtil.words(s).map(|w| if upper { std.text.upper(w) } else { std.text.lower(w) }), sep)
+    std.text.join(TextUtil.words(s).map { w => if upper { w.upper() } else { w.lower() } }, sep)
 }
 
 pub fn TextUtil.to_snake(s: str) -> str {
@@ -100,13 +129,13 @@ pub fn TextUtil.to_upper_snake(s: str) -> str {
 pub fn TextUtil.capitalize_first(s: str) -> str {
     if s.is_empty() { return "" }
     let n = std.text.decode_char(s, 0).len
-    "${std.text.upper(s[0..n])}${s[n..s.len()]}"
+    "${s[0..n].upper()}${s[n..s.len()]}"
 }
 
 pub fn TextUtil.lowercase_first(s: str) -> str {
     if s.is_empty() { return "" }
     let n = std.text.decode_char(s, 0).len
-    "${std.text.lower(s[0..n])}${s[n..s.len()]}"
+    "${s[0..n].lower()}${s[n..s.len()]}"
 }
 
 pub fn TextUtil.pluralize(s: str) -> str {

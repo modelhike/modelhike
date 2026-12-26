@@ -39,7 +39,7 @@ test "node conformance passes for inventory and catches a corrupted target invar
         // mutation control: corrupt the target-side invariant comparison
         let harness = ConformanceHarness.emit_js_harness(ir)
         assert harness.contains(">=")
-        let mutated = std.text.replace(harness, ">= (0)", "> (0)")
+        let mutated = harness.replace(">= (0)", "> (0)")
         assert mutated != harness
         let mutant = ConformanceRunner.check_node_source("inventory", ir, events, workdir, mutated, "harness_mutant.js")
         assert mutant.verdict == .Violated
@@ -60,7 +60,7 @@ priv fn ConformanceTestSupport.leave_events() -> Vec<ConformanceEvent> {
         ("cancel", "employee"),
     ]
     for (trigger, role) in defs {
-        out.push(ConformanceEvent { trigger: trigger.clone(), role: role.clone(), input_names: Vec.new<str>(), input_values: Vec.new<i64>() })
+        out.push(ConformanceEvent { trigger: trigger.clone(), role: role.clone(), input_names: [], input_values: [] })
     }
     out
 }
@@ -78,7 +78,7 @@ test "node conformance passes for leave and catches a swapped target role guard"
         assert report.steps_matched == events.len()
         // mutation control: swap the employee role guard for manager in target code
         let harness = ConformanceHarness.emit_js_harness(ir)
-        let mutated = std.text.replace(harness, "\"employee\"", "\"manager\"")
+        let mutated = harness.replace("\"employee\"", "\"manager\"")
         assert mutated != harness
         let mutant = ConformanceRunner.check_node_source("leave", ir, events, workdir, mutated, "harness_mutant.js")
         assert mutant.verdict == .Violated

@@ -37,70 +37,65 @@ pub struct PrintablePageBreak {
 
 @derive(Eq, Show)
 pub struct PrintableObject {
-    pub givenname: str,
-    pub name: str,
-    pub attributes: Vec<Attribute>,
-    pub technical_implications: Vec<str>,
-    pub tags: Vec<Tag>,
-    pub annotations: Vec<Annotation>,
-    pub description: Option<str>,
-    pub directives: Vec<DslDirective>,
-    pub bound_objects: Vec<str>,
-    pub output_formats: Vec<str>,
-    pub page: Option<str>,
-    pub locale: Option<str>,
-    pub header_rows: Vec<DslBodyLine>,
-    pub footer_rows: Vec<DslBodyLine>,
-    pub sections: Vec<PrintableSection>,
-    pub conditionals: Vec<PrintableConditional>,
-    pub page_breaks: Vec<PrintablePageBreak>,
-    pub raw_lines: Vec<str>,
+    pub givenname: str = "",
+    pub name: str = "",
+    pub attributes: Vec<Attribute> = [],
+    pub technical_implications: Vec<str> = [],
+    pub tags: Vec<Tag> = [],
+    pub annotations: Vec<Annotation> = [],
+    pub description: Option<str> = .None,
+    pub directives: Vec<DslDirective> = [],
+    pub bound_objects: Vec<str> = [],
+    pub output_formats: Vec<str> = [],
+    pub page: Option<str> = .None,
+    pub locale: Option<str> = .None,
+    pub header_rows: Vec<DslBodyLine> = [],
+    pub footer_rows: Vec<DslBodyLine> = [],
+    pub sections: Vec<PrintableSection> = [],
+    pub conditionals: Vec<PrintableConditional> = [],
+    pub page_breaks: Vec<PrintablePageBreak> = [],
+    pub raw_lines: Vec<str> = [],
     /// Body lines no printable construct claimed — warns
     /// `Unrecognized line in Printable: <line>` (W620).
-    pub unrecognized_lines: Vec<DslBodyLine>,
+    pub unrecognized_lines: Vec<DslBodyLine> = [],
     pub span: SourceSpan,
 }
 
 pub fn PrintableObject.new(givenname: str, move span: SourceSpan) -> PrintableObject {
     PrintableObject {
-        givenname: std.text.trim(givenname),
+        givenname: givenname.trim(),
         name: ParserUtil.normalize_for_variable_name(givenname),
-        attributes: Vec.new<Attribute>(),
-        technical_implications: Vec.new<str>(),
-        tags: Vec.new<Tag>(),
-        annotations: Vec.new<Annotation>(),
+        attributes: [],
+        technical_implications: [],
+        tags: [],
+        annotations: [],
         description: .None,
-        directives: Vec.new<DslDirective>(),
-        bound_objects: Vec.new<str>(),
-        output_formats: Vec.new<str>(),
+        directives: [],
+        bound_objects: [],
+        output_formats: [],
         page: .None,
         locale: .None,
-        header_rows: Vec.new<DslBodyLine>(),
-        footer_rows: Vec.new<DslBodyLine>(),
-        sections: Vec.new<PrintableSection>(),
-        conditionals: Vec.new<PrintableConditional>(),
-        page_breaks: Vec.new<PrintablePageBreak>(),
-        raw_lines: Vec.new<str>(),
-        unrecognized_lines: Vec.new<DslBodyLine>(),
+        header_rows: [],
+        footer_rows: [],
+        sections: [],
+        conditionals: [],
+        page_breaks: [],
+        raw_lines: [],
+        unrecognized_lines: [],
         span,
     }
 }
 
-priv fn PrintableObject.after(text: str, prefix: str) -> str {
-    if !text.starts_with(prefix) || text.len() < prefix.len() { return text.clone() }
-    std.text.trim((try std.text.strip_prefix(text, prefix)).ok() ?? "")
-}
-
 priv fn PrintableObject.parse_section(text: str, move span: SourceSpan) -> PrintableSection {
-    let body = PrintableObject.after(text, "section")
-    let parts = std.text.split(body, ":")
-    let name0 = std.text.trim(if parts.len() > 0 { parts[0].clone() } else { body.clone() })
+    let body = ParserUtil.after_prefix(text, "section")
+    let parts = body.split(":")
+    let name0 = (if parts.len() > 0 { parts[0].clone() } else { body.clone() }).trim()
     let layout = ExtendedDsl.extract_between(name0, '(', ')')
     let name = if layout is .Some(_) {
         let pos = name0.find("(") ?? name0.len()
-        std.text.trim(name0[0..pos].clone())
+        name0[0..pos].clone().trim()
     } else { name0.clone() }
-    PrintableSection { name, layout, rows: Vec.new<DslBodyLine>(), tables: Vec.new<PrintableTable>(), span }
+    PrintableSection { name, layout, rows: [], tables: [], span }
 }
 
 pub fn PrintableParser.can_parse(parser: LineParser) -> bool {
@@ -111,17 +106,11 @@ pub fn PrintableParser.parse(mut parser: LineParser) -> Option<PrintableObject> 
     if !PrintableParser.can_parse(parser) { return .None }
     let span = parser.current_span(0)
     let (header_line, inline_desc) = ParserUtil.extract_inline_description(parser.current_line())
-    let item = if ParserUtil.parse_name_metadata(header_line) is .Some(meta) {
-        let o = PrintableObject.new(meta.name, move span)
-        o.attributes = meta.attributes.clone()
-        o.technical_implications = meta.technical_implications.clone()
-        o.tags = meta.tags.clone()
-        if meta.attribute_string is .Some(raw) {
-            for bound in ExtendedDsl.split_comma_list(raw) { o.bound_objects.push(bound.clone()) }
-        }
-        o
-    } else { return .None }
-    item.description = inline_desc.clone()
+    let meta = ParserUtil.parse_name_metadata(header_line)?
+    let item = PrintableObject { attributes: meta.attributes.clone(), technical_implications: meta.technical_implications.clone(), tags: meta.tags.clone(), description: inline_desc, ..PrintableObject.new(meta.name, move span) }
+    if meta.attribute_string is .Some(raw) {
+        for bound in ExtendedDsl.split_comma_list(raw) { item.bound_objects.push(bound.clone()) }
+    }
     parser.skip_lines(2)
     let current_block = ""
     while parser.lines_remaining() {
@@ -131,7 +120,7 @@ pub fn PrintableParser.parse(mut parser: LineParser) -> Option<PrintableObject> 
         let line_span = parser.current_span(0)
         if line.starts_with("|> IF") {
             item.raw_lines.push(line.clone())
-            item.conditionals.push(PrintableConditional { condition: PrintableObject.after(line, "|> IF"), span: line_span })
+            item.conditionals.push(PrintableConditional { condition: ParserUtil.after_prefix(line, "|> IF"), span: line_span })
             parser.skip_line()
             continue
         }
@@ -139,10 +128,10 @@ pub fn PrintableParser.parse(mut parser: LineParser) -> Option<PrintableObject> 
         if text.is_empty() { parser.skip_line(); continue }
         item.raw_lines.push(line.clone())
         let recognized = if depth > 0 && text.starts_with("> IF") {
-            item.conditionals.push(PrintableConditional { condition: PrintableObject.after(text, "> IF"), span: line_span.clone() })
+            item.conditionals.push(PrintableConditional { condition: ParserUtil.after_prefix(text, "> IF"), span: line_span.clone() })
             true
         } else if DslDirective.parse_line(text, move line_span.clone()) is .Some(directive) {
-            let lower = std.text.lower(directive.name)
+            let lower = directive.name.lower()
             if lower == "output" { item.output_formats = ExtendedDsl.split_comma_list(directive.value) }
             if lower == "page" { item.page = .Some(directive.value.clone()) }
             if lower == "locale" { item.locale = .Some(directive.value.clone()) }
@@ -162,22 +151,22 @@ pub fn PrintableParser.parse(mut parser: LineParser) -> Option<PrintableObject> 
             item.sections.push(PrintableObject.parse_section(text, move line_span.clone()))
             true
         } else if text.starts_with("|> IF") {
-            item.conditionals.push(PrintableConditional { condition: PrintableObject.after(text, "|> IF"), span: line_span.clone() })
+            item.conditionals.push(PrintableConditional { condition: ParserUtil.after_prefix(text, "|> IF"), span: line_span.clone() })
             true
         } else if text.starts_with("pageBreak:") {
-            item.page_breaks.push(PrintablePageBreak { rule: PrintableObject.after(text, "pageBreak:"), span: line_span.clone() })
+            item.page_breaks.push(PrintablePageBreak { rule: ParserUtil.after_prefix(text, "pageBreak:"), span: line_span.clone() })
             true
         } else if text.starts_with("table:") {
             if !item.sections.is_empty() {
-                item.sections[item.sections.len() - 1].tables.push(PrintableTable { source: PrintableObject.after(text, "table:"), columns: Vec.new<PrintableTableColumn>(), span: line_span.clone() })
+                item.sections[item.sections.len() - 1].tables.push(PrintableTable { source: ParserUtil.after_prefix(text, "table:"), columns: [], span: line_span.clone() })
             }
             true
         } else if text.starts_with("column:") {
-            let parts = std.text.split(PrintableObject.after(text, "column:"), "->")
+            let parts = ParserUtil.after_prefix(text, "column:").split("->")
             if parts.len() >= 2 && !item.sections.is_empty() && !item.sections[item.sections.len() - 1].tables.is_empty() {
                 let section_index = item.sections.len() - 1
                 let table_index = item.sections[section_index].tables.len() - 1
-                item.sections[section_index].tables[table_index].columns.push(PrintableTableColumn { title: std.text.trim(parts[0]), binding: std.text.trim(parts[1]), span: line_span.clone() })
+                item.sections[section_index].tables[table_index].columns.push(PrintableTableColumn { title: parts[0].trim(), binding: parts[1].trim(), span: line_span.clone() })
                 true
             } else {
                 false

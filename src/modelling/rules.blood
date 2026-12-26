@@ -22,9 +22,9 @@ pub struct DecisionTableRow {
 
 @derive(Eq, Show)
 pub struct DecisionTable {
-    pub input_columns: Vec<str>,
-    pub output_columns: Vec<str>,
-    pub rows: Vec<DecisionTableRow>,
+    pub input_columns: Vec<str> = [],
+    pub output_columns: Vec<str> = [],
+    pub rows: Vec<DecisionTableRow> = [],
 }
 
 @derive(Eq, Show)
@@ -51,9 +51,9 @@ pub struct ClassificationRule {
 
 @derive(Eq, Show)
 pub struct MatchingRule {
-    pub filter_clauses: Vec<DslBodyLine>,
-    pub rank_clauses: Vec<DslBodyLine>,
-    pub limit: Option<str>,
+    pub filter_clauses: Vec<DslBodyLine> = [],
+    pub rank_clauses: Vec<DslBodyLine> = [],
+    pub limit: Option<str> = .None,
 }
 
 @derive(Eq, Show)
@@ -82,74 +82,69 @@ pub struct RuleCompositionCall {
 
 @derive(Eq, Show)
 pub struct RulesObject {
-    pub givenname: str,
-    pub name: str,
-    pub attributes: Vec<Attribute>,
-    pub technical_implications: Vec<str>,
-    pub tags: Vec<Tag>,
-    pub annotations: Vec<Annotation>,
-    pub description: Option<str>,
-    pub directives: Vec<DslDirective>,
-    pub inputs: Vec<RuleParam>,
-    pub outputs: Vec<RuleParam>,
-    pub rules: Vec<ConditionalRule>,
+    pub givenname: str = "",
+    pub name: str = "",
+    pub attributes: Vec<Attribute> = [],
+    pub technical_implications: Vec<str> = [],
+    pub tags: Vec<Tag> = [],
+    pub annotations: Vec<Annotation> = [],
+    pub description: Option<str> = .None,
+    pub directives: Vec<DslDirective> = [],
+    pub inputs: Vec<RuleParam> = [],
+    pub outputs: Vec<RuleParam> = [],
+    pub rules: Vec<ConditionalRule> = [],
     pub decision_table: DecisionTable,
-    pub decision_tree: Vec<DecisionTreeNode>,
-    pub scoring: Vec<ScoreRule>,
-    pub classifications: Vec<ClassificationRule>,
+    pub decision_tree: Vec<DecisionTreeNode> = [],
+    pub scoring: Vec<ScoreRule> = [],
+    pub classifications: Vec<ClassificationRule> = [],
     pub matching: MatchingRule,
-    pub formulas: Vec<FormulaRule>,
-    pub constraints: Vec<ConstraintRule>,
-    pub composition_calls: Vec<RuleCompositionCall>,
-    pub assignments: Vec<DslBodyLine>,
-    pub raw_lines: Vec<str>,
+    pub formulas: Vec<FormulaRule> = [],
+    pub constraints: Vec<ConstraintRule> = [],
+    pub composition_calls: Vec<RuleCompositionCall> = [],
+    pub assignments: Vec<DslBodyLine> = [],
+    pub raw_lines: Vec<str> = [],
     /// Raw body lines no rule construct claimed, in source order — warns
     /// `Unrecognized line in Rules: <line>` (W620) for each of these.
-    pub unrecognized_lines: Vec<DslBodyLine>,
+    pub unrecognized_lines: Vec<DslBodyLine> = [],
     /// Raw `||` table lines whose `||` split does not produce exactly two
     /// sides — warns `Unrecognized line in Rules decision table: ..`.
-    pub unrecognized_table_lines: Vec<DslBodyLine>,
+    pub unrecognized_table_lines: Vec<DslBodyLine> = [],
     pub span: SourceSpan,
 }
 
 pub fn RulesObject.new(givenname: str, move span: SourceSpan) -> RulesObject {
     RulesObject {
-        givenname: std.text.trim(givenname),
+        givenname: givenname.trim(),
         name: ParserUtil.normalize_for_variable_name(givenname),
-        attributes: Vec.new<Attribute>(),
-        technical_implications: Vec.new<str>(),
-        tags: Vec.new<Tag>(),
-        annotations: Vec.new<Annotation>(),
+        attributes: [],
+        technical_implications: [],
+        tags: [],
+        annotations: [],
         description: .None,
-        directives: Vec.new<DslDirective>(),
-        inputs: Vec.new<RuleParam>(),
-        outputs: Vec.new<RuleParam>(),
-        rules: Vec.new<ConditionalRule>(),
-        decision_table: DecisionTable { input_columns: Vec.new<str>(), output_columns: Vec.new<str>(), rows: Vec.new<DecisionTableRow>() },
-        decision_tree: Vec.new<DecisionTreeNode>(),
-        scoring: Vec.new<ScoreRule>(),
-        classifications: Vec.new<ClassificationRule>(),
-        matching: MatchingRule { filter_clauses: Vec.new<DslBodyLine>(), rank_clauses: Vec.new<DslBodyLine>(), limit: .None },
-        formulas: Vec.new<FormulaRule>(),
-        constraints: Vec.new<ConstraintRule>(),
-        composition_calls: Vec.new<RuleCompositionCall>(),
-        assignments: Vec.new<DslBodyLine>(),
-        raw_lines: Vec.new<str>(),
-        unrecognized_lines: Vec.new<DslBodyLine>(),
-        unrecognized_table_lines: Vec.new<DslBodyLine>(),
+        directives: [],
+        inputs: [],
+        outputs: [],
+        rules: [],
+        decision_table: DecisionTable { input_columns: [], output_columns: [], rows: [] },
+        decision_tree: [],
+        scoring: [],
+        classifications: [],
+        matching: MatchingRule { filter_clauses: [], rank_clauses: [], limit: .None },
+        formulas: [],
+        constraints: [],
+        composition_calls: [],
+        assignments: [],
+        raw_lines: [],
+        unrecognized_lines: [],
+        unrecognized_table_lines: [],
         span,
     }
 }
 
-priv fn RulesObject.after(text: str, prefix: str) -> str {
-    if !text.starts_with(prefix) || text.len() < prefix.len() { return text.clone() }
-    std.text.trim((try std.text.strip_prefix(text, prefix)).ok() ?? "")
-}
-
 priv fn RulesObject.table_cells(text: str) -> Vec<str> {
     let out = Vec.new<str>()
-    for cell in std.text.split(text, "|") {
-        let c = std.text.trim(cell)
+    for cell in text.split("|") {
+        let c = cell.trim()
         if !c.is_empty() { out.push(c) }
     }
     out
@@ -157,8 +152,8 @@ priv fn RulesObject.table_cells(text: str) -> Vec<str> {
 
 priv fn RulesObject.parse_table(mut item: RulesObject, text: str, raw_line: str, move span: SourceSpan) {
     let sides = Vec.new<str>()
-    for side in std.text.split(text, "||") {
-        let side = std.text.trim(side)
+    for side in text.split("||") {
+        let side = side.trim()
         if !side.is_empty() { sides.push(side) }
     }
     if sides.len() != 2 {
@@ -171,7 +166,7 @@ priv fn RulesObject.parse_table(mut item: RulesObject, text: str, raw_line: str,
     all.append_move(move right.clone())
     let separator = !all.is_empty()
     for cell in all {
-        if !std.text.replace(cell, "-", "").is_empty() { separator = false }
+        if !cell.replace("-", "").is_empty() { separator = false }
     }
     if separator { return }
     if item.decision_table.input_columns.is_empty() && item.decision_table.output_columns.is_empty() {
@@ -204,31 +199,31 @@ priv fn RulesObject.tree_node(text0: str, move span: SourceSpan) -> DecisionTree
         } else { break }
         count += 1
     }
-    let text = std.text.trim(text0[i..text0.len()].clone())
+    let text = text0[i..text0.len()].clone().trim()
     let is_condition = text.contains("[")
-    let normalized = std.text.trim(std.text.replace(std.text.replace(std.text.replace(std.text.replace(std.text.replace(text, "├──", ""), "└──", ""), "+--", ""), "\\--", ""), "[", ""))
+    let normalized = text.replace("├──", "").replace("└──", "").replace("+--", "").replace("\\--", "").replace("[", "").trim()
     DecisionTreeNode { condition_or_action: normalized, is_condition, depth: count / 4, span }
 }
 
 priv fn RulesObject.formula(text: str, move span: SourceSpan) -> FormulaRule {
-    let body = RulesObject.after(text, "=")
-    let parts = std.text.split(body, ":")
+    let body = ParserUtil.after_prefix(text, "=")
+    let parts = body.split(":")
     if parts.len() >= 2 {
-        return FormulaRule { name: std.text.trim(parts[0]), type_name: .Some(std.text.trim(parts[1])), clauses: Vec.new<DslBodyLine>(), span }
+        return FormulaRule { name: parts[0].trim(), type_name: .Some(parts[1].trim()), clauses: [], span }
     }
-    FormulaRule { name: body.clone(), type_name: .None, clauses: Vec.new<DslBodyLine>(), span }
+    FormulaRule { name: body.clone(), type_name: .None, clauses: [], span }
 }
 
 priv fn RulesObject.composition(text: str, move span: SourceSpan) -> Option<RuleCompositionCall> {
     if !text.starts_with("decide @\"") { return .None }
-    let target = ExtendedDsl.extract_between(text, '"', '"') ?? return .None
-    let rest_parts = std.text.split(text, "->")
-    let before = std.text.split(rest_parts[0], "with")
-    let args = if before.len() >= 2 { std.text.trim(before[1]) } else { "" }
+    let target = ExtendedDsl.extract_between(text, '"', '"')?
+    let rest_parts = text.split("->")
+    let before = rest_parts[0].split("with")
+    let args = if before.len() >= 2 { before[1].trim() } else { "" }
     .Some(RuleCompositionCall {
         target,
         arguments: if args.is_empty() { .None } else { .Some(args) },
-        result: if rest_parts.len() >= 2 { .Some(std.text.trim(rest_parts[1])) } else { .None },
+        result: if rest_parts.len() >= 2 { .Some(rest_parts[1].trim()) } else { .None },
         span,
     })
 }
@@ -236,8 +231,8 @@ priv fn RulesObject.composition(text: str, move span: SourceSpan) -> Option<Rule
 priv fn RulesObject.append_clause(mut item: RulesObject, block: str, line: DslBodyLine) {
     if block == "rule" && !item.rules.is_empty() {
         let text = line.text.clone()
-        if text.starts_with("when ") { item.rules[item.rules.len() - 1].when_clauses.push(RulesObject.after(text, "when")) }
-        else if text.starts_with("then ") { item.rules[item.rules.len() - 1].then_clauses.push(RulesObject.after(text, "then")) }
+        if text.starts_with("when ") { item.rules[item.rules.len() - 1].when_clauses.push(ParserUtil.after_prefix(text, "when")) }
+        else if text.starts_with("then ") { item.rules[item.rules.len() - 1].then_clauses.push(ParserUtil.after_prefix(text, "then")) }
     } else if block == "score" && !item.scoring.is_empty() {
         item.scoring[item.scoring.len() - 1].clauses.push(line.clone())
     } else if block == "classify" && !item.classifications.is_empty() {
@@ -250,8 +245,8 @@ priv fn RulesObject.append_clause(mut item: RulesObject, block: str, line: DslBo
         item.formulas[item.formulas.len() - 1].clauses.push(line.clone())
     } else if block == "constraint" && !item.constraints.is_empty() {
         let text = line.text.clone()
-        if text.starts_with("when ") { item.constraints[item.constraints.len() - 1].when_clauses.push(RulesObject.after(text, "when")) }
-        else if text.starts_with("reject ") { item.constraints[item.constraints.len() - 1].reject_clauses.push(RulesObject.after(text, "reject")) }
+        if text.starts_with("when ") { item.constraints[item.constraints.len() - 1].when_clauses.push(ParserUtil.after_prefix(text, "when")) }
+        else if text.starts_with("reject ") { item.constraints[item.constraints.len() - 1].reject_clauses.push(ParserUtil.after_prefix(text, "reject")) }
     } else {
         item.assignments.push(line.clone())
     }
@@ -265,14 +260,8 @@ pub fn RulesParser.parse(mut parser: LineParser) -> Option<RulesObject> {
     if !RulesParser.can_parse(parser) { return .None }
     let span = parser.current_span(0)
     let (header_line, inline_desc) = ParserUtil.extract_inline_description(parser.current_line())
-    let item = if ParserUtil.parse_name_metadata(header_line) is .Some(meta) {
-        let o = RulesObject.new(meta.name, move span)
-        o.attributes = meta.attributes.clone()
-        o.technical_implications = meta.technical_implications.clone()
-        o.tags = meta.tags.clone()
-        o
-    } else { return .None }
-    item.description = inline_desc.clone()
+    let meta = ParserUtil.parse_name_metadata(header_line)?
+    let item = RulesObject { attributes: meta.attributes.clone(), technical_implications: meta.technical_implications.clone(), tags: meta.tags.clone(), description: inline_desc, ..RulesObject.new(meta.name, move span) }
     parser.skip_lines(2)
     let current_block = ""
     while parser.lines_remaining() {
@@ -288,34 +277,34 @@ pub fn RulesParser.parse(mut parser: LineParser) -> Option<RulesObject> {
         let recognized = if RulesObject.is_tree_line(parser.current_line_trim_trailing()) {
             item.decision_tree.push(RulesObject.tree_node(parser.current_line_trim_trailing(), move line_span.clone()))
             true
-        } else if std.text.trim(line).starts_with("||") {
-            item.parse_table(std.text.trim(line), line, move line_span.clone())
+        } else if line.trim().starts_with("||") {
+            item.parse_table(line.trim(), line, move line_span.clone())
             true
         } else if DslDirective.parse_line(text, move line_span.clone()) is .Some(directive) {
-            if std.text.lower(directive.name) == "input" {
+            if directive.name.lower() == "input" {
                 for part in ExtendedDsl.split_comma_list(directive.value) {
-                    let pieces = std.text.split(part, ":")
-                    item.inputs.push(RuleParam { name: std.text.trim(pieces[0]), type_name: if pieces.len() > 1 { .Some(std.text.trim(pieces[1])) } else { .None } })
+                    let pieces = part.split(":")
+                    item.inputs.push(RuleParam { name: pieces[0].trim(), type_name: if pieces.len() > 1 { .Some(pieces[1].trim()) } else { .None } })
                 }
-            } else if std.text.lower(directive.name) == "output" {
+            } else if directive.name.lower() == "output" {
                 for part in ExtendedDsl.split_comma_list(directive.value) {
-                    let pieces = std.text.split(part, ":")
-                    item.outputs.push(RuleParam { name: std.text.trim(pieces[0]), type_name: if pieces.len() > 1 { .Some(std.text.trim(pieces[1])) } else { .None } })
+                    let pieces = part.split(":")
+                    item.outputs.push(RuleParam { name: pieces[0].trim(), type_name: if pieces.len() > 1 { .Some(pieces[1].trim()) } else { .None } })
                 }
             }
             item.directives.push(move directive)
             true
         } else if text.starts_with("rule ") {
             current_block = "rule"
-            item.rules.push(ConditionalRule { name: RulesObject.after(text, "rule"), when_clauses: Vec.new<str>(), then_clauses: Vec.new<str>(), span: line_span.clone() })
+            item.rules.push(ConditionalRule { name: ParserUtil.after_prefix(text, "rule"), when_clauses: [], then_clauses: [], span: line_span.clone() })
             true
         } else if text.starts_with("score ") {
             current_block = "score"
-            item.scoring.push(ScoreRule { name: RulesObject.after(text, "score"), clauses: Vec.new<DslBodyLine>(), span: line_span.clone() })
+            item.scoring.push(ScoreRule { name: ParserUtil.after_prefix(text, "score"), clauses: [], span: line_span.clone() })
             true
         } else if text.starts_with("classify ") {
             current_block = "classify"
-            item.classifications.push(ClassificationRule { output_name: RulesObject.after(text, "classify"), clauses: Vec.new<DslBodyLine>(), span: line_span.clone() })
+            item.classifications.push(ClassificationRule { output_name: ParserUtil.after_prefix(text, "classify"), clauses: [], span: line_span.clone() })
             true
         } else if text == "filter" {
             current_block = "filter"
@@ -324,11 +313,11 @@ pub fn RulesParser.parse(mut parser: LineParser) -> Option<RulesObject> {
             current_block = "rank"
             true
         } else if text.starts_with("limit:") {
-            item.matching.limit = .Some(RulesObject.after(text, "limit:"))
+            item.matching.limit = .Some(ParserUtil.after_prefix(text, "limit:"))
             true
         } else if text.starts_with("constraint ") {
             current_block = "constraint"
-            item.constraints.push(ConstraintRule { name: RulesObject.after(text, "constraint"), when_clauses: Vec.new<str>(), reject_clauses: Vec.new<str>(), span: line_span.clone() })
+            item.constraints.push(ConstraintRule { name: ParserUtil.after_prefix(text, "constraint"), when_clauses: [], reject_clauses: [], span: line_span.clone() })
             true
         } else if RulesObject.composition(text, move line_span.clone()) is .Some(call) {
             item.composition_calls.push(move call)

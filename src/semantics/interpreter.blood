@@ -100,50 +100,37 @@ priv fn RuntimeVal.values_equal(left: RuntimeVal, right: RuntimeVal) -> bool {
     left == right
 }
 
+priv fn RuntimeVal.compare_ordered(op: BinOpKind, left: RuntimeVal, right: RuntimeVal) -> EvalOutcome {
+    let result: Option<bool> = .None
+    if left is .Int(a) && right is .Int(b) {
+        result = .Some(if op == .Lt { a < b } else if op == .Le { a <= b } else if op == .Gt { a > b } else { a >= b })
+    } else if left is .Str(a) && right is .Str(b) {
+        result = .Some(if op == .Lt { a < b } else if op == .Le { a <= b } else if op == .Gt { a > b } else { a >= b })
+    }
+    if result is .Some(v) { .Value(.Bool(v)) } else { .Unsupported("${op.as_str()} requires operands of matching ordered runtime types") }
+}
+
+priv fn RuntimeVal.compare_integer(op: BinOpKind, left: RuntimeVal, right: RuntimeVal) -> EvalOutcome {
+    if left is .Int(a) && right is .Int(b) {
+        if op == .Sub { return .Value(.Int(a - b)) }
+        if op == .Mul { return .Value(.Int(a * b)) }
+        if b == 0 { return .Unsupported("integer division by zero") }
+        return .Value(.Int(a / b))
+    }
+    .Unsupported("${op.as_str()} requires integer operands")
+}
+
 priv fn RuntimeVal.compare(op: BinOpKind, left: RuntimeVal, right: RuntimeVal) -> EvalOutcome {
     match op {
         .Eq => .Value(.Bool(left.values_equal(right))),
         .Ne => .Value(.Bool(!left.values_equal(right))),
-        .Lt => {
-            if left is .Int(a) && right is .Int(b) { return .Value(.Bool(a < b)) }
-            if left is .Str(a) && right is .Str(b) { return .Value(.Bool(a < b)) }
-            .Unsupported("lt requires operands of matching ordered runtime types")
-        },
-        .Le => {
-            if left is .Int(a) && right is .Int(b) { return .Value(.Bool(a <= b)) }
-            if left is .Str(a) && right is .Str(b) { return .Value(.Bool(a <= b)) }
-            .Unsupported("le requires operands of matching ordered runtime types")
-        },
-        .Gt => {
-            if left is .Int(a) && right is .Int(b) { return .Value(.Bool(a > b)) }
-            if left is .Str(a) && right is .Str(b) { return .Value(.Bool(a > b)) }
-            .Unsupported("gt requires operands of matching ordered runtime types")
-        },
-        .Ge => {
-            if left is .Int(a) && right is .Int(b) { return .Value(.Bool(a >= b)) }
-            if left is .Str(a) && right is .Str(b) { return .Value(.Bool(a >= b)) }
-            .Unsupported("ge requires operands of matching ordered runtime types")
-        },
+        .Lt | .Le | .Gt | .Ge => RuntimeVal.compare_ordered(op, left, right),
         .Add => {
             if left is .Int(a) && right is .Int(b) { return .Value(.Int(a + b)) }
             if left is .Str(a) && right is .Str(b) { return .Value(.Str("${a}${b}")) }
             .Unsupported("add requires integer or string operands")
         },
-        .Sub => {
-            if left is .Int(a) && right is .Int(b) { return .Value(.Int(a - b)) }
-            .Unsupported("sub requires integer operands")
-        },
-        .Mul => {
-            if left is .Int(a) && right is .Int(b) { return .Value(.Int(a * b)) }
-            .Unsupported("mul requires integer operands")
-        },
-        .Div => {
-            if left is .Int(a) && right is .Int(b) {
-                if b == 0 { return .Unsupported("integer division by zero") }
-                return .Value(.Int(a / b))
-            }
-            .Unsupported("div requires integer operands")
-        },
+        .Sub | .Mul | .Div => RuntimeVal.compare_integer(op, left, right),
         .And => .Unsupported("and is evaluated with short-circuit control flow"),
         .Or => .Unsupported("or is evaluated with short-circuit control flow"),
     }
@@ -273,7 +260,7 @@ pub fn Interpreter.check_invariants(ir: SemanticIr, state: DomainState) -> Optio
                 return .Some(InvariantIssue { invariant_id: "${entity.id}.${field.name}:required", message: "required field '${field.name}' is absent", unsupported: false })
             }
             if current != .Absent && !field.valid_values.is_empty() {
-                let valid = field.valid_values.any(|candidate| Interpreter.eval_expr(candidate, state, empty_cmd, env).value_or_absent() == current)
+                let valid = field.valid_values.any { candidate => Interpreter.eval_expr(candidate, state, empty_cmd, env).value_or_absent() == current }
                 if !valid { return .Some(InvariantIssue { invariant_id: "${entity.id}.${field.name}:valid-values", message: "field '${field.name}' is outside its valid value set", unsupported: false }) }
             }
             for i in 0..field.constraints.len() {
@@ -294,18 +281,18 @@ priv fn Interpreter.copy_inputs_into_state(mut state: DomainState, cmd: Command)
 
 priv fn Interpreter.transition_role_allowed(transition: IrTransition, env: StepEnv) -> bool {
     if transition.roles.is_empty() { return true }
-    transition.roles.any(|role| role == "any" || role == env.actor_role)
+    transition.roles.any { role => role == "any" || role == env.actor_role }
 }
 
 priv fn Interpreter.decision_substring(s: str, from: u64) -> str {
-    std.text.trim(s[from..s.len()])
+    s[from..s.len()].trim()
 }
 
 priv fn Interpreter.decision_literal(text0: str) -> RuntimeVal {
-    let text = std.text.trim(text0)
+    let text = text0.trim()
     if text == "null" || text == "nil" { return .Null }
-    if std.text.lower(text) == "true" { return .Bool(true) }
-    if std.text.lower(text) == "false" { return .Bool(false) }
+    if text.lower() == "true" { return .Bool(true) }
+    if text.lower() == "false" { return .Bool(false) }
     let numeric = !text.is_empty()
     for b in std.bytes.of_str(text) {
         if !std.text.is_ascii_digit(b) { numeric = false }
@@ -313,7 +300,7 @@ priv fn Interpreter.decision_literal(text0: str) -> RuntimeVal {
     if numeric {
         if (try std.text.parse_i64(text)).ok() is .Some(value) { return .Int(value) }
     }
-    .Str(std.text.replace(std.text.replace(text, "\"", ""), "'", ""))
+    .Str(text.replace("\"", "").replace("'", ""))
 }
 
 priv fn Interpreter.decision_compare(cell: str, op: BinOpKind, width: u64, value: RuntimeVal) -> bool {
@@ -322,7 +309,7 @@ priv fn Interpreter.decision_compare(cell: str, op: BinOpKind, width: u64, value
 }
 
 priv fn Interpreter.decision_cell_matches(cell0: str, value: RuntimeVal) -> bool {
-    let cell = std.text.trim(cell0)
+    let cell = cell0.trim()
     if cell == "-" || cell == "_" || cell == "*" { return true }
     if cell.starts_with(">=") { return Interpreter.decision_compare(cell, .Ge, 2, value) }
     if cell.starts_with("<=") { return Interpreter.decision_compare(cell, .Le, 2, value) }

@@ -18,19 +18,11 @@ priv fn ModelFileParser.consume_descriptions(mut parser: LineParser, current: Op
     while parser.lines_remaining() {
         let line = parser.current_line()
         if !line.starts_with("--") || LineParser.has_only(line, '-') { break }
-        let text = if line.len() > 2 { std.text.trim(line[2..]) } else { "" }
+        let text = if line.len() > 2 { line[2..].trim() } else { "" }
         if !text.is_empty() { description = ParserUtil.joined_description(description, .Some(text)) }
         parser.skip_line()
     }
     description
-}
-
-priv fn ModelFileParser.push_entity(mut ms: ModelSpace, move current_module: Option<ModuleId>, move current_submodule: Option<ModuleId>, move id: EntityId) {
-    if ModelFileParser.owner_component(current_module, current_submodule) is .Some(owner) { ms.modules[owner.index()].entity_ids.push(id) }
-}
-
-priv fn ModelFileParser.push_dto(mut ms: ModelSpace, move current_module: Option<ModuleId>, move current_submodule: Option<ModuleId>, move id: DtoId) {
-    if ModelFileParser.owner_component(current_module, current_submodule) is .Some(owner) { ms.modules[owner.index()].dto_ids.push(id) }
 }
 
 priv fn ModelFileParser.owner_component(current_module: Option<ModuleId>, current_submodule: Option<ModuleId>) -> Option<ModuleId> {
@@ -38,42 +30,6 @@ priv fn ModelFileParser.owner_component(current_module: Option<ModuleId>, curren
     current_module
 }
 
-priv fn ModelFileParser.push_flow_id(mut ms: ModelSpace, current_module: Option<ModuleId>, current_submodule: Option<ModuleId>, artifact_id: FlowId) {
-    if ModelFileParser.owner_component(current_module, current_submodule) is .Some(owner) { ms.modules[owner.index()].flow_ids.push(artifact_id) }
-}
-
-priv fn ModelFileParser.push_rules_id(mut ms: ModelSpace, current_module: Option<ModuleId>, current_submodule: Option<ModuleId>, artifact_id: RulesId) {
-    if ModelFileParser.owner_component(current_module, current_submodule) is .Some(owner) { ms.modules[owner.index()].rules_ids.push(artifact_id) }
-}
-
-priv fn ModelFileParser.push_ui_view_id(mut ms: ModelSpace, current_module: Option<ModuleId>, current_submodule: Option<ModuleId>, artifact_id: UiViewId) {
-    if ModelFileParser.owner_component(current_module, current_submodule) is .Some(owner) { ms.modules[owner.index()].ui_view_ids.push(artifact_id) }
-}
-
-priv fn ModelFileParser.push_printable_id(mut ms: ModelSpace, current_module: Option<ModuleId>, current_submodule: Option<ModuleId>, artifact_id: PrintableId) {
-    if ModelFileParser.owner_component(current_module, current_submodule) is .Some(owner) { ms.modules[owner.index()].printable_ids.push(artifact_id) }
-}
-
-priv fn ModelFileParser.push_config_id(mut ms: ModelSpace, current_module: Option<ModuleId>, current_submodule: Option<ModuleId>, artifact_id: ConfigId) {
-    if ModelFileParser.owner_component(current_module, current_submodule) is .Some(owner) { ms.modules[owner.index()].config_ids.push(artifact_id) }
-}
-
-priv fn ModelFileParser.push_agent_id(mut ms: ModelSpace, current_module: Option<ModuleId>, current_submodule: Option<ModuleId>, artifact_id: AgentId) {
-    if ModelFileParser.owner_component(current_module, current_submodule) is .Some(owner) { ms.modules[owner.index()].agent_ids.push(artifact_id) }
-}
-
-priv fn ModelFileParser.push_method(mut ms: ModelSpace, move current_module: Option<ModuleId>, move current_submodule: Option<ModuleId>, move method: MethodObject) {
-    if ModelFileParser.owner_component(current_module, current_submodule) is .Some(owner) { ms.modules[owner.index()].methods.push(move method) }
-}
-
-
-priv fn ModelFileParser.push_expression(mut ms: ModelSpace, move current_module: Option<ModuleId>, move current_submodule: Option<ModuleId>, move expression: Property) {
-    if ModelFileParser.owner_component(current_module, current_submodule) is .Some(owner) { ms.modules[owner.index()].expressions.push(move expression) }
-}
-
-priv fn ModelFileParser.push_named_constraint(mut ms: ModelSpace, move current_module: Option<ModuleId>, move current_submodule: Option<ModuleId>, move constraint: NamedConstraint) {
-    if ModelFileParser.owner_component(current_module, current_submodule) is .Some(owner) { ms.modules[owner.index()].named_constraints.push(move constraint) }
-}
 
 priv fn ModelFileParser.extract_section_apis(section: AttachedSection, mut out: Vec<Api>) {
     for api in section.apis {
@@ -84,29 +40,16 @@ priv fn ModelFileParser.extract_section_apis(section: AttachedSection, mut out: 
         out.push(move cloned)
     }
     for annotation in section.annotations {
-        if std.text.lower(annotation.name) == "apis" {
+        if annotation.name.lower() == "apis" {
             let res = Api.parse_standard_annotations_full([annotation.clone()].to_vec(), section.route_prefix, section.span.clone())
             out.append_move(move res.apis)
         }
     }
 }
 
-priv fn ModelFileParser.push_attached_section(mut ms: ModelSpace, move current_module: Option<ModuleId>, move current_submodule: Option<ModuleId>, move section: AttachedSection) {
-    if ModelFileParser.owner_component(current_module, current_submodule) is .Some(owner) {
-        if std.text.lower(section.name) == "apis" {
-            ModelFileParser.extract_section_apis(section, mut ms.modules[owner.index()].apis)
-        }
-        ms.modules[owner.index()].attached_sections.push(move section)
-    }
-}
-
-priv fn ModelFileParser.push_annotation(mut ms: ModelSpace, move current_module: Option<ModuleId>, move current_submodule: Option<ModuleId>, move annotation: Annotation) {
-    if ModelFileParser.owner_component(current_module, current_submodule) is .Some(owner) { ms.modules[owner.index()].annotations.push(move annotation) }
-}
-
 priv fn ModelFileParser.add_hierarchies_for_object(mut ms: ModelSpace, owner_name: str, sections: Vec<AttachedSection>) {
     for section in sections {
-        if std.text.lower(section.name) == "hierarchy" {
+        if section.name.lower() == "hierarchy" {
             let hierarchy = HierarchyObject.new(owner_name, section.name, section.span.clone())
             for body_line in section.raw_lines {
                 let _ = HierarchyParser.parse_body_line(mut hierarchy, body_line, section.span.clone())
@@ -126,6 +69,7 @@ pub fn ModelFileParser.parse_into_space(mut ms: ModelSpace, identifier: str, con
         let pending = if parser.current_line().starts_with(">>>") { ParserUtil.collect_pending_metadata(mut parser) } else { PendingMetadata.empty() }
         if ModelFileParser.skip_noise(mut parser) { continue }
         if !parser.lines_remaining() { break }
+        let owner = ModelFileParser.owner_component(current_module, current_submodule)
 
         if SystemParser.can_parse(parser) {
             let parsed_system = SystemParser.parse(mut parser)
@@ -160,15 +104,12 @@ pub fn ModelFileParser.parse_into_space(mut ms: ModelSpace, identifier: str, con
                 // header with a module fence is a module of its own holding
                 // the agent; only non-module agent forms attach to the
                 // current module.
-                let module_owner: Option<ModuleId> = if module_level == 3 || module_level == 4 {
+                if module_level == 3 || module_level == 4 {
                     let inner0 = ExtendedDsl.drop_first_and_last_words(header_line)
                     let (inner, inline_desc) = ParserUtil.extract_inline_description(inner0)
-                    if ParserUtil.parse_name_metadata(inner) is .Some(meta) {
-                        let module = C4Component.new(meta.name, module_level, move module_span)
-                        module.attributes = meta.attributes.clone()
-                        module.technical_implications = meta.technical_implications.clone()
-                        module.tags = meta.tags.clone()
-                        if inline_desc is .Some(desc) { module.description = .Some(desc) }
+                    let parsed_meta = ParserUtil.parse_name_metadata(inner)
+                    if parsed_meta is .Some(meta) {
+                        let module = C4Component { attributes: meta.attributes.clone(), technical_implications: meta.technical_implications.clone(), tags: meta.tags.clone(), description: inline_desc, ..C4Component.new(meta.name, module_level, move module_span) }
                         current_object_name = module.givenname.clone()
                         let module_id = ms.add_module(move module)
                         if module_level == 3 {
@@ -180,14 +121,10 @@ pub fn ModelFileParser.parse_into_space(mut ms: ModelSpace, identifier: str, con
                             }
                             current_submodule = .Some(module_id)
                         }
-                        .Some(module_id)
-                    } else { .None }
-                } else { .None }
-                if module_owner is .Some(owner) {
-                    ModelFileParser.push_agent_id(mut ms, .Some(owner), .None, artifact_id)
-                } else {
-                    ModelFileParser.push_agent_id(mut ms, current_module, current_submodule, artifact_id)
+                    }
                 }
+                owner = ModelFileParser.owner_component(current_module, current_submodule)
+                if owner is .Some(o) { ms.modules[o.index()].agent_ids.push(artifact_id) }
             } else {
                 parser.skip_line()
             }
@@ -228,7 +165,7 @@ pub fn ModelFileParser.parse_into_space(mut ms: ModelSpace, identifier: str, con
             if FlowParser.parse(mut parser) is .Some(flow) {
                 flow.description = ParserUtil.joined_description(pending.description, flow.description)
                 let artifact_id = ms.add_flow(move flow)
-                ModelFileParser.push_flow_id(mut ms, current_module, current_submodule, artifact_id)
+                if owner is .Some(o) { ms.modules[o.index()].flow_ids.push(artifact_id) }
             } else {
                 parser.skip_line()
             }
@@ -239,7 +176,7 @@ pub fn ModelFileParser.parse_into_space(mut ms: ModelSpace, identifier: str, con
             if RulesParser.parse(mut parser) is .Some(rules) {
                 rules.description = ParserUtil.joined_description(pending.description, rules.description)
                 let artifact_id = ms.add_rules(move rules)
-                ModelFileParser.push_rules_id(mut ms, current_module, current_submodule, artifact_id)
+                if owner is .Some(o) { ms.modules[o.index()].rules_ids.push(artifact_id) }
             } else {
                 parser.skip_line()
             }
@@ -250,7 +187,7 @@ pub fn ModelFileParser.parse_into_space(mut ms: ModelSpace, identifier: str, con
             if UiViewParser.parse(mut parser) is .Some(view) {
                 view.description = ParserUtil.joined_description(pending.description, view.description)
                 let artifact_id = ms.add_ui_view(move view)
-                ModelFileParser.push_ui_view_id(mut ms, current_module, current_submodule, artifact_id)
+                if owner is .Some(o) { ms.modules[o.index()].ui_view_ids.push(artifact_id) }
             } else {
                 parser.skip_line()
             }
@@ -261,7 +198,7 @@ pub fn ModelFileParser.parse_into_space(mut ms: ModelSpace, identifier: str, con
             if PrintableParser.parse(mut parser) is .Some(printable) {
                 printable.description = ParserUtil.joined_description(pending.description, printable.description)
                 let artifact_id = ms.add_printable(move printable)
-                ModelFileParser.push_printable_id(mut ms, current_module, current_submodule, artifact_id)
+                if owner is .Some(o) { ms.modules[o.index()].printable_ids.push(artifact_id) }
             } else {
                 parser.skip_line()
             }
@@ -272,7 +209,7 @@ pub fn ModelFileParser.parse_into_space(mut ms: ModelSpace, identifier: str, con
             if ConfigObjectParser.parse(mut parser) is .Some(config) {
                 config.description = ParserUtil.joined_description(pending.description, config.description)
                 let artifact_id = ms.add_config_object(move config)
-                ModelFileParser.push_config_id(mut ms, current_module, current_submodule, artifact_id)
+                if owner is .Some(o) { ms.modules[o.index()].config_ids.push(artifact_id) }
             } else {
                 parser.skip_line()
             }
@@ -281,7 +218,7 @@ pub fn ModelFileParser.parse_into_space(mut ms: ModelSpace, identifier: str, con
 
         if NamedConstraint.is_start_line(parser.current_line()) {
             if NamedConstraint.parse_from_parser(mut parser) is .Some(constraint) {
-                ModelFileParser.push_named_constraint(mut ms, current_module, current_submodule, move constraint)
+                if owner is .Some(o) { ms.modules[o.index()].named_constraints.push(move constraint) }
             } else {
                 parser.skip_line()
             }
@@ -293,7 +230,7 @@ pub fn ModelFileParser.parse_into_space(mut ms: ModelSpace, identifier: str, con
             if Property.parse_line(parser.current_line(), move expression_span) is .Some(expression) {
                 parser.skip_line()
                 expression.description = ModelFileParser.consume_descriptions(mut parser, expression.description)
-                ModelFileParser.push_expression(mut ms, current_module, current_submodule, move expression)
+                if owner is .Some(o) { ms.modules[o.index()].expressions.push(move expression) }
                 continue
             }
         }
@@ -303,7 +240,7 @@ pub fn ModelFileParser.parse_into_space(mut ms: ModelSpace, identifier: str, con
             if parsed_method is .Some(method) {
                 method.apply_pending_metadata(move pending, parser.current_span(0))
                 method.description = ModelFileParser.consume_descriptions(mut parser, method.description)
-                ModelFileParser.push_method(mut ms, current_module, current_submodule, move method)
+                if owner is .Some(o) { ms.modules[o.index()].methods.push(move method) }
             } else {
                 parser.skip_line()
             }
@@ -317,7 +254,7 @@ pub fn ModelFileParser.parse_into_space(mut ms: ModelSpace, identifier: str, con
                 current_object_name = entity.givenname.clone()
                 ModelFileParser.add_hierarchies_for_object(mut ms, entity.givenname, entity.attached_sections)
                 let id = ms.add_entity(move entity)
-                ModelFileParser.push_entity(mut ms, current_module, current_submodule, id)
+                if owner is .Some(o) { ms.modules[o.index()].entity_ids.push(id) }
             } else {
                 parser.skip_line()
             }
@@ -331,7 +268,7 @@ pub fn ModelFileParser.parse_into_space(mut ms: ModelSpace, identifier: str, con
                 current_object_name = dto.givenname.clone()
                 ModelFileParser.add_hierarchies_for_object(mut ms, dto.givenname, dto.attached_sections)
                 let id = ms.add_dto(move dto)
-                ModelFileParser.push_dto(mut ms, current_module, current_submodule, id)
+                if owner is .Some(o) { ms.modules[o.index()].dto_ids.push(id) }
             } else {
                 parser.skip_line()
             }
@@ -345,28 +282,33 @@ pub fn ModelFileParser.parse_into_space(mut ms: ModelSpace, identifier: str, con
                 continue
             }
             if parsed_section is .Some(section) {
-                if std.text.lower(section.name) == "hierarchy" {
+                if section.name.lower() == "hierarchy" {
                     let hierarchy = HierarchyObject.new(current_object_name, section.name, section.span.clone())
                     for body_line in section.raw_lines {
                         let _ = HierarchyParser.parse_body_line(mut hierarchy, body_line, section.span.clone())
                     }
                     ms.add_hierarchy(move hierarchy)
                 }
-                ModelFileParser.push_attached_section(mut ms, current_module, current_submodule, move section)
+                if owner is .Some(o) {
+                    if section.name.lower() == "apis" {
+                        ModelFileParser.extract_section_apis(section, mut ms.modules[o.index()].apis)
+                    }
+                    ms.modules[o.index()].attached_sections.push(move section)
+                }
             }
             continue
         }
 
         let annotation_span = parser.current_span(0)
         if Annotation.parse_line(parser.current_line(), move annotation_span) is .Some(annotation) {
-            ModelFileParser.push_annotation(mut ms, current_module, current_submodule, move annotation)
+            if owner is .Some(o) { ms.modules[o.index()].annotations.push(move annotation) }
             parser.skip_line()
             continue
         }
         if Annotation.is_invalid_annotation_line(parser.current_line()) {
             let invalid = DslBodyLine { text: parser.current_line().clone(), depth: 0, span: parser.current_span(0) }
-            if ModelFileParser.owner_component(current_module, current_submodule) is .Some(owner) {
-                ms.modules[owner.index()].invalid_annotations.push(move invalid)
+            if owner is .Some(o) {
+                ms.modules[o.index()].invalid_annotations.push(move invalid)
                 parser.skip_line()
                 continue
             }

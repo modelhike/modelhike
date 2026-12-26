@@ -44,7 +44,7 @@ test "behavioral diff reports changed with witness and review questions for a tr
         let text = VerifyTestFixtures.fixture_text("inventory.modelhike")?
         let ir_old = VerifyTestFixtures.lower_fixture("inventory.modelhike", text)
         // remove the restock transition: reachable state space changes
-        let mutated = std.text.replace(text, "restock", "zzz_restock")
+        let mutated = text.replace("restock", "zzz_restock")
         assert mutated != text
         let ir_new = VerifyTestFixtures.lower_fixture("inventory.modelhike", mutated)
         let report = BehavioralDiff.compare(ir_old, ir_new, BehavioralDiffTestSupport.profile())
@@ -58,7 +58,7 @@ test "behavioral diff reports changed when an invariant tightens" {
     provide { std.sys.Host } {
         let text = VerifyTestFixtures.fixture_text("inventory.modelhike")?
         let ir_old = VerifyTestFixtures.lower_fixture("inventory.modelhike", text)
-        let mutated = std.text.replace(text, "stock >= 0", "stock >= 1")
+        let mutated = text.replace("stock >= 0", "stock >= 1")
         if mutated != text {
             let ir_new = VerifyTestFixtures.lower_fixture("inventory.modelhike", mutated)
             let report = BehavioralDiff.compare(ir_old, ir_new, BehavioralDiffTestSupport.profile())
@@ -83,7 +83,7 @@ test "behavioral diff reports moved transitions with an exact change-review topi
     provide { std.sys.Host } {
         let text = VerifyTestFixtures.fixture_text("inventory.modelhike")?
         let ir_old = VerifyTestFixtures.lower_fixture("inventory.modelhike", text)
-        let mutated = std.text.replace(text, "\\__ DEPLETED -> RESTOCKED : restock [any]", "\\__ DEPLETED -> IN_STOCK : restock [any]")
+        let mutated = text.replace("\\__ DEPLETED -> RESTOCKED : restock [any]", "\\__ DEPLETED -> IN_STOCK : restock [any]")
         assert mutated != text
         let ir_new = VerifyTestFixtures.lower_fixture("inventory.modelhike", mutated)
         let report = BehavioralDiff.compare(ir_old, ir_new, BehavioralDiffTestSupport.profile())
@@ -99,7 +99,7 @@ test "behavioral diff reports role changes even when the transition name is stab
     provide { std.sys.Host } {
         let text = VerifyTestFixtures.fixture_text("inventory.modelhike")?
         let ir_old = VerifyTestFixtures.lower_fixture("inventory.modelhike", text)
-        let mutated = std.text.replace(text, "\\__ DEPLETED -> RESTOCKED : restock [any]", "\\__ DEPLETED -> RESTOCKED : restock [admin]")
+        let mutated = text.replace("\\__ DEPLETED -> RESTOCKED : restock [any]", "\\__ DEPLETED -> RESTOCKED : restock [admin]")
         assert mutated != text
         let ir_new = VerifyTestFixtures.lower_fixture("inventory.modelhike", mutated)
         let report = BehavioralDiff.compare(ir_old, ir_new, BehavioralDiffTestSupport.profile())

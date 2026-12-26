@@ -59,7 +59,7 @@ priv fn RefEmitter.compile_expr(e: Expr, ir: SemanticIr, field_types: std.Map<st
         .LitStr(v) => {
             let out = std.text.Builder.new()
             out.push_str("\"")
-            out.push_str(std.text.replace(std.text.replace(v, "\\", "\\\\"), "\"", "\\\""))
+            out.push_str(v.replace("\\", "\\\\").replace("\"", "\\\""))
             out.push_str("\"")
             out.finish()
         },
@@ -127,7 +127,7 @@ priv fn RefEmitSink.close(mut sink: RefEmitSink) {
 
 priv fn RefEmitter.roles_guard(roles: Vec<str>) -> str {
     if roles.is_empty() { return "" }
-    std.text.join(roles.map(|role| if role == "any" { "true" } else { "role == \"${role}\"" }), " || ")
+    std.text.join(roles.map { role => if role == "any" { "true" } else { "role == \"${role}\"" } }, " || ")
 }
 
 /// Emits the reference module for one IR. `prefix` namespaces all emitted
@@ -145,14 +145,12 @@ pub fn RefEmitter.emit(ir: SemanticIr, prefix: str) -> EmittedReference {
             }
         }
     }
-    for rule in ir.rules {
-        coverage.push("unsupported:${rule.id}:rules-are-interpreted-not-emitted")
-    }
+    coverage.append_move(["unsupported:${rule.id}:rules-are-interpreted-not-emitted" for rule in ir.rules])
 
     let sink = RefEmitSink {
         text: std.text.Builder.new(),
         line: 0,
-        map: Vec.new<SourceMapEntry>(),
+        map: [],
         open_construct: "",
         open_start_line: 0,
         open_source: IrSource { source_id: "", start_byte: 0, end_byte: 0, line: 0, col: 0 },
@@ -168,7 +166,7 @@ pub fn RefEmitter.emit(ir: SemanticIr, prefix: str) -> EmittedReference {
     sink.open("state-struct", if ir.entities.len() > 0 { ir.entities[0].source.clone() } else if ir.flows.len() > 0 { ir.flows[0].source.clone() } else { IrSource { source_id: "", start_byte: 0, end_byte: 0, line: 0, col: 0 } })
     sink.line("pub struct ${prefix}State {")
     for flow in ir.flows {
-        sink.line("    pub ${std.text.lower(ParserUtil.normalize_for_variable_name(flow.name))}: str,")
+        sink.line("    pub ${ParserUtil.normalize_for_variable_name(flow.name).lower()}: str,")
     }
     for entity in ir.entities {
         for field in entity.fields {
@@ -199,7 +197,7 @@ pub fn RefEmitter.emit(ir: SemanticIr, prefix: str) -> EmittedReference {
     sink.line("pub fn ${prefix}_initial() -> ${prefix}State {")
     sink.line("    ${prefix}State {")
     for flow in ir.flows {
-        sink.line("        ${std.text.lower(ParserUtil.normalize_for_variable_name(flow.name))}: \"${flow.initial_state}\",")
+        sink.line("        ${ParserUtil.normalize_for_variable_name(flow.name).lower()}: \"${flow.initial_state}\",")
     }
     for entity in ir.entities {
         for field in entity.fields {
@@ -274,7 +272,7 @@ pub fn RefEmitter.emit(ir: SemanticIr, prefix: str) -> EmittedReference {
     sink.line("pub fn ${prefix}_step(s0: ${prefix}State, trigger: str, role: str, cmd: Command, env: StepEnv) -> ${prefix}StepOutcome {")
     sink.line("    let s = s0.clone()")
     for flow in ir.flows {
-        let fname = std.text.lower(ParserUtil.normalize_for_variable_name(flow.name))
+        let fname = ParserUtil.normalize_for_variable_name(flow.name).lower()
         sink.open("flow:${flow.name}", flow.source)
         for transition in flow.transitions {
             sink.open("transition:${transition.id}", transition.source)

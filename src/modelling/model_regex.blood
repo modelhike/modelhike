@@ -65,12 +65,6 @@ pub fn ModelRegex.function_name() -> regex_builder.Pat {
     CommonRegex.name_with_whitespace()
 }
 
-pub fn ModelRegex.function_name_capturing() -> regex_builder.Pat {
-    regex_builder.build { p =>
-        p.capture_pat(ModelRegex.function_name())
-    }
-}
-
 pub fn ModelRegex.valid_value() -> regex_builder.Pat {
     regex_builder.choice { c =>
         c.add(CommonRegex.double())
@@ -155,16 +149,6 @@ pub fn ModelRegex.named_parameter_capturing() -> regex_builder.Pat {
     }
 }
 
-pub fn ModelRegex.named_parameters_capturing() -> regex_builder.Pat {
-    regex_builder.build { p =>
-        p.whitespaces()
-        p.add(ModelRegex.named_parameter_capturing())
-        p.whitespaces()
-        p.optional_lit(",")
-        p.whitespaces()
-    }
-}
-
 pub fn ModelRegex.named_argument_capturing() -> regex_builder.Pat {
     regex_builder.build { p =>
         p.capture_pat(CommonRegex.variable())
@@ -177,11 +161,7 @@ pub fn ModelRegex.named_argument_capturing() -> regex_builder.Pat {
 
 pub fn ModelRegex.named_arguments_capturing() -> regex_builder.Pat {
     regex_builder.build { p =>
-        p.whitespaces()
-        p.add(ModelRegex.named_argument_capturing())
-        p.whitespaces()
-        p.optional_lit(",")
-        p.whitespaces()
+        ModelRegex.list_item(mut p, ModelRegex.named_argument_capturing())
     }
 }
 
@@ -193,12 +173,16 @@ pub fn ModelRegex.unnamed_argument_capturing() -> regex_builder.Pat {
 
 pub fn ModelRegex.unnamed_arguments_capturing() -> regex_builder.Pat {
     regex_builder.build { p =>
-        p.whitespaces()
-        p.add(ModelRegex.unnamed_argument_capturing())
-        p.whitespaces()
-        p.optional_lit(",")
-        p.whitespaces()
+        ModelRegex.list_item(mut p, ModelRegex.unnamed_argument_capturing())
     }
+}
+
+priv fn ModelRegex.list_item(mut p: regex_builder.Builder, item: regex_builder.Pat) {
+    p.whitespaces()
+    p.add(item)
+    p.whitespaces()
+    p.optional_lit(",")
+    p.whitespaces()
 }
 
 pub fn ModelRegex.named_argument() -> regex_builder.Pat {
@@ -218,11 +202,7 @@ pub fn ModelRegex.unnamed_argument() -> regex_builder.Pat {
 pub fn ModelRegex.named_arguments() -> regex_builder.Pat {
     regex_builder.build { p =>
         p.zero_or_more { q =>
-            q.whitespaces()
-            q.add(ModelRegex.named_argument())
-            q.whitespaces()
-            q.optional_lit(",")
-            q.whitespaces()
+            ModelRegex.list_item(mut q, ModelRegex.named_argument())
         }
     }
 }
@@ -230,11 +210,7 @@ pub fn ModelRegex.named_arguments() -> regex_builder.Pat {
 pub fn ModelRegex.unnamed_arguments() -> regex_builder.Pat {
     regex_builder.build { p =>
         p.zero_or_more { q =>
-            q.whitespaces()
-            q.add(ModelRegex.unnamed_argument())
-            q.whitespaces()
-            q.optional_lit(",")
-            q.whitespaces()
+            ModelRegex.list_item(mut q, ModelRegex.unnamed_argument())
         }
     }
 }
@@ -279,11 +255,7 @@ pub fn ModelRegex.function_invocation_named_args_capturing() -> regex_builder.Pa
 pub fn ModelRegex.tag_args() -> regex_builder.Pat {
     regex_builder.build { p =>
         p.zero_or_more { q =>
-            q.whitespaces()
-            q.add(ModelRegex.valid_value())
-            q.whitespaces()
-            q.optional_lit(",")
-            q.whitespaces()
+            ModelRegex.list_item(mut q, ModelRegex.valid_value())
         }
     }
 }
@@ -299,24 +271,6 @@ pub fn ModelRegex.tags() -> regex_builder.Pat {
                 r.lit("(")
                 r.whitespaces()
                 r.add(ModelRegex.tag_args())
-                r.whitespaces()
-                r.lit(")")
-            }
-        }
-    }
-}
-
-pub fn ModelRegex.tags_capturing() -> regex_builder.Pat {
-    regex_builder.build { p =>
-        p.one_or_more { q =>
-            q.whitespaces()
-            q.lit("#")
-            q.capture_pat(CommonRegex.variable())
-            q.optional { r =>
-                r.whitespaces()
-                r.lit("(")
-                r.whitespaces()
-                r.capture_pat(ModelRegex.tag_args())
                 r.whitespaces()
                 r.lit(")")
             }
@@ -449,11 +403,7 @@ pub fn ModelRegex.attributes() -> regex_builder.Pat {
         p.lit("(")
         p.capture { q =>
             q.zero_or_more { r =>
-                r.whitespaces()
-                r.add(ModelRegex.attribute())
-                r.whitespaces()
-                r.optional_lit(",")
-                r.whitespaces()
+                ModelRegex.list_item(mut r, ModelRegex.attribute())
             }
         }
         p.lit(")")
@@ -475,11 +425,7 @@ pub fn ModelRegex.attribute_capturing() -> regex_builder.Pat {
 
 pub fn ModelRegex.attributes_capturing() -> regex_builder.Pat {
     regex_builder.build { p =>
-        p.whitespaces()
-        p.add(ModelRegex.attribute_capturing())
-        p.whitespaces()
-        p.optional_lit(",")
-        p.whitespaces()
+        ModelRegex.list_item(mut p, ModelRegex.attribute_capturing())
     }
 }
 
@@ -506,20 +452,6 @@ pub fn ModelRegex.property_constraints() -> regex_builder.Pat {
             }
         }
         p.lit("}")
-        p.whitespaces()
-    }
-}
-
-pub fn ModelRegex.property_constraint_capturing() -> regex_builder.Pat {
-    regex_builder.build { p =>
-        p.whitespaces()
-        p.capture_pat(CommonRegex.name_with_whitespace())
-        p.whitespaces()
-        p.lit("=")
-        p.whitespaces()
-        p.capture_pat(ModelRegex.property_constraint_value())
-        p.whitespaces()
-        p.optional_lit(",")
         p.whitespaces()
     }
 }
@@ -617,37 +549,8 @@ pub fn ModelRegex.method_argument_capturing() -> regex_builder.Pat {
     }
 }
 
-pub fn ModelRegex.method_arguments_capturing() -> regex_builder.Pat {
-    regex_builder.build { p =>
-        p.whitespaces()
-        p.add(ModelRegex.method_argument_capturing())
-        p.whitespaces()
-        p.optional_lit(",")
-        p.whitespaces()
-    }
-}
-
 pub fn ModelRegex.container_member_capturing() -> regex_builder.Pat {
     ModelRegex.derived_property_capturing()
-}
-
-pub fn ModelRegex.token_open_paren() -> regex_builder.Pat {
-    regex_builder.lit("(")
-}
-
-pub fn ModelRegex.token_close_paren() -> regex_builder.Pat {
-    regex_builder.lit(")")
-}
-
-pub fn ModelRegex.token_word_run() -> regex_builder.Pat {
-    regex_builder.build { p =>
-        p.one_or_more { q =>
-            q.negated_char_class { cc =>
-                cc.any_of("()[]\"'")
-                cc.whitespace()
-            }
-        }
-    }
 }
 
 pub fn ModelRegex.inline_fn_call() -> regex_builder.Pat {
@@ -763,20 +666,3 @@ pub fn ModelRegex.custom_list_api_with_condition() -> regex_builder.Pat {
     }
 }
 
-pub fn ModelRegex.variable_value() -> regex_builder.Pat {
-    ModelRegex.valid_value()
-}
-
-pub fn ModelRegex.attribute_separator() -> regex_builder.Pat {
-    regex_builder.choice_of_literals([":", "="])
-}
-
-pub fn ModelRegex.property_constraint() -> regex_builder.Pat {
-    regex_builder.build { p =>
-        p.add(CommonRegex.name_with_whitespace())
-        p.whitespaces()
-        p.lit("=")
-        p.whitespaces()
-        p.add(ModelRegex.property_constraint_value())
-    }
-}

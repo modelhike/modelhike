@@ -27,31 +27,31 @@ pub struct RuntimeMonitor {
     pub ir: SemanticIr,
     pub state: DomainState,
     pub next_seq: u64,
-    pub seen_ids: Vec<str>,
-    pub buffer_seqs: Vec<u64>,
-    pub buffer_events: Vec<MonitorEvent>,
-    pub violations: Vec<str>,
-    pub max_buffer: u64,
+    pub seen_ids: Vec<str> = [],
+    pub buffer_seqs: Vec<u64> = [],
+    pub buffer_events: Vec<MonitorEvent> = [],
+    pub violations: Vec<str> = [],
+    pub max_buffer: u64 = 64,
 }
 
 @derive(std.Json)
 priv struct CheckpointEventDto {
-    action: str,
-    eventId: str,
-    redacted: Vec<str>,
-    role: str,
-    seq: u64,
-    inputNames: Vec<str>,
-    inputValues: Vec<i64>,
+    action: str = "",
+    eventId: str = "",
+    redacted: Vec<str> = [],
+    role: str = "",
+    seq: u64 = 0,
+    inputNames: Vec<str> = [],
+    inputValues: Vec<i64> = [],
 }
 
 @derive(std.Json)
 priv struct CheckpointDto {
-    buffered: Vec<CheckpointEventDto>,
-    nextSeq: u64,
-    seenIds: Vec<str>,
-    state: str,
-    violations: Vec<str>,
+    buffered: Vec<CheckpointEventDto> = [],
+    nextSeq: u64 = 0,
+    seenIds: Vec<str> = [],
+    state: str = "",
+    violations: Vec<str> = [],
 }
 
 pub fn RuntimeMonitor.new(ir: SemanticIr) -> RuntimeMonitor {
@@ -59,11 +59,6 @@ pub fn RuntimeMonitor.new(ir: SemanticIr) -> RuntimeMonitor {
         ir: ir.clone(),
         state: FiniteExploration.initial_state(ir),
         next_seq: 0,
-        seen_ids: Vec.new<str>(),
-        buffer_seqs: Vec.new<u64>(),
-        buffer_events: Vec.new<MonitorEvent>(),
-        violations: Vec.new<str>(),
-        max_buffer: 64,
     }
 }
 
@@ -151,7 +146,7 @@ pub fn RuntimeMonitor.ingest(mut mon: RuntimeMonitor, event: MonitorEvent) -> Mo
 /// Deterministic checkpoint: sorted seen ids, sorted buffered events, the
 /// canonical state key, and the next expected sequence.
 pub fn RuntimeMonitor.to_checkpoint_json(mon: RuntimeMonitor) -> str {
-    let buffered = mon.buffer_events.map(|ev| CheckpointEventDto {
+    let buffered = mon.buffer_events.map { ev => CheckpointEventDto {
         action: ev.action.clone(),
         eventId: ev.event_id.clone(),
         redacted: ev.redacted_fields.clone(),
@@ -159,8 +154,8 @@ pub fn RuntimeMonitor.to_checkpoint_json(mon: RuntimeMonitor) -> str {
         seq: ev.seq,
         inputNames: ev.input_names.clone(),
         inputValues: ev.input_values.clone(),
-    })
-    buffered.sort_by_key(|ev| ev.seq)
+    } }
+    buffered.sort_by_key { ev => ev.seq }
     let ids = mon.seen_ids.clone()
     ids.sort()
     std.json.encode(CheckpointDto {
@@ -172,79 +167,28 @@ pub fn RuntimeMonitor.to_checkpoint_json(mon: RuntimeMonitor) -> str {
     })
 }
 
-priv fn CheckpointDto.string_field(value: view std.json.Value, key: str) -> str {
-    if value.get_view(key) is .Some(field) { return field.as_str() ?? "" }
-    ""
-}
-
-priv fn CheckpointDto.u64_field(value: view std.json.Value, key: str) -> u64 {
-    if value.get_view(key) is .Some(field) { return field.as_u64() ?? 0u64 }
-    0u64
-}
-
-priv fn CheckpointDto.string_items(value: view std.json.Value) -> Vec<str> {
-    let items = Vec.new<str>()
-    if !value.is_array() { return items }
-    for i in 0..value.len() {
-        if value.at_view(i) is .Some(item) {
-            if item.as_str() is .Some(text) { items.push(text) }
-        }
-    }
-    items
-}
-
-priv fn CheckpointDto.integer_items(value: view std.json.Value) -> Vec<i64> {
-    let items = Vec.new<i64>()
-    if !value.is_array() { return items }
-    for i in 0..value.len() {
-        if value.at_view(i) is .Some(item) {
-            if item.as_i64() is .Some(number) { items.push(number) }
-        }
-    }
-    items
-}
-
-priv fn CheckpointDto.string_array_field(value: view std.json.Value, key: str) -> Vec<str> {
-    if value.get_view(key) is .Some(items) { return CheckpointDto.string_items(items) }
-    Vec.new<str>()
-}
-
-priv fn CheckpointDto.integer_array_field(value: view std.json.Value, key: str) -> Vec<i64> {
-    if value.get_view(key) is .Some(items) { return CheckpointDto.integer_items(items) }
-    Vec.new<i64>()
-}
-
 /// Restores a monitor from a checkpoint produced by `to_checkpoint_json`,
 /// including the full pending out-of-order buffered event payloads
 /// (restoring state, sequence cursor, violations, seen ids and buffer).
 pub fn RuntimeMonitor.from_checkpoint(ir: SemanticIr, raw: str) -> RuntimeMonitor {
     let mon = RuntimeMonitor.new(ir)
-    let root = try {
-        std.json.Value.parse(raw)?
-    } catch {
-        std.json.Bad { .. } => return mon,
-    }
-    mon.next_seq = CheckpointDto.u64_field(root, "nextSeq")
-    let state_key = CheckpointDto.string_field(root, "state")
-    if !state_key.is_empty() { mon.state = FiniteExploration.decode_state(state_key) }
-    mon.seen_ids = CheckpointDto.string_array_field(root, "seenIds")
-    mon.violations = CheckpointDto.string_array_field(root, "violations")
-    if root.get_view("buffered") is .Some(events) && events.is_array() {
-        for i in 0..events.len() {
-            if events.at_view(i) is .Some(ev) {
-                let restored = MonitorEvent {
-                    event_id: CheckpointDto.string_field(ev, "eventId"),
-                    seq: CheckpointDto.u64_field(ev, "seq"),
-                    actor_role: CheckpointDto.string_field(ev, "role"),
-                    action: CheckpointDto.string_field(ev, "action"),
-                    input_names: CheckpointDto.string_array_field(ev, "inputNames"),
-                    input_values: CheckpointDto.integer_array_field(ev, "inputValues"),
-                    redacted_fields: CheckpointDto.string_array_field(ev, "redacted"),
-                }
-                mon.buffer_seqs.push(restored.seq)
-                mon.buffer_events.push(restored)
-            }
+    let ck: CheckpointDto = (try std.json.decode<CheckpointDto>(raw)).ok() ?? return mon
+    mon.next_seq = ck.nextSeq
+    if !ck.state.is_empty() { mon.state = FiniteExploration.decode_state(ck.state) }
+    mon.seen_ids = ck.seenIds
+    mon.violations = ck.violations
+    for ev in move ck.buffered {
+        let restored = MonitorEvent {
+            event_id: ev.eventId,
+            seq: ev.seq,
+            actor_role: ev.role,
+            action: ev.action,
+            input_names: ev.inputNames,
+            input_values: ev.inputValues,
+            redacted_fields: ev.redacted,
         }
+        mon.buffer_seqs.push(restored.seq)
+        mon.buffer_events.push(restored)
     }
     mon
 }

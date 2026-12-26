@@ -12,7 +12,7 @@ pub struct FrontMatter {
 }
 
 pub fn FrontMatter.empty() -> FrontMatter {
-    FrontMatter { values: std.OrderedMap.new<str, str>(), include_if: .None, include_for: .None, file_name: .None, unrecognised: Vec.new<str>(), body_start_line: 0 }
+    FrontMatter { values: std.OrderedMap.new<str, str>(), include_if: .None, include_for: .None, file_name: .None, unrecognised: [], body_start_line: 0 }
 }
 
 pub fn FrontMatter.get(f: FrontMatter, key: str) -> Option<str> {
@@ -21,13 +21,13 @@ pub fn FrontMatter.get(f: FrontMatter, key: str) -> Option<str> {
 
 pub fn FrontMatter.symbols_to_load(f: FrontMatter) -> Vec<str> {
     if f.get("symbols-to-load") is .Some(raw) {
-        return std.text.split(raw, ",").map(|item| std.text.trim(item)).filter(|item| !item.is_empty())
+        return raw.split(",").map { item => item.trim() }.filter { item => !item.is_empty() }
     }
-    Vec.new<str>()
+    []
 }
 
 priv fn FrontMatter.is_fence(line: str) -> bool {
-    let t = std.text.trim(line)
+    let t = line.trim()
     t.len() >= 3 && LineParser.has_only(t, '-')
 }
 
@@ -41,29 +41,29 @@ pub fn FrontMatter.parse(source: str) -> FrontMatter {
     out.body_start_line = 0
     for i in 1..parser.lines.len() {
         let raw = parser.lines[i].raw
-        let line = std.text.trim(raw)
+        let line = raw.trim()
         if FrontMatter.is_fence(line) {
             out.body_start_line = i + 1
             return out
         }
         if line.is_empty() { continue }
         if line.starts_with("/") {
-            let directive = (try std.text.strip_prefix(line, "/")).ok() ?? ""
-            if (try std.text.split_once(directive, ":")).ok() is .Some(parts) {
-                let key = std.text.lower(std.text.trim(parts.before))
-                let value = std.text.trim(parts.after)
+            let directive = (try line.strip_prefix("/")).ok() ?? ""
+            if (try directive.split_once(":")).ok() is .Some(parts) {
+                let key = parts.before.trim().lower()
+                let value = parts.after.trim()
                 if key == "include-if" { out.include_if = .Some(value) }
                 else if key == "include-for" { out.include_for = .Some(value) }
                 else if key == "file-name" { out.file_name = .Some(value) }
                 else { out.unrecognised.push(key) }
             } else {
-                out.unrecognised.push(std.text.trim(directive))
+                out.unrecognised.push(directive.trim())
             }
             continue
         }
-        if (try std.text.split_once(line, ":")).ok() is .Some(parts) {
-            let key = std.text.trim(parts.before)
-            let value = std.text.trim(parts.after)
+        if (try line.split_once(":")).ok() is .Some(parts) {
+            let key = parts.before.trim()
+            let value = parts.after.trim()
             if !key.is_empty() { out.values.insert(key, value) }
         }
     }
@@ -87,16 +87,19 @@ pub fn FrontMatter.validate_symbols_to_load(tokens: Vec<str>, mut ctx: Generatio
     true
 }
 
-pub fn FrontMatter.process(source: str, ms: ModelSpace, mut ctx: GenerationContext) -> (FrontMatter, bool) {
-    let fm = FrontMatter.parse(source)
-    fm.values.for_each(|key: str, value: str| {
-        ctx.set_str(key, value)
-    })
+/// Loads front-matter variables into memory and applies `symbols-to-load`.
+pub fn FrontMatter.load_into(fm: FrontMatter, mut ctx: GenerationContext) {
+    fm.values.for_each { key, value => ctx.set_str(key, value) }
     let symbols = fm.symbols_to_load()
     if !symbols.is_empty() {
         if !FrontMatter.validate_symbols_to_load(symbols, mut ctx) { ctx.aborted = true }
         ctx.load_symbols(symbols)
     }
+}
+
+pub fn FrontMatter.process(source: str, ms: ModelSpace, mut ctx: GenerationContext) -> (FrontMatter, bool) {
+    let fm = FrontMatter.parse(source)
+    FrontMatter.load_into(fm, mut ctx)
     for directive in fm.unrecognised {
         ctx.diagnostics.push("unrecognised parsing directive '${directive}'")
     }

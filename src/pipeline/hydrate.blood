@@ -29,9 +29,9 @@ pub fn HydrateModelsPass.classify_dto(dto: DtoObject) -> ArtifactKind {
 
 pub fn HydrateModelsPass.resolve_module_for_container(ms: ModelSpace, container: C4Container) -> Option<ModuleId> {
     for member in container.module_members {
-        let wanted = std.text.lower(ParserUtil.normalize_for_variable_name(member.name))
+        let wanted = ParserUtil.normalize_for_variable_name(member.name).lower()
         for i in 0..ms.modules.len() {
-            if std.text.lower(ms.modules[i].name) == wanted || std.text.lower(ParserUtil.normalize_for_variable_name(ms.modules[i].givenname)) == wanted {
+            if ms.modules[i].name.lower() == wanted || ParserUtil.normalize_for_variable_name(ms.modules[i].givenname).lower() == wanted {
                 return .Some(ModuleId.new(i))
             }
         }
@@ -42,12 +42,8 @@ pub fn HydrateModelsPass.resolve_module_for_container(ms: ModelSpace, container:
 pub fn HydrateModelsPass.resolve_modules_for_container(ms: ModelSpace, container: C4Container) -> Vec<ModuleId> {
     let out = Vec.new<ModuleId>()
     for member in container.module_members {
-        let wanted = std.text.lower(ParserUtil.normalize_for_variable_name(member.name))
-        for i in 0..ms.modules.len() {
-            if ms.modules[i].level == 3 && (std.text.lower(ms.modules[i].name) == wanted || std.text.lower(ParserUtil.normalize_for_variable_name(ms.modules[i].givenname)) == wanted) {
-                out.push(ModuleId.new(i))
-            }
-        }
+        let wanted = ParserUtil.normalize_for_variable_name(member.name).lower()
+        out.append_move([ModuleId.new(i) for i in 0..ms.modules.len() if ms.modules[i].level == 3 && (ms.modules[i].name.lower() == wanted || ParserUtil.normalize_for_variable_name(ms.modules[i].givenname).lower() == wanted)])
     }
     out
 }
@@ -71,7 +67,7 @@ priv fn HydrateModelsPass.extract_mixins(ms: ModelSpace, attributes: [Attribute]
         }
     }
     for tag in tags {
-        if std.text.lower(tag.name) == "saved-from" && tag.arg is .Some(arg) && ms.find_type(arg) is .Some(reg) {
+        if tag.name.lower() == "saved-from" && tag.arg is .Some(arg) && ms.find_type(arg) is .Some(reg) {
             if !mixins.contains(reg.name) { mixins.push(reg.name.clone()) }
         }
     }
@@ -79,18 +75,18 @@ priv fn HydrateModelsPass.extract_mixins(ms: ModelSpace, attributes: [Attribute]
 }
 
 pub fn HydrateModelsPass.find_mixin_property(ms: ModelSpace, mixins: [str], name: str, givenname: str) -> Option<Property> {
-    let wanted = std.text.lower(name)
-    let given = std.text.lower(givenname)
+    let wanted = name.lower()
+    let given = givenname.lower()
     for mixin in mixins {
         if ms.find_type(mixin) is .Some(reg) {
             let properties = if reg.is_dto {
-                if reg.arena_index < ms.dtos.len() { ms.dtos[reg.arena_index].properties.clone() } else { Vec.new<Property>() }
+                if reg.arena_index < ms.dtos.len() { ms.dtos[reg.arena_index].properties.clone() } else { [] }
             } else {
-                if reg.arena_index < ms.entities.len() { ms.entities[reg.arena_index].properties.clone() } else { Vec.new<Property>() }
+                if reg.arena_index < ms.entities.len() { ms.entities[reg.arena_index].properties.clone() } else { [] }
             }
             for prop in properties {
-                let pn = std.text.lower(prop.name)
-                let pg = std.text.lower(prop.givenname)
+                let pn = prop.name.lower()
+                let pg = prop.givenname.lower()
                 if pn == wanted || pn == given || pg == wanted || pg == given { return .Some(prop.clone()) }
             }
         }
@@ -212,7 +208,7 @@ pub fn HydrateModelsPass.hydrate(move ms: ModelSpace) -> ModelSpace {
 pub struct PassDownAndProcessAnnotationsPass {}
 
 priv fn PassDownAndProcessAnnotationsPass.has_annotation(annotations: [Annotation], wanted: str) -> bool {
-    annotations.any(|annotation| std.text.eq_ignore_ascii_case(annotation.name, wanted))
+    annotations.any { annotation => std.text.eq_ignore_ascii_case(annotation.name, wanted) }
 }
 
 priv fn PassDownAndProcessAnnotationsPass.add_standard_api(mut entity: DomainObject, kind: ApiType) {
@@ -221,9 +217,9 @@ priv fn PassDownAndProcessAnnotationsPass.add_standard_api(mut entity: DomainObj
 
 
 priv fn PassDownAndProcessAnnotationsPass.parse_mapping(mapping0: str) -> Option<(str, str)> {
-    let mapping = std.text.trim(mapping0)
-    if (try std.text.split_once(mapping, "->")).ok() is .Some(parts) {
-        return .Some((std.text.trim(parts.before), std.text.trim(parts.after)))
+    let mapping = mapping0.trim()
+    if (try mapping.split_once("->")).ok() is .Some(parts) {
+        return .Some((parts.before.trim(), parts.after.trim()))
     }
     .None
 }
@@ -243,7 +239,7 @@ priv fn PassDownAndProcessAnnotationsPass.configure_api_names(mut entity: Domain
             .CustomList | .CustomGet => {
                 let names = Vec.new<str>()
                 for prop in api.properties.clone() {
-                    let last_parts = std.text.split(prop, ".")
+                    let last_parts = prop.split(".")
                     let leaf = if last_parts.is_empty() { prop.clone() } else { last_parts[last_parts.len() - 1].clone() }
                     names.push(TextUtil.capitalize_first(ParserUtil.normalize_for_variable_name(leaf)))
                 }
@@ -279,8 +275,8 @@ priv fn PassDownAndProcessAnnotationsPass.configure_api_names(mut entity: Domain
         api.path = if api_type == .GetById || api_type == .Delete { ":id" } else { "" }
         if api_type == .List {
             for annotation in annotations {
-                if std.text.lower(annotation.name) == "list-api" {
-                    for mapping in std.text.split(annotation.value, ";") {
+                if annotation.name.lower() == "list-api" {
+                    for mapping in annotation.value.split(";") {
                         if PassDownAndProcessAnnotationsPass.parse_mapping(mapping) is .Some((key, value)) {
                             api.query_params.push(ApiQueryParam { key, mapping: value })
                         }
@@ -295,7 +291,7 @@ pub fn PassDownAndProcessAnnotationsPass.process_entity(move entity: DomainObjec
     entity.apis.clear()
     let suppress_default = false
     for section in entity.attached_sections.clone() {
-        if std.text.lower(section.name) == "apis" {
+        if section.name.lower() == "apis" {
             for api in section.apis {
                 let cloned = api.clone()
                 if cloned.route_prefix is .None && section.route_prefix is .Some(rp) {
@@ -304,7 +300,7 @@ pub fn PassDownAndProcessAnnotationsPass.process_entity(move entity: DomainObjec
                 entity.apis.push(move cloned)
             }
             for annotation in section.annotations {
-                if std.text.lower(annotation.name) == "apis" {
+                if annotation.name.lower() == "apis" {
                     let res = Api.parse_standard_annotations_full([annotation.clone()].to_vec(), section.route_prefix, entity.span.clone())
                     entity.apis.append_move(move res.apis)
                     if res.suppress_default_apis { suppress_default = true }
@@ -314,10 +310,7 @@ pub fn PassDownAndProcessAnnotationsPass.process_entity(move entity: DomainObjec
             }
         }
     }
-    let direct = Vec.new<Annotation>()
-    for annotation in entity.annotations {
-        if std.text.lower(annotation.name) == "apis" { direct.push(annotation.clone()) }
-    }
+    let direct = [annotation.clone() for annotation in entity.annotations if annotation.name.lower() == "apis"]
     if !direct.is_empty() {
         let res = Api.parse_standard_annotations_full(direct, .None, entity.span.clone())
         entity.apis.append_move(move res.apis)

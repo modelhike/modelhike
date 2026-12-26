@@ -8,7 +8,7 @@ priv fn MonitorTestSupport.event(id: str, seq: u64, role: str, action: str, inpu
     names.push("stock")
     let values = Vec.new<i64>()
     values.push(input)
-    MonitorEvent { event_id: id.clone(), seq, actor_role: role.clone(), action: action.clone(), input_names: names, input_values: values, redacted_fields: Vec.new<str>() }
+    MonitorEvent { event_id: id.clone(), seq, actor_role: role.clone(), action: action.clone(), input_names: names, input_values: values, redacted_fields: [] }
 }
 
 test "monitor applies contiguous events and idempotently skips duplicate event ids" {
@@ -152,6 +152,15 @@ test "monitor checkpoint tolerates missing and partial fields" {
     assert restored.buffer_events[0].action.is_empty()
     assert restored.buffer_events[0].input_names.is_empty()
     assert restored.buffer_events[0].input_values.is_empty()
+}
+
+test "monitor checkpoint with a wrong-typed field falls back to a fresh monitor" {
+    let ir = SemanticIr.new()
+    let restored = RuntimeMonitor.from_checkpoint(ir, "{\"nextSeq\":\"seven\"}")
+    assert restored.next_seq == 0
+    assert restored.seen_ids.is_empty()
+    assert restored.buffer_events.is_empty()
+    assert restored.violations.is_empty()
 }
 
 test "monitor checkpoint round-trips escaped strings and empty collections" {

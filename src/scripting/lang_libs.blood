@@ -58,7 +58,7 @@ pub fn TemplateText.normalize_for_folder_name(s: str) -> str {
 /// Spaces become `.` first, then every maximal run of characters outside
 /// `[A-Za-z_.0-9]` collapses into one `_` through regex replacement.
 pub fn TemplateText.normalize_for_package_name(s: str) -> str {
-    let spaced = std.text.replace(s, " ", ".")
+    let spaced = s.replace(" ", ".")
     let normalized = if (try regex_builder.raw("[^A-Za-z_.0-9]+").compile()).ok() is .Some(rx) {
         rx.replace_all(spaced, "_")
     } else { spaced }
@@ -78,7 +78,7 @@ pub fn TemplateText.split_camel(s: str, separator: str) -> str {
     let step1 = TemplateText.replace_camel_boundaries(s, "([A-Z]+)([A-Z][a-z]|[0-9])", template)
     let step2 = TemplateText.replace_camel_boundaries(step1, "([a-z])([A-Z]|[0-9])", template)
     let step3 = TemplateText.replace_camel_boundaries(step2, "([0-9])([A-Z])", template)
-    std.text.lower(step3)
+    step3.lower()
 }
 
 pub fn TemplateText.camel_to_kebab(s: str) -> str {

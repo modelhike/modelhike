@@ -56,8 +56,8 @@ priv fn StrictPublishTestSupport.plan() -> ArtifactPlan {
             GeneratedArtifact { path: "src/index.ts", content: AssetContent.Text("export const x = 1;"), mode: 0o644u32, template_name: .Some("index.teso"), object_name: .Some("X") },
             GeneratedArtifact { path: "bin/data.bin", content: AssetContent.Binary([1u8, 2u8, 3u8].to_vec()), mode: 0o644u32, template_name: .Some("bin.teso"), object_name: .Some("B") },
         ].to_vec(),
-        diagnostics: Vec.new<Diagnostic>(),
-        shell_commands: Vec.new<PendingShellCommand>(),
+        diagnostics: [],
+        shell_commands: [],
         aborted: false,
     }
 }
@@ -92,7 +92,7 @@ test "strict publish with a denied gate writes zero files to the destination" {
         StrictPublishTestSupport.setup(root)?
         let policy = StrictPublishTestSupport.policy()
         let identity = StrictPublishTestSupport.identity(policy)
-        let bundle = EvidenceBundle { results: Vec.new<CheckRecord>(), ..StrictPublishTestSupport.bundle(identity) }
+        let bundle = EvidenceBundle { results: [], ..StrictPublishTestSupport.bundle(identity) }
         let outcome = StrictPublisher.publish(StrictPublishTestSupport.plan(), "${root}/staging", "${root}/dest", policy, identity, bundle, "${root}/evidence")
         match outcome {
             .GateDenied { reasons } => assert !reasons.is_empty(),

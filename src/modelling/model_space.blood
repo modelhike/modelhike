@@ -3,31 +3,21 @@ namespace modelhike
 @derive(Copy)
 priv struct TypeParser {}
 
-@derive(Copy, Eq, Ord, Hash, Show, std.Json)
+@derive(Copy, Eq, Ord, Hash, Show, std.Json, std.Name)
 pub enum ArtifactKind {
     Entity,
     Cache,
-    ApiInput,
-    EmbeddedType,
+    @std.Name(text: "apiInput") ApiInput,
+    @std.Name(text: "embeddedType") EmbeddedType,
     Service,
-    ValueType,
+    @std.Name(text: "valueType") ValueType,
     Dto,
     Workflow,
     Unclassified,
 }
 
 pub fn ArtifactKind.as_str(k: ArtifactKind) -> str {
-    match k {
-        .Entity => "entity",
-        .Cache => "cache",
-        .ApiInput => "apiInput",
-        .EmbeddedType => "embeddedType",
-        .Service => "service",
-        .ValueType => "valueType",
-        .Dto => "dto",
-        .Workflow => "workflow",
-        .Unclassified => "unclassified",
-    }
+    k.name()
 }
 
 @derive(Eq, Show, std.Json)
@@ -72,7 +62,7 @@ pub struct TypeInfo {
 }
 
 priv fn TypeParser.reference_components(value: str) -> (str, Option<str>) {
-    let trimmed = std.text.trim(value)
+    let trimmed = value.trim()
     if trimmed.is_empty() { return ("", .None) }
     let bytes = std.bytes.of_str(trimmed)
     if bytes[0] == '\"' {
@@ -91,27 +81,27 @@ priv fn TypeParser.reference_components(value: str) -> (str, Option<str>) {
 }
 
 priv fn TypeParser.normalize_reference_target(value: str) -> str {
-    let no_quotes = std.text.replace(std.text.trim(value), "\"", "")
+    let no_quotes = value.trim().replace("\"", "")
     if no_quotes.contains(".") || no_quotes.contains(" ") { no_quotes } else { ParserUtil.normalize_for_variable_name(no_quotes) }
 }
 
 pub fn ReferenceTarget.parse(value: str) -> ReferenceTarget {
     let (target, field) = TypeParser.reference_components(value)
-    let cleaned = std.text.replace(target, "\"", "")
+    let cleaned = target.replace("\"", "")
     ReferenceTarget.new(
         TypeParser.normalize_reference_target(target),
-        if cleaned.is_empty() { .None } else { .Some(std.text.trim(cleaned)) },
-        if field is .Some(f) { if std.text.trim(f).is_empty() { .None } else { .Some(std.text.trim(f)) } } else { .None },
+        if cleaned.is_empty() { .None } else { .Some(cleaned.trim()) },
+        if field is .Some(f) { if f.trim().is_empty() { .None } else { .Some(f.trim()) } } else { .None },
     )
 }
 
 pub fn TypeKind.parse(type_text: str) -> TypeKind {
-    let trimmed = std.text.trim(type_text)
-    let at_parts = (try std.text.split_once(trimmed, "@")).ok()
+    let trimmed = type_text.trim()
+    let at_parts = (try trimmed.split_once("@")).ok()
     let has_at = at_parts is .Some(_)
     let head = if at_parts is .Some(parts) { parts.before } else { trimmed.clone() }
     let tail = if at_parts is .Some(parts) { parts.after } else { trimmed.clone() }
-    let lower = std.text.lower(head)
+    let lower = head.lower()
     if lower == "int" || lower == "integer" || lower == "int8" || lower == "int16" || lower == "int32" || lower == "int64" || lower == "uint8" || lower == "uint16" || lower == "uint32" || lower == "uint64" || lower == "byte" || lower == "short" || lower == "long" || lower == "bigint" || lower == "smallint" || lower == "tinyint" { return .Int }
     if lower == "decimal" || lower == "money" || lower == "smallmoney" || lower == "currency" { return .Decimal }
     if lower == "number" || lower == "numeric" || lower == "double" || lower == "float" || lower == "float32" || lower == "float64" || lower == "real" { return .Double }
@@ -125,14 +115,14 @@ pub fn TypeKind.parse(type_text: str) -> TypeKind {
     if lower == "reference" || lower == "ref" {
         if !has_at { return .Reference(ReferenceTarget.new("", .None, .None)) }
         if tail.contains(",") {
-            return .MultiReference(ParserUtil.split_top_level_commas(tail).map(|piece| ReferenceTarget.parse(piece)))
+            return .MultiReference(ParserUtil.split_top_level_commas(tail).map { piece => ReferenceTarget.parse(piece) })
         }
         return .Reference(ReferenceTarget.parse(tail))
     }
     if lower == "extendedreference" {
         if !has_at { return .ExtendedReference(ReferenceTarget.new("", .None, .None)) }
         if tail.contains(",") {
-            return .MultiExtendedReference(ParserUtil.split_top_level_commas(tail).map(|piece| ReferenceTarget.parse(piece)))
+            return .MultiExtendedReference(ParserUtil.split_top_level_commas(tail).map { piece => ReferenceTarget.parse(piece) })
         }
         return .ExtendedReference(ReferenceTarget.parse(tail))
     }
@@ -141,12 +131,12 @@ pub fn TypeKind.parse(type_text: str) -> TypeKind {
 }
 
 pub fn TypeInfo.parse(type_text: str) -> TypeInfo {
-    let trimmed = std.text.trim(type_text)
+    let trimmed = type_text.trim()
     let is_array = trimmed.ends_with("[]")
-    let alone = if is_array { (try std.text.strip_suffix(trimmed, "[]")).ok() ?? trimmed.clone() } else { trimmed.clone() }
+    let alone = if is_array { (try trimmed.strip_suffix("[]")).ok() ?? trimmed.clone() } else { trimmed.clone() }
     let kind = TypeKind.parse(alone)
     let given: Option<str> = match kind {
-        .CustomType(_) => if std.text.trim(alone).is_empty() { .None } else { .Some(std.text.trim(alone)) },
+        .CustomType(_) => if alone.trim().is_empty() { .None } else { .Some(alone.trim()) },
         _ => .None,
     }
     TypeInfo { kind, is_array, given_name: given }
@@ -174,7 +164,7 @@ priv fn ReferenceTarget.object_string(t: ReferenceTarget) -> str {
 }
 
 priv fn TypeParser.join_reference_targets(targets: [ReferenceTarget]) -> str {
-    std.text.join(targets.to_vec().map(|target| target.object_string()), ",")
+    std.text.join(targets.to_vec().map { target => target.object_string() }, ",")
 }
 
 pub fn TypeInfo.object_string(t: TypeInfo) -> str {
@@ -233,16 +223,16 @@ pub struct TypeRegistration {
 
 @derive(Show)
 pub struct ParsedTypesCache {
-    pub entries: Vec<TypeRegistration>,
-    pub by_normalized_name: std.Map<str, u64>,
+    pub entries: Vec<TypeRegistration> = [],
+    pub by_normalized_name: std.Map<str, u64> = std.Map.new<str, u64>(),
 }
 
 pub fn ParsedTypesCache.new() -> ParsedTypesCache {
-    ParsedTypesCache { entries: Vec.new<TypeRegistration>(), by_normalized_name: std.Map.new<str, u64>() }
+    ParsedTypesCache { entries: [], by_normalized_name: std.Map.new<str, u64>() }
 }
 
 pub fn ParsedTypesCache.register(mut c: ParsedTypesCache, name: str, artifact_kind: ArtifactKind, arena_index: u64) -> bool {
-    let normalized = std.text.lower(ParserUtil.normalize_for_variable_name(name))
+    let normalized = ParserUtil.normalize_for_variable_name(name).lower()
     if c.by_normalized_name.contains_str(normalized) { return false }
     let entry_index = c.entries.len()
     c.entries.push(TypeRegistration { name: name.clone(), normalized_name: normalized.clone(), artifact_kind, arena_index, is_dto: false })
@@ -251,7 +241,7 @@ pub fn ParsedTypesCache.register(mut c: ParsedTypesCache, name: str, artifact_ki
 }
 
 pub fn ParsedTypesCache.find(c: ParsedTypesCache, name: str) -> Option<TypeRegistration> {
-    let normalized = std.text.lower(ParserUtil.normalize_for_variable_name(name))
+    let normalized = ParserUtil.normalize_for_variable_name(name).lower()
     if c.by_normalized_name.lookup_str(normalized) is .Some(index) {
         return .Some(c.entries[index].clone())
     }
@@ -264,79 +254,56 @@ pub fn ParsedTypesCache.len(c: ParsedTypesCache) -> u64 {
 
 
 pub struct ModelSpace {
-    pub name: str,
-    pub systems: Vec<C4System>,
-    pub virtual_groups: Vec<VirtualGroup>,
-    pub infra_nodes: Vec<InfraNode>,
-    pub containers: Vec<C4Container>,
-    pub modules: Vec<C4Component>,
-    pub entities: Vec<DomainObject>,
-    pub dtos: Vec<DtoObject>,
-    pub flows: Vec<FlowObject>,
-    pub rules: Vec<RulesObject>,
-    pub ui_views: Vec<UiView>,
-    pub printables: Vec<PrintableObject>,
-    pub configs: Vec<ConfigObject>,
-    pub hierarchies: Vec<HierarchyObject>,
-    pub agents: Vec<AgentObject>,
-    pub apis: Vec<Api>,
-    pub parsed_types: ParsedTypesCache,
-    pub tconfig: ConfigFile,
-    pub diagnostics: Vec<Diagnostic>,
+    pub name: str = "",
+    pub systems: Vec<C4System> = [],
+    pub virtual_groups: Vec<VirtualGroup> = [],
+    pub infra_nodes: Vec<InfraNode> = [],
+    pub containers: Vec<C4Container> = [],
+    pub modules: Vec<C4Component> = [],
+    pub entities: Vec<DomainObject> = [],
+    pub dtos: Vec<DtoObject> = [],
+    pub flows: Vec<FlowObject> = [],
+    pub rules: Vec<RulesObject> = [],
+    pub ui_views: Vec<UiView> = [],
+    pub printables: Vec<PrintableObject> = [],
+    pub configs: Vec<ConfigObject> = [],
+    pub hierarchies: Vec<HierarchyObject> = [],
+    pub agents: Vec<AgentObject> = [],
+    pub apis: Vec<Api> = [],
+    pub parsed_types: ParsedTypesCache = ParsedTypesCache.new(),
+    pub tconfig: ConfigFile = ConfigFile.new(""),
+    pub diagnostics: Vec<Diagnostic> = [],
 }
 
 pub fn ModelSpace.new(name: str) -> ModelSpace {
     ModelSpace {
         name: name.clone(),
-        systems: Vec.new<C4System>(),
-        virtual_groups: Vec.new<VirtualGroup>(),
-        infra_nodes: Vec.new<InfraNode>(),
-        containers: Vec.new<C4Container>(),
-        modules: Vec.new<C4Component>(),
-        entities: Vec.new<DomainObject>(),
-        dtos: Vec.new<DtoObject>(),
-        flows: Vec.new<FlowObject>(),
-        rules: Vec.new<RulesObject>(),
-        ui_views: Vec.new<UiView>(),
-        printables: Vec.new<PrintableObject>(),
-        configs: Vec.new<ConfigObject>(),
-        hierarchies: Vec.new<HierarchyObject>(),
-        agents: Vec.new<AgentObject>(),
-        apis: Vec.new<Api>(),
-        parsed_types: ParsedTypesCache.new(),
-        tconfig: ConfigFile.new(""),
-        diagnostics: Vec.new<Diagnostic>(),
     }
 }
 
+priv fn alloc<Id: std.arena.Ordinal, T>(mut items: Vec<T>, move item: T) -> Id {
+    items.push(move item)
+    Id.of(items.len() - 1)
+}
+
 pub fn ModelSpace.add_system(mut m: ModelSpace, move item: C4System) -> SystemId {
-    let id = SystemId.new(m.systems.len())
-    m.systems.push(move item)
-    id
+    alloc(mut m.systems, move item)
 }
 
 pub fn ModelSpace.add_virtual_group(mut m: ModelSpace, move item: VirtualGroup) -> VirtualGroupId {
-    let id = VirtualGroupId.new(m.virtual_groups.len())
-    m.virtual_groups.push(move item)
-    id
+    alloc(mut m.virtual_groups, move item)
 }
 
 pub fn ModelSpace.add_infra_node(mut m: ModelSpace, move item: InfraNode) -> InfraNodeId {
-    let id = InfraNodeId.new(m.infra_nodes.len())
-    m.infra_nodes.push(move item)
-    id
+    alloc(mut m.infra_nodes, move item)
 }
 
 pub fn ModelSpace.add_container(mut m: ModelSpace, move item: C4Container) -> ContainerId {
-    let id = ContainerId.new(m.containers.len())
-    m.containers.push(move item)
-    id
+    alloc(mut m.containers, move item)
 }
 
 pub fn ModelSpace.add_module(mut m: ModelSpace, move item: C4Component) -> ModuleId {
-    let id = ModuleId.new(m.modules.len())
-    m.modules.push(move item)
-    id
+    alloc(mut m.modules, move item)
 }
 
 pub fn ModelSpace.add_entity(mut m: ModelSpace, move item: DomainObject) -> EntityId {
@@ -356,51 +323,35 @@ pub fn ModelSpace.add_dto(mut m: ModelSpace, move item: DtoObject) -> DtoId {
 }
 
 pub fn ModelSpace.add_api(mut m: ModelSpace, move item: Api) -> ApiId {
-    let id = ApiId.new(m.apis.len())
-    m.apis.push(move item)
-    id
+    alloc(mut m.apis, move item)
 }
 
 pub fn ModelSpace.add_flow(mut m: ModelSpace, move item: FlowObject) -> FlowId {
-    let id = FlowId.new(m.flows.len())
-    m.flows.push(move item)
-    id
+    alloc(mut m.flows, move item)
 }
 
 pub fn ModelSpace.add_rules(mut m: ModelSpace, move item: RulesObject) -> RulesId {
-    let id = RulesId.new(m.rules.len())
-    m.rules.push(move item)
-    id
+    alloc(mut m.rules, move item)
 }
 
 pub fn ModelSpace.add_ui_view(mut m: ModelSpace, move item: UiView) -> UiViewId {
-    let id = UiViewId.new(m.ui_views.len())
-    m.ui_views.push(move item)
-    id
+    alloc(mut m.ui_views, move item)
 }
 
 pub fn ModelSpace.add_printable(mut m: ModelSpace, move item: PrintableObject) -> PrintableId {
-    let id = PrintableId.new(m.printables.len())
-    m.printables.push(move item)
-    id
+    alloc(mut m.printables, move item)
 }
 
 pub fn ModelSpace.add_config_object(mut m: ModelSpace, move item: ConfigObject) -> ConfigId {
-    let id = ConfigId.new(m.configs.len())
-    m.configs.push(move item)
-    id
+    alloc(mut m.configs, move item)
 }
 
 pub fn ModelSpace.add_hierarchy(mut m: ModelSpace, move item: HierarchyObject) -> HierarchyId {
-    let id = HierarchyId.new(m.hierarchies.len())
-    m.hierarchies.push(move item)
-    id
+    alloc(mut m.hierarchies, move item)
 }
 
 pub fn ModelSpace.add_agent(mut m: ModelSpace, move item: AgentObject) -> AgentId {
-    let id = AgentId.new(m.agents.len())
-    m.agents.push(move item)
-    id
+    alloc(mut m.agents, move item)
 }
 
 

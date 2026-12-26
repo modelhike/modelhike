@@ -33,7 +33,7 @@ priv fn VerifyTestFixtures.leave_profile() -> FiniteProfile {
     FiniteProfile {
         max_states: 100,
         max_depth: 20,
-        domain_bounds: Vec.new<DomainBound>(),
+        domain_bounds: [],
         roles: ["employee", "manager"].to_vec(),
         profile_id: "leave-finite-v1",
     }
@@ -132,7 +132,7 @@ test "order payment fixture is exhaustive and agrees across both explorers" {
 test "inventory mutant with weakened reject constraint violates with a witness" {
     provide { std.sys.Host } {
         let text0 = VerifyTestFixtures.fixture_text("inventory.modelhike")?
-        let text = std.text.replace(text0, "| when stock < 0", "| when stock > 0")
+        let text = text0.replace("| when stock < 0", "| when stock > 0")
         assert text != text0
         let ir = VerifyTestFixtures.lower_fixture("inventory-mutant.modelhike", text)
         let profile = VerifyTestFixtures.inventory_profile()
@@ -187,7 +187,7 @@ test "vacuity is flagged honestly when no transition is ever enabled" {
         let nobody = FiniteProfile {
             max_states: 100,
             max_depth: 20,
-            domain_bounds: Vec.new<DomainBound>(),
+            domain_bounds: [],
             roles: ["nobody"].to_vec(),
             profile_id: "leave-vacuous-v1",
         }
@@ -214,7 +214,7 @@ test "deterministic scenario generation covers states bounds counterexamples and
         assert (kinds.lookup_str("boundary") ?? 0u64) == 2
         assert (kinds.lookup_str("acceptance") ?? 0u64) == 1
         assert (kinds.lookup_str("counterexample") ?? 0u64) == 0
-        let mutant = VerifyTestFixtures.lower_fixture("inventory-mutant.modelhike", std.text.replace(text0, "| when stock < 0", "| when stock > 0"))
+        let mutant = VerifyTestFixtures.lower_fixture("inventory-mutant.modelhike", text0.replace("| when stock < 0", "| when stock > 0"))
         let bad = BfsExplorer.explore(mutant, profile)
         let scenarios2 = ScenarioGenerator.generate(mutant, profile, bad)
         let counterexamples: u64 = 0
@@ -239,7 +239,7 @@ test "seeded property test passes the good inventory model and strict replay rep
     provide { std.sys.Host } {
         let text0 = VerifyTestFixtures.fixture_text("inventory.modelhike")?
         let good_ir = VerifyTestFixtures.lower_fixture("inventory.modelhike", text0)
-        let bad_ir = VerifyTestFixtures.lower_fixture("inventory-mutant.modelhike", std.text.replace(text0, "| when stock < 0", "| when stock > 0"))
+        let bad_ir = VerifyTestFixtures.lower_fixture("inventory-mutant.modelhike", text0.replace("| when stock < 0", "| when stock > 0"))
 
         let good = verify.check(name: "inventory-deplete-good", seed: 494u64, trials: 200u64, shrink_replays: 512u64) { mut t =>
             let draw = t.uint_span(0u64, 2u64).to_i64() - 1

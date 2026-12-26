@@ -22,7 +22,7 @@ pub const DIAGNOSTIC_E615: str = "E615"
 pub const DIAGNOSTIC_E620: str = "E620"
 pub const DIAGNOSTIC_E621: str = "E621"
 
-@derive(Eq, Ord, Hash, Show, Copy, std.Json)
+@derive(Eq, Ord, Hash, Show, Copy, std.Json, std.Name)
 pub enum DiagnosticSeverity {
     Error,
     Warning,
@@ -31,27 +31,18 @@ pub enum DiagnosticSeverity {
 }
 
 pub fn DiagnosticSeverity.as_str(s: DiagnosticSeverity) -> str {
-    match s {
-        .Error => "error",
-        .Warning => "warning",
-        .Info => "info",
-        .Hint => "hint",
-    }
+    s.name()
 }
 
-@derive(Eq, Ord, Hash, Show, Copy, std.Json)
+@derive(Eq, Ord, Hash, Show, Copy, std.Json, std.Name)
 pub enum SuggestionKind {
-    DidYouMean,
-    AvailableOptions,
+    @std.Name(text: "didYouMean") DidYouMean,
+    @std.Name(text: "availableOptions") AvailableOptions,
     Note,
 }
 
 pub fn SuggestionKind.as_str(s: SuggestionKind) -> str {
-    match s {
-        .DidYouMean => "didYouMean",
-        .AvailableOptions => "availableOptions",
-        .Note => "note",
-    }
+    s.name()
 }
 
 @derive(Eq, Ord, Hash, Show, std.Json)
@@ -83,49 +74,22 @@ pub fn Diagnostic.new(severity: DiagnosticSeverity, code: Option<str>, message: 
 pub struct Suggestions {}
 
 pub fn Suggestions.levenshtein(a: str, b: str) -> u64 {
-    let ab = Vec.new<std.text.Char>()
-    for scalar in a.chars() { ab.push(scalar) }
-    let bb = Vec.new<std.text.Char>()
-    for scalar in b.chars() { bb.push(scalar) }
-    let rows = ab.len() + 1
-    let cols = bb.len() + 1
-    let dp = Vec.new<u64>()
-    for i in 0..rows {
-        for j in 0..cols {
-            if i == 0 {
-                dp.push(j)
-            } else if j == 0 {
-                dp.push(i)
-            } else {
-                let above = dp[(i - 1) * cols + j]
-                let left = dp[i * cols + j - 1]
-                let diag = dp[(i - 1) * cols + j - 1]
-                let cost = if ab[i - 1] == bb[j - 1] { 0 } else { 1 }
-                dp.push(std.num.min(std.num.min(above + 1, left + 1), diag + cost))
-            }
-        }
-    }
-    dp[rows * cols - 1]
-}
-
-priv struct ScoredSuggestion {
-    candidate: str,
-    distance: u64,
+    std.text.damerau_levenshtein(a, b, a.len() + b.len()) ?? a.len() + b.len()
 }
 
 pub fn Suggestions.closest_matches(target: str, candidates: [str], max_distance: u64) -> Vec<str> {
-    let scored = Vec.new<ScoredSuggestion>()
+    let wanted = target.lower()
+    let scored = Vec.new<(str, u64)>()
     for candidate in candidates {
-        let distance = Suggestions.levenshtein(std.text.lower(target), std.text.lower(candidate))
-        if distance <= max_distance {
-            scored.push(ScoredSuggestion { candidate: candidate.clone(), distance })
+        if std.text.damerau_levenshtein(wanted, candidate.lower(), max_distance) is .Some(distance) {
+            scored.push((candidate.clone(), distance))
         }
     }
-    scored.sort_by(|a: ScoredSuggestion, b: ScoredSuggestion| -> std.Ordering { a.distance.cmp(b.distance) })
+    scored.sort_by { a, b => a.1.cmp(b.1) }
     let out = Vec.new<str>()
     for item in scored {
         if out.len() >= 3 { break }
-        out.push(item.candidate.clone())
+        out.push(item.0.clone())
     }
     out
 }
@@ -139,7 +103,7 @@ pub fn Suggestions.did_you_mean(target: str, candidates: [str], max_distance: u6
         let one = matches[0].clone()
         return .Some(DiagnosticSuggestion.new(.DidYouMean, "did you mean '${one}'?", .Some(one.clone()), [one]))
     }
-    let quoted = matches.map(|candidate| "'${candidate}'")
+    let quoted = matches.map { candidate => "'${candidate}'" }
     let message = "did you mean one of: ${std.text.join(quoted, ", ")}?"
     .Some(DiagnosticSuggestion.new(.DidYouMean, message, .None, matches))
 }
@@ -147,7 +111,7 @@ pub fn Suggestions.did_you_mean(target: str, candidates: [str], max_distance: u6
 /// Splits a lookup query before the first `.` — for nested lookups like
 /// `user.nmae` suggestion quality is better comparing only the root symbol.
 pub fn Suggestions.lookup_query_root(query: str) -> str {
-    if (try std.text.split_once(query, ".")).ok() is .Some(parts) {
+    if (try query.split_once(".")).ok() is .Some(parts) {
         parts.before.clone()
     } else {
         query.clone()

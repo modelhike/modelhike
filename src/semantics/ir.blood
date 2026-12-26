@@ -2,7 +2,7 @@ namespace modelhike
 
 pub const SEMANTIC_IR_VERSION: str = "modelhike-ir/1"
 
-@derive(Copy, Eq, Ord, Hash, Show)
+@derive(Copy, Eq, Ord, Hash, Show, std.Name)
 pub enum BinOpKind {
     Eq,
     Ne,
@@ -19,20 +19,7 @@ pub enum BinOpKind {
 }
 
 pub fn BinOpKind.as_str(op: BinOpKind) -> str {
-    match op {
-        .Eq => "eq",
-        .Ne => "ne",
-        .Lt => "lt",
-        .Le => "le",
-        .Gt => "gt",
-        .Ge => "ge",
-        .And => "and",
-        .Or => "or",
-        .Add => "add",
-        .Sub => "sub",
-        .Mul => "mul",
-        .Div => "div",
-    }
+    op.name()
 }
 
 pub fn BinOpKind.symbol(op: BinOpKind) -> str {
@@ -69,10 +56,6 @@ pub enum Expr {
     Opaque(str),
 }
 
-pub fn Expr.canonical_string(e: Expr) -> str {
-    e.to_json_value().encode_canonical()
-}
-
 pub fn Expr.to_json_value(e: Expr) -> JsonValue {
     match e {
         .LitInt(v) => JsonValue.object([JsonField.new("tag", .Str("litInt")), JsonField.new("value", .Int(v))].to_vec()),
@@ -82,24 +65,24 @@ pub fn Expr.to_json_value(e: Expr) -> JsonValue {
         .Field(name) => JsonValue.object([JsonField.new("tag", .Str("field")), JsonField.new("name", .Str(name.clone()))].to_vec()),
         .Input(name) => JsonValue.object([JsonField.new("tag", .Str("input")), JsonField.new("name", .Str(name.clone()))].to_vec()),
         .BinOp(op, operands) => {
-            let items = operands.map(|operand| operand.to_json_value())
+            let items = operands.map { operand => operand.to_json_value() }
             JsonValue.object([JsonField.new("tag", .Str("binOp")), JsonField.new("op", .Str(op.as_str())), JsonField.new("operands", .Array(items))].to_vec())
         },
         .Not(operands) => {
-            let items = operands.map(|operand| operand.to_json_value())
+            let items = operands.map { operand => operand.to_json_value() }
             JsonValue.object([JsonField.new("tag", .Str("not")), JsonField.new("operands", .Array(items))].to_vec())
         },
         .InSet(operands) => {
-            let items = operands.map(|operand| operand.to_json_value())
+            let items = operands.map { operand => operand.to_json_value() }
             JsonValue.object([JsonField.new("tag", .Str("inSet")), JsonField.new("operands", .Array(items))].to_vec())
         },
         .IsPresent(operands) => {
-            let items = operands.map(|operand| operand.to_json_value())
+            let items = operands.map { operand => operand.to_json_value() }
             JsonValue.object([JsonField.new("tag", .Str("isPresent")), JsonField.new("operands", .Array(items))].to_vec())
         },
         .RoleIn(roles) => JsonValue.object([JsonField.new("tag", .Str("roleIn")), JsonField.new("roles", JsonValue.str_array(roles))].to_vec()),
         .Conditional(operands) => {
-            let items = operands.map(|operand| operand.to_json_value())
+            let items = operands.map { operand => operand.to_json_value() }
             JsonValue.object([JsonField.new("tag", .Str("conditional")), JsonField.new("operands", .Array(items))].to_vec())
         },
         .Opaque(reason) => JsonValue.object([JsonField.new("tag", .Str("opaque")), JsonField.new("reason", .Str(reason.clone()))].to_vec()),
@@ -176,8 +159,8 @@ pub fn IrField.to_json_value(f: IrField) -> JsonValue {
 }
 
 pub fn IrField.semantic_json(f: IrField) -> JsonValue {
-    let valid = f.valid_values.map(|value| value.to_json_value())
-    let constraints = f.constraints.map(|constraint| constraint.to_json_value())
+    let valid = f.valid_values.map { value => value.to_json_value() }
+    let constraints = f.constraints.map { constraint => constraint.to_json_value() }
     JsonValue.object([
         JsonField.new("name", .Str(f.name.clone())),
         JsonField.new("typeId", .Str(f.type_id.clone())),
@@ -198,7 +181,7 @@ pub struct IrEntity {
 }
 
 pub fn IrEntity.to_json_value(e: IrEntity) -> JsonValue {
-    let fields = e.fields.map(|field| field.to_json_value())
+    let fields = e.fields.map { field => field.to_json_value() }
     JsonValue.object([
         JsonField.new("id", .Str(e.id.clone())),
         JsonField.new("fields", .Array(fields)),
@@ -207,8 +190,8 @@ pub fn IrEntity.to_json_value(e: IrEntity) -> JsonValue {
 }
 
 pub fn IrEntity.semantic_json(e: IrEntity) -> JsonValue {
-    let fields = e.fields.map(|field| field.semantic_json())
-    let invariants = e.invariants.map(|invariant| invariant.to_json_value())
+    let fields = e.fields.map { field => field.semantic_json() }
+    let invariants = e.invariants.map { invariant => invariant.to_json_value() }
     JsonValue.object([
         JsonField.new("id", .Str(e.id.clone())),
         JsonField.new("name", .Str(e.name.clone())),
@@ -253,7 +236,7 @@ pub struct IrFlow {
 
 pub fn IrFlow.semantic_json(f: IrFlow) -> JsonValue {
     let states = JsonValue.str_array(f.states)
-    let transitions = f.transitions.map(|transition| transition.semantic_json())
+    let transitions = f.transitions.map { transition => transition.semantic_json() }
     JsonValue.object([
         JsonField.new("id", .Str(f.id.clone())),
         JsonField.new("name", .Str(f.name.clone())),
@@ -289,29 +272,29 @@ pub struct IrDecisionTable {
 pub fn IrDecisionTable.semantic_json(t: IrDecisionTable) -> JsonValue {
     let inputs = JsonValue.str_array(t.input_columns)
     let outputs = JsonValue.str_array(t.output_columns)
-    let rows = t.rows.map(|row| JsonValue.object([
+    let rows = t.rows.map { row => JsonValue.object([
         JsonField.new("inputs", JsonValue.str_array(row.input_cells)),
         JsonField.new("outputs", JsonValue.str_array(row.output_cells)),
-    ].to_vec()))
+    ].to_vec()) }
     JsonValue.object([JsonField.new("inputColumns", inputs), JsonField.new("outputColumns", outputs), JsonField.new("rows", .Array(rows))].to_vec())
 }
 
 @derive(Eq, Show)
 pub struct IrRule {
-    pub id: str,
-    pub name: str,
-    pub when_clauses: Vec<Expr>,
-    pub then_assignments: Vec<IrRuleAssignment>,
-    pub reject_clauses: Vec<Expr>,
-    pub reject_messages: Vec<str>,
-    pub decision_table: Option<IrDecisionTable>,
+    pub id: str = "",
+    pub name: str = "",
+    pub when_clauses: Vec<Expr> = [],
+    pub then_assignments: Vec<IrRuleAssignment> = [],
+    pub reject_clauses: Vec<Expr> = [],
+    pub reject_messages: Vec<str> = [],
+    pub decision_table: Option<IrDecisionTable> = .None,
     pub source: IrSource,
 }
 
 pub fn IrRule.semantic_json(r: IrRule) -> JsonValue {
-    let whens = r.when_clauses.map(|x| x.to_json_value())
-    let thens = r.then_assignments.map(|x| x.semantic_json())
-    let rejects = r.reject_clauses.map(|x| x.to_json_value())
+    let whens = r.when_clauses.map { x => x.to_json_value() }
+    let thens = r.then_assignments.map { x => x.semantic_json() }
+    let rejects = r.reject_clauses.map { x => x.to_json_value() }
     JsonValue.object([
         JsonField.new("id", .Str(r.id.clone())),
         JsonField.new("name", .Str(r.name.clone())),
@@ -323,21 +306,16 @@ pub fn IrRule.semantic_json(r: IrRule) -> JsonValue {
     ].to_vec())
 }
 
-@derive(Copy, Eq, Ord, Hash, Show)
+@derive(Copy, Eq, Ord, Hash, Show, std.Name)
 pub enum IrCoverageStatus {
-    VerifiedReady,
+    @std.Name(text: "verifiedReady") VerifiedReady,
     Lowered,
     Opaque,
     Unsupported,
 }
 
 pub fn IrCoverageStatus.as_str(s: IrCoverageStatus) -> str {
-    match s {
-        .VerifiedReady => "verifiedReady",
-        .Lowered => "lowered",
-        .Opaque => "opaque",
-        .Unsupported => "unsupported",
-    }
+    s.name()
 }
 
 @derive(Eq, Show)
@@ -363,29 +341,21 @@ pub fn IrCoverageItem.to_json_value(item: IrCoverageItem) -> JsonValue {
 
 pub struct SemanticIr {
     pub schema_version: u64,
-    pub semantic_version: str,
-    pub source_files: Vec<IrSourceFile>,
-    pub types: Vec<IrType>,
-    pub entities: Vec<IrEntity>,
-    pub flows: Vec<IrFlow>,
-    pub rules: Vec<IrRule>,
-    pub coverage: Vec<IrCoverageItem>,
-    pub stored_source_digest: str,
-    pub stored_semantic_digest: str,
+    pub semantic_version: str = "",
+    pub source_files: Vec<IrSourceFile> = [],
+    pub types: Vec<IrType> = [],
+    pub entities: Vec<IrEntity> = [],
+    pub flows: Vec<IrFlow> = [],
+    pub rules: Vec<IrRule> = [],
+    pub coverage: Vec<IrCoverageItem> = [],
+    pub stored_source_digest: str = "",
+    pub stored_semantic_digest: str = "",
 }
 
 pub fn SemanticIr.new() -> SemanticIr {
     SemanticIr {
         schema_version: 1,
         semantic_version: SEMANTIC_IR_VERSION,
-        source_files: Vec.new<IrSourceFile>(),
-        types: Vec.new<IrType>(),
-        entities: Vec.new<IrEntity>(),
-        flows: Vec.new<IrFlow>(),
-        rules: Vec.new<IrRule>(),
-        coverage: Vec.new<IrCoverageItem>(),
-        stored_source_digest: "",
-        stored_semantic_digest: "",
     }
 }
 
@@ -394,14 +364,14 @@ pub fn SemanticIr.source_digest(ir: SemanticIr) -> str {
 }
 
 pub fn SemanticIr.semantic_fingerprint(ir: SemanticIr) -> JsonValue {
-    let entities = ir.entities.map(|entity| entity.semantic_json())
-    let flows = ir.flows.map(|flow| flow.semantic_json())
-    let rules = ir.rules.map(|rule| rule.semantic_json())
-    let coverage = ir.coverage.map(|item| JsonValue.object([
+    let entities = ir.entities.map { entity => entity.semantic_json() }
+    let flows = ir.flows.map { flow => flow.semantic_json() }
+    let rules = ir.rules.map { rule => rule.semantic_json() }
+    let coverage = ir.coverage.map { item => JsonValue.object([
             JsonField.new("id", .Str(item.id.clone())),
             JsonField.new("status", .Str(item.status.as_str())),
             JsonField.new("reason", .Str(item.reason.clone())),
-        ].to_vec()))
+        ].to_vec()) }
     JsonValue.object([
         JsonField.new("semanticVersion", .Str(ir.semantic_version.clone())),
         JsonField.new("entities", .Array(entities)),
@@ -442,7 +412,7 @@ priv fn SemanticIr.invariant_property_json(id: str, expression_id: str, source: 
 
 priv fn SemanticIr.action_schema(id: str, guard_count: u64, source: IrSource) -> JsonValue {
     let empty = Vec.new<JsonValue>()
-    let guards = Vec.from_fn(guard_count, |i| JsonValue.Str(if guard_count == 1 { "${id}:guard" } else { "${id}:guard:${i}" }))
+    let guards = Vec.from_fn(guard_count) { i => JsonValue.Str(if guard_count == 1 { "${id}:guard" } else { "${id}:guard:${i}" }) }
     JsonValue.object([
         JsonField.new("id", .Str(id.clone())),
         JsonField.new("parameters", .Array(empty.clone())),
@@ -455,48 +425,48 @@ priv fn SemanticIr.action_schema(id: str, guard_count: u64, source: IrSource) ->
 }
 
 pub fn SemanticIr.to_json_value(ir: SemanticIr) -> JsonValue {
-    let types = ir.types.map(|t| t.to_json_value())
-    let entities = ir.entities.map(|e| e.to_json_value())
+    let types = ir.types.map { t => t.to_json_value() }
+    let entities = ir.entities.map { e => e.to_json_value() }
     let expressions = Vec.new<JsonValue>()
     for entity in ir.entities {
         for field in entity.fields {
-            let constraints = Vec.from_fn(field.constraints.len(), |i| SemanticIr.expression_schema("${entity.id}.${field.name}.constraint${i}", "operation", field.type_id, Vec.new<str>(), field.constraints[i].to_json_value(), field.source))
+            let constraints = Vec.from_fn(field.constraints.len()) { i => SemanticIr.expression_schema("${entity.id}.${field.name}.constraint${i}", "operation", field.type_id, [], field.constraints[i].to_json_value(), field.source) }
             expressions.append_move(constraints)
         }
-        let invariants = Vec.from_fn(entity.invariants.len(), |i| SemanticIr.expression_schema("${entity.id}.invariant${i}", "operation", "type:bool", Vec.new<str>(), entity.invariants[i].to_json_value(), entity.source))
+        let invariants = Vec.from_fn(entity.invariants.len()) { i => SemanticIr.expression_schema("${entity.id}.invariant${i}", "operation", "type:bool", [], entity.invariants[i].to_json_value(), entity.source) }
         expressions.append_move(invariants)
     }
     for flow in ir.flows {
         for transition in flow.transitions {
             if transition.guard is .Some(guard) {
-                expressions.push(SemanticIr.expression_schema("${transition.id}:guard", "operation", "type:bool", Vec.new<str>(), guard.to_json_value(), transition.source))
+                expressions.push(SemanticIr.expression_schema("${transition.id}:guard", "operation", "type:bool", [], guard.to_json_value(), transition.source))
             }
         }
     }
     for rule in ir.rules {
-        let whens = Vec.from_fn(rule.when_clauses.len(), |i| SemanticIr.expression_schema("${rule.id}:when${i}", "operation", "type:bool", Vec.new<str>(), rule.when_clauses[i].to_json_value(), rule.source))
+        let whens = Vec.from_fn(rule.when_clauses.len()) { i => SemanticIr.expression_schema("${rule.id}:when${i}", "operation", "type:bool", [], rule.when_clauses[i].to_json_value(), rule.source) }
         expressions.append_move(whens)
-        let rejects = Vec.from_fn(rule.reject_clauses.len(), |i| SemanticIr.expression_schema("${rule.id}:reject${i}", "operation", "type:bool", Vec.new<str>(), rule.reject_clauses[i].to_json_value(), rule.source))
+        let rejects = Vec.from_fn(rule.reject_clauses.len()) { i => SemanticIr.expression_schema("${rule.id}:reject${i}", "operation", "type:bool", [], rule.reject_clauses[i].to_json_value(), rule.source) }
         expressions.append_move(rejects)
     }
     let actions = Vec.new<JsonValue>()
     for flow in ir.flows {
-        actions.append_move(flow.transitions.map(|transition| SemanticIr.action_schema(transition.id, if transition.guard is .Some(_) { 1 } else { 0 }, transition.source)))
+        actions.append_move(flow.transitions.map { transition => SemanticIr.action_schema(transition.id, if transition.guard is .Some(_) { 1 } else { 0 }, transition.source) })
     }
     let properties = Vec.new<JsonValue>()
     for entity in ir.entities {
         for field in entity.fields {
-            let constraints = Vec.from_fn(field.constraints.len(), |i| SemanticIr.invariant_property_json("${entity.id}.${field.name}:invariant${i}", "${entity.id}.${field.name}.constraint${i}", field.source))
+            let constraints = Vec.from_fn(field.constraints.len()) { i => SemanticIr.invariant_property_json("${entity.id}.${field.name}:invariant${i}", "${entity.id}.${field.name}.constraint${i}", field.source) }
             properties.append_move(constraints)
         }
-        let invariants = Vec.from_fn(entity.invariants.len(), |i| SemanticIr.invariant_property_json("${entity.id}:invariant${i}", "${entity.id}.invariant${i}", entity.source))
+        let invariants = Vec.from_fn(entity.invariants.len()) { i => SemanticIr.invariant_property_json("${entity.id}:invariant${i}", "${entity.id}.invariant${i}", entity.source) }
         properties.append_move(invariants)
     }
     for rule in ir.rules {
-        let rejects = Vec.from_fn(rule.reject_clauses.len(), |i| SemanticIr.invariant_property_json("${rule.id}:rejectInvariant${i}", "${rule.id}:reject${i}", rule.source))
+        let rejects = Vec.from_fn(rule.reject_clauses.len()) { i => SemanticIr.invariant_property_json("${rule.id}:rejectInvariant${i}", "${rule.id}:reject${i}", rule.source) }
         properties.append_move(rejects)
     }
-    let coverage = ir.coverage.map(|item| item.to_json_value())
+    let coverage = ir.coverage.map { item => item.to_json_value() }
     JsonValue.object([
         JsonField.new("schemaVersion", .Int(1)),
         JsonField.new("sourceDigest", .Str(ir.source_digest())),
@@ -522,9 +492,6 @@ pub fn SemanticIr.is_fully_lowered(ir: SemanticIr) -> bool {
 }
 
 pub fn SemanticIr.opaque_items(ir: SemanticIr) -> Vec<IrCoverageItem> {
-    let out = Vec.new<IrCoverageItem>()
-    for item in ir.coverage {
-        if item.status == .Opaque || item.status == .Unsupported { out.push(item.clone()) }
-    }
+    let out = [item.clone() for item in ir.coverage if item.status == .Opaque || item.status == .Unsupported]
     out
 }

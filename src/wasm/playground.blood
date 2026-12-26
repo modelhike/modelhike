@@ -43,7 +43,7 @@ pub fn Playground.expr_text(e: Expr) -> str {
             if operands.len() == 1 { "present(${Playground.expr_text(operands[0].clone())})" } else { "present(?)" }
         },
         .InSet(operands) => {
-            "inSet(${std.text.join(operands.map(|operand| Playground.expr_text(operand)), ", ")})"
+            "inSet(${std.text.join(operands.map { operand => Playground.expr_text(operand) }, ", ")})"
         },
         .RoleIn(roles) => {
             "roleIn(${std.text.join(roles, ", ")})"
@@ -108,19 +108,16 @@ priv fn Playground.discover_roles(ir: SemanticIr) -> Vec<str> {
 /// `key=value` overrides: `max_states`, `max_depth`, `bounds` (empty clears,
 /// else `name=lo..hi` comma items), `roles` (comma names).
 pub fn Playground.profile_for(ir: SemanticIr, opts_text: str) -> FiniteProfile {
-    let bounds = Vec.new<DomainBound>()
-    for name in Playground.discover_int_inputs(ir) {
-        bounds.push(DomainBound { input: name.clone(), lo: 0 - 1, hi: 2 })
-    }
+    let bounds = [DomainBound { input: name.clone(), lo: 0 - 1, hi: 2 } for name in Playground.discover_int_inputs(ir)]
     let roles = Playground.discover_roles(ir)
     let max_states: u64 = 64
     let max_depth: u64 = 12
-    for line in std.text.split(opts_text, "\n") {
-        let trimmed = std.text.trim(line)
+    for line in opts_text.split("\n") {
+        let trimmed = line.trim()
         if trimmed.is_empty() { continue }
-        let pair = (try std.text.split_once(trimmed, "=")).ok() ?? continue
-        let key = std.text.trim(pair.before)
-        let value = std.text.trim(pair.after)
+        let pair = (try trimmed.split_once("=")).ok() ?? continue
+        let key = pair.before.trim()
+        let value = pair.after.trim()
         if key == "max_states" {
             max_states = std.num.clamp(std.num.parse_u64(value) ?? 64, 1, 512)
         } else if key == "max_depth" {
@@ -128,26 +125,26 @@ pub fn Playground.profile_for(ir: SemanticIr, opts_text: str) -> FiniteProfile {
         } else if key == "bounds" {
             let next = Vec.new<DomainBound>()
             if !value.is_empty() {
-                for item in std.text.split(value, ",") {
-                    let pair = (try std.text.split_once(std.text.trim(item), "=")).ok() ?? continue
-                    let range_value = std.text.split(pair.after, "=")[0]
-                    let range = std.text.split(range_value, "..")
+                for item in value.split(",") {
+                    let pair = (try item.trim().split_once("=")).ok() ?? continue
+                    let range_value = pair.after.split("=")[0]
+                    let range = range_value.split("..")
                     if range.len() < 2 { continue }
-                    let lo = std.num.parse_i64(std.text.trim(range[0])) ?? 0
-                    let hi0 = std.num.parse_i64(std.text.trim(range[1])) ?? 0
+                    let lo = std.num.parse_i64(range[0].trim()) ?? 0
+                    let hi0 = std.num.parse_i64(range[1].trim()) ?? 0
                     let low = std.num.min(lo, hi0)
                     let high = std.num.max(lo, hi0)
                     let hi = if high - low > 16 { std.num.min(high, low + 16) } else { high }
                     lo = low
-                    next.push(DomainBound { input: std.text.trim(pair.before), lo, hi })
+                    next.push(DomainBound { input: pair.before.trim(), lo, hi })
                 }
             }
             bounds = move next
         } else if key == "roles" {
             if !value.is_empty() {
                 let next = Vec.new<str>()
-                for item in std.text.split(value, ",") {
-                    let role = std.text.trim(item)
+                for item in value.split(",") {
+                    let role = item.trim()
                     if !role.is_empty() { next.push(role.clone()) }
                 }
                 if !next.is_empty() { roles = move next }
@@ -169,6 +166,14 @@ priv fn Playground.json_u64(key: str, value: u64) -> JsonField {
 
 priv fn Playground.json_bool(key: str, value: bool) -> JsonField {
     JsonField.new(key, .Bool(value))
+}
+
+priv fn Playground.json_nullable(key: str, value: Option<str>) -> JsonField {
+    if value is .Some(v) { JsonField.new(key, .Str(v.clone())) } else { JsonField.new(key, .Null) }
+}
+
+priv fn Playground.json_nonempty(key: str, value: str) -> JsonField {
+    if value.is_empty() { JsonField.new(key, .Null) } else { JsonField.new(key, .Str(value.clone())) }
 }
 
 priv fn Playground.typed_val(v: RuntimeVal) -> JsonValue {
@@ -202,10 +207,7 @@ priv fn Playground.lifecycles_json(state: DomainState) -> JsonValue {
 }
 
 priv fn Playground.args_json(names: Vec<str>, values: Vec<i64>) -> JsonValue {
-    let fields = Vec.new<JsonField>()
-    for i in 0..names.len() {
-        if i < values.len() { fields.push(JsonField.new(names[i].clone(), .Int(values[i]))) }
-    }
+    let fields = [JsonField.new(names[i].clone(), .Int(values[i])) for i in 0..names.len() if i < values.len()]
     .Object(move fields)
 }
 
@@ -217,8 +219,8 @@ priv fn Playground.field_json(field: IrField) -> JsonValue {
         Playground.json_str("typeId", field.type_id),
         Playground.json_bool("required", field.required),
         Playground.json_bool("primaryKey", field.primary_key),
-        JsonField.new("constraints", JsonValue.str_array(field.constraints.map(|constraint| Playground.expr_text(constraint)))),
-        JsonField.new("validValues", JsonValue.str_array(field.valid_values.map(|value| Playground.expr_text(value)))),
+        JsonField.new("constraints", JsonValue.str_array(field.constraints.map { constraint => Playground.expr_text(constraint) })),
+        JsonField.new("validValues", JsonValue.str_array(field.valid_values.map { value => Playground.expr_text(value) })),
         Playground.json_u64("line", field.source.line),
     ].to_vec())
 }
@@ -227,8 +229,7 @@ priv fn Playground.summary_json(method: str, lowering: PgLowering) -> str {
     let ir = lowering.ir
     let transitions: u64 = 0
     for flow in ir.flows { transitions += flow.transitions.len() }
-    let diagnostics = lowering.diagnostics.map(|d| {
-        let line: u64 = 0
+    let diagnostics = lowering.diagnostics.map { d => let line: u64 = 0
         let col: u64 = 0
         if d.source is .Some(span) {
             line = span.line
@@ -240,22 +241,17 @@ priv fn Playground.summary_json(method: str, lowering: PgLowering) -> str {
             Playground.json_str("message", d.message),
             Playground.json_u64("line", line),
             Playground.json_u64("col", col),
-        ].to_vec())
-    })
-    let entity_list = ir.entities.map(|entity| {
-        let fields = entity.fields.map(|field| Playground.field_json(field))
-        let invariants = entity.invariants.map(|invariant| Playground.expr_text(invariant))
+        ].to_vec()) }
+    let entity_list = ir.entities.map { entity => let fields = entity.fields.map { field => Playground.field_json(field) }
+        let invariants = entity.invariants.map { invariant => Playground.expr_text(invariant) }
         JsonValue.object([
             Playground.json_str("id", entity.id),
             Playground.json_str("name", entity.name),
             Playground.json_u64("line", entity.source.line),
             JsonField.new("fields", .Array(move fields)),
             JsonField.new("invariants", JsonValue.str_array(invariants)),
-        ].to_vec())
-    })
-    let flow_list = ir.flows.map(|flow| {
-        let trans = flow.transitions.map(|t| {
-            JsonValue.object([
+        ].to_vec()) }
+    let flow_list = ir.flows.map { flow => let trans = flow.transitions.map { t => JsonValue.object([
                 Playground.json_str("id", t.id),
                 Playground.json_str("from", t.from_state),
                 Playground.json_str("to", t.to_state),
@@ -263,8 +259,7 @@ priv fn Playground.summary_json(method: str, lowering: PgLowering) -> str {
                 JsonField.new("roles", JsonValue.str_array(t.roles)),
                 if t.guard is .Some(guard) { JsonField.new("guard", .Str(Playground.expr_text(guard))) } else { JsonField.new("guard", .Null) },
                 Playground.json_u64("line", t.source.line),
-            ].to_vec())
-        })
+            ].to_vec()) }
         JsonValue.object([
             Playground.json_str("id", flow.id),
             Playground.json_str("name", flow.name),
@@ -272,35 +267,28 @@ priv fn Playground.summary_json(method: str, lowering: PgLowering) -> str {
             Playground.json_u64("line", flow.source.line),
             JsonField.new("states", JsonValue.str_array(flow.states)),
             JsonField.new("transitions", .Array(move trans)),
-        ].to_vec())
-    })
-    let rule_list = ir.rules.map(|rule| {
-        let thens = rule.then_assignments.map(|assignment| {
-            JsonValue.object([
+        ].to_vec()) }
+    let rule_list = ir.rules.map { rule => let thens = rule.then_assignments.map { assignment => JsonValue.object([
                 Playground.json_str("target", assignment.target),
                 Playground.json_str("expr", Playground.expr_text(assignment.expression)),
-            ].to_vec())
-        })
+            ].to_vec()) }
         let row_count: u64 = if rule.decision_table is .Some(table) { table.rows.len() } else { 0 }
         JsonValue.object([
             Playground.json_str("id", rule.id),
             Playground.json_str("name", rule.name),
             Playground.json_u64("line", rule.source.line),
-            JsonField.new("when", JsonValue.str_array(rule.when_clauses.map(|clause| Playground.expr_text(clause)))),
+            JsonField.new("when", JsonValue.str_array(rule.when_clauses.map { clause => Playground.expr_text(clause) })),
             JsonField.new("then", .Array(move thens)),
-            JsonField.new("rejects", JsonValue.str_array(rule.reject_clauses.map(|clause| Playground.expr_text(clause)))),
+            JsonField.new("rejects", JsonValue.str_array(rule.reject_clauses.map { clause => Playground.expr_text(clause) })),
             Playground.json_bool("hasDecisionTable", rule.decision_table is .Some(_)),
             Playground.json_u64("decisionRowCount", row_count),
-        ].to_vec())
-    })
-    let coverage = ir.coverage.map(|item| {
-        JsonValue.object([
+        ].to_vec()) }
+    let coverage = ir.coverage.map { item => JsonValue.object([
             Playground.json_str("id", item.id),
             Playground.json_str("status", item.status.as_str()),
             Playground.json_str("reason", item.reason),
             Playground.json_u64("line", item.source.line),
-        ].to_vec())
-    })
+        ].to_vec()) }
     JsonValue.object([
         Playground.json_str("method", method),
         Playground.json_u64("entities", ir.entities.len()),
@@ -318,21 +306,13 @@ priv fn Playground.summary_json(method: str, lowering: PgLowering) -> str {
 
 // ---------- verify ----------
 
-priv struct PlaygroundInvariant {
-    id: str,
-    kind: str,
-    owner: str,
-    expr: str,
-    line: u64,
-}
-
-priv fn Playground.invariant_json(item: PlaygroundInvariant) -> JsonValue {
+priv fn Playground.invariant_json(id: str, kind: str, owner: str, expr: str, line: u64) -> JsonValue {
     JsonValue.object([
-        Playground.json_str("id", item.id),
-        Playground.json_str("kind", item.kind),
-        Playground.json_str("owner", item.owner),
-        Playground.json_str("expr", item.expr),
-        Playground.json_u64("line", item.line),
+        Playground.json_str("id", id),
+        Playground.json_str("kind", kind),
+        Playground.json_str("owner", owner),
+        Playground.json_str("expr", expr),
+        Playground.json_u64("line", line),
     ].to_vec())
 }
 
@@ -342,7 +322,7 @@ priv fn Playground.is_terminal(ir: SemanticIr, state: DomainState) -> bool {
             .Some(existing) => existing.clone(),
             .None => flow.initial_state.clone(),
         }
-        if flow.transitions.any(|transition| transition.from_state == current) { return false }
+        if (flow.transitions.any { transition => transition.from_state == current }) { return false }
     }
     true
 }
@@ -471,10 +451,10 @@ priv fn Playground.verify_json(ir: SemanticIr, profile: FiniteProfile) -> str {
             Playground.json_bool("isInitial", index == 0),
             Playground.json_bool("isTerminal", Playground.is_terminal(ir, state)),
             Playground.json_bool("invariantOk", inv is .None),
-            if violation.is_empty() { JsonField.new("violation", .Null) } else { JsonField.new("violation", .Str(violation.clone())) },
-            if violation_message.is_empty() { JsonField.new("violationMessage", .Null) } else { JsonField.new("violationMessage", .Str(violation_message.clone())) },
+            Playground.json_nonempty("violation", violation),
+            Playground.json_nonempty("violationMessage", violation_message),
             if parent_index.lookup_str(key) is .Some(pi) { JsonField.new("parentIndex", .Int(pi.to_i64())) } else { JsonField.new("parentIndex", .Null) },
-            if parent_actions.lookup_str(key) is .Some(pa) { JsonField.new("parentAction", .Str(pa.clone())) } else { JsonField.new("parentAction", .Null) },
+            Playground.json_nullable("parentAction", parent_actions.lookup_str(key)),
             JsonField.new("path", JsonValue.str_array(Playground.path_to(key, parent_keys, parent_actions))),
             Playground.json_u64("outgoingCount", outgoing.lookup_str(key) ?? 0u64),
         ].to_vec()))
@@ -489,14 +469,8 @@ priv fn Playground.verify_json(ir: SemanticIr, profile: FiniteProfile) -> str {
                 if !reachable.contains(current) { reachable.push(current.clone()) }
             }
         }
-        let unreachable = Vec.new<str>()
-        for declared in flow.states {
-            if !reachable.contains(declared) { unreachable.push(declared.clone()) }
-        }
-        let terminals = Vec.new<str>()
-        for declared in flow.states {
-            if !flow.transitions.any(|transition| transition.from_state == declared) { terminals.push(declared.clone()) }
-        }
+        let unreachable = [declared.clone() for declared in flow.states if !reachable.contains(declared)]
+        let terminals = [declared.clone() for declared in flow.states if !flow.transitions.any { transition => transition.from_state == declared }]
         reachability.push(JsonValue.object([
             Playground.json_str("flow", flow.name),
             Playground.json_str("initialState", flow.initial_state),
@@ -511,53 +485,19 @@ priv fn Playground.verify_json(ir: SemanticIr, profile: FiniteProfile) -> str {
     for entity in ir.entities {
         for field in entity.fields {
             if field.required {
-                invariants.push(Playground.invariant_json(PlaygroundInvariant {
-                    id: "${entity.id}.${field.name}:required",
-                    kind: "required",
-                    owner: entity.id.clone(),
-                    expr: "present(${field.name})",
-                    line: field.source.line,
-                }))
+                invariants.push(Playground.invariant_json("${entity.id}.${field.name}:required", "required", entity.id, "present(${field.name})", field.source.line))
             }
             if !field.valid_values.is_empty() {
-                invariants.push(Playground.invariant_json(PlaygroundInvariant {
-                    id: "${entity.id}.${field.name}:valid-values",
-                    kind: "valid-values",
-                    owner: entity.id.clone(),
-                    expr: "inSet(${field.name}, ...)",
-                    line: field.source.line,
-                }))
+                invariants.push(Playground.invariant_json("${entity.id}.${field.name}:valid-values", "valid-values", entity.id, "inSet(${field.name}, ...)", field.source.line))
             }
-            for i in 0..field.constraints.len() {
-                invariants.push(Playground.invariant_json(PlaygroundInvariant {
-                    id: "${entity.id}.${field.name}:constraint${i}",
-                    kind: "field-constraint",
-                    owner: entity.id.clone(),
-                    expr: Playground.expr_text(field.constraints[i].clone()),
-                    line: field.source.line,
-                }))
-            }
+            invariants.append_move([Playground.invariant_json("${entity.id}.${field.name}:constraint${i}", "field-constraint", entity.id, Playground.expr_text(field.constraints[i].clone()), field.source.line) for i in 0..field.constraints.len()])
         }
         for i in 0..entity.invariants.len() {
-            invariants.push(Playground.invariant_json(PlaygroundInvariant {
-                id: "${entity.id}:invariant${i}",
-                kind: "entity-invariant",
-                owner: entity.id.clone(),
-                expr: Playground.expr_text(entity.invariants[i].clone()),
-                line: entity.source.line,
-            }))
+            invariants.push(Playground.invariant_json("${entity.id}:invariant${i}", "entity-invariant", entity.id, Playground.expr_text(entity.invariants[i].clone()), entity.source.line))
         }
     }
     for rule in ir.rules {
-        for i in 0..rule.reject_clauses.len() {
-            invariants.push(Playground.invariant_json(PlaygroundInvariant {
-                id: "${rule.id}:rejectInvariant${i}",
-                kind: "reject-constraint",
-                owner: rule.id.clone(),
-                expr: Playground.expr_text(rule.reject_clauses[i].clone()),
-                line: rule.source.line,
-            }))
-        }
+        invariants.append_move([Playground.invariant_json("${rule.id}:rejectInvariant${i}", "reject-constraint", rule.id, Playground.expr_text(rule.reject_clauses[i].clone()), rule.source.line) for i in 0..rule.reject_clauses.len()])
     }
     // violation trace with state detail
     let trace = Vec.new<JsonValue>()
@@ -595,22 +535,18 @@ priv fn Playground.verify_json(ir: SemanticIr, profile: FiniteProfile) -> str {
         violation_trace: Playground.path_to(violation_key, parent_keys, parent_actions),
         zero_transitions: edges == 0,
     }
-    let scenario_jsons = ScenarioGenerator.generate(ir, profile, report).map(|scenario| {
-        JsonValue.object([
+    let scenario_jsons = ScenarioGenerator.generate(ir, profile, report).map { scenario => JsonValue.object([
             Playground.json_str("id", scenario.id),
             Playground.json_str("kind", scenario.kind.as_str()),
             Playground.json_str("target", scenario.target),
             Playground.json_str("expectation", scenario.expectation),
-        ].to_vec())
-    })
+        ].to_vec()) }
     // profile echo
-    let bound_jsons = profile.domain_bounds.map(|bound| {
-        JsonValue.object([
+    let bound_jsons = profile.domain_bounds.map { bound => JsonValue.object([
             Playground.json_str("input", bound.input),
             JsonField.new("lo", .Int(bound.lo)),
             JsonField.new("hi", .Int(bound.hi)),
-        ].to_vec())
-    })
+        ].to_vec()) }
     let profile_json = JsonValue.object([
         Playground.json_str("profileId", profile.profile_id),
         Playground.json_u64("maxStates", profile.max_states),
@@ -704,15 +640,15 @@ priv fn Playground.state_brief(state: DomainState) -> JsonValue {
 
 priv fn Playground.step_json(ir: SemanticIr, events_text: str) -> str {
     let events = Vec.new<ConformanceEvent>()
-    for line in std.text.split(events_text, "\n") {
+    for line in events_text.split("\n") {
         if line.is_empty() { continue }
-        let parts = std.text.split(line, "|")
+        let parts = line.split("|")
         if parts.len() < 2 { continue }
         let names = Vec.new<str>()
         let values = Vec.new<i64>()
         if parts.len() > 2 {
-            for pair in std.text.split(parts[2], ",") {
-                if (try std.text.split_once(pair, "=")).ok() is .Some(kv) {
+            for pair in parts[2].split(",") {
+                if (try pair.split_once("=")).ok() is .Some(kv) {
                     if !kv.after.contains("=") {
                         names.push(kv.before.clone())
                         values.push(std.text.parse_i64(kv.after) ?? 0)
@@ -779,10 +715,7 @@ priv fn Playground.step_json(ir: SemanticIr, events_text: str) -> str {
             _ => "unsupported",
         }
         lines.push("step ${i} outcome=${tag} state=${FiniteExploration.encode_state(state)}")
-        let inputs = Vec.new<JsonField>()
-        for j in 0..ev.input_names.len() {
-            if j < ev.input_values.len() { inputs.push(JsonField.new(ev.input_names[j].clone(), .Int(ev.input_values[j]))) }
-        }
+        let inputs = [JsonField.new(ev.input_names[j].clone(), .Int(ev.input_values[j])) for j in 0..ev.input_names.len() if j < ev.input_values.len()]
         trace.push(JsonValue.object([
             Playground.json_u64("step", i),
             Playground.json_str("trigger", ev.trigger),
@@ -798,7 +731,7 @@ priv fn Playground.step_json(ir: SemanticIr, events_text: str) -> str {
             JsonField.new("afterState", Playground.state_brief(state)),
         ].to_vec()))
     }
-    let joined = std.text.join(lines.map(|line| "${line}\n"), "")
+    let joined = std.text.join(lines.map { line => "${line}\n" }, "")
     let final_inv = Interpreter.check_invariants(ir, state)
     let final_violation = ""
     let final_message = ""
@@ -811,8 +744,8 @@ priv fn Playground.step_json(ir: SemanticIr, events_text: str) -> str {
         JsonField.new("lifecycles", Playground.lifecycles_json(state)),
         JsonField.new("values", Playground.values_json(state)),
         Playground.json_bool("invariantOk", final_inv is .None),
-        if final_violation.is_empty() { JsonField.new("violation", .Null) } else { JsonField.new("violation", .Str(final_violation.clone())) },
-        if final_message.is_empty() { JsonField.new("violationMessage", .Null) } else { JsonField.new("violationMessage", .Str(final_message.clone())) },
+        Playground.json_nonempty("violation", final_violation),
+        Playground.json_nonempty("violationMessage", final_message),
     ].to_vec())
     let available = Vec.new<JsonValue>()
     for flow in ir.flows {
@@ -820,17 +753,11 @@ priv fn Playground.step_json(ir: SemanticIr, events_text: str) -> str {
             .Some(existing) => existing.clone(),
             .None => flow.initial_state.clone(),
         }
-        for transition in flow.transitions {
-            if transition.from_state == current {
-                available.push(Playground.transition_ref_json(flow.name, transition))
-            }
-        }
+        available.append_move([Playground.transition_ref_json(flow.name, transition) for transition in flow.transitions if transition.from_state == current])
     }
     let all = Vec.new<JsonValue>()
     for flow in ir.flows {
-        for transition in flow.transitions {
-            all.push(Playground.transition_ref_json(flow.name, transition))
-        }
+        all.append_move([Playground.transition_ref_json(flow.name, transition) for transition in flow.transitions])
     }
     let numeric = Playground.discover_int_inputs(ir)
     JsonValue.object([
@@ -855,7 +782,7 @@ priv fn Playground.step_json(ir: SemanticIr, events_text: str) -> str {
 /// events are `trigger|role|k=v,...`. Output is single-line canonical JSON —
 /// identical on native and WASM.
 pub fn Playground.handle(input: str) -> str {
-    let first_line = (try std.text.split_once(input, "\n")).ok()
+    let first_line = (try input.split_once("\n")).ok()
     if first_line is .None {
         // no newline at all: treat the whole input as a method with empty model
         if input == "parse" || input == "verify" || input == "explain" || input == "preview" || input == "step" {
@@ -869,7 +796,7 @@ pub fn Playground.handle(input: str) -> str {
     let rest = if first_line is .Some(parts) { parts.after.clone() } else { "" }
     let marker = "--model--\n"
     if method == "step" {
-        if (try std.text.split_once(rest, marker)).ok() is .Some(halves) {
+        if (try rest.split_once(marker)).ok() is .Some(halves) {
             let lowering = Playground.lower_and_validate(halves.after)
             return Playground.step_json(lowering.ir, halves.before)
         }
@@ -879,7 +806,7 @@ pub fn Playground.handle(input: str) -> str {
     if method == "verify" {
         let opts_text = ""
         let model_text = rest.clone()
-        if (try std.text.split_once(rest, marker)).ok() is .Some(halves) {
+        if (try rest.split_once(marker)).ok() is .Some(halves) {
             opts_text = halves.before
             model_text = halves.after
         }

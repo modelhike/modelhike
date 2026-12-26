@@ -1,51 +1,30 @@
 namespace modelhike
 
-@derive(Copy, Eq, Ord, Hash, Show, std.Json)
+@derive(Copy, Eq, Ord, Hash, Show, std.Json, std.Name, std.FromName)
 pub enum ApiType {
     Create,
     List,
-    GetById,
+    @std.Name(text: "get-by-id") GetById,
     Update,
     Delete,
-    CustomList,
-    CustomGet,
-    CustomLogic,
-    PushData,
-    PushDataList,
+    @std.Name(text: "custom-list") CustomList,
+    @std.Name(text: "custom-get") CustomGet,
+    @std.Name(text: "custom-logic") CustomLogic,
+    @std.Name(text: "push-data") PushData,
+    @std.Name(text: "push-datalist") PushDataList,
     Unknown,
 }
 
 pub fn ApiType.parse(name0: str) -> ApiType {
-    let name = std.text.lower(std.text.trim(name0))
-    match name {
-        "create" => .Create,
-        "list" => .List,
-        "get-by-id" | "get" => .GetById,
-        "update" => .Update,
-        "delete" => .Delete,
-        "custom-list" => .CustomList,
-        "custom-get" => .CustomGet,
-        "custom-logic" => .CustomLogic,
-        "subscribe" | "push-data" => .PushData,
-        "subscribe-list" | "push-datalist" => .PushDataList,
-        _ => .Unknown,
-    }
+    let name = name0.trim().lower()
+    if name == "get" { return .GetById }
+    if name == "subscribe" { return .PushData }
+    if name == "subscribe-list" { return .PushDataList }
+    ApiType.from_name(name) ?? .Unknown
 }
 
 pub fn ApiType.as_str(t: ApiType) -> str {
-    match t {
-        .Create => "create",
-        .List => "list",
-        .GetById => "get-by-id",
-        .Update => "update",
-        .Delete => "delete",
-        .CustomList => "custom-list",
-        .CustomGet => "custom-get",
-        .CustomLogic => "custom-logic",
-        .PushData => "push-data",
-        .PushDataList => "push-datalist",
-        .Unknown => "unknown",
-    }
+    t.name()
 }
 
 @derive(Eq, Show)
@@ -57,20 +36,20 @@ pub struct ApiQueryParam {
 @derive(Eq, Show)
 pub struct Api {
     pub api_type: ApiType,
-    pub name: str,
+    pub name: str = "",
     /// Initial generated name stored in `givenname` (the
     /// name before hydrate rewrites `name` for custom list/logic APIs).
-    pub givenname: str,
-    pub route_prefix: Option<str>,
-    pub path: str,
-    pub base_url: str,
-    pub version: i64,
-    pub query_params: Vec<ApiQueryParam>,
-    pub properties: Vec<str>,
-    pub condition_and: bool,
-    pub method: Option<MethodObject>,
-    pub annotations: Vec<Annotation>,
-    pub attributes: Vec<Attribute>,
+    pub givenname: str = "",
+    pub route_prefix: Option<str> = .None,
+    pub path: str = "",
+    pub base_url: str = "",
+    pub version: i64 = 1,
+    pub query_params: Vec<ApiQueryParam> = [],
+    pub properties: Vec<str> = [],
+    pub condition_and: bool = false,
+    pub method: Option<MethodObject> = .None,
+    pub annotations: Vec<Annotation> = [],
+    pub attributes: Vec<Attribute> = [],
     pub span: SourceSpan,
 }
 
@@ -79,16 +58,6 @@ pub fn Api.new(api_type: ApiType, name: str, move span: SourceSpan) -> Api {
         api_type,
         name: name.clone(),
         givenname: name.clone(),
-        route_prefix: .None,
-        path: "",
-        base_url: "",
-        version: 1,
-        query_params: Vec.new<ApiQueryParam>(),
-        properties: Vec.new<str>(),
-        condition_and: false,
-        method: .None,
-        annotations: Vec.new<Annotation>(),
-        attributes: Vec.new<Attribute>(),
         span,
     }
 }
@@ -107,9 +76,9 @@ pub fn Api.parse_standard_annotations_full(annotations: Vec<Annotation>, route_p
     let diagnostics = Vec.new<Diagnostic>()
     let suppress = false
     for annotation in annotations {
-        if std.text.lower(annotation.name) == "apis" {
+        if annotation.name.lower() == "apis" {
             for raw_value in annotation.values {
-                let v = std.text.lower(std.text.trim(raw_value))
+                let v = raw_value.trim().lower()
                 if v == "crud" {
                     for kind in [ApiType.Create, ApiType.Update, ApiType.Delete, ApiType.GetById, ApiType.List] {
                         let api = Api.new(kind, kind.as_str(), span.clone())
@@ -126,7 +95,7 @@ pub fn Api.parse_standard_annotations_full(annotations: Vec<Annotation>, route_p
                         out.push(api)
                     } else {
                         let message = if !annotation.raw_line.is_empty() { "invalid annotation: ${annotation.raw_line}" } else { "invalid annotation: @ apis:: ${raw_value}" }
-                        diagnostics.push(Diagnostic.new(.Error, .Some(DIAGNOSTIC_E615), message, .Some(annotation.span.clone()), Vec.new<DiagnosticSuggestion>()))
+                        diagnostics.push(Diagnostic.new(.Error, .Some(DIAGNOSTIC_E615), message, .Some(annotation.span.clone()), []))
                     }
                 }
             }
@@ -140,19 +109,19 @@ pub fn Api.parse_standard_annotations(annotations: Vec<Annotation>, move span: S
 }
 
 pub fn Api.parse_custom_line(line0: str, move span: SourceSpan) -> Option<Api> {
-    let original = std.text.trim(line0)
+    let original = line0.trim()
     if !original.starts_with("##") { return .None }
-    let line = std.text.trim(TextUtil.slice_from(original, 2))
+    let line = TextUtil.slice_from(original, 2).trim()
     let options = regex_builder.Options { case_insensitive: true }
     if (try ModelRegex.custom_list_api_with_condition().compile_with(options)).ok() is .Some(rx) {
         if rx.whole_match(line) is .Some(m) {
-            let prop1 = if m.group_owned(1, line) is .Some(v) { std.text.trim(v) } else { return .None }
-            let op = if m.group_owned(2, line) is .Some(v) { std.text.trim(v) } else { return .None }
-            let prop2 = if m.group_owned(3, line) is .Some(v) { std.text.trim(v) } else { return .None }
+            let prop1 = if m.group_owned(1, line) is .Some(v) { v.trim() } else { return .None }
+            let op = if m.group_owned(2, line) is .Some(v) { v.trim() } else { return .None }
+            let prop2 = if m.group_owned(3, line) is .Some(v) { v.trim() } else { return .None }
             let api = Api.new(.CustomList, "list by", move span)
             api.properties.push(prop1)
             api.properties.push(prop2)
-            api.condition_and = std.text.lower(op) == "and"
+            api.condition_and = op.lower() == "and"
             return .Some(api)
         }
     }
@@ -160,7 +129,7 @@ pub fn Api.parse_custom_line(line0: str, move span: SourceSpan) -> Option<Api> {
         if rx.whole_match(line) is .Some(m) {
             if m.group_owned(1, line) is .Some(prop) {
                 let api = Api.new(.CustomList, "list by", move span)
-                api.properties.push(std.text.trim(prop))
+                api.properties.push(prop.trim())
                 return .Some(api)
             }
         }

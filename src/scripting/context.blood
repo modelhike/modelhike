@@ -67,12 +67,12 @@ pub fn WorkingMemory.pop_snapshot(mut m: WorkingMemory) {
 }
 
 pub fn WorkingMemory.keys(m: WorkingMemory) -> Vec<str> {
-    if m.frames.is_empty() { return Vec.new<str>() }
+    if m.frames.is_empty() { return [] }
     m.frames[m.frames.len() - 1].keys()
 }
 
 priv fn WorkingMemory.split_first_dot(path: str) -> (str, Option<str>) {
-    if (try std.text.split_once(path, ".")).ok() is .Some(parts) {
+    if (try path.split_once(".")).ok() is .Some(parts) {
         (parts.before, .Some(parts.after))
     } else {
         (path.clone(), .None)
@@ -144,7 +144,7 @@ priv fn TemplateValue.remove_in_map(move root: TemplateValue, path: str) -> Temp
 
 pub fn WorkingMemory.get_path(m: WorkingMemory, path: str) -> Option<TemplateValue> {
     let (root, tail) = WorkingMemory.split_first_dot(path)
-    let current = m.get(root) ?? return .None
+    let current = m.get(root)?
     if tail is .Some(rest) {
         current.get_path(rest)
     } else {
@@ -156,7 +156,7 @@ pub fn TemplateValue.get_path(move value: TemplateValue, path: str) -> Option<Te
     let (head, tail) = WorkingMemory.split_first_dot(path)
     match move value {
         .Map(map) => {
-            let next = map.get_cloned(head) ?? return .None
+            let next = map.get_cloned(head)?
             if tail is .Some(rest) { next.get_path(rest) } else { .Some(move next) }
         },
         _ => .None,
@@ -272,48 +272,31 @@ priv fn GenerationContext.set_path(mut ctx: GenerationContext, path: str, move v
 
 pub struct GenerationContext {
     pub memory: WorkingMemory,
-    pub functions: std.OrderedMap<str, TemplateFunctionDef>,
-    pub loaded_symbols: Vec<str>,
-    pub active_blueprint: Option<str>,
-    pub blueprint_assets: std.OrderedMap<str, EmbeddedAsset>,
-    pub object_values: std.OrderedMap<str, TemplateValue>,
-    pub output_folder_stack: Vec<str>,
-    pub artifacts: Vec<GeneratedArtifact>,
-    pub diagnostics: Vec<str>,
-    pub logs: Vec<str>,
-    pub spaceless: bool,
-    pub stop: bool,
-    pub stop_file: bool,
+    pub functions: std.OrderedMap<str, TemplateFunctionDef> = std.OrderedMap.new(),
+    pub loaded_symbols: Vec<str> = [],
+    pub active_blueprint: Option<str> = .None,
+    pub blueprint_assets: std.OrderedMap<str, EmbeddedAsset> = std.OrderedMap.new(),
+    pub object_values: std.OrderedMap<str, TemplateValue> = std.OrderedMap.new(),
+    pub output_folder_stack: Vec<str> = [],
+    pub artifacts: Vec<GeneratedArtifact> = [],
+    pub diagnostics: Vec<str> = [],
+    pub logs: Vec<str> = [],
+    pub spaceless: bool = false,
+    pub stop: bool = false,
+    pub stop_file: bool = false,
     /// Hard-abort flag mirroring template errors: set by
     /// unrecognized statements and missing `import-file` targets. Stops every
     /// enclosing script/template loop and suppresses remaining output.
-    pub aborted: bool,
-    pub dry_run: bool,
-    pub shell_enabled: bool,
-    pub shell_commands: Vec<PendingShellCommand>,
-    pub warnings: Vec<Diagnostic>,
+    pub aborted: bool = false,
+    pub dry_run: bool = false,
+    pub shell_enabled: bool = false,
+    pub shell_commands: Vec<PendingShellCommand> = [],
+    pub warnings: Vec<Diagnostic> = [],
 }
 
 pub fn GenerationContext.new() -> GenerationContext {
     GenerationContext {
         memory: WorkingMemory.new(),
-        functions: std.OrderedMap.new<str, TemplateFunctionDef>(),
-        loaded_symbols: Vec.new<str>(),
-        active_blueprint: .None,
-        blueprint_assets: std.OrderedMap.new<str, EmbeddedAsset>(),
-        object_values: std.OrderedMap.new<str, TemplateValue>(),
-        output_folder_stack: Vec.new<str>(),
-        artifacts: Vec.new<GeneratedArtifact>(),
-        diagnostics: Vec.new<str>(),
-        logs: Vec.new<str>(),
-        spaceless: false,
-        stop: false,
-        stop_file: false,
-        aborted: false,
-        dry_run: false,
-        shell_enabled: false,
-        shell_commands: Vec.new<PendingShellCommand>(),
-        warnings: Vec.new<Diagnostic>(),
     }
 }
 
@@ -358,7 +341,7 @@ pub fn GenerationContext.pop_output_folder(mut ctx: GenerationContext) {
 }
 
 pub fn GenerationContext.record_artifact(mut ctx: GenerationContext, move artifact: GeneratedArtifact) {
-    if ctx.artifacts.find_index(|existing| existing.path == artifact.path) is .Some(i) {
+    if (ctx.artifacts.find_index { existing => existing.path == artifact.path }) is .Some(i) {
         ctx.artifacts[i] = move artifact
         return
     }
@@ -378,7 +361,7 @@ pub fn GenerationContext.register_function(mut ctx: GenerationContext, move f: T
 
 pub fn GenerationContext.load_symbols(mut ctx: GenerationContext, symbols: Vec<str>) {
     for symbol in symbols {
-        let clean = std.text.trim(symbol)
+        let clean = symbol.trim()
         if !clean.is_empty() && !ctx.loaded_symbols.contains(clean) {
             ctx.loaded_symbols.push(clean)
         }

@@ -1,14 +1,6 @@
 namespace modelhike
 
 @derive(Copy, Eq, Show)
-pub enum TemplateScalar {
-    Null,
-    Bool(bool),
-    Int(i64),
-    Float(f64),
-}
-
-@derive(Copy, Eq, Show)
 pub struct LoopState {
     pub first: bool,
     pub last: bool,
@@ -16,19 +8,6 @@ pub struct LoopState {
 
 priv fn LoopState.new(first: bool, last: bool) -> LoopState {
     LoopState { first, last }
-}
-
-@derive(Eq, Show)
-pub enum FlatLogicLineKind {
-    Statement(str),
-    Close,
-}
-
-pub fn FlatLogicLineKind.keyword(k: FlatLogicLineKind) -> str {
-    match k {
-        .Statement(s) => s.clone(),
-        .Close => "close",
-    }
 }
 
 @derive(Copy, Eq, Show)
@@ -40,30 +19,30 @@ pub enum FlatLogicLineType {
 
 @derive(Show)
 pub struct FlatLogicLineData {
-    pub kind: str,
-    pub expression: str,
+    pub kind: str = "",
+    pub expression: str = "",
     pub depth: u64,
     pub line_type: FlatLogicLineType,
-    pub condition: str,
-    pub for_item: str,
-    pub for_collection: str,
-    pub assign_lhs: str,
-    pub assign_rhs: str,
-    pub call_expression: str,
-    pub catch_variable: str,
-    pub catch_type: str,
-    pub switch_subject: str,
-    pub case_value: str,
-    pub let_name: str,
-    pub lambda_param: str,
-    pub lambda_body: str,
-    pub reduce_accumulator: str,
-    pub reduce_item: str,
-    pub reduce_expression: str,
-    pub reduce_initial: str,
-    pub closing_kind: str,
-    pub parent_kind: str,
-    pub merged_db_raw_result_let_name: str,
+    pub condition: str = "",
+    pub for_item: str = "",
+    pub for_collection: str = "",
+    pub assign_lhs: str = "",
+    pub assign_rhs: str = "",
+    pub call_expression: str = "",
+    pub catch_variable: str = "",
+    pub catch_type: str = "",
+    pub switch_subject: str = "",
+    pub case_value: str = "",
+    pub let_name: str = "",
+    pub lambda_param: str = "",
+    pub lambda_body: str = "",
+    pub reduce_accumulator: str = "",
+    pub reduce_item: str = "",
+    pub reduce_expression: str = "",
+    pub reduce_initial: str = "",
+    pub closing_kind: str = "",
+    pub parent_kind: str = "",
+    pub merged_db_raw_result_let_name: str = "",
     pub parent_depth: u64,
 }
 
@@ -73,26 +52,6 @@ pub fn FlatLogicLineData.new(kind: str, expression: str, depth: u64, line_type: 
         expression: expression.clone(),
         depth,
         line_type,
-        condition: "",
-        for_item: "",
-        for_collection: "",
-        assign_lhs: "",
-        assign_rhs: "",
-        call_expression: "",
-        catch_variable: "",
-        catch_type: "",
-        switch_subject: "",
-        case_value: "",
-        let_name: "",
-        lambda_param: "",
-        lambda_body: "",
-        reduce_accumulator: "",
-        reduce_item: "",
-        reduce_expression: "",
-        reduce_initial: "",
-        closing_kind: "",
-        parent_kind: "",
-        merged_db_raw_result_let_name: "",
         parent_depth: if depth == 0 { 0 } else { depth - 1 },
     }
 }
@@ -175,7 +134,7 @@ pub fn TemplateValue.to_display_str(v: TemplateValue) -> str {
         .Int(i) => "${i}",
         .Float(f) => TemplateValue.float_str(f),
         .Str(s) => s.clone(),
-        .List(items) => std.text.join(items.map(|item| item.to_display_str()), ", "),
+        .List(items) => std.text.join(items.map { item => item.to_display_str() }, ", "),
         .Map(_) => "[object]",
         .SystemRef(_) => "[system]",
         .ContainerRef(_) => "[container]",
@@ -223,7 +182,7 @@ pub fn TemplateValue.as_int(v: TemplateValue) -> Option<i64> {
         .Int(i) => .Some(i),
         .Float(f) => .Some(f.to_i64()),
         .Bool(b) => .Some(if b { 1 } else { 0 }),
-        .Str(s) => (try std.text.parse_i64(std.text.trim(s))).ok(),
+        .Str(s) => (try std.text.parse_i64(s.trim())).ok(),
         _ => .None,
     }
 }
@@ -232,7 +191,7 @@ pub fn TemplateValue.as_float(v: TemplateValue) -> Option<f64> {
     match v {
         .Int(i) => .Some(i.to_f64()),
         .Float(f) => .Some(f),
-        .Str(s) => (try std.num.parse_f64(std.text.trim(s))).ok(),
+        .Str(s) => (try std.num.parse_f64(s.trim())).ok(),
         _ => .None,
     }
 }
@@ -241,7 +200,7 @@ pub fn TemplateValue.as_bool(v: TemplateValue) -> Option<bool> {
     match v {
         .Bool(b) => .Some(b),
         .Str(s) => {
-            let lower = std.text.lower(std.text.trim(s))
+            let lower = s.trim().lower()
             if lower == "true" || lower == "yes" || lower == "1" { .Some(true) } else if lower == "false" || lower == "no" || lower == "0" || lower.is_empty() { .Some(false) } else { .None }
         },
         _ => .None,
@@ -252,7 +211,7 @@ pub fn TemplateValue.equals(v: TemplateValue, other: TemplateValue) -> bool {
     match v {
         .Null => other is .Null,
         .Bool(a) => match other { .Bool(b) => a == b, _ => false },
-        .Int(a) => match other { .Int(b) => a == b, .Float(b) => a.to_f64() == b, .Str(s) => if (try std.text.parse_i64(std.text.trim(s))).ok() is .Some(b) { a == b } else { false }, _ => false },
+        .Int(a) => match other { .Int(b) => a == b, .Float(b) => a.to_f64() == b, .Str(s) => if (try std.text.parse_i64(s.trim())).ok() is .Some(b) { a == b } else { false }, _ => false },
         .Float(a) => match other { .Float(b) => a == b, .Int(b) => a == b.to_f64(), _ => false },
         .Str(a) => match other { .Str(b) => a == b, _ => false },
         .List(a) => match other {
@@ -269,10 +228,6 @@ pub fn TemplateValue.equals(v: TemplateValue, other: TemplateValue) -> bool {
         .MockData => other is .MockData,
         _ => false,
     }
-}
-
-pub fn TemplateValue.is_nullish(v: TemplateValue) -> bool {
-    v is .Null
 }
 
 pub fn TemplateValue.str(s: str) -> TemplateValue {
@@ -293,8 +248,14 @@ pub fn TemplateValue.list(move items: Vec<TemplateValue>) -> TemplateValue {
 
 /// Converts plain strings into a template list without requiring callers to
 /// repeat the `.Str` wrapping loop.
+pub fn TemplateValue.record(move fields: Vec<(str, TemplateValue)>) -> TemplateValue {
+    let map = std.OrderedMap.new<str, TemplateValue>()
+    for (key, value) in move fields { map.insert(move key, move value) }
+    .Map(move map)
+}
+
 pub fn TemplateValue.str_list(move values: Vec<str>) -> TemplateValue {
-    .List(values.map(|value| .Str(value.clone())))
+    .List(values.map { value => .Str(value.clone()) })
 }
 
 pub fn TemplateValue.map() -> TemplateValue {

@@ -121,6 +121,7 @@ test "all soupy statement regexes whole-match representative valid lines" {
     assert RegexUtil.whole_match(TemplateRegex.copy_file_stmt(), "copy-file \"a\" as \"b\"") is .Some(_)
     assert RegexUtil.whole_match(TemplateRegex.fill_and_copy_file_stmt(), "fill-and-copy-file \"a\" to \"b\"") is .Some(_)
     assert RegexUtil.whole_match(TemplateRegex.fill_and_copy_file_stmt(), "fill-and-copy-file \"a\" ") is .Some(_)
+    assert RegexUtil.whole_match(TemplateRegex.fill_and_copy_file_stmt(), "fill-and-copy-file \"a\"") is .Some(_)
     assert RegexUtil.whole_match(TemplateRegex.render_file_stmt(), "render-file \"a\" as \"b\"") is .Some(_)
     assert RegexUtil.whole_match(TemplateRegex.import_file_stmt(), "import-file \"a\"") is .Some(_)
     assert RegexUtil.whole_match(TemplateRegex.copy_folder_stmt(), "copy-folder \"a\" to \"b\"") is .Some(_)

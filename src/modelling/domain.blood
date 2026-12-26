@@ -21,31 +21,31 @@ pub enum Multiplicity {
 
 @derive(Eq, Show)
 pub struct Property {
-    pub givenname: str,
-    pub name: str,
+    pub givenname: str = "",
+    pub name: str = "",
     pub type_info: TypeInfo,
     pub required: PropertyRequired,
     pub array_multiplicity: Multiplicity,
-    pub is_unique: bool,
-    pub is_object_id: bool,
-    pub is_searchable: bool,
-    pub default_value: Option<str>,
-    pub valid_value_set: Vec<str>,
-    pub constraints: Vec<ConstraintItem>,
-    pub applied_constraints: Vec<str>,
-    pub applied_default_expression: Option<str>,
-    pub attributes: Vec<Attribute>,
-    pub technical_implications: Vec<str>,
-    pub tags: Vec<Tag>,
-    pub description: Option<str>,
-    pub raw_line: str,
+    pub is_unique: bool = false,
+    pub is_object_id: bool = false,
+    pub is_searchable: bool = false,
+    pub default_value: Option<str> = .None,
+    pub valid_value_set: Vec<str> = [],
+    pub constraints: Vec<ConstraintItem> = [],
+    pub applied_constraints: Vec<str> = [],
+    pub applied_default_expression: Option<str> = .None,
+    pub attributes: Vec<Attribute> = [],
+    pub technical_implications: Vec<str> = [],
+    pub tags: Vec<Tag> = [],
+    pub description: Option<str> = .None,
+    pub raw_line: str = "",
     pub span: SourceSpan,
 }
 
 priv fn DomainParser.parse_multiplicity(raw: str) -> Multiplicity {
-    let t = std.text.trim(raw)
+    let t = raw.trim()
     if t == "*" { return .NoBounds }
-    let parts = std.text.split(t, "..")
+    let parts = t.split("..")
     if parts.len() == 2 {
         let lower = std.text.parse_u64(parts[0]) ?? 0
         if parts[1] == "*" { return .LowerBound(lower) }
@@ -57,24 +57,11 @@ priv fn DomainParser.parse_multiplicity(raw: str) -> Multiplicity {
 
 pub fn Property.new(givenname: str, move span: SourceSpan) -> Property {
     Property {
-        givenname: std.text.trim(givenname),
+        givenname: givenname.trim(),
         name: ParserUtil.normalize_for_variable_name(givenname),
         type_info: TypeInfo.unknown(),
         required: .Optional,
         array_multiplicity: .NoBounds,
-        is_unique: false,
-        is_object_id: false,
-        is_searchable: false,
-        default_value: .None,
-        valid_value_set: Vec.new<str>(),
-        constraints: Vec.new<ConstraintItem>(),
-        applied_constraints: Vec.new<str>(),
-        applied_default_expression: .None,
-        attributes: Vec.new<Attribute>(),
-        technical_implications: Vec.new<str>(),
-        tags: Vec.new<Tag>(),
-        description: .None,
-        raw_line: "",
         span,
     }
 }
@@ -84,28 +71,12 @@ pub fn Property.can_parse_first_word(first_word: str) -> bool {
 }
 
 pub fn Property.parse_line(line: str, move span: SourceSpan) -> Option<Property> {
-    let original = std.text.trim(line)
+    let original = line.trim()
     let first = ParserUtil.first_word(original)
     if !Property.can_parse_first_word(first) { return .None }
     let body0 = ParserUtil.drop_first_word(original)
     let (body, inline_desc) = ParserUtil.extract_inline_description(body0)
-    let found = try {
-        let rx = ModelRegex.property_capturing().compile()?
-        rx.whole_match(body)
-    } catch {
-        regex_builder.BuildError.Refused { .. } => .None,
-        regex_builder.BuildError.InvalidRepeat { .. } => .None,
-        regex_builder.BuildError.InvalidRange { .. } => .None,
-        regex_builder.BuildError.InvalidScalar { .. } => .None,
-        regex_builder.BuildError.EmptyChoice => .None,
-        regex_builder.BuildError.EmptyClass => .None,
-        regex_builder.BuildError.InvalidGroupName { .. } => .None,
-        regex_builder.BuildError.InvalidBackref { .. } => .None,
-        regex_builder.BuildError.InvalidFlags { .. } => .None,
-        regex_builder.BuildError.InvalidProperty { .. } => .None,
-        regex_builder.BuildError.IncompatibleEngine { .. } => .None,
-        regex_builder.BuildError.MatchLimitExceeded => .None,
-    }
+    let found = RegexUtil.whole_match(ModelRegex.property_capturing(), body)
     if found is .Some(m) {
         let given = if m.group_owned(1, body) is .Some(v) { v } else { return .None }
         let type_name = if m.group_owned(2, body) is .Some(v) { v } else { return .None }
@@ -117,9 +88,9 @@ pub fn Property.parse_line(line: str, move span: SourceSpan) -> Option<Property>
             prop.array_multiplicity = DomainParser.parse_multiplicity(mult)
         }
         if m.group_owned(4, body) is .Some(default_value) {
-            let d = std.text.trim(default_value)
+            let d = default_value.trim()
             if d.starts_with("@") && !d.contains("::") {
-                prop.applied_default_expression = .Some((try std.text.strip_prefix(d, "@")).ok() ?? "")
+                prop.applied_default_expression = .Some((try d.strip_prefix("@")).ok() ?? "")
             } else {
                 prop.default_value = .Some(d)
             }
@@ -145,47 +116,27 @@ pub fn Property.parse_line(line: str, move span: SourceSpan) -> Option<Property>
 
 @derive(Eq, Show)
 pub struct DerivedProperty {
-    pub givenname: str,
-    pub name: str,
-    pub attributes: Vec<Attribute>,
-    pub technical_implications: Vec<str>,
-    pub tags: Vec<Tag>,
-    pub description: Option<str>,
-    pub raw_line: str,
+    pub givenname: str = "",
+    pub name: str = "",
+    pub attributes: Vec<Attribute> = [],
+    pub technical_implications: Vec<str> = [],
+    pub tags: Vec<Tag> = [],
+    pub description: Option<str> = .None,
+    pub raw_line: str = "",
     pub span: SourceSpan,
 }
 
 pub fn DerivedProperty.parse_line(line: str, move span: SourceSpan) -> Option<DerivedProperty> {
-    let original = std.text.trim(line)
+    let original = line.trim()
     if ParserUtil.first_word(original) != "." { return .None }
     let body0 = ParserUtil.drop_first_word(original)
     let (body, inline_desc) = ParserUtil.extract_inline_description(body0)
-    let found = try {
-        let rx = ModelRegex.derived_property_capturing().compile()?
-        rx.whole_match(body)
-    } catch {
-        regex_builder.BuildError.Refused { .. } => .None,
-        regex_builder.BuildError.InvalidRepeat { .. } => .None,
-        regex_builder.BuildError.InvalidRange { .. } => .None,
-        regex_builder.BuildError.InvalidScalar { .. } => .None,
-        regex_builder.BuildError.EmptyChoice => .None,
-        regex_builder.BuildError.EmptyClass => .None,
-        regex_builder.BuildError.InvalidGroupName { .. } => .None,
-        regex_builder.BuildError.InvalidBackref { .. } => .None,
-        regex_builder.BuildError.InvalidFlags { .. } => .None,
-        regex_builder.BuildError.InvalidProperty { .. } => .None,
-        regex_builder.BuildError.IncompatibleEngine { .. } => .None,
-        regex_builder.BuildError.MatchLimitExceeded => .None,
-    }
+    let found = RegexUtil.whole_match(ModelRegex.derived_property_capturing(), body)
     if found is .Some(m) {
         if m.group_owned(1, body) is .Some(given) {
             let item = DerivedProperty {
-                givenname: std.text.trim(given),
+                givenname: given.trim(),
                 name: ParserUtil.normalize_for_variable_name(given),
-                attributes: Vec.new<Attribute>(),
-                technical_implications: Vec.new<str>(),
-                tags: Vec.new<Tag>(),
-                description: .None,
                 raw_line: original.clone(),
                 span,
             }
@@ -202,32 +153,24 @@ pub fn DerivedProperty.parse_line(line: str, move span: SourceSpan) -> Option<De
 @derive(Eq, Show)
 pub struct ParameterMetadata {
     pub required: PropertyRequired,
-    pub is_output: bool,
-    pub default_value: Option<str>,
-    pub description: Option<str>,
-    pub constraints: Vec<ConstraintItem>,
-    pub attributes: Vec<Attribute>,
-    pub valid_value_set: Vec<str>,
-    pub tags: Vec<Tag>,
-    pub technical_implications: Vec<str>,
+    pub is_output: bool = false,
+    pub default_value: Option<str> = .None,
+    pub description: Option<str> = .None,
+    pub constraints: Vec<ConstraintItem> = [],
+    pub attributes: Vec<Attribute> = [],
+    pub valid_value_set: Vec<str> = [],
+    pub tags: Vec<Tag> = [],
+    pub technical_implications: Vec<str> = [],
 }
 
 pub fn ParameterMetadata.input() -> ParameterMetadata {
     ParameterMetadata {
         required: .Optional,
-        is_output: false,
-        default_value: .None,
-        description: .None,
-        constraints: Vec.new<ConstraintItem>(),
-        attributes: Vec.new<Attribute>(),
-        valid_value_set: Vec.new<str>(),
-        tags: Vec.new<Tag>(),
-        technical_implications: Vec.new<str>(),
     }
 }
 
 pub fn ParameterMetadata.parse_metadata_line(line0: str, move span: SourceSpan) -> Option<ParameterMetadata> {
-    let line = std.text.trim(line0)
+    let line = line0.trim()
     let token = ParserUtil.first_word(line)
     if !ParserUtil.is_parameter_metadata_marker_token(token) { return .None }
     let parse_line = if token == "-->" {
@@ -255,7 +198,7 @@ pub fn ParameterMetadata.parse_metadata_line(line0: str, move span: SourceSpan) 
             metadata.is_output = true
         }
         for tag in metadata.tags {
-            if std.text.lower(tag.name) == "output" { metadata.is_output = true }
+            if tag.name.lower() == "output" { metadata.is_output = true }
         }
         return .Some(metadata)
     }
@@ -270,51 +213,51 @@ pub struct MethodParam {
 }
 
 pub fn MethodParam.new(name: str, type_text: str, move metadata: ParameterMetadata) -> MethodParam {
-    MethodParam { name: std.text.trim(name), type_info: TypeInfo.parse(type_text), metadata }
+    MethodParam { name: name.trim(), type_info: TypeInfo.parse(type_text), metadata }
 }
 
 @derive(Eq, Show)
 pub struct MethodObject {
-    pub givenname: str,
-    pub name: str,
-    pub params: Vec<MethodParam>,
+    pub givenname: str = "",
+    pub name: str = "",
+    pub params: Vec<MethodParam> = [],
     pub return_type: TypeInfo,
-    pub attributes: Vec<Attribute>,
-    pub technical_implications: Vec<str>,
-    pub tags: Vec<Tag>,
-    pub description: Option<str>,
-    pub logic: Option<CodeLogic>,
-    pub raw_line: str,
+    pub attributes: Vec<Attribute> = [],
+    pub technical_implications: Vec<str> = [],
+    pub tags: Vec<Tag> = [],
+    pub description: Option<str> = .None,
+    pub logic: Option<CodeLogic> = .None,
+    pub raw_line: str = "",
     pub span: SourceSpan,
 }
 
 priv fn DomainParser.split_once_byte(s: str, wanted: u8) -> Option<(str, str)> {
     let delimiter = if wanted == ':' { ":" } else if wanted == '=' { "=" } else { return .None }
-    if (try std.text.split_once(s, delimiter)).ok() is .Some(parts) {
+    if (try s.split_once(delimiter)).ok() is .Some(parts) {
         return .Some((parts.before, parts.after))
     }
     .None
 }
 
 pub fn MethodParam.parse_segment(segment: str) -> Option<MethodParam> {
-    let s0 = std.text.trim(segment)
+    let s0 = segment.trim()
     if s0.is_empty() { return .None }
     let metadata = ParameterMetadata.input()
     let s = s0.clone()
     if s.starts_with("<-->") {
         metadata.required = .Mandatory
         metadata.is_output = true
-        s = std.text.trim((try std.text.strip_prefix(s, "<-->")).ok() ?? "")
+        s = ((try s.strip_prefix("<-->")).ok() ?? "").trim()
     } else if s.starts_with("-->") {
         metadata.is_output = true
-        s = std.text.trim((try std.text.strip_prefix(s, "-->")).ok() ?? "")
+        s = ((try s.strip_prefix("-->")).ok() ?? "").trim()
     }
     if DomainParser.split_once_byte(s, ':') is .Some((name, remainder)) {
         let (type_part, default_part) = ParserUtil.extract_inline_description(remainder)
         metadata.description = default_part.clone()
-        let type_text = std.text.trim(type_part)
+        let type_text = type_part.trim()
         if DomainParser.split_once_byte(type_text, '=') is .Some((typ, default)) {
-            metadata.default_value = .Some(std.text.trim(default))
+            metadata.default_value = .Some(default.trim())
             return .Some(MethodParam.new(name, typ, move metadata))
         }
         return .Some(MethodParam.new(name, type_text, move metadata))
@@ -325,89 +268,33 @@ pub fn MethodParam.parse_segment(segment: str) -> Option<MethodParam> {
 pub fn MethodObject.parse_signature(signature0: str, move span: SourceSpan) -> Option<MethodObject> {
     let (signature1, inline_desc) = ParserUtil.extract_inline_description(signature0)
     let signature = if signature1.starts_with("~") {
-        std.text.trim((try std.text.strip_prefix(signature1, "~")).ok() ?? "")
+        ((try signature1.strip_prefix("~")).ok() ?? "").trim()
     } else { signature1 }
-    let found = try {
-        let rx = ModelRegex.method_capturing().compile()?
-        rx.whole_match(signature)
-    } catch {
-        regex_builder.BuildError.Refused { .. } => .None,
-        regex_builder.BuildError.InvalidRepeat { .. } => .None,
-        regex_builder.BuildError.InvalidRange { .. } => .None,
-        regex_builder.BuildError.InvalidScalar { .. } => .None,
-        regex_builder.BuildError.EmptyChoice => .None,
-        regex_builder.BuildError.EmptyClass => .None,
-        regex_builder.BuildError.InvalidGroupName { .. } => .None,
-        regex_builder.BuildError.InvalidBackref { .. } => .None,
-        regex_builder.BuildError.InvalidFlags { .. } => .None,
-        regex_builder.BuildError.InvalidProperty { .. } => .None,
-        regex_builder.BuildError.IncompatibleEngine { .. } => .None,
-        regex_builder.BuildError.MatchLimitExceeded => .None,
+    let found = RegexUtil.whole_match(ModelRegex.method_capturing(), signature)
+    let matched = if found is .Some(m) { m.group_owned(1, signature) is .Some(_) } else { false }
+    let shift: u64 = 1
+    if !matched {
+        found = RegexUtil.whole_match(ModelRegex.method_paramless_capturing(), signature)
+        shift = 0
     }
     if found is .Some(m) {
         if m.group_owned(1, signature) is .Some(given) {
             let method = MethodObject {
-                givenname: std.text.trim(given),
+                givenname: given.trim(),
                 name: ParserUtil.normalize_for_variable_name(given),
-                params: Vec.new<MethodParam>(),
                 return_type: TypeInfo.unknown(),
-                attributes: Vec.new<Attribute>(),
-                technical_implications: Vec.new<str>(),
-                tags: Vec.new<Tag>(),
-                description: .None,
-                logic: .None,
-                raw_line: std.text.trim(signature0),
+                raw_line: signature0.trim(),
                 span,
             }
-            if m.group_owned(2, signature) is .Some(arguments) {
+            if shift == 1 && m.group_owned(2, signature) is .Some(arguments) {
                 for segment in ParserUtil.split_top_level_commas(arguments) {
                     if MethodParam.parse_segment(segment) is .Some(param) { method.params.push(move param) }
                 }
             }
-            if m.group_owned(3, signature) is .Some(return_type) { method.return_type = TypeInfo.parse(return_type) }
-            if m.group_owned(4, signature) is .Some(attribute_text) { method.attributes = ParserUtil.parse_attributes(attribute_text) }
-            if m.group_owned(5, signature) is .Some(technical_text) { method.technical_implications = ParserUtil.parse_technical_implications(technical_text) }
-            if m.group_owned(6, signature) is .Some(tag_text) { method.tags = ParserUtil.parse_tags(tag_text) }
-            if inline_desc is .Some(desc) { method.description = .Some(desc) }
-            return .Some(method)
-        }
-    }
-    let found_paramless = try {
-        let rx = ModelRegex.method_paramless_capturing().compile()?
-        rx.whole_match(signature)
-    } catch {
-        regex_builder.BuildError.Refused { .. } => .None,
-        regex_builder.BuildError.InvalidRepeat { .. } => .None,
-        regex_builder.BuildError.InvalidRange { .. } => .None,
-        regex_builder.BuildError.InvalidScalar { .. } => .None,
-        regex_builder.BuildError.EmptyChoice => .None,
-        regex_builder.BuildError.EmptyClass => .None,
-        regex_builder.BuildError.InvalidGroupName { .. } => .None,
-        regex_builder.BuildError.InvalidBackref { .. } => .None,
-        regex_builder.BuildError.InvalidFlags { .. } => .None,
-        regex_builder.BuildError.InvalidProperty { .. } => .None,
-        regex_builder.BuildError.IncompatibleEngine { .. } => .None,
-        regex_builder.BuildError.MatchLimitExceeded => .None,
-    }
-    if found_paramless is .Some(m) {
-        if m.group_owned(1, signature) is .Some(given) {
-            let method = MethodObject {
-                givenname: std.text.trim(given),
-                name: ParserUtil.normalize_for_variable_name(given),
-                params: Vec.new<MethodParam>(),
-                return_type: TypeInfo.unknown(),
-                attributes: Vec.new<Attribute>(),
-                technical_implications: Vec.new<str>(),
-                tags: Vec.new<Tag>(),
-                description: .None,
-                logic: .None,
-                raw_line: std.text.trim(signature0),
-                span,
-            }
-            if m.group_owned(2, signature) is .Some(return_type) { method.return_type = TypeInfo.parse(return_type) }
-            if m.group_owned(3, signature) is .Some(attribute_text) { method.attributes = ParserUtil.parse_attributes(attribute_text) }
-            if m.group_owned(4, signature) is .Some(technical_text) { method.technical_implications = ParserUtil.parse_technical_implications(technical_text) }
-            if m.group_owned(5, signature) is .Some(tag_text) { method.tags = ParserUtil.parse_tags(tag_text) }
+            if m.group_owned(2 + shift, signature) is .Some(return_type) { method.return_type = TypeInfo.parse(return_type) }
+            if m.group_owned(3 + shift, signature) is .Some(attribute_text) { method.attributes = ParserUtil.parse_attributes(attribute_text) }
+            if m.group_owned(4 + shift, signature) is .Some(technical_text) { method.technical_implications = ParserUtil.parse_technical_implications(technical_text) }
+            if m.group_owned(5 + shift, signature) is .Some(tag_text) { method.tags = ParserUtil.parse_tags(tag_text) }
             if inline_desc is .Some(desc) { method.description = .Some(desc) }
             return .Some(method)
         }
@@ -441,48 +328,36 @@ pub fn MethodObject.can_parse(parser: LineParser) -> bool {
 }
 
 pub fn MethodObject.can_parse_line(line: str) -> bool {
-    MethodObject.parse_signature(std.text.trim(line), SourceSpan.empty()) is .Some(_)
+    MethodObject.parse_signature(line.trim(), SourceSpan.empty()) is .Some(_)
 }
 
 @derive(Show)
 pub struct DomainObject {
-    pub givenname: str,
-    pub name: str,
+    pub givenname: str = "",
+    pub name: str = "",
     pub artifact_kind: ArtifactKind,
-    pub mixins: Vec<str>,
-    pub properties: Vec<Property>,
-    pub methods: Vec<MethodObject>,
-    pub named_constraints: Vec<NamedConstraint>,
-    pub attributes: Vec<Attribute>,
-    pub technical_implications: Vec<str>,
-    pub tags: Vec<Tag>,
-    pub annotations: Vec<Annotation>,
+    pub mixins: Vec<str> = [],
+    pub properties: Vec<Property> = [],
+    pub methods: Vec<MethodObject> = [],
+    pub named_constraints: Vec<NamedConstraint> = [],
+    pub attributes: Vec<Attribute> = [],
+    pub technical_implications: Vec<str> = [],
+    pub tags: Vec<Tag> = [],
+    pub annotations: Vec<Annotation> = [],
     /// `@` lines that are not valid annotations — reports `E615
     /// invalid annotation: <line>` for these.
-    pub invalid_annotations: Vec<DslBodyLine>,
-    pub attached_sections: Vec<AttachedSection>,
-    pub apis: Vec<Api>,
-    pub description: Option<str>,
+    pub invalid_annotations: Vec<DslBodyLine> = [],
+    pub attached_sections: Vec<AttachedSection> = [],
+    pub apis: Vec<Api> = [],
+    pub description: Option<str> = .None,
     pub span: SourceSpan,
 }
 
 pub fn DomainObject.new(givenname: str, artifact_kind: ArtifactKind, move span: SourceSpan) -> DomainObject {
     DomainObject {
-        givenname: std.text.trim(givenname),
+        givenname: givenname.trim(),
         name: ParserUtil.normalize_for_variable_name(givenname),
         artifact_kind,
-        mixins: Vec.new<str>(),
-        properties: Vec.new<Property>(),
-        methods: Vec.new<MethodObject>(),
-        named_constraints: Vec.new<NamedConstraint>(),
-        attributes: Vec.new<Attribute>(),
-        technical_implications: Vec.new<str>(),
-        tags: Vec.new<Tag>(),
-        annotations: Vec.new<Annotation>(),
-        invalid_annotations: Vec.new<DslBodyLine>(),
-        attached_sections: Vec.new<AttachedSection>(),
-        apis: Vec.new<Api>(),
-        description: .None,
         span,
     }
 }
@@ -492,43 +367,31 @@ pub fn DomainObject.method_count(o: DomainObject) -> u64 { o.methods.len() }
 
 @derive(Show)
 pub struct DtoObject {
-    pub givenname: str,
-    pub name: str,
+    pub givenname: str = "",
+    pub name: str = "",
     pub artifact_kind: ArtifactKind,
-    pub mixins: Vec<str>,
-    pub properties: Vec<Property>,
-    pub apis: Vec<Api>,
-    pub derived_properties: Vec<DerivedProperty>,
-    pub methods: Vec<MethodObject>,
-    pub attributes: Vec<Attribute>,
-    pub technical_implications: Vec<str>,
-    pub tags: Vec<Tag>,
-    pub annotations: Vec<Annotation>,
+    pub mixins: Vec<str> = [],
+    pub properties: Vec<Property> = [],
+    pub apis: Vec<Api> = [],
+    pub derived_properties: Vec<DerivedProperty> = [],
+    pub methods: Vec<MethodObject> = [],
+    pub attributes: Vec<Attribute> = [],
+    pub technical_implications: Vec<str> = [],
+    pub tags: Vec<Tag> = [],
+    pub annotations: Vec<Annotation> = [],
     /// `@` lines that are not valid annotations — reports `E615
     /// invalid annotation: <line>` for these.
-    pub invalid_annotations: Vec<DslBodyLine>,
-    pub attached_sections: Vec<AttachedSection>,
-    pub description: Option<str>,
+    pub invalid_annotations: Vec<DslBodyLine> = [],
+    pub attached_sections: Vec<AttachedSection> = [],
+    pub description: Option<str> = .None,
     pub span: SourceSpan,
 }
 
 pub fn DtoObject.new(givenname: str, move span: SourceSpan) -> DtoObject {
     DtoObject {
-        givenname: std.text.trim(givenname),
+        givenname: givenname.trim(),
         name: ParserUtil.normalize_for_variable_name(givenname),
         artifact_kind: .Dto,
-        mixins: Vec.new<str>(),
-        properties: Vec.new<Property>(),
-        apis: Vec.new<Api>(),
-        derived_properties: Vec.new<DerivedProperty>(),
-        methods: Vec.new<MethodObject>(),
-        attributes: Vec.new<Attribute>(),
-        technical_implications: Vec.new<str>(),
-        tags: Vec.new<Tag>(),
-        annotations: Vec.new<Annotation>(),
-        invalid_annotations: Vec.new<DslBodyLine>(),
-        attached_sections: Vec.new<AttachedSection>(),
-        description: .None,
         span,
     }
 }
@@ -539,7 +402,7 @@ pub fn DomainObjectParser.can_parse(parser: LineParser) -> bool {
 
 pub fn DtoObjectParser.can_parse(parser: LineParser) -> bool {
     if parser.current_line().len() == 0 { return false }
-    let underline = std.text.trim(parser.lookahead_line(1))
+    let underline = parser.lookahead_line(1).trim()
     if underline.len() < 3 || !underline.starts_with("/") || !underline.ends_with("/") { return false }
     let bytes = std.bytes.of_str(underline)
     for i in 1..underline.len() - 1 {
@@ -563,8 +426,8 @@ pub fn MethodObject.apply_pending_metadata(mut method: MethodObject, move pendin
     }
 }
 
-priv fn DomainParser.tilde_fence(line: str) -> Option<str> {
-    let t = std.text.trim(line)
+pub fn DomainParser.tilde_fence(line: str) -> Option<str> {
+    let t = line.trim()
     if t.len() >= 3 && (LineParser.has_only(t, '`') || LineParser.has_only(t, '\'') || LineParser.has_only(t, '"')) { return .Some(t) }
     .None
 }
@@ -586,7 +449,7 @@ pub fn MethodObject.parse_from_parser(mut parser: LineParser) -> Option<MethodOb
                 parser.skip_lines(offset + 1)
                 let lines = Vec.new<str>()
                 while parser.lines_remaining() {
-                    if std.text.trim(parser.current_line()) == marker {
+                    if parser.current_line().trim() == marker {
                         parser.skip_line()
                         break
                     }
@@ -630,16 +493,8 @@ pub fn DomainObjectParser.parse(mut parser: LineParser) -> Option<DomainObject> 
     if !DomainObjectParser.can_parse(parser) { return .None }
     let span = parser.current_span(0)
     let (header, inline_desc) = ParserUtil.extract_inline_description(parser.current_line())
-    let object = if ParserUtil.parse_name_metadata(header) is .Some(meta) {
-        let o = DomainObject.new(meta.name, .Entity, move span)
-        o.attributes = meta.attributes.clone()
-        o.technical_implications = meta.technical_implications.clone()
-        o.tags = meta.tags.clone()
-        o
-    } else {
-        return .None
-    }
-    if inline_desc is .Some(desc) { object.description = .Some(desc) }
+    let meta = ParserUtil.parse_name_metadata(header)?
+    let object = DomainObject { attributes: meta.attributes.clone(), technical_implications: meta.technical_implications.clone(), tags: meta.tags.clone(), description: inline_desc, ..DomainObject.new(meta.name, .Entity, move span) }
     parser.skip_lines(2)
     let last_member_kind: u8 = 0
     while parser.lines_remaining() {
@@ -699,7 +554,7 @@ pub fn DomainObjectParser.parse(mut parser: LineParser) -> Option<DomainObject> 
             continue
         }
         if line.starts_with("--") && !LineParser.has_only(line, '-') {
-            let text = std.text.trim(ParserUtil.drop_first_word(line))
+            let text = ParserUtil.drop_first_word(line).trim()
             if last_member_kind == 1 && !object.properties.is_empty() {
                 let idx = object.properties.len() - 1
                 object.properties[idx].description = ParserUtil.joined_description(object.properties[idx].description, .Some(text))
@@ -721,16 +576,8 @@ pub fn DtoObjectParser.parse(mut parser: LineParser) -> Option<DtoObject> {
     if !DtoObjectParser.can_parse(parser) { return .None }
     let span = parser.current_span(0)
     let (header, inline_desc) = ParserUtil.extract_inline_description(parser.current_line())
-    let object = if ParserUtil.parse_name_metadata(header) is .Some(meta) {
-        let o = DtoObject.new(meta.name, move span)
-        o.attributes = meta.attributes.clone()
-        o.technical_implications = meta.technical_implications.clone()
-        o.tags = meta.tags.clone()
-        o
-    } else {
-        return .None
-    }
-    if inline_desc is .Some(desc) { object.description = .Some(desc) }
+    let meta = ParserUtil.parse_name_metadata(header)?
+    let object = DtoObject { attributes: meta.attributes.clone(), technical_implications: meta.technical_implications.clone(), tags: meta.tags.clone(), description: inline_desc, ..DtoObject.new(meta.name, move span) }
     parser.skip_lines(2)
     let last_member_kind: u8 = 0
     while parser.lines_remaining() {
@@ -784,7 +631,7 @@ pub fn DtoObjectParser.parse(mut parser: LineParser) -> Option<DtoObject> {
             continue
         }
         if line.starts_with("--") && !LineParser.has_only(line, '-') {
-            let text = std.text.trim(ParserUtil.drop_first_word(line))
+            let text = ParserUtil.drop_first_word(line).trim()
             if last_member_kind == 1 && !object.derived_properties.is_empty() {
                 let idx = object.derived_properties.len() - 1
                 object.derived_properties[idx].description = ParserUtil.joined_description(object.derived_properties[idx].description, .Some(text))

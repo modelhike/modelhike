@@ -4,50 +4,28 @@ namespace modelhike
 pub struct TemplateEngine {}
 
 priv fn TemplateEngine.strip_stmt_prefix(line0: str, template_mode: bool) -> str {
-    let line = std.text.trim(line0)
+    let line = line0.trim()
     if template_mode && line.starts_with(":") {
         let rest = if line.len() > 1 { TextUtil.slice(line, 1, line.len()) } else { "" }
-        return std.text.trim(rest)
+        return rest.trim()
     }
     line
 }
 
 priv fn TemplateEngine.is_stmt(line0: str, template_mode: bool) -> bool {
     if !template_mode { return true }
-    return std.text.trim(line0).starts_with(":")
+    return line0.trim().starts_with(":")
 }
 
 priv fn TemplateEngine.strip_comment(line: str) -> str {
     // Statement terminators in the official blueprints are often followed by
     // `// comments`. Quoted `//` is rare in statement tails; scan strings.
-    let bytes = std.bytes.of_str(line)
-    let quote: u8 = 0
-    for i in 0..line.len() {
-        let b = bytes[i]
-        if quote != 0u8 {
-            if b == quote { quote = 0 }
-        } else if b == '\'' || b == '"' { quote = b
-        } else if b == '/' && i + 1 < line.len() && bytes[i + 1] == '/' {
-            return std.text.trim(TextUtil.slice(line, 0, i))
-        }
-    }
-    std.text.trim(line)
+    TextUtil.slice(line, 0, TextUtil.find_unquoted(line) { i, _ => std.text.matches_at(line, i, "//") } ?? line.len()).trim()
 }
 
 /// Strips a trailing shell-style `#` comment outside quotes.
 priv fn TemplateEngine.strip_hash_comment(line: str) -> str {
-    let bytes = std.bytes.of_str(line)
-    let quote: u8 = 0
-    for i in 0..line.len() {
-        let b = bytes[i]
-        if quote != 0u8 {
-            if b == quote { quote = 0 }
-        } else if b == '\'' || b == '"' { quote = b
-        } else if b == '#' && (i == 0 || bytes[i - 1] == ' ' || bytes[i - 1] == '\t') {
-            return std.text.trim(TextUtil.slice(line, 0, i))
-        }
-    }
-    std.text.trim(line)
+    TextUtil.slice(line, 0, TextUtil.find_unquoted(line) { i, b => b == '#' && (i == 0 || line.byte(i - 1) == ' ' || line.byte(i - 1) == '\t') } ?? line.len()).trim()
 }
 
 priv fn TemplateEngine.keyword(line: str) -> str {
@@ -60,7 +38,7 @@ priv fn TemplateEngine.keyword(line: str) -> str {
 }
 
 priv fn TemplateEngine.nested_block_end_keyword(lines: Vec<str>, i: u64, template_mode: bool) -> str {
-    if template_mode && !std.text.trim(lines[i]).starts_with(":") { return "" }
+    if template_mode && !lines[i].trim().starts_with(":") { return "" }
     let raw = TemplateEngine.strip_stmt_prefix(lines[i], template_mode)
     let key = TemplateEngine.keyword(raw)
     if RegexUtil.whole_match(TemplateRegex.for_stmt(), raw) is .Some(_) || RegexUtil.whole_match(TemplateRegex.for_stmt_expression_extended(), raw) is .Some(_) { return "end-for" }
@@ -81,7 +59,7 @@ priv fn TemplateEngine.block_end(lines: Vec<str>, start: u64, end_keyword: str, 
     // A missing terminator silently absorbs the rest of the input.
     let i = start
     while i < lines.len() {
-        let is_stmt = if template_mode { std.text.trim(lines[i]).starts_with(":") } else { true }
+        let is_stmt = if template_mode { lines[i].trim().starts_with(":") } else { true }
         if is_stmt {
             let raw = TemplateEngine.strip_stmt_prefix(lines[i], template_mode)
             let key = TemplateEngine.keyword(raw)
@@ -99,19 +77,8 @@ priv fn TemplateEngine.block_end(lines: Vec<str>, start: u64, end_keyword: str, 
 }
 
 priv fn TemplateEngine.find_top(text: str, needle: str) -> Option<u64> {
-    let bytes = std.bytes.of_str(text)
-    let quote: u8 = 0
-    if needle.len() == 0 || text.len() < needle.len() { return .None }
-    for i in 0..(text.len() - needle.len() + 1) {
-        let b = bytes[i]
-        if quote != 0u8 {
-            if b == quote { quote = 0 }
-            continue
-        }
-        if b == '\'' || b == '"' { quote = b; continue }
-        if std.text.matches_at(text, i, needle) { return .Some(i) }
-    }
-    .None
+    if needle.len() == 0 { return .None }
+    TextUtil.find_unquoted(text) { i, _ => std.text.matches_at(text, i, needle) }
 }
 
 priv fn TemplateEngine.group(m: regex_builder.Match, line: str, idx: u64) -> str {
@@ -129,18 +96,18 @@ priv fn TemplateEngine.parse_for_statement(line: str) -> Option<(str, str)> {
 }
 
 priv fn TemplateEngine.parse_if_condition(line: str) -> Option<str> {
-    if RegexUtil.whole_match(TemplateRegex.if_stmt(), line) is .Some(m) { return .Some(std.text.trim(TemplateEngine.group(m, line, 1))) }
+    if RegexUtil.whole_match(TemplateRegex.if_stmt(), line) is .Some(m) { return .Some(TemplateEngine.group(m, line, 1).trim()) }
     .None
 }
 
 priv fn TemplateEngine.parse_else_if_condition(line: str) -> Option<str> {
-    if RegexUtil.whole_match(TemplateRegex.else_if_stmt(), line) is .Some(m) { return .Some(std.text.trim(TemplateEngine.group(m, line, 1))) }
+    if RegexUtil.whole_match(TemplateRegex.else_if_stmt(), line) is .Some(m) { return .Some(TemplateEngine.group(m, line, 1).trim()) }
     .None
 }
 
 priv fn TemplateEngine.parse_set_var_statement(line: str) -> Option<(str, str, str)> {
     if RegexUtil.whole_match(TemplateRegex.set_var_line_stmt(), line) is .Some(m) {
-        return .Some((TemplateEngine.group(m, line, 1), std.text.trim(TemplateEngine.group(m, line, 2)), std.text.trim(TemplateEngine.group(m, line, 3))))
+        return .Some((TemplateEngine.group(m, line, 1), TemplateEngine.group(m, line, 2).trim(), TemplateEngine.group(m, line, 3).trim()))
     }
     .None
 }
@@ -149,17 +116,17 @@ priv fn TemplateEngine.parse_set_str_line_statement(line: str) -> Option<(str, s
     // Prefer the mustache-aware regex superset; fall back to the
     // exact base pattern because the two differ for nested mustache pipes.
     if RegexUtil.whole_match(TemplateRegex.set_str_line_stmt_extended(), line) is .Some(m) {
-        return .Some((TemplateEngine.group(m, line, 1), std.text.trim(TemplateEngine.group(m, line, 2)), std.text.trim(TemplateEngine.group(m, line, 3))))
+        return .Some((TemplateEngine.group(m, line, 1), TemplateEngine.group(m, line, 2).trim(), TemplateEngine.group(m, line, 3).trim()))
     }
     if RegexUtil.whole_match(TemplateRegex.set_str_line_stmt(), line) is .Some(m) {
-        return .Some((TemplateEngine.group(m, line, 1), std.text.trim(TemplateEngine.group(m, line, 2)), std.text.trim(TemplateEngine.group(m, line, 3))))
+        return .Some((TemplateEngine.group(m, line, 1), TemplateEngine.group(m, line, 2).trim(), TemplateEngine.group(m, line, 3).trim()))
     }
     .None
 }
 
 priv fn TemplateEngine.parse_set_str_block_statement(line: str) -> Option<(str, str)> {
     if RegexUtil.whole_match(TemplateRegex.set_str_block_stmt(), line) is .Some(m) {
-        return .Some((TemplateEngine.group(m, line, 1), std.text.trim(TemplateEngine.group(m, line, 2))))
+        return .Some((TemplateEngine.group(m, line, 1), TemplateEngine.group(m, line, 2).trim()))
     }
     .None
 }
@@ -195,7 +162,7 @@ priv fn TemplateEngine.parse_anything_statement(line: str, kind: StatementKind) 
     } else {
         RegexUtil.whole_match(TemplateRegex.throw_error_stmt(), line)
     }
-    if found is .Some(m) { return .Some(std.text.trim(TemplateEngine.group(m, line, 1))) }
+    if found is .Some(m) { return .Some(TemplateEngine.group(m, line, 1).trim()) }
     .None
 }
 
@@ -219,7 +186,7 @@ priv fn TemplateEngine.render_folder_target(target_folder: str, rendered_rel: st
 }
 
 priv fn TemplateEngine.strip_leading_slash(path: str) -> str {
-    if path.starts_with("/") { (try std.text.strip_prefix(path, "/")).ok() ?? "" } else { path.clone() }
+    if path.starts_with("/") { (try path.strip_prefix("/")).ok() ?? "" } else { path.clone() }
 }
 
 priv fn TemplateEngine.render_folder_entry(path: str, rel: str, target_folder: str, asset: EmbeddedAsset, text: str, fm: FrontMatter, ms: ModelSpace, mut ctx: GenerationContext) {
@@ -241,12 +208,12 @@ priv fn TemplateEngine.join_path(dir: str, file: str) -> str {
 
 
 priv fn TemplateEngine.output_dir(path: str) -> str {
-    let trimmed = std.text.trim(path)
+    let trimmed = path.trim()
     if trimmed == "/" { "" } else { TemplateEngine.strip_leading_slash(trimmed) }
 }
 
 priv fn TemplateEngine.blueprint_folder_key(folder0: str) -> str {
-    let folder = std.text.trim(folder0)
+    let folder = folder0.trim()
     TemplateEngine.strip_leading_slash(folder)
 }
 
@@ -270,7 +237,7 @@ priv fn TemplateEngine.spaceless(text: str) -> str {
     for b in std.bytes.of_str(text) {
         if !(b == ' ' || b == '\t' || b == '\r' || b == '\n') { bytes.push_byte(b) }
     }
-    std.text.replace(bytes.to_str() ?? "", "🔥", " ")
+    (bytes.to_str() ?? "").replace("🔥", " ")
 }
 
 pub struct ContentLine {
@@ -321,7 +288,7 @@ pub fn TemplateEngine.render_inline_expressions(line: str, ms: ModelSpace, mut c
     }
     let result = out.finish()
     if !indent.is_empty() && result.contains("\n") {
-        let parts = std.text.split(result, "\n")
+        let parts = result.split("\n")
         let rebuilt = std.text.Builder.new()
         for pi in 0..parts.len() {
             if pi > 0 {
@@ -336,7 +303,7 @@ pub fn TemplateEngine.render_inline_expressions(line: str, ms: ModelSpace, mut c
 }
 
 priv fn TemplateEngine.eval_content_text(text0: str, ms: ModelSpace, mut ctx: GenerationContext) -> str {
-    let text = std.text.trim(text0)
+    let text = text0.trim()
     if text.starts_with("\"") || text.starts_with("'") { return TemplateEngine.eval_operand(text, ms, mut ctx) }
     TemplateEngine.render_inline_expressions(text, ms, mut ctx)
 }
@@ -345,7 +312,7 @@ priv fn TemplateEngine.eval_content_text(text0: str, ms: ModelSpace, mut ctx: Ge
 /// first; the positional/mixed form is an explicit Blood extension but still
 /// uses a regex function-invocation pattern for its shape.
 priv fn TemplateEngine.execute_call_statement(line0: str, ms: ModelSpace, mut ctx: GenerationContext) -> str {
-    let line = std.text.trim(line0)
+    let line = line0.trim()
     if RegexUtil.whole_match(TemplateRegex.function_call_stmt(), line) is .Some(m) {
         return TemplateEngine.execute_function_invocation(TemplateEngine.group(m, line, 1), TemplateEngine.group(m, line, 2), true, ms, mut ctx)
     }
@@ -397,7 +364,7 @@ priv fn TemplateEngine.execute_function_invocation(name: str, inner: str, named_
         // enumerate each `name : validValue` pair rather than splitting manually.
         for pair in TemplateExpressions.named_args(inner) {
             let (wanted, expr0) = pair
-            let expr = std.text.trim(expr0)
+            let expr = expr0.trim()
             let value = TemplateExpressions.evaluate(expr, ms, mut ctx)
             for pi in 0..f.params.len() {
                 if f.params[pi] == wanted { values[pi] = .Some(value.clone()) }
@@ -408,15 +375,15 @@ priv fn TemplateEngine.execute_function_invocation(name: str, inner: str, named_
         // they are not part of the named-argument regex grammar.
         let positional: u64 = 0
         for raw0 in TemplateEngine.positional_arg_items(inner) {
-            let raw_arg = std.text.trim(raw0)
+            let raw_arg = raw0.trim()
             if raw_arg.is_empty() { continue }
             let named_parts: Option<(str, str)> = if TemplateEngine.named_arg_parts(raw_arg) is .Some(regex_parts) {
                 .Some(regex_parts)
             } else if TemplateEngine.find_top(raw_arg, ":") is .Some(colon) {
-                .Some((std.text.trim(TextUtil.slice(raw_arg, 0, colon)), std.text.trim(TextUtil.slice(raw_arg, colon + 1, raw_arg.len()))))
+                .Some((TextUtil.slice(raw_arg, 0, colon).trim(), TextUtil.slice(raw_arg, colon + 1, raw_arg.len()).trim()))
             } else { .None }
             if named_parts is .Some((wanted, expr)) {
-                let value = TemplateExpressions.evaluate(std.text.trim(expr), ms, mut ctx)
+                let value = TemplateExpressions.evaluate(expr.trim(), ms, mut ctx)
                 for pi in 0..f.params.len() {
                     if f.params[pi] == wanted { values[pi] = .Some(value.clone()) }
                 }
@@ -458,7 +425,7 @@ priv fn TemplateEngine.execute_if(lines: Vec<str>, start: u64, end: u64, ms: Mod
     let has_cond = true
     let i = start + 1
     while i < end {
-        let is_stmt = if template_mode { std.text.trim(lines[i]).starts_with(":") } else { true }
+        let is_stmt = if template_mode { lines[i].trim().starts_with(":") } else { true }
         if is_stmt {
             let raw = TemplateEngine.strip_stmt_prefix(lines[i], template_mode)
             let key = TemplateEngine.keyword(raw)
@@ -501,18 +468,18 @@ priv fn TemplateEngine.execute_set_str_block(lines: Vec<str>, start: u64, end: u
     let stmt = TemplateEngine.strip_stmt_prefix(lines[start], template_mode)
     let parsed = TemplateEngine.parse_set_str_block_statement(stmt) ?? return
     let (target, modifier_text) = parsed
-    let chain = if modifier_text.is_empty() { Vec.new<str>() } else { TemplateModifiers.split_chain(modifier_text) }
+    let chain = if modifier_text.is_empty() { [] } else { TemplateModifiers.split_chain(modifier_text) }
     let uses_raw_markers = false
     for i in (start + 1)..end {
-        if std.text.trim(lines[i]).starts_with(">") { uses_raw_markers = true }
+        if lines[i].trim().starts_with(">") { uses_raw_markers = true }
     }
     let body_text = if uses_raw_markers {
         let rendered = std.text.Builder.new()
         let first = true
         for i in (start + 1)..end {
             let rawline = lines[i]
-            let content = if std.text.trim(rawline).starts_with(">") {
-                let trimmed = std.text.trim(rawline)
+            let content = if rawline.trim().starts_with(">") {
+                let trimmed = rawline.trim()
                 let body = TextUtil.slice(trimmed, 1, trimmed.len())
                 if body.starts_with(" ") { TextUtil.slice(body, 1, body.len()) } else { body }
             } else { rawline }
@@ -524,7 +491,7 @@ priv fn TemplateEngine.execute_set_str_block(lines: Vec<str>, start: u64, end: u
     } else {
         TemplateEngine.execute_lines(lines, start + 1, end, ms, mut ctx, template_mode)
     }
-    let body_value = TemplateValue.Str(std.text.trim(body_text))
+    let body_value = TemplateValue.Str(body_text.trim())
     let final_value = if chain.is_empty() { body_value } else { body_value.apply_modifier_chain(chain, ms, mut ctx) }
     ctx.set(target, move final_value)
 }
@@ -534,9 +501,9 @@ priv fn TemplateEngine.execute_set_str_block(lines: Vec<str>, start: u64, end: u
 /// declaration regex used for template-function declarations.
 priv fn TemplateEngine.parse_function_declaration(line: str) -> Option<(str, Vec<str>)> {
     if RegexUtil.whole_match(TemplateRegex.function_declaration_stmt(), line) is .Some(m) {
-        let name = std.text.trim(TemplateEngine.group(m, line, 1))
+        let name = TemplateEngine.group(m, line, 1).trim()
         let params = Vec.new<str>()
-        for param in TemplateExpressions.unnamed_args(TemplateEngine.group(m, line, 2)) { params.push(std.text.trim(param)) }
+        for param in TemplateExpressions.unnamed_args(TemplateEngine.group(m, line, 2)) { params.push(param.trim()) }
         return .Some((name, move params))
     }
     .None
@@ -562,12 +529,7 @@ priv fn TemplateEngine.register_functions(lines: Vec<str>, mut ctx: GenerationCo
 
 
 priv fn TemplateEngine.render_template_body(source: str, fm: FrontMatter, ms: ModelSpace, mut ctx: GenerationContext) -> Option<str> {
-    fm.values.for_each(|key: str, value: str| { ctx.set_str(key, value) })
-    let symbols = fm.symbols_to_load()
-    if !symbols.is_empty() {
-        if !FrontMatter.validate_symbols_to_load(symbols, mut ctx) { ctx.aborted = true }
-        ctx.load_symbols(symbols)
-    }
+    FrontMatter.load_into(fm, mut ctx)
     let lines = TemplateEngine.source_lines_from(source, fm.body_start_line)
     TemplateEngine.register_functions(lines, mut ctx, true)
     let count = lines.len()
@@ -600,15 +562,15 @@ pub fn TemplateEngine.execute_lines(lines: Vec<str>, start: u64, end: u64, ms: M
         let key = TemplateEngine.keyword(stmtline)
         let kind = TemplateStatements.kind_for_line(stmtline)
         if template_mode && !TemplateEngine.is_stmt(rawline, template_mode) {
-            let rendered = TemplateEngine.render_inline_expressions(std.text.trim_end(rawline), ms, mut ctx)
-            if !std.text.trim(rendered).is_empty() {
-                out.push_str(if ctx.spaceless { std.text.trim(rendered) } else { rendered })
+            let rendered = TemplateEngine.render_inline_expressions(rawline.trim_end(), ms, mut ctx)
+            if !rendered.trim().is_empty() {
+                out.push_str(if ctx.spaceless { rendered.trim() } else { rendered })
                 out.push_str("\n")
             }
             i += 1
             continue
         }
-        if template_mode && std.text.trim(rawline) == ":" {
+        if template_mode && rawline.trim() == ":" {
             if !ctx.spaceless { out.push_str("\n") }
             i += 1
             continue
@@ -622,7 +584,7 @@ pub fn TemplateEngine.execute_lines(lines: Vec<str>, start: u64, end: u64, ms: M
                 let close = TemplateEngine.block_end(lines, i + 1, "end-for", template_mode)
                 if TemplateEngine.parse_for_statement(stmtline) is .Some(for_parts) {
                     let (varname, expr) = for_parts
-                    let collection = TemplateExpressions.evaluate(std.text.trim(expr), ms, mut ctx)
+                    let collection = TemplateExpressions.evaluate(expr.trim(), ms, mut ctx)
                     if collection is .List(items) {
                         let saved_loop = ctx.get("@loop")
                         for li in 0..items.len() {
@@ -664,7 +626,7 @@ pub fn TemplateEngine.execute_lines(lines: Vec<str>, start: u64, end: u64, ms: M
                     if was_set && target != "working_dir" && value is .Null {
                         let suggestions = if !expr.contains(" ") && !expr.contains(".") && !expr.is_empty() {
                             Suggestions.lookup_suggestions(expr, ctx.memory.keys(), .Some("variables in scope"))
-                        } else { Vec.new<DiagnosticSuggestion>() }
+                        } else { [] }
                         ctx.warnings.push(Diagnostic.new(.Warning, .Some(DIAGNOSTIC_W202), "Variable '${target}' cleared: expression '${expr}' resolved to nil.", .None, suggestions))
                     }
                     if value is .Null {
@@ -680,7 +642,7 @@ pub fn TemplateEngine.execute_lines(lines: Vec<str>, start: u64, end: u64, ms: M
             .SetStr => {
                 if TemplateEngine.parse_set_str_line_statement(stmtline) is .Some(set_str_parts) {
                     let (target, raw_expr, modifier_text) = set_str_parts
-                    let chain = if modifier_text.is_empty() { Vec.new<str>() } else { TemplateModifiers.split_chain(modifier_text) }
+                    let chain = if modifier_text.is_empty() { [] } else { TemplateModifiers.split_chain(modifier_text) }
                     let rendered = TemplateEngine.render_inline_expressions(raw_expr, ms, mut ctx)
                     let value = if chain.is_empty() { TemplateValue.Str(rendered) } else { TemplateValue.Str(rendered).apply_modifier_chain(chain, ms, mut ctx) }
                     ctx.set(target, move value)
@@ -745,7 +707,7 @@ pub fn TemplateEngine.execute_lines(lines: Vec<str>, start: u64, end: u64, ms: M
                 let requested_folder = TemplateEngine.output_dir(TemplateEngine.render_inline_expressions(raw_requested, ms, mut ctx))
                 let target_folder = TemplateEngine.join_path(working_folder, requested_folder)
                 let prefix = TemplateEngine.blueprint_folder_key(folder)
-                let paths = ctx.blueprint_assets.keys().filter(|path| path == prefix || path.starts_with("${prefix}/"))
+                let paths = ctx.blueprint_assets.keys().filter { path => path == prefix || path.starts_with("${prefix}/") }
                 for path in paths {
                     if ctx.blueprint_assets.get_cloned(path) is .Some(asset) {
                         let rel0 = if path == prefix { "" } else { TextUtil.slice(path, prefix.len() + 1, path.len()) }
@@ -800,7 +762,7 @@ pub fn TemplateEngine.execute_lines(lines: Vec<str>, start: u64, end: u64, ms: M
                 } else {
                     let command = TemplateEngine.strip_hash_comment(TemplateEngine.parse_anything_statement(stmtline, kind) ?? "")
                     if !command.is_empty() {
-                        let workdir = std.text.trim((ctx.get("working_dir") ?? .Str("")).to_display_str())
+                        let workdir = (ctx.get("working_dir") ?? .Str("")).to_display_str().trim()
                         if workdir.is_empty() {
                             ctx.diagnostics.push("Working directory is not set for run-shell-cmd.")
                         } else {
@@ -811,7 +773,7 @@ pub fn TemplateEngine.execute_lines(lines: Vec<str>, start: u64, end: u64, ms: M
                 i += 1
             },
             .Content => {
-                if !template_mode && std.text.trim(rawline).starts_with(">") {
+                if !template_mode && rawline.trim().starts_with(">") {
                     out.push_str(TemplateEngine.render_inline_expressions(rawline, ms, mut ctx))
                     out.push_str("\n")
                 } else {
@@ -833,8 +795,8 @@ pub fn TemplateEngine.execute_lines(lines: Vec<str>, start: u64, end: u64, ms: M
 
 priv fn TemplateEngine.source_lines_from(source: str, start_line: u64) -> Vec<str> {
     let parser = LineParser.new("template", source)
-    let all_lines = parser.lines.map(|line| line.raw.clone())
-    let lines = all_lines[start_line..all_lines.len()].to_vec().filter(|line| !std.text.trim(line).starts_with("//"))
+    let all_lines = parser.lines.map { line => line.raw.clone() }
+    let lines = all_lines[start_line..all_lines.len()].to_vec().filter { line => !line.trim().starts_with("//") }
     if source.ends_with("\n") && !lines.is_empty() && lines[lines.len() - 1].is_empty() { lines.truncate(lines.len() - 1) }
     lines
 }

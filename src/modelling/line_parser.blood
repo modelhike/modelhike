@@ -74,11 +74,11 @@ pub fn LineParser.current_raw(p: LineParser) -> str {
 }
 
 pub fn LineParser.current_line(p: LineParser) -> str {
-    std.text.trim(p.current_raw())
+    p.current_raw().trim()
 }
 
 pub fn LineParser.current_line_trim_trailing(p: LineParser) -> str {
-    std.text.trim_end(p.current_raw())
+    p.current_raw().trim_end()
 }
 
 pub fn LineParser.lookahead_raw(p: LineParser, by: u64) -> str {
@@ -88,7 +88,7 @@ pub fn LineParser.lookahead_raw(p: LineParser, by: u64) -> str {
 }
 
 pub fn LineParser.lookahead_line(p: LineParser, by: u64) -> str {
-    std.text.trim(p.lookahead_raw(by))
+    p.lookahead_raw(by).trim()
 }
 
 pub fn LineParser.peek_line(p: LineParser) -> str {
@@ -98,7 +98,7 @@ pub fn LineParser.peek_line(p: LineParser) -> str {
 pub fn LineParser.lookahead_non_empty(p: LineParser) -> str {
     let at = p.cursor + 1
     while at < p.lines.len() {
-        let line = std.text.trim(p.lines[at].raw)
+        let line = p.lines[at].raw.trim()
         if line.len() > 0 && !line.starts_with("//") { return line }
         at += 1
     }
@@ -118,7 +118,7 @@ pub fn LineParser.reset(mut p: LineParser) {
 }
 
 pub fn LineParser.is_comment_line(line: str) -> bool {
-    std.text.trim(line).starts_with("//")
+    line.trim().starts_with("//")
 }
 
 pub fn LineParser.is_current_line_empty_or_commented(p: LineParser) -> bool {
@@ -127,7 +127,7 @@ pub fn LineParser.is_current_line_empty_or_commented(p: LineParser) -> bool {
 }
 
 pub fn LineParser.has_only(line: str, ch: u8) -> bool {
-    let t = std.text.trim(line)
+    let t = line.trim()
     if t.is_empty() { return false }
     for b in std.bytes.of_str(t) {
         if b != ch { return false }

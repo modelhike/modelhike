@@ -62,18 +62,15 @@ pub struct ArtifactManifestBuilder {
 }
 
 pub fn ArtifactManifestBuilder.new() -> ArtifactManifestBuilder {
-    ArtifactManifestBuilder { files: Vec.new<ArtifactFileRecord>() }
+    ArtifactManifestBuilder { files: [] }
 }
 
 pub fn ArtifactManifestBuilder.add(mut b: ArtifactManifestBuilder, family: str, path: str, sha256: str) {
-    b.files.push(ArtifactFileRecord { family: family.clone(), path: path.clone(), sha256: sha256.clone(), origin_ids: Vec.new<str>(), status: "generated" })
+    b.files.push(ArtifactFileRecord { family: family.clone(), path: path.clone(), sha256: sha256.clone(), origin_ids: [], status: "generated" })
 }
 
 pub fn ArtifactManifestBuilder.families_present(b: ArtifactManifestBuilder) -> Vec<str> {
-    let out = Vec.new<str>()
-    for family in ArtifactManifestBuilder.all_families() {
-        if b.files.any(|f| f.family == family) { out.push(family.clone()) }
-    }
+    let out = [family.clone() for family in ArtifactManifestBuilder.all_families() if b.files.any { f => f.family == family }]
     out
 }
 

@@ -89,11 +89,7 @@ priv fn InterpreterTestSupport.reject_ir(include_reject: bool) -> SemanticIr {
     ir.rules.push(IrRule {
         id: "rules:positive",
         name: "positive",
-        when_clauses: Vec.new<Expr>(),
-        then_assignments: Vec.new<IrRuleAssignment>(),
         reject_clauses: rejects,
-        reject_messages: Vec.new<str>(),
-        decision_table: .None,
         source: InterpreterTestSupport.span(),
     })
     ir
@@ -135,11 +131,11 @@ test "entity invariant violation is reported semantically" {
             type_id: "type:integer",
             required: true,
             primary_key: false,
-            valid_values: Vec.new<Expr>(),
+            valid_values: [],
             constraints: [move constraint].to_vec(),
             source: InterpreterTestSupport.span(),
         }].to_vec(),
-        invariants: Vec.new<Expr>(),
+        invariants: [],
         source: InterpreterTestSupport.span(),
     })
     let bad = DomainState.new()
@@ -155,10 +151,6 @@ test "decision table truth table matches comparator cells and produces determini
     ir.rules.push(IrRule {
         id: "rules:shipping.decisionTable",
         name: "Shipping Rules",
-        when_clauses: Vec.new<Expr>(),
-        then_assignments: Vec.new<IrRuleAssignment>(),
-        reject_clauses: Vec.new<Expr>(),
-        reject_messages: Vec.new<str>(),
         decision_table: .Some(IrDecisionTable {
             input_columns: ["weight", "destination"].to_vec(),
             output_columns: ["rate", "carrier"].to_vec(),
@@ -229,11 +221,11 @@ test "opaque entity invariant produces explicit unsupported outcome rather than 
             type_id: "type:integer",
             required: true,
             primary_key: false,
-            valid_values: Vec.new<Expr>(),
+            valid_values: [],
             constraints: [Expr.Opaque("unparseable invariant")].to_vec(),
             source: InterpreterTestSupport.span(),
         }].to_vec(),
-        invariants: Vec.new<Expr>(),
+        invariants: [],
         source: InterpreterTestSupport.span(),
     })
     let state = DomainState.new()

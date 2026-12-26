@@ -11,12 +11,12 @@ pub fn RegexUtil.compile_or_none(pat: regex_builder.Pat) -> Option<regex_builder
 
 /// Compiles `pat` and returns its whole-input match.
 pub fn RegexUtil.whole_match(pat: regex_builder.Pat, text: str) -> Option<regex_builder.Match> {
-    let rx = RegexUtil.compile_or_none(pat) ?? return .None
+    let rx = RegexUtil.compile_or_none(pat)?
     rx.whole_match(text)
 }
 
 /// Compiles `pat` and returns its prefix match.
 pub fn RegexUtil.prefix_match(pat: regex_builder.Pat, text: str) -> Option<regex_builder.Match> {
-    let rx = (try pat.compile_prefix()).ok() ?? return .None
+    let rx = (try pat.compile_prefix()).ok()?
     rx.prefix_match(text)
 }

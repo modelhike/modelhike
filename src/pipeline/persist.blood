@@ -15,7 +15,7 @@ pub struct Publisher {
 }
 
 pub fn Publisher.new(output_root: str, dry_run: bool) -> Publisher {
-    Publisher { output_root: output_root.clone(), dry_run, written_paths: Vec.new<str>() }
+    Publisher { output_root: output_root.clone(), dry_run, written_paths: [] }
 }
 
 priv fn Publisher.has_nul(path: str) -> bool {
@@ -28,7 +28,7 @@ priv fn Publisher.has_nul(path: str) -> bool {
 /// host-absolute path and is rejected.
 pub fn Publisher.valid_artifact_path(path: str) -> bool {
     if path.is_empty() || path.starts_with("/") || Publisher.has_nul(path) { return false }
-    for part in std.text.split(path, "/") {
+    for part in path.split("/") {
         if part.is_empty() || part == "." || part == ".." { return false }
     }
     true
@@ -58,42 +58,25 @@ priv fn Publisher.remove_quiet(path: str) -> bool needs { std.sys.Fs } {
     }
 }
 
-priv fn Publisher.write_one(target: str, content: AssetContent) -> bool needs { std.sys.Fs } {
+/// Creates parent directories and atomically writes `bytes` to `target`.
+pub fn Publisher.write_bytes(target: str, bytes: Vec<u8>) -> bool needs { std.sys.Fs } {
     let parent = Publisher.parent_path(target)
-    if !parent.is_empty() {
-        let made = try {
-            std.sys.Fs.make_dir_all(parent)?
-            true
-        } catch {
-            std.sys.IoError { .. } => false,
-        }
-        if !made { return false }
-    }
-    let file = try {
-        std.sys.AtomicFile.create(target, 0o644u32)?
-    } catch {
-        std.sys.IoError { .. } => return false,
-    }
-    let bytes = match content {
-        .Text(text) => std.bytes.of_str(text),
-        .Binary(binary) => binary.clone(),
-    }
-    let wrote = try {
-        std.sys.AtomicFile.write_all(file, bytes)?
-        true
-    } catch {
-        std.sys.IoError { .. } => false,
-    }
+    if !parent.is_empty() && !(try std.sys.Fs.make_dir_all(parent)).is_ok() { return false }
+    let file = (try std.sys.AtomicFile.create(target, 0o644u32)).ok() ?? return false
+    let wrote = (try std.sys.AtomicFile.write_all(file, bytes)).is_ok()
     if !wrote {
         std.sys.AtomicFile.abort(move file)
         return false
     }
-    try {
-        std.sys.AtomicFile.commit(move file)?
-        true
-    } catch {
-        std.sys.IoError { .. } => false,
+    (try std.sys.AtomicFile.commit(move file)).is_ok()
+}
+
+priv fn Publisher.write_one(target: str, content: AssetContent) -> bool needs { std.sys.Fs } {
+    let bytes = match content {
+        .Text(text) => std.bytes.of_str(text),
+        .Binary(binary) => binary.clone(),
     }
+    Publisher.write_bytes(target, bytes)
 }
 
 /// Resolves the output target and verifies containment after symlink folding.
@@ -101,7 +84,7 @@ priv fn Publisher.write_one(target: str, content: AssetContent) -> bool needs { 
 /// created, while symlinked existing prefixes cannot escape the output root.
 pub fn Publisher.resolve_target(publisher: Publisher, rel: str) -> Option<str> needs { std.sys.Fs } {
     if !Publisher.valid_artifact_path(rel) { return .None }
-    let root = std.text.trim(publisher.output_root)
+    let root = publisher.output_root.trim()
     if root.is_empty() || Publisher.has_nul(root) { return .None }
     let unresolved = Publisher.join(root, rel)
     let resolved_root = try {

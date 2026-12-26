@@ -71,7 +71,7 @@ pub fn BlueprintAssetBundle.new(name: str, move assets: Vec<EmbeddedAsset>) -> B
 }
 
 pub fn BlueprintAssetBundle.list_paths(b: BlueprintAssetBundle) -> Vec<str> {
-    b.assets.map(|a| a.path.clone())
+    b.assets.map { a => a.path.clone() }
 }
 
 pub fn BlueprintAssetBundle.get_view(b: BlueprintAssetBundle, path: str) -> Option<view EmbeddedAsset> from { b } {

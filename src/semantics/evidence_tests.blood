@@ -180,7 +180,7 @@ test "strict gate blocks missing evidence entries and path escape" {
         let policy = EvidenceTestSupport.policy()
 
         let missing = EvidenceTestSupport.report(EvidenceTestSupport.identity(policy))
-        missing.results[0].evidence = Vec.new<RawEvidenceFile>()
+        missing.results[0].evidence = []
         assert EvidenceTestSupport.blocked(missing)
 
         let escape = EvidenceTestSupport.report(EvidenceTestSupport.identity(policy))
@@ -192,9 +192,9 @@ test "strict gate blocks missing evidence entries and path escape" {
 test "strict gate blocks an empty required check list" {
     provide { std.sys.MemFs } {
         EvidenceTestSupport.write_raw()?
-        let policy = GatePolicy { requirements: Vec.new<PolicyRequirement>(), required_coverage: ["reserve"].to_vec() }
+        let policy = GatePolicy { requirements: [], required_coverage: ["reserve"].to_vec() }
         let identity = EvidenceTestSupport.identity(policy)
-        let report = EvidenceBundle { identity, results: Vec.new<CheckRecord>(), coverage: [CoverageRecord { id: "reserve", supported: true, reason: "", source_id: "toy", start_byte: 0, end_byte: 1 }].to_vec() }
+        let report = EvidenceBundle { identity, results: [], coverage: [CoverageRecord { id: "reserve", supported: true, reason: "", source_id: "toy", start_byte: 0, end_byte: 1 }].to_vec() }
         let decision = policy.evaluate(EvidenceTestSupport.identity(policy), report, "/root")
         assert decision.verdict == .Blocked
     }
@@ -251,16 +251,16 @@ test "evidence artifact policy and trace encoders emit schema shaped canonical j
         model_digest: GATE_H,
         scope_digest: GATE_H,
         id: "counterexample:demo",
-        initial: JsonValue.object(Vec.new<JsonField>()),
+        initial: JsonValue.object([]),
         steps: [WitnessStep {
             action_id: "deplete",
             actor: "any",
-            arguments: JsonValue.object(Vec.new<JsonField>()),
-            environment: JsonValue.object(Vec.new<JsonField>()),
+            arguments: JsonValue.object([]),
+            environment: JsonValue.object([]),
             outcome: "invariant-violated",
-            before: JsonValue.object(Vec.new<JsonField>()),
-            after: JsonValue.object(Vec.new<JsonField>()),
-            effects: Vec.new<JsonValue>(),
+            before: JsonValue.object([]),
+            after: JsonValue.object([]),
+            effects: [],
             origin_id: "toy",
             origin_start_byte: 0,
             origin_end_byte: 1,
@@ -278,16 +278,16 @@ priv fn EvidenceTestSupport.trace_sample() -> TraceWitness {
         model_digest: GATE_H,
         scope_digest: GATE_H,
         id: "counterexample:demo",
-        initial: JsonValue.object(Vec.new<JsonField>()),
+        initial: JsonValue.object([]),
         steps: [WitnessStep {
             action_id: "deplete",
             actor: "any",
-            arguments: JsonValue.object(Vec.new<JsonField>()),
-            environment: JsonValue.object(Vec.new<JsonField>()),
+            arguments: JsonValue.object([]),
+            environment: JsonValue.object([]),
             outcome: "invariant-violated",
-            before: JsonValue.object(Vec.new<JsonField>()),
-            after: JsonValue.object(Vec.new<JsonField>()),
-            effects: Vec.new<JsonValue>(),
+            before: JsonValue.object([]),
+            after: JsonValue.object([]),
+            effects: [],
             origin_id: "toy",
             origin_start_byte: 0,
             origin_end_byte: 1,

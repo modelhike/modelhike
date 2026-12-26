@@ -24,27 +24,9 @@ pub fn JsonField.new(key: str, move value: JsonValue) -> JsonField {
 @derive(Copy)
 pub struct JsonEncoding {}
 
-pub fn JsonEncoding.escape_text(text: str) -> str {
-    let out = std.text.Builder.new()
-    out.push_str("\"")
-    out.push_str(std.text.replace(std.text.replace(text, "\\", "\\\\"), "\"", "\\\""))
-    out.push_str("\"")
-    out.finish()
-}
-
-priv fn JsonEncoding.push_indent(mut out: std.bytes.Bytes, depth: u64) {
-    out.push_str(std.text.repeat("  ", depth))
-}
-
-priv fn JsonEncoding.pretty_string(s: str) -> str {
-    let encoded = std.bytes.Bytes.new()
-    std.json.push_str(mut encoded, s)
-    std.text.replace(encoded.to_str() ?? "", "/", "\\/")
-}
-
 priv fn JsonEncoding.sorted_fields(fields: [JsonField]) -> Vec<JsonField> {
     let sorted = fields.to_vec()
-    sorted.sort_by_key(|field| field.key.clone())
+    sorted.sort_by_key { field => field.key.clone() }
     sorted
 }
 
@@ -74,49 +56,6 @@ priv fn JsonEncoding.encode_compact_into(v: JsonValue, mut out: std.json.Writer)
     }
 }
 
-priv fn JsonEncoding.encode_pretty_into(v: JsonValue, mut out: std.bytes.Bytes, depth: u64) {
-    match v {
-        .Null => out.push_str("null"),
-        .Bool(b) => out.push_str(if b { "true" } else { "false" }),
-        .Int(i) => out.push_str("${i}"),
-        .Float(f) => out.push_str("${f}"),
-        .Str(s) => out.push_str(JsonEncoding.pretty_string(s)),
-        .Array(items) => {
-            out.push_str("[\n")
-            if items.is_empty() {
-                out.push_byte('\n')
-            } else {
-                for i in 0..items.len() {
-                    JsonEncoding.push_indent(mut out, depth + 1)
-                    JsonEncoding.encode_pretty_into(items[i], mut out, depth + 1)
-                    if i + 1 < items.len() { out.push_byte(',') }
-                    out.push_byte('\n')
-                }
-            }
-            JsonEncoding.push_indent(mut out, depth)
-            out.push_byte(']')
-        },
-        .Object(fields) => {
-            out.push_str("{\n")
-            let sorted = JsonEncoding.sorted_fields(fields)
-            if sorted.is_empty() {
-                out.push_byte('\n')
-            } else {
-                for i in 0..sorted.len() {
-                    JsonEncoding.push_indent(mut out, depth + 1)
-                    out.push_str(JsonEncoding.pretty_string(sorted[i].key))
-                    out.push_str(" : ")
-                    JsonEncoding.encode_pretty_into(sorted[i].value, mut out, depth + 1)
-                    if i + 1 < sorted.len() { out.push_byte(',') }
-                    out.push_byte('\n')
-                }
-            }
-            JsonEncoding.push_indent(mut out, depth)
-            out.push_byte('}')
-        },
-    }
-}
-
 pub fn JsonValue.encode_canonical(v: JsonValue) -> str {
     let out = std.json.Writer.new()
     JsonEncoding.encode_compact_into(v, mut out)
@@ -124,9 +63,8 @@ pub fn JsonValue.encode_canonical(v: JsonValue) -> str {
 }
 
 pub fn JsonValue.encode_pretty(v: JsonValue) -> str {
-    let out = std.bytes.Bytes.new()
-    JsonEncoding.encode_pretty_into(v, mut out, 0)
-    out.to_str() ?? ""
+    let text = v.encode_canonical()
+    (try std.json.format_pretty(text)).ok() ?? text
 }
 
 pub fn JsonValue.object(move fields: Vec<JsonField>) -> JsonValue {
@@ -142,7 +80,7 @@ pub fn JsonValue.str(s: str) -> JsonValue {
 }
 
 pub fn JsonValue.str_array(items: [str]) -> JsonValue {
-    JsonValue.Array(items.to_vec().map(|s| .Str(s.clone())))
+    JsonValue.Array(items.to_vec().map { s => .Str(s.clone()) })
 }
 
 pub fn JsonValue.int(i: i64) -> JsonValue {
@@ -158,7 +96,7 @@ pub struct JsonObject {
 }
 
 pub fn JsonObject.new() -> JsonObject {
-    JsonObject { fields: Vec.new<JsonField>() }
+    JsonObject { fields: [] }
 }
 
 pub fn JsonObject.field(move o: JsonObject, key: str, move value: JsonValue) -> JsonObject {
