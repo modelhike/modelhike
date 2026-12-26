@@ -20,7 +20,7 @@ The normative grammar is the set of specifications in [`../dsl/`](../dsl/modelHi
 `InlineModelLoader` construction is explicit and deterministic:
 
 ```blood
-let input = InlineModelLoader.single("shop.modelhike", domain_text)
+let input = InlineModelLoader.single("helpdesk.modelhike", domain_text)
     .with_common("common.modelhike", common_text)
     .with_config("main.tconfig", "server.port=8080\n")
     .load()
@@ -384,33 +384,12 @@ Agent objects model prompts, tools, slash commands, guardrails, sections, and co
 
 ---
 
-## Minimal end-to-end modelling example
+## End-to-end modelling example
 
-```text
-===
-Shop API
-====
-+ Ordering
+The core devtester includes the [HelpDesk model](../devtester/examples/helpdesk.modelhike). From the package root, run this command to parse, hydrate, and validate it:
 
-=== Ordering ===
-
-Order
-=====
-** id: ID
-* status: String
-- customer: Ref@Customer
-
-Customer
-========
-** id: ID
-* name: String
-
-Order Flow
->>>>>>>>>>
-state DRAFT
-state SUBMITTED
-[*] --> DRAFT
-\__ DRAFT -> SUBMITTED : submit [customer]
+```sh
+blood run modelhike.main -- --input devtester/examples/helpdesk.modelhike
 ```
 
-This source declares one container (`Shop API`), one module (`Ordering`), two domain types, one reference relationship, and one lifecycle flow. Parsing creates arena entries and typed relationships; hydration resolves module membership, artifact kinds, mixins, reference normalization, API annotations, and defaults; validation adds structured diagnostics with source spans when references or grammar are invalid.
+This model declares one container (`HelpDesk`), one module (`Support`), two entities, a typed reference from `Ticket` to `Requester`, explicit ticket API operations, and a guarded lifecycle. Parsing creates arena entries, hydration resolves references and module membership, and validation reports diagnostics with source spans.
