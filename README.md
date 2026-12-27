@@ -13,7 +13,7 @@ Describe your application in a short, typed text file.<br>
 ModelHike checks it and compiles it into real, readable source code.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-223b57.svg)](LICENSE)
-[![Blood 0.0.22](https://img.shields.io/badge/blood-0.0.22-b69747.svg)](https://github.com/anomalyco/blood)
+[![Blood 0.0.25](https://img.shields.io/badge/blood-0.0.25-b69747.svg)](https://github.com/anomalyco/blood)
 [![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-08132c.svg)](.repo/CHANGELOG.md)
 
 [Quick start](#quick-start) · [Language](dsl/README.md) · [Blueprints](#blueprints) · [Documentation](#documentation) · [Website](https://modelhike.com/) · [FAQ](https://modelhike.com/faq.html)
@@ -115,7 +115,7 @@ When a spec is prose and an AI agent generates the implementation, the agent has
 
 ## Quick start
 
-**You need** [Blood 0.0.22](https://github.com/anomalyco/blood/releases/tag/v0.0.22), Clang 16 or newer, and macOS 15+ (Apple silicon) or Linux (x86-64-v3 or arm64).
+**You need** [Blood 0.0.25](https://github.com/anomalyco/blood/releases/tag/v0.0.25), Clang 16 or newer, and macOS 15+ (Apple silicon) or Linux (x86-64-v3 or arm64).
 
 **1. Build the command-line tool.** It lives in [modelhike-cli](https://github.com/modelhike/modelhike-cli) and brings this compiler and the official blueprints with it.
 

@@ -25,13 +25,13 @@ Think of it as a trail map: short stops, each with the output you should see.
 
 | You want to… | You need |
 |:--|:--|
-| Run the `modelhike` CLI or use the library | [Blood 0.0.22](https://github.com/anomalyco/blood/releases/tag/v0.0.22) and Clang 16 or newer, on macOS 15+ (Apple silicon) or Linux (x86-64-v3 or arm64) |
+| Run the `modelhike` CLI or use the library | [Blood 0.0.25](https://github.com/anomalyco/blood/releases/tag/v0.0.25) and Clang 16 or newer, on macOS 15+ (Apple silicon) or Linux (x86-64-v3 or arm64) |
 | Build the generated NestJS project | Node.js 20.14 or newer. Running the API also needs MongoDB. |
 
 Check your Blood version with `blood --version`. If you have a different one, install the version this release uses:
 
 ```sh
-blood toolchain install 0.0.22
+blood toolchain install 0.0.25
 ```
 
 ---
