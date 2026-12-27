@@ -24,8 +24,6 @@ BLOOD_NO_VERDICT_CACHE=1 blood test
 
 `BLOOD_NO_VERDICT_CACHE=1` is important here because proof-backed verification tests must execute against current inputs rather than cached verdicts.
 
-When this checkout is a member of the ModelHike monorepo workspace, run workspace commands through `just workspace` from the monorepo root (for example `just workspace --in modelhike test .`) so sibling dependencies resolve locally during development. For workflows that must execute with this package as the working directory, use `just workspace --in modelhike ...` from the monorepo root.
-
 Package-directory workflows:
 
 ```sh
@@ -37,8 +35,6 @@ blood build modelhike.main -o /tmp/modelhike-devtester
 /tmp/modelhike-devtester
 /tmp/modelhike-devtester --input path/to/input.modelhike
 ```
-
-In the monorepo, run package-directory workflows through the overlay, for example `just workspace --in modelhike run modelhike.embedding.main` or `just regen dsl` from the monorepo root.
 
 ## Source map
 
