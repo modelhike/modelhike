@@ -41,11 +41,15 @@ priv fn TemplateEngine.nested_block_end_keyword(lines: Vec<str>, i: u64, templat
     if template_mode && !lines[i].trim().starts_with(":") { return "" }
     let raw = TemplateEngine.strip_stmt_prefix(lines[i], template_mode)
     let key = TemplateEngine.keyword(raw)
-    if RegexUtil.whole_match(TemplateRegex.for_stmt(), raw) is .Some(_) || RegexUtil.whole_match(TemplateRegex.for_stmt_expression_extended(), raw) is .Some(_) { return "end-for" }
-    if RegexUtil.whole_match(TemplateRegex.if_stmt(), raw) is .Some(_) { return "end-if" }
-    if RegexUtil.whole_match(TemplateRegex.spaceless_stmt(), raw) is .Some(_) { return "end-spaceless" }
-    if key == "func" || key == "function" { return "end-func" }
-    if key == "set-str" {
+    if key == "for" {
+        if RegexUtil.whole_match(TemplateRegex.for_stmt(), raw) is .Some(_) || RegexUtil.whole_match(TemplateRegex.for_stmt_expression_extended(), raw) is .Some(_) { return "end-for" }
+    } else if key == "if" {
+        if RegexUtil.whole_match(TemplateRegex.if_stmt(), raw) is .Some(_) { return "end-if" }
+    } else if key == "spaceless" {
+        if RegexUtil.whole_match(TemplateRegex.spaceless_stmt(), raw) is .Some(_) { return "end-spaceless" }
+    } else if key == "func" || key == "function" {
+        return "end-func"
+    } else if key == "set-str" {
         if RegexUtil.whole_match(TemplateRegex.set_str_line_stmt_extended(), raw) is .Some(_) || RegexUtil.whole_match(TemplateRegex.set_str_line_stmt(), raw) is .Some(_) { return "" }
         if RegexUtil.whole_match(TemplateRegex.set_str_block_stmt(), raw) is .Some(_) { return "end-set" }
     }
@@ -558,9 +562,6 @@ pub fn TemplateEngine.execute_lines(lines: Vec<str>, start: u64, end: u64, ms: M
     let i = start
     while i < end && !ctx.stop && !ctx.stop_file && !ctx.aborted {
         let rawline = lines[i]
-        let stmtline = TemplateEngine.strip_stmt_prefix(rawline, template_mode)
-        let key = TemplateEngine.keyword(stmtline)
-        let kind = TemplateStatements.kind_for_line(stmtline)
         if template_mode && !TemplateEngine.is_stmt(rawline, template_mode) {
             let rendered = TemplateEngine.render_inline_expressions(rawline.trim_end(), ms, mut ctx)
             if !rendered.trim().is_empty() {
@@ -570,6 +571,8 @@ pub fn TemplateEngine.execute_lines(lines: Vec<str>, start: u64, end: u64, ms: M
             i += 1
             continue
         }
+        let stmtline = TemplateEngine.strip_stmt_prefix(rawline, template_mode)
+        let key = TemplateEngine.keyword(stmtline)
         if template_mode && rawline.trim() == ":" {
             if !ctx.spaceless { out.push_str("\n") }
             i += 1
@@ -579,6 +582,7 @@ pub fn TemplateEngine.execute_lines(lines: Vec<str>, start: u64, end: u64, ms: M
             i += 1
             continue
         }
+        let kind = TemplateStatements.kind_for_line(stmtline)
         match kind {
             .For => {
                 let close = TemplateEngine.block_end(lines, i + 1, "end-for", template_mode)

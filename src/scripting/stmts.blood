@@ -309,30 +309,61 @@ pub fn TemplateRegex.word_run() -> regex_builder.Pat {
     }
 }
 
+/// Returns the first whitespace-delimited token of a statement line. Every
+/// statement regex begins with a fixed literal keyword, so dispatch can test
+/// only the patterns that can possibly match.
+priv fn TemplateStatements.first_keyword(line: str) -> str {
+    let bytes = std.bytes.of_str(line)
+    for i in 0..line.len() {
+        if bytes[i] == ' ' || bytes[i] == '\t' { return TextUtil.slice(line, 0, i) }
+    }
+    line.clone()
+}
+
 /// Recognizes executable SoupyScript statements with regex whole-line
 /// patterns. Malformed executable statements intentionally fall through to
 /// `.Content`/`.Unknown` instead of being partially accepted.
 pub fn TemplateStatements.kind_for_line(line0: str) -> StatementKind {
     let line = line0.trim()
     if line.is_empty() { return .Empty }
-    if RegexUtil.whole_match(TemplateRegex.for_stmt(), line) is .Some(_) || RegexUtil.whole_match(TemplateRegex.for_stmt_expression_extended(), line) is .Some(_) { return .For }
-    if RegexUtil.whole_match(TemplateRegex.if_stmt(), line) is .Some(_) { return .If }
-    if RegexUtil.whole_match(TemplateRegex.function_declaration_stmt(), line) is .Some(_) { return .Function }
-    if RegexUtil.whole_match(TemplateRegex.function_call_stmt(), line) is .Some(_) || RegexUtil.whole_match(TemplateRegex.function_call_any_args_stmt(), line) is .Some(_) { return .Call }
-    if RegexUtil.whole_match(TemplateRegex.copy_file_stmt(), line) is .Some(_) { return .CopyFile }
-    if RegexUtil.whole_match(TemplateRegex.render_file_stmt(), line) is .Some(_) { return .RenderFile }
-    if RegexUtil.whole_match(TemplateRegex.import_file_stmt(), line) is .Some(_) { return .ImportFile }
-    if RegexUtil.whole_match(TemplateRegex.fill_and_copy_file_stmt(), line) is .Some(_) { return .FillAndCopyFile }
-    if RegexUtil.whole_match(TemplateRegex.copy_folder_stmt(), line) is .Some(_) { return .CopyFolder }
-    if RegexUtil.whole_match(TemplateRegex.render_folder_stmt(), line) is .Some(_) { return .RenderFolder }
-    if RegexUtil.whole_match(TemplateRegex.run_shell_cmd_stmt(), line) is .Some(_) || RegexUtil.whole_match(TemplateRegex.run_shell_cmd_stmt_extended(), line) is .Some(_) { return .RunShellCmd }
-    if RegexUtil.whole_match(TemplateRegex.console_log_stmt(), line) is .Some(_) { return .ConsoleLog }
-    if RegexUtil.whole_match(TemplateRegex.announce_stmt(), line) is .Some(_) { return .Announce }
-    if RegexUtil.whole_match(TemplateRegex.set_str_line_stmt(), line) is .Some(_) || RegexUtil.whole_match(TemplateRegex.set_str_block_stmt(), line) is .Some(_) { return .SetStr }
-    if RegexUtil.whole_match(TemplateRegex.set_var_line_stmt(), line) is .Some(_) { return .SetVar }
-    if RegexUtil.whole_match(TemplateRegex.throw_error_stmt(), line) is .Some(_) { return .ThrowError }
-    if RegexUtil.whole_match(TemplateRegex.stop_stmt(), line) is .Some(_) { return .Stop }
-    if RegexUtil.whole_match(TemplateRegex.spaceless_stmt(), line) is .Some(_) { return .Spaceless }
+    let key = TemplateStatements.first_keyword(line)
+    if key == "for" {
+        if RegexUtil.whole_match(TemplateRegex.for_stmt(), line) is .Some(_) || RegexUtil.whole_match(TemplateRegex.for_stmt_expression_extended(), line) is .Some(_) { return .For }
+    } else if key == "if" {
+        if RegexUtil.whole_match(TemplateRegex.if_stmt(), line) is .Some(_) { return .If }
+    } else if key == "func" {
+        if RegexUtil.whole_match(TemplateRegex.function_declaration_stmt(), line) is .Some(_) { return .Function }
+    } else if key == "call" {
+        if RegexUtil.whole_match(TemplateRegex.function_call_stmt(), line) is .Some(_) || RegexUtil.whole_match(TemplateRegex.function_call_any_args_stmt(), line) is .Some(_) { return .Call }
+    } else if key == "copy-file" {
+        if RegexUtil.whole_match(TemplateRegex.copy_file_stmt(), line) is .Some(_) { return .CopyFile }
+    } else if key == "render-file" {
+        if RegexUtil.whole_match(TemplateRegex.render_file_stmt(), line) is .Some(_) { return .RenderFile }
+    } else if key == "import-file" {
+        if RegexUtil.whole_match(TemplateRegex.import_file_stmt(), line) is .Some(_) { return .ImportFile }
+    } else if key == "fill-and-copy-file" {
+        if RegexUtil.whole_match(TemplateRegex.fill_and_copy_file_stmt(), line) is .Some(_) { return .FillAndCopyFile }
+    } else if key == "copy-folder" {
+        if RegexUtil.whole_match(TemplateRegex.copy_folder_stmt(), line) is .Some(_) { return .CopyFolder }
+    } else if key == "render-folder" {
+        if RegexUtil.whole_match(TemplateRegex.render_folder_stmt(), line) is .Some(_) { return .RenderFolder }
+    } else if key == "run-shell-cmd" {
+        if RegexUtil.whole_match(TemplateRegex.run_shell_cmd_stmt(), line) is .Some(_) || RegexUtil.whole_match(TemplateRegex.run_shell_cmd_stmt_extended(), line) is .Some(_) { return .RunShellCmd }
+    } else if key == "console-log" {
+        if RegexUtil.whole_match(TemplateRegex.console_log_stmt(), line) is .Some(_) { return .ConsoleLog }
+    } else if key == "announce" {
+        if RegexUtil.whole_match(TemplateRegex.announce_stmt(), line) is .Some(_) { return .Announce }
+    } else if key == "set-str" {
+        if RegexUtil.whole_match(TemplateRegex.set_str_line_stmt(), line) is .Some(_) || RegexUtil.whole_match(TemplateRegex.set_str_block_stmt(), line) is .Some(_) { return .SetStr }
+    } else if key == "set" {
+        if RegexUtil.whole_match(TemplateRegex.set_var_line_stmt(), line) is .Some(_) { return .SetVar }
+    } else if key == "fatal-error" {
+        if RegexUtil.whole_match(TemplateRegex.throw_error_stmt(), line) is .Some(_) { return .ThrowError }
+    } else if key == "stop-render" {
+        if RegexUtil.whole_match(TemplateRegex.stop_stmt(), line) is .Some(_) { return .Stop }
+    } else if key == "spaceless" {
+        if RegexUtil.whole_match(TemplateRegex.spaceless_stmt(), line) is .Some(_) { return .Spaceless }
+    }
     if line.starts_with("else") || line.starts_with("end-") { return .Unknown }
     .Content
 }

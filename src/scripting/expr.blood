@@ -155,36 +155,52 @@ priv fn TemplateExpressions.emit_word_segment(segment: str, mut tokens: Vec<Expr
     }
 }
 
+priv fn TemplateExpressions.find_quote(text: str, start: u64, quote: u8) -> Option<u64> {
+    let bytes = std.bytes.of_str(text)
+    let i = start
+    while i < text.len() {
+        if bytes[i] == quote { return .Some(i) }
+        i += 1
+    }
+    .None
+}
+
+priv fn TemplateExpressions.word_end(text: str, start: u64) -> u64 {
+    let bytes = std.bytes.of_str(text)
+    let i = start
+    while i < text.len() {
+        let c = bytes[i]
+        if c == '(' || c == ')' || c == '[' || c == ']' || c == '"' || c == '\'' || c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == 11u8 || c == 12u8 { break }
+        i += 1
+    }
+    i
+}
+
 /// Tokenizes expressions with the template delimiter contract. Parentheses,
-/// quoted string literals, and unquoted word runs are consumed through the
-/// regex prefix patterns. Balanced square brackets remain a scanner
-/// because a flat regular expression cannot match arbitrarily nested brackets.
+/// quoted string literals, and unquoted word runs are scanned directly;
+/// balanced square brackets need their own scanner because a flat regular
+/// expression cannot match arbitrarily nested brackets.
 pub fn TemplateExpressions.tokenize(expression: str) -> Vec<ExpressionToken> {
-    let open_rx = (try regex_builder.lit("(").compile_prefix()).ok()
-    let close_rx = (try regex_builder.lit(")").compile_prefix()).ok()
-    let string_rx = (try CommonRegex.string_literal().compile_prefix()).ok()
-    let word_rx = (try TemplateRegex.word_run().compile_prefix()).ok()
     let tokens = Vec.new<ExpressionToken>()
     let bytes = std.bytes.of_str(expression)
     let i: u64 = 0
     while i < expression.len() {
         let b = bytes[i]
         if TemplateExpressions.space(b) { i += 1; continue }
-        let rest = TextUtil.slice(expression, i, expression.len())
-        if b == '(' && open_rx is .Some(rx) && rx.prefix_match(rest) is .Some(m) {
+        if b == '(' {
             tokens.push(ExpressionToken.new(.OpenParen, "("))
-            i += m.span().hi
+            i += 1
             continue
         }
-        if b == ')' && close_rx is .Some(rx) && rx.prefix_match(rest) is .Some(m) {
+        if b == ')' {
             tokens.push(ExpressionToken.new(.CloseParen, ")"))
-            i += m.span().hi
+            i += 1
             continue
         }
-        if (b == '\'' || b == '"') && string_rx is .Some(rx) {
-            if rx.prefix_match(rest) is .Some(m) {
-                tokens.push(ExpressionToken.new(.Value, TextUtil.slice(expression, i, i + m.span().hi)))
-                i += m.span().hi
+        if b == '\'' || b == '"' {
+            if TemplateExpressions.find_quote(expression, i + 1, b) is .Some(close) {
+                tokens.push(ExpressionToken.new(.Value, TextUtil.slice(expression, i, close + 1)))
+                i = close + 1
                 continue
             }
         }
@@ -194,9 +210,10 @@ pub fn TemplateExpressions.tokenize(expression: str) -> Vec<ExpressionToken> {
             i = end
             continue
         }
-        if word_rx is .Some(rx) && rx.prefix_match(rest) is .Some(m) {
-            TemplateExpressions.emit_word_segment(TextUtil.slice(expression, i, i + m.span().hi), mut tokens)
-            i += m.span().hi
+        let word_end = TemplateExpressions.word_end(expression, i)
+        if word_end > i {
+            TemplateExpressions.emit_word_segment(TextUtil.slice(expression, i, word_end), mut tokens)
+            i = word_end
             continue
         }
         i += 1
