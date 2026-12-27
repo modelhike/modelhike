@@ -172,7 +172,7 @@ pub fn VirtualGroupParser.parse(mut parser: LineParser) -> Option<VirtualGroup> 
 }
 
 @derive(Show)
-pub struct C4System {
+pub struct System {
     pub givenname: str = "",
     pub name: str = "",
     pub tags: Vec<Tag> = [],
@@ -186,8 +186,8 @@ pub struct C4System {
     pub span: SourceSpan,
 }
 
-pub fn C4System.new(givenname: str, move span: SourceSpan) -> C4System {
-    C4System {
+pub fn System.new(givenname: str, move span: SourceSpan) -> System {
+    System {
         givenname: givenname.trim(),
         name: ParserUtil.normalize_for_variable_name(givenname),
         span,
@@ -208,13 +208,13 @@ pub fn SystemParser.can_parse(parser: LineParser) -> bool {
     SystemParser.is_system_fence(parser.current_line()) && parser.lookahead_line(1).len() > 0 && SystemParser.is_system_fence(parser.lookahead_line(2))
 }
 
-pub fn SystemParser.parse(mut parser: LineParser) -> Option<C4System> {
+pub fn SystemParser.parse(mut parser: LineParser) -> Option<System> {
     if !SystemParser.can_parse(parser) { return .None }
     parser.skip_line()
     let span = parser.current_span(0)
     let (header, inline_desc) = ParserUtil.extract_inline_description(parser.current_line())
     let meta = ParserUtil.parse_name_metadata(header)?
-    let system = C4System { attributes: meta.attributes.clone(), technical_implications: meta.technical_implications.clone(), tags: meta.tags.clone(), description: inline_desc, ..C4System.new(meta.name, move span) }
+    let system = System { attributes: meta.attributes.clone(), technical_implications: meta.technical_implications.clone(), tags: meta.tags.clone(), description: inline_desc, ..System.new(meta.name, move span) }
     parser.skip_lines(2)
     while parser.lines_remaining() {
         if SystemParser.is_system_fence(parser.current_line()) { parser.skip_line(); break }
@@ -239,4 +239,258 @@ pub fn SystemParser.parse(mut parser: LineParser) -> Option<C4System> {
         parser.skip_line()
     }
     .Some(system)
+}
+
+@derive(Copy)
+priv struct SystemParser {}
+
+@derive(Copy, Eq, Ord, Hash, Show)
+pub struct SystemWrapper {
+    pub id: SystemId,
+}
+
+pub fn SystemWrapper.new(id: SystemId) -> SystemWrapper {
+    SystemWrapper { id }
+}
+
+@derive(Copy, Eq, Ord, Hash, Show)
+pub struct VirtualGroupWrapper {
+    pub id: VirtualGroupId,
+}
+
+pub fn VirtualGroupWrapper.new(id: VirtualGroupId) -> VirtualGroupWrapper {
+    VirtualGroupWrapper { id }
+}
+
+@derive(Copy, Eq, Ord, Hash, Show)
+pub struct InfraNodeWrapper {
+    pub id: InfraNodeId,
+}
+
+pub fn InfraNodeWrapper.new(id: InfraNodeId) -> InfraNodeWrapper {
+    InfraNodeWrapper { id }
+}
+
+impl ModelJson for InfraProperty {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("key", .Str(x.key.clone())),
+            JsonField.new("value", .Str(x.value.clone())),
+        ].to_vec())
+    }
+}
+
+impl ToTemplateValue for InfraProperty {
+    fn to_template_value(x: Self) -> TemplateValue {
+        TemplateValue.record([
+            ("key", .Str(x.key.clone())),
+            ("value", .Str(x.value.clone())),
+        ])
+    }
+}
+
+impl ModelJson for InfraNode {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("givenname", .Str(x.givenname.clone())),
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("nodeType", x.node_type.to_json_value()),
+            JsonField.new("attributes", x.attributes.to_json_value()),
+            JsonField.new("technicalImplications", JsonValue.str_array(x.technical_implications)),
+            JsonField.new("tags", x.tags.to_json_value()),
+            JsonField.new("description", x.description.to_json_value()),
+            JsonField.new("properties", x.properties.to_json_value()),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ToTemplateValue for InfraNode {
+    fn to_template_value(x: Self) -> TemplateValue {
+        TemplateValue.record([
+            ("name", .Str(x.name.clone())),
+            ("givenname", .Str(x.givenname.clone())),
+            ("given-name", .Str(x.givenname.clone())),
+            ("node-type", wrapper_opt_text(x.node_type)),
+            ("description", wrapper_opt_text(x.description)),
+            ("has-description", .Bool(if x.description is .Some(d) { !d.is_empty() } else { false })),
+            ("tags", TemplateValue.str_list(x.tags.map { tag => tag.name.clone() })),
+            ("attributes", wrapper_attributes_map(x.attributes)),
+            ("properties", to_template_list(x.properties)),
+        ])
+    }
+}
+
+impl ModelJson for VirtualGroup {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("givenname", .Str(x.givenname.clone())),
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("tags", x.tags.to_json_value()),
+            JsonField.new("technicalImplications", JsonValue.str_array(x.technical_implications)),
+            JsonField.new("containerRefs", JsonValue.str_array(x.container_refs)),
+            JsonField.new("infraNodes", x.infra_nodes.to_json_value()),
+            JsonField.new("lines", JsonValue.str_array(x.lines)),
+            JsonField.new("children", x.children.to_json_value()),
+            JsonField.new("description", x.description.to_json_value()),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ToTemplateValue for VirtualGroup {
+    fn to_template_value(x: Self) -> TemplateValue {
+        TemplateValue.record([
+            ("name", .Str(x.name.clone())),
+            ("givenname", .Str(x.givenname.clone())),
+            ("given-name", .Str(x.givenname.clone())),
+            ("description", wrapper_opt_text(x.description)),
+            ("has-description", .Bool(if x.description is .Some(d) { !d.is_empty() } else { false })),
+            ("tags", TemplateValue.str_list(x.tags.map { tag => tag.name.clone() })),
+            ("technical-implications", TemplateValue.str_list(x.technical_implications.clone())),
+            ("container-refs", TemplateValue.str_list(x.container_refs.clone())),
+            ("infra-nodes", to_template_list(x.infra_nodes)),
+            ("children", to_template_list(x.children)),
+            ("lines", TemplateValue.str_list(x.lines.clone())),
+        ])
+    }
+}
+
+impl ModelJson for System {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("givenname", .Str(x.givenname.clone())),
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("tags", x.tags.to_json_value()),
+            JsonField.new("attributes", x.attributes.to_json_value()),
+            JsonField.new("technicalImplications", JsonValue.str_array(x.technical_implications)),
+            JsonField.new("containerRefs", JsonValue.str_array(x.container_refs)),
+            JsonField.new("infraNodes", x.infra_nodes.to_json_value()),
+            JsonField.new("virtualGroups", x.virtual_groups.to_json_value()),
+            JsonField.new("bodyLines", JsonValue.str_array(x.body_lines)),
+            JsonField.new("description", x.description.to_json_value()),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelType<SystemId> for System {
+    fn validate_into(x: Self, id: SystemId, ms: ModelSpace, mut out: Vec<Diagnostic>) {}
+    fn lower_into(x: Self, id: SystemId, ms: ModelSpace, mut ir: SemanticIr) {}
+}
+
+impl ModelType<VirtualGroupId> for VirtualGroup {
+    fn validate_into(x: Self, id: VirtualGroupId, ms: ModelSpace, mut out: Vec<Diagnostic>) {}
+    fn lower_into(x: Self, id: VirtualGroupId, ms: ModelSpace, mut ir: SemanticIr) {}
+}
+
+impl ModelType<InfraNodeId> for InfraNode {
+    fn validate_into(x: Self, id: InfraNodeId, ms: ModelSpace, mut out: Vec<Diagnostic>) {}
+    fn lower_into(x: Self, id: InfraNodeId, ms: ModelSpace, mut ir: SemanticIr) {}
+}
+
+impl ModelWrapper for SystemWrapper {
+    fn wrapper_type_name(w: Self) -> str { "System" }
+    fn wrapper_display_str(w: Self) -> str { "[system]" }
+    fn wrapper_identity(w: Self) -> str { "system:${w.id.index()}" }
+    fn wrapper_known_members(w: Self) -> Vec<str> {
+        ["attributes", "body-lines", "container-refs", "containers", "description", "given-name", "givenname", "has-description", "infra-nodes", "name", "tags", "technical-implications", "virtual-groups"].to_vec()
+    }
+    fn wrapper_member_candidates(w: Self, ms: ModelSpace) -> Vec<str> {
+        let out = w.wrapper_known_members()
+        if w.id.index() < ms.systems.len() {
+            wrapper_add_attribute_candidates(mut out, ms.systems[w.id.index()].attributes)
+        }
+        out
+    }
+    fn wrapper_resolve_member(w: Self, member: str, ms: ModelSpace) -> Option<TemplateValue> {
+        let idx = w.id.index()
+        if idx >= ms.systems.len() { return .None }
+        let sys = ms.systems[idx]
+        if wrapper_common_value(sys.name, sys.givenname, sys.description, member) is .Some(value) { return .Some(move value) }
+        if wrapper_is(member, "container-refs") { return .Some(TemplateValue.str_list(sys.container_refs.clone())) }
+        if wrapper_is(member, "containers") {
+            let vals = Vec.new<TemplateValue>()
+            let seen = Vec.new<ContainerId>()
+            for ref_name in sys.container_refs {
+                let wanted = ParserUtil.normalize_for_variable_name(ref_name).lower()
+                for i in 0..ms.containers.len() {
+                    let c = ms.containers[i]
+                    if c.name.lower() == wanted || c.givenname.lower() == ref_name.lower() {
+                        let cid = ContainerId.new(i)
+                        if !seen.contains(cid) {
+                            seen.push(cid)
+                            vals.push(ContainerWrapper.new(cid).to_template_value())
+                        }
+                    }
+                }
+            }
+            return .Some(.List(vals))
+        }
+        if wrapper_is(member, "infra-nodes") { return .Some(to_template_list(sys.infra_nodes)) }
+        if wrapper_is(member, "virtual-groups") { return .Some(to_template_list(sys.virtual_groups)) }
+        if wrapper_is(member, "tags") { return .Some(TemplateValue.str_list(sys.tags.map { tag => tag.name.clone() })) }
+        if wrapper_is(member, "technical-implications") { return .Some(TemplateValue.str_list(sys.technical_implications.clone())) }
+        if wrapper_is(member, "body-lines") { return .Some(TemplateValue.str_list(sys.body_lines.clone())) }
+        if wrapper_is(member, "attributes") { return .Some(wrapper_attributes_map(sys.attributes)) }
+        wrapper_attributes_lookup(sys.attributes, member)
+    }
+    fn to_template_value(w: Self) -> TemplateValue { .System(w) }
+}
+
+impl ModelWrapper for VirtualGroupWrapper {
+    fn wrapper_type_name(w: Self) -> str { "VirtualGroup" }
+    fn wrapper_display_str(w: Self) -> str { "[virtual-group]" }
+    fn wrapper_identity(w: Self) -> str { "virtual-group:${w.id.index()}" }
+    fn wrapper_known_members(w: Self) -> Vec<str> {
+        ["children", "container-refs", "description", "given-name", "givenname", "has-description", "infra-nodes", "lines", "name", "tags", "technical-implications"].to_vec()
+    }
+    fn wrapper_resolve_member(w: Self, member: str, ms: ModelSpace) -> Option<TemplateValue> {
+        let idx = w.id.index()
+        if idx >= ms.virtual_groups.len() { return .None }
+        let group = ms.virtual_groups[idx]
+        if wrapper_common_value(group.name, group.givenname, group.description, member) is .Some(value) { return .Some(move value) }
+        if wrapper_is(member, "container-refs") { return .Some(TemplateValue.str_list(group.container_refs.clone())) }
+        if wrapper_is(member, "infra-nodes") { return .Some(to_template_list(group.infra_nodes)) }
+        if wrapper_is(member, "children") { return .Some(to_template_list(group.children)) }
+        if wrapper_is(member, "lines") { return .Some(TemplateValue.str_list(group.lines.clone())) }
+        if wrapper_is(member, "tags") { return .Some(TemplateValue.str_list(group.tags.map { tag => tag.name.clone() })) }
+        if wrapper_is(member, "technical-implications") { return .Some(TemplateValue.str_list(group.technical_implications.clone())) }
+        .None
+    }
+    fn to_template_value(w: Self) -> TemplateValue { .VirtualGroup(w) }
+}
+
+impl ModelWrapper for InfraNodeWrapper {
+    fn wrapper_type_name(w: Self) -> str { "InfraNode" }
+    fn wrapper_display_str(w: Self) -> str { "[infra-node]" }
+    fn wrapper_identity(w: Self) -> str { "infra-node:${w.id.index()}" }
+    fn wrapper_known_members(w: Self) -> Vec<str> {
+        ["attributes", "description", "given-name", "givenname", "has-description", "name", "node-type", "properties", "tags", "technical-implications"].to_vec()
+    }
+    fn wrapper_member_candidates(w: Self, ms: ModelSpace) -> Vec<str> {
+        let out = w.wrapper_known_members()
+        if w.id.index() < ms.infra_nodes.len() {
+            wrapper_add_attribute_candidates(mut out, ms.infra_nodes[w.id.index()].attributes)
+        }
+        out
+    }
+    fn wrapper_resolve_member(w: Self, member: str, ms: ModelSpace) -> Option<TemplateValue> {
+        let idx = w.id.index()
+        if idx >= ms.infra_nodes.len() { return .None }
+        let node = ms.infra_nodes[idx]
+        if wrapper_common_value(node.name, node.givenname, node.description, member) is .Some(value) { return .Some(move value) }
+        if wrapper_is(member, "node-type") { return .Some(wrapper_opt_text(node.node_type)) }
+        if wrapper_is(member, "properties") { return .Some(to_template_list(node.properties)) }
+        if wrapper_is(member, "tags") { return .Some(TemplateValue.str_list(node.tags.map { tag => tag.name.clone() })) }
+        if wrapper_is(member, "technical-implications") { return .Some(TemplateValue.str_list(node.technical_implications.clone())) }
+        if wrapper_is(member, "attributes") { return .Some(wrapper_attributes_map(node.attributes)) }
+        wrapper_attributes_lookup(node.attributes, member)
+    }
+    fn to_template_value(w: Self) -> TemplateValue { .InfraNode(w) }
+}
+
+impl ModelBlockParser<System> for SystemParser {
+    fn can_parse_block(parser: LineParser) -> bool { SystemParser.can_parse(parser) }
+    fn parse_block(mut parser: LineParser) -> Option<System> { SystemParser.parse(mut parser) }
 }

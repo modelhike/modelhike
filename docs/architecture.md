@@ -89,9 +89,23 @@ Typed IDs defined in `src/modelling/ids.blood`:
 | `AgentId` | `agents` |
 | `ApiId` | `apis` |
 
-Every ID wraps a `u64` index, exposes `index()` and `is_valid()`, and is comparable/hashable. `ModelSpace` provides typed accessors such as `entity_view`, `dto_view`, `container_view`, `module_view`, and `system_view`, which return borrowed object views instead of cloning large object graphs.
+Every ID wraps a `u64` index, exposes `index()` and `is_valid()`, and is comparable/hashable. `ModelSpace` provides typed accessors for every arena — `system_view`, `virtual_group_view`, `infra_node_view`, `container_view`, `module_view`, `entity_view`, `dto_view`, `flow_view`, `rules_view`, `ui_view_view`, `printable_view`, `config_view`, `hierarchy_view`, `agent_view`, and `api_view` — returning borrowed object views instead of cloning large object graphs.
 
 `ParsedTypesCache` is the type-name index. It stores `TypeRegistration { name, normalized_name, artifact_kind, arena_index, is_dto }` entries in registration order and maintains a normalized-name lookup map. `ModelSpace.find_type` resolves user spellings, normalized names, and reference spellings such as `Ref@Customer` to the registration.
+
+### Trait-driven per-type architecture
+
+`src/modelling/model_contract.blood` defines compile-time contracts implemented alongside each model type:
+
+- `ModelJson` (`to_json_value`) — lossless canonical JSON for every model struct, nested record, enum, typed ID, and `ModelSpace`.
+- `ToTemplateValue` — materialized nested template records.
+- `ModelWrapper` — one contract for all 18 wrapper structs (`SystemWrapper`, `VirtualGroupWrapper`, `InfraNodeWrapper`, `ContainerWrapper`, `ModuleWrapper`, `EntityWrapper`, `DtoWrapper`, `PropertyWrapper`, `MethodWrapper`, `ParamWrapper`, `ApiWrapper`, `FlowWrapper`, `RulesWrapper`, `UiViewWrapper`, `PrintableWrapper`, `ConfigWrapper`, `HierarchyWrapper`, `AgentWrapper`).
+- `ModelType<Id>` — per-arena pipeline contract (`validate_into`, `lower_into`) implemented by all 15 arena types.
+- `ModelBlockParser<T>` — uniform top-level block parser contract using static `can_parse_block` / `parse_block` methods.
+
+`encode_arena_json<T: ModelJson>` requires only `ModelJson`; `validate_arena<Id, T>` and `lower_arena<Id, T>` require `Id: std.arena.Ordinal` and `T: ModelType<Id>`. `ModelSpace.validate_all` and `ModelSpace.lower_all` own the deterministic arena iteration order, so adding a new arena type is localized to `ModelSpace` plus the new type's own file. `TemplateValue` exhaustive dispatch requires every wrapper variant to implement `ModelWrapper`. Adding a new arena type therefore forces its JSON, validation, lowering, and wrapper implementations at compile time. `ModelSpace.to_json()` emits the lossless canonical document; `TemplateValue` variants carry wrapper structs rather than ad-hoc reference shapes, and each wrapper resolves its own template members. `HierarchyParser` implements `ModelBlockParser<Hierarchy>` for attached `# Hierarchy` sections via `parse_section`.
+
+`ModelSpace.to_json_value` retains the fixed 20-field top-level document schema, while every arena collection delegates through `encode_arena_json`. Package-private `priv fn` helpers in `wrappers.blood`, `validate.blood`, and `lower.blood` are internal support functions (not model dispatch tables); Blood companion methods declared `priv fn Type.method` are file-private, so cross-file package-internal helpers use free `priv fn` visibility.
 
 Benefits of the arena design:
 

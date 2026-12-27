@@ -20,6 +20,12 @@ pub fn ArtifactKind.as_str(k: ArtifactKind) -> str {
     k.name()
 }
 
+impl ModelJson for ArtifactKind {
+    fn to_json_value(x: Self) -> JsonValue {
+        .Str(x.as_str())
+    }
+}
+
 @derive(Eq, Show, std.Json)
 pub struct ReferenceTarget {
     pub target_name: str,
@@ -30,6 +36,17 @@ pub struct ReferenceTarget {
 
 pub fn ReferenceTarget.new(target_name: str, move given_name: Option<str>, move field_name: Option<str>) -> ReferenceTarget {
     ReferenceTarget { target_name: target_name.clone(), given_name, field_name, field_type_name: .None }
+}
+
+impl ModelJson for ReferenceTarget {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("targetName", .Str(x.target_name.clone())),
+            JsonField.new("givenName", x.given_name.to_json_value()),
+            JsonField.new("fieldName", x.field_name.to_json_value()),
+            JsonField.new("fieldTypeName", x.field_type_name.to_json_value()),
+        ].to_vec())
+    }
 }
 
 @derive(Eq, Show, std.Json)
@@ -54,11 +71,64 @@ pub enum TypeKind {
     CustomType(str),
 }
 
+impl ModelJson for TypeKind {
+    fn to_json_value(x: Self) -> JsonValue {
+        match x {
+            .Unknown => JsonValue.object([JsonField.new("kind", .Str("unknown"))].to_vec()),
+            .Int => JsonValue.object([JsonField.new("kind", .Str("int"))].to_vec()),
+            .Decimal => JsonValue.object([JsonField.new("kind", .Str("decimal"))].to_vec()),
+            .Double => JsonValue.object([JsonField.new("kind", .Str("double"))].to_vec()),
+            .Float => JsonValue.object([JsonField.new("kind", .Str("float"))].to_vec()),
+            .Bool => JsonValue.object([JsonField.new("kind", .Str("bool"))].to_vec()),
+            .String => JsonValue.object([JsonField.new("kind", .Str("string"))].to_vec()),
+            .Date => JsonValue.object([JsonField.new("kind", .Str("date"))].to_vec()),
+            .DateTime => JsonValue.object([JsonField.new("kind", .Str("dateTime"))].to_vec()),
+            .Buffer => JsonValue.object([JsonField.new("kind", .Str("buffer"))].to_vec()),
+            .Id => JsonValue.object([JsonField.new("kind", .Str("id"))].to_vec()),
+            .Any => JsonValue.object([JsonField.new("kind", .Str("any"))].to_vec()),
+            .Reference(target) => JsonValue.object([
+                JsonField.new("kind", .Str("reference")),
+                JsonField.new("target", target.to_json_value()),
+            ].to_vec()),
+            .MultiReference(targets) => JsonValue.object([
+                JsonField.new("kind", .Str("multiReference")),
+                JsonField.new("targets", targets.to_json_value()),
+            ].to_vec()),
+            .ExtendedReference(target) => JsonValue.object([
+                JsonField.new("kind", .Str("extendedReference")),
+                JsonField.new("target", target.to_json_value()),
+            ].to_vec()),
+            .MultiExtendedReference(targets) => JsonValue.object([
+                JsonField.new("kind", .Str("multiExtendedReference")),
+                JsonField.new("targets", targets.to_json_value()),
+            ].to_vec()),
+            .CodedValue(name) => JsonValue.object([
+                JsonField.new("kind", .Str("codedValue")),
+                JsonField.new("name", .Str(name.clone())),
+            ].to_vec()),
+            .CustomType(name) => JsonValue.object([
+                JsonField.new("kind", .Str("customType")),
+                JsonField.new("name", .Str(name.clone())),
+            ].to_vec()),
+        }
+    }
+}
+
 @derive(Eq, Show, std.Json)
 pub struct TypeInfo {
     pub kind: TypeKind,
     pub is_array: bool,
     pub given_name: Option<str>,
+}
+
+impl ModelJson for TypeInfo {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("kind", x.kind.to_json_value()),
+            JsonField.new("isArray", .Bool(x.is_array)),
+            JsonField.new("givenName", x.given_name.to_json_value()),
+        ].to_vec())
+    }
 }
 
 priv fn TypeParser.reference_components(value: str) -> (str, Option<str>) {
@@ -158,6 +228,15 @@ pub fn TypeInfo.is_object(t: TypeInfo) -> bool {
     }
 }
 
+pub fn TypeKind.object_name(kind: TypeKind) -> Option<str> {
+    match kind {
+        .CustomType(name) => .Some(name.clone()),
+        .Reference(target) => .Some(target.target_name.clone()),
+        .ExtendedReference(target) => .Some(target.target_name.clone()),
+        _ => .None,
+    }
+}
+
 priv fn ReferenceTarget.object_string(t: ReferenceTarget) -> str {
     if t.field_name is .Some(field) && !field.is_empty() { return "${t.target_name}.${field}" }
     t.target_name.clone()
@@ -221,6 +300,18 @@ pub struct TypeRegistration {
     pub is_dto: bool,
 }
 
+impl ModelJson for TypeRegistration {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("normalizedName", .Str(x.normalized_name.clone())),
+            JsonField.new("artifactKind", .Str(x.artifact_kind.as_str())),
+            JsonField.new("arenaIndex", .Int(x.arena_index.to_i64())),
+            JsonField.new("isDto", .Bool(x.is_dto)),
+        ].to_vec())
+    }
+}
+
 @derive(Show)
 pub struct ParsedTypesCache {
     pub entries: Vec<TypeRegistration> = [],
@@ -255,20 +346,20 @@ pub fn ParsedTypesCache.len(c: ParsedTypesCache) -> u64 {
 
 pub struct ModelSpace {
     pub name: str = "",
-    pub systems: Vec<C4System> = [],
+    pub systems: Vec<System> = [],
     pub virtual_groups: Vec<VirtualGroup> = [],
     pub infra_nodes: Vec<InfraNode> = [],
-    pub containers: Vec<C4Container> = [],
-    pub modules: Vec<C4Component> = [],
-    pub entities: Vec<DomainObject> = [],
-    pub dtos: Vec<DtoObject> = [],
-    pub flows: Vec<FlowObject> = [],
-    pub rules: Vec<RulesObject> = [],
+    pub containers: Vec<Container> = [],
+    pub modules: Vec<Module> = [],
+    pub entities: Vec<Entity> = [],
+    pub dtos: Vec<Dto> = [],
+    pub flows: Vec<Flow> = [],
+    pub rules: Vec<Rules> = [],
     pub ui_views: Vec<UiView> = [],
-    pub printables: Vec<PrintableObject> = [],
-    pub configs: Vec<ConfigObject> = [],
-    pub hierarchies: Vec<HierarchyObject> = [],
-    pub agents: Vec<AgentObject> = [],
+    pub printables: Vec<Printable> = [],
+    pub configs: Vec<Config> = [],
+    pub hierarchies: Vec<Hierarchy> = [],
+    pub agents: Vec<Agent> = [],
     pub apis: Vec<Api> = [],
     pub parsed_types: ParsedTypesCache = ParsedTypesCache.new(),
     pub tconfig: ConfigFile = ConfigFile.new(""),
@@ -281,12 +372,83 @@ pub fn ModelSpace.new(name: str) -> ModelSpace {
     }
 }
 
+impl ModelJson for ModelSpace {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("schemaVersion", .Int(1)),
+            JsonField.new("name", .Str(x.name.clone())),
+            model_space_arena_json("systems", x.systems),
+            model_space_arena_json("virtualGroups", x.virtual_groups),
+            model_space_arena_json("infraNodes", x.infra_nodes),
+            model_space_arena_json("containers", x.containers),
+            model_space_arena_json("modules", x.modules),
+            model_space_arena_json("entities", x.entities),
+            model_space_arena_json("dtos", x.dtos),
+            model_space_arena_json("flows", x.flows),
+            model_space_arena_json("rules", x.rules),
+            model_space_arena_json("uiViews", x.ui_views),
+            model_space_arena_json("printables", x.printables),
+            model_space_arena_json("configs", x.configs),
+            model_space_arena_json("hierarchies", x.hierarchies),
+            model_space_arena_json("agents", x.agents),
+            model_space_arena_json("apis", x.apis),
+            JsonField.new("tconfig", x.tconfig.to_json_value()),
+            JsonField.new("parsedTypes", x.parsed_types.entries.to_json_value()),
+            JsonField.new("diagnostics", x.diagnostics.to_json_value()),
+        ].to_vec())
+    }
+}
+
+pub fn ModelSpace.to_json(ms: ModelSpace) -> str {
+    ms.to_json_value().encode_canonical()
+}
+
+priv fn model_space_arena_json<T: ModelJson>(key: str, arena: [T]) -> JsonField {
+    JsonField.new(key, encode_arena_json(arena))
+}
+
+pub fn ModelSpace.validate_all(ms: ModelSpace, mut out: Vec<Diagnostic>) {
+    validate_arena<EntityId, Entity>(ms.entities, ms, mut out)
+    validate_arena<FlowId, Flow>(ms.flows, ms, mut out)
+    validate_arena<RulesId, Rules>(ms.rules, ms, mut out)
+    validate_arena<ConfigId, Config>(ms.configs, ms, mut out)
+    validate_arena<PrintableId, Printable>(ms.printables, ms, mut out)
+    validate_arena<UiViewId, UiView>(ms.ui_views, ms, mut out)
+    validate_arena<SystemId, System>(ms.systems, ms, mut out)
+    validate_arena<VirtualGroupId, VirtualGroup>(ms.virtual_groups, ms, mut out)
+    validate_arena<InfraNodeId, InfraNode>(ms.infra_nodes, ms, mut out)
+    validate_arena<ContainerId, Container>(ms.containers, ms, mut out)
+    validate_arena<ModuleId, Module>(ms.modules, ms, mut out)
+    validate_arena<DtoId, Dto>(ms.dtos, ms, mut out)
+    validate_arena<HierarchyId, Hierarchy>(ms.hierarchies, ms, mut out)
+    validate_arena<AgentId, Agent>(ms.agents, ms, mut out)
+    validate_arena<ApiId, Api>(ms.apis, ms, mut out)
+}
+
+pub fn ModelSpace.lower_all(ms: ModelSpace, mut ir: SemanticIr) {
+    lower_arena<ModuleId, Module>(ms.modules, ms, mut ir)
+    lower_arena<EntityId, Entity>(ms.entities, ms, mut ir)
+    lower_arena<FlowId, Flow>(ms.flows, ms, mut ir)
+    lower_arena<RulesId, Rules>(ms.rules, ms, mut ir)
+    lower_arena<DtoId, Dto>(ms.dtos, ms, mut ir)
+    lower_arena<UiViewId, UiView>(ms.ui_views, ms, mut ir)
+    lower_arena<PrintableId, Printable>(ms.printables, ms, mut ir)
+    lower_arena<ConfigId, Config>(ms.configs, ms, mut ir)
+    lower_arena<HierarchyId, Hierarchy>(ms.hierarchies, ms, mut ir)
+    lower_arena<AgentId, Agent>(ms.agents, ms, mut ir)
+    lower_arena<SystemId, System>(ms.systems, ms, mut ir)
+    lower_arena<VirtualGroupId, VirtualGroup>(ms.virtual_groups, ms, mut ir)
+    lower_arena<InfraNodeId, InfraNode>(ms.infra_nodes, ms, mut ir)
+    lower_arena<ContainerId, Container>(ms.containers, ms, mut ir)
+    lower_arena<ApiId, Api>(ms.apis, ms, mut ir)
+}
+
 priv fn alloc<Id: std.arena.Ordinal, T>(mut items: Vec<T>, move item: T) -> Id {
     items.push(move item)
     Id.of(items.len() - 1)
 }
 
-pub fn ModelSpace.add_system(mut m: ModelSpace, move item: C4System) -> SystemId {
+pub fn ModelSpace.add_system(mut m: ModelSpace, move item: System) -> SystemId {
     alloc(mut m.systems, move item)
 }
 
@@ -298,22 +460,22 @@ pub fn ModelSpace.add_infra_node(mut m: ModelSpace, move item: InfraNode) -> Inf
     alloc(mut m.infra_nodes, move item)
 }
 
-pub fn ModelSpace.add_container(mut m: ModelSpace, move item: C4Container) -> ContainerId {
+pub fn ModelSpace.add_container(mut m: ModelSpace, move item: Container) -> ContainerId {
     alloc(mut m.containers, move item)
 }
 
-pub fn ModelSpace.add_module(mut m: ModelSpace, move item: C4Component) -> ModuleId {
+pub fn ModelSpace.add_module(mut m: ModelSpace, move item: Module) -> ModuleId {
     alloc(mut m.modules, move item)
 }
 
-pub fn ModelSpace.add_entity(mut m: ModelSpace, move item: DomainObject) -> EntityId {
+pub fn ModelSpace.add_entity(mut m: ModelSpace, move item: Entity) -> EntityId {
     let id = EntityId.new(m.entities.len())
     m.parsed_types.register(item.name, item.artifact_kind, id.index())
     m.entities.push(move item)
     id
 }
 
-pub fn ModelSpace.add_dto(mut m: ModelSpace, move item: DtoObject) -> DtoId {
+pub fn ModelSpace.add_dto(mut m: ModelSpace, move item: Dto) -> DtoId {
     let id = DtoId.new(m.dtos.len())
     if m.parsed_types.register(item.name, .Dto, id.index()) {
         m.parsed_types.entries[m.parsed_types.entries.len() - 1].is_dto = true
@@ -326,11 +488,11 @@ pub fn ModelSpace.add_api(mut m: ModelSpace, move item: Api) -> ApiId {
     alloc(mut m.apis, move item)
 }
 
-pub fn ModelSpace.add_flow(mut m: ModelSpace, move item: FlowObject) -> FlowId {
+pub fn ModelSpace.add_flow(mut m: ModelSpace, move item: Flow) -> FlowId {
     alloc(mut m.flows, move item)
 }
 
-pub fn ModelSpace.add_rules(mut m: ModelSpace, move item: RulesObject) -> RulesId {
+pub fn ModelSpace.add_rules(mut m: ModelSpace, move item: Rules) -> RulesId {
     alloc(mut m.rules, move item)
 }
 
@@ -338,46 +500,116 @@ pub fn ModelSpace.add_ui_view(mut m: ModelSpace, move item: UiView) -> UiViewId 
     alloc(mut m.ui_views, move item)
 }
 
-pub fn ModelSpace.add_printable(mut m: ModelSpace, move item: PrintableObject) -> PrintableId {
+pub fn ModelSpace.add_printable(mut m: ModelSpace, move item: Printable) -> PrintableId {
     alloc(mut m.printables, move item)
 }
 
-pub fn ModelSpace.add_config_object(mut m: ModelSpace, move item: ConfigObject) -> ConfigId {
+pub fn ModelSpace.add_config_object(mut m: ModelSpace, move item: Config) -> ConfigId {
     alloc(mut m.configs, move item)
 }
 
-pub fn ModelSpace.add_hierarchy(mut m: ModelSpace, move item: HierarchyObject) -> HierarchyId {
+pub fn ModelSpace.add_hierarchy(mut m: ModelSpace, move item: Hierarchy) -> HierarchyId {
     alloc(mut m.hierarchies, move item)
 }
 
-pub fn ModelSpace.add_agent(mut m: ModelSpace, move item: AgentObject) -> AgentId {
+pub fn ModelSpace.add_agent(mut m: ModelSpace, move item: Agent) -> AgentId {
     alloc(mut m.agents, move item)
 }
 
 
-pub fn ModelSpace.entity_view(m: ModelSpace, id: EntityId) -> Option<view DomainObject> from { m } {
+pub fn ModelSpace.entity_view(m: ModelSpace, id: EntityId) -> Option<view Entity> from { m } {
     if id.index() >= m.entities.len() { return .None }
     .Some(m.entities[id.index()])
 }
 
-pub fn ModelSpace.dto_view(m: ModelSpace, id: DtoId) -> Option<view DtoObject> from { m } {
+pub fn ModelSpace.dto_view(m: ModelSpace, id: DtoId) -> Option<view Dto> from { m } {
     if id.index() >= m.dtos.len() { return .None }
     .Some(m.dtos[id.index()])
 }
 
-pub fn ModelSpace.container_view(m: ModelSpace, id: ContainerId) -> Option<view C4Container> from { m } {
+pub fn ModelSpace.container_view(m: ModelSpace, id: ContainerId) -> Option<view Container> from { m } {
     if id.index() >= m.containers.len() { return .None }
     .Some(m.containers[id.index()])
 }
 
-pub fn ModelSpace.module_view(m: ModelSpace, id: ModuleId) -> Option<view C4Component> from { m } {
+pub fn ModelSpace.module_view(m: ModelSpace, id: ModuleId) -> Option<view Module> from { m } {
     if id.index() >= m.modules.len() { return .None }
     .Some(m.modules[id.index()])
 }
 
-pub fn ModelSpace.system_view(m: ModelSpace, id: SystemId) -> Option<view C4System> from { m } {
+pub fn ModelSpace.system_view(m: ModelSpace, id: SystemId) -> Option<view System> from { m } {
     if id.index() >= m.systems.len() { return .None }
     .Some(m.systems[id.index()])
+}
+
+pub fn ModelSpace.virtual_group_view(m: ModelSpace, id: VirtualGroupId) -> Option<view VirtualGroup> from { m } {
+    if id.index() >= m.virtual_groups.len() { return .None }
+    .Some(m.virtual_groups[id.index()])
+}
+
+pub fn ModelSpace.infra_node_view(m: ModelSpace, id: InfraNodeId) -> Option<view InfraNode> from { m } {
+    if id.index() >= m.infra_nodes.len() { return .None }
+    .Some(m.infra_nodes[id.index()])
+}
+
+pub fn ModelSpace.flow_view(m: ModelSpace, id: FlowId) -> Option<view Flow> from { m } {
+    if id.index() >= m.flows.len() { return .None }
+    .Some(m.flows[id.index()])
+}
+
+pub fn ModelSpace.rules_view(m: ModelSpace, id: RulesId) -> Option<view Rules> from { m } {
+    if id.index() >= m.rules.len() { return .None }
+    .Some(m.rules[id.index()])
+}
+
+pub fn ModelSpace.ui_view_view(m: ModelSpace, id: UiViewId) -> Option<view UiView> from { m } {
+    if id.index() >= m.ui_views.len() { return .None }
+    .Some(m.ui_views[id.index()])
+}
+
+pub fn ModelSpace.printable_view(m: ModelSpace, id: PrintableId) -> Option<view Printable> from { m } {
+    if id.index() >= m.printables.len() { return .None }
+    .Some(m.printables[id.index()])
+}
+
+pub fn ModelSpace.config_view(m: ModelSpace, id: ConfigId) -> Option<view Config> from { m } {
+    if id.index() >= m.configs.len() { return .None }
+    .Some(m.configs[id.index()])
+}
+
+pub fn ModelSpace.hierarchy_view(m: ModelSpace, id: HierarchyId) -> Option<view Hierarchy> from { m } {
+    if id.index() >= m.hierarchies.len() { return .None }
+    .Some(m.hierarchies[id.index()])
+}
+
+pub fn ModelSpace.agent_view(m: ModelSpace, id: AgentId) -> Option<view Agent> from { m } {
+    if id.index() >= m.agents.len() { return .None }
+    .Some(m.agents[id.index()])
+}
+
+pub fn ModelSpace.api_view(m: ModelSpace, id: ApiId) -> Option<view Api> from { m } {
+    if id.index() >= m.apis.len() { return .None }
+    .Some(m.apis[id.index()])
+}
+
+pub fn ModelSpace.find_mixin_property(ms: ModelSpace, mixins: [str], name: str, givenname: str) -> Option<Property> {
+    let wanted = name.lower()
+    let given = givenname.lower()
+    for mixin in mixins {
+        if ms.find_type(mixin) is .Some(reg) {
+            let properties = if reg.is_dto {
+                if reg.arena_index < ms.dtos.len() { ms.dtos[reg.arena_index].properties.clone() } else { [] }
+            } else {
+                if reg.arena_index < ms.entities.len() { ms.entities[reg.arena_index].properties.clone() } else { [] }
+            }
+            for prop in properties {
+                let pn = prop.name.lower()
+                let pg = prop.givenname.lower()
+                if pn == wanted || pn == given || pg == wanted || pg == given { return .Some(prop.clone()) }
+            }
+        }
+    }
+    .None
 }
 
 pub fn ModelSpace.find_type(m: ModelSpace, name: str) -> Option<TypeRegistration> {

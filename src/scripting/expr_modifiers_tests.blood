@@ -9,7 +9,7 @@ priv fn ExprModifiersTestSupport.model_space() -> ModelSpace {
 
 test "sample json scalars differ from sample value defaults" {
     let ms = ModelSpace.new("sample")
-    let entity = DomainObject.new("Example", .Entity, SourceSpan.empty())
+    let entity = Entity.new("Example", .Entity, SourceSpan.empty())
     let any = Property.new("any", SourceSpan.empty())
     any.required = .Mandatory
     any.type_info.kind = .Any
@@ -27,21 +27,21 @@ test "sample json scalars differ from sample value defaults" {
     assert sample.contains("\"any\": \"000000000000000000000001\"")
     assert sample.contains("\"buffer\": Buffer")
     assert sample.contains("\"unknown\":--UnKnown--")
-    assert TemplateModifiers.sample_value(.PropertyRef { entity: EntityId.new(0), prop_idx: 0 }, ms).as_str() == .Some("")
-    assert TemplateModifiers.sample_value(.PropertyRef { entity: EntityId.new(0), prop_idx: 1 }, ms).as_str() == .Some("[]")
-    assert TemplateModifiers.sample_value(.PropertyRef { entity: EntityId.new(0), prop_idx: 2 }, ms).as_str() == .Some("----ERROR-------")
+    assert TemplateModifiers.sample_value(PropertyWrapper.for_entity(EntityId.new(0), 0).to_template_value(), ms).as_str() == .Some("")
+    assert TemplateModifiers.sample_value(PropertyWrapper.for_entity(EntityId.new(0), 1).to_template_value(), ms).as_str() == .Some("[]")
+    assert TemplateModifiers.sample_value(PropertyWrapper.for_entity(EntityId.new(0), 2).to_template_value(), ms).as_str() == .Some("----ERROR-------")
 }
 
 
 test "sample json and sample value support dtos arrays and direct special scalars" {
     let ms = ModelSpace.new("dto samples")
-    let address = DtoObject.new("AddressDto", SourceSpan.empty())
+    let address = Dto.new("AddressDto", SourceSpan.empty())
     let city = Property.parse_line("* city: String", SourceSpan.empty()) ?? return assert false
     address.properties.push(move city)
     let link = Property.parse_line("* link: Ref@AddressDto", SourceSpan.empty()) ?? return assert false
     address.properties.push(move link)
     ms.add_dto(move address)
-    let order = DtoObject.new("OrderDto", SourceSpan.empty())
+    let order = Dto.new("OrderDto", SourceSpan.empty())
     let nested = Property.parse_line("* address: AddressDto", SourceSpan.empty()) ?? return assert false
     nested.type_info.is_array = true
     order.properties.push(move nested)
@@ -50,17 +50,17 @@ test "sample json and sample value support dtos arrays and direct special scalar
     order.properties.push(move alternate)
     let order_id = ms.add_dto(move order)
     let ctx = GenerationContext.new()
-    let json = TemplateValue.DtoRef(order_id).apply_modifier("sample-json", [], ms, mut ctx).as_str() ?? return assert false
+    let json = DtoWrapper.new(order_id).to_template_value().apply_modifier("sample-json", [], ms, mut ctx).as_str() ?? return assert false
     assert json.contains("\"address\": [{\n    \"city\": \"city 42\"")
     assert json.contains("\"city\": \"city 42\"")
-    let object_sample = TemplateModifiers.sample_value(.DtoPropertyRef { dto: order_id, prop_idx: 0 }, ms).as_str() ?? return assert false
+    let object_sample = TemplateModifiers.sample_value(PropertyWrapper.for_dto(order_id, 0).to_template_value(), ms).as_str() ?? return assert false
     assert object_sample.starts_with("{")
     assert object_sample.contains("city: \"city 42\"")
     assert object_sample.ends_with("}")
     assert object_sample.contains("link: {\n        \"ref\":")
-    assert TemplateModifiers.sample_value(.DtoPropertyRef { dto: order_id, prop_idx: 1 }, ms).as_str() == .Some(object_sample)
+    assert TemplateModifiers.sample_value(PropertyWrapper.for_dto(order_id, 1).to_template_value(), ms).as_str() == .Some(object_sample)
 
-    let entity = DomainObject.new("ScalarHolder", .Entity, SourceSpan.empty())
+    let entity = Entity.new("ScalarHolder", .Entity, SourceSpan.empty())
     let numbers = Property.new("numbers", SourceSpan.empty())
     numbers.required = .Mandatory
     numbers.type_info.kind = .Int
@@ -76,10 +76,10 @@ test "sample json and sample value support dtos arrays and direct special scalar
     mystery.type_info.kind = .Unknown
     entity.properties.push(move mystery)
     let entity_id = ms.add_entity(move entity)
-    assert TemplateModifiers.sample_value(.PropertyRef { entity: entity_id, prop_idx: 0 }, ms).as_str() == .Some(" [ 42]")
-    assert TemplateModifiers.sample_value(.PropertyRef { entity: entity_id, prop_idx: 1 }, ms).as_str() == .Some("[]")
-    assert TemplateModifiers.sample_value(.PropertyRef { entity: entity_id, prop_idx: 2 }, ms).as_str() == .Some("")
-    assert TemplateModifiers.sample_value(.PropertyRef { entity: entity_id, prop_idx: 3 }, ms).as_str() == .Some("----ERROR-------")
+    assert TemplateModifiers.sample_value(PropertyWrapper.for_entity(entity_id, 0).to_template_value(), ms).as_str() == .Some(" [ 42]")
+    assert TemplateModifiers.sample_value(PropertyWrapper.for_entity(entity_id, 1).to_template_value(), ms).as_str() == .Some("[]")
+    assert TemplateModifiers.sample_value(PropertyWrapper.for_entity(entity_id, 2).to_template_value(), ms).as_str() == .Some("")
+    assert TemplateModifiers.sample_value(PropertyWrapper.for_entity(entity_id, 3).to_template_value(), ms).as_str() == .Some("----ERROR-------")
 }
 
 
@@ -148,7 +148,7 @@ test "modifier library covers strings numbers lists pluralization and chains" {
 test "typescript java graphql and mockdata helpers resolve through language libraries" {
     let ms = ExprModifiersTestSupport.model_space()
     let ctx = ExprModifiersTestSupport.context()
-    let entity: TemplateValue = .PropertyRef { entity: EntityId.new(0), prop_idx: 1 }
+    let entity: TemplateValue = PropertyWrapper.for_entity(EntityId.new(0), 1).to_template_value()
     assert entity.type_kind(ms) is .Some(_)
     assert entity.clone().apply_modifier("typename", [], ms, mut ctx).as_str() == .Some("string")
         assert entity.clone().apply_modifier("graphql-typename", [], ms, mut ctx).as_str() == .Some("String")
@@ -185,7 +185,7 @@ test "E215 unknown infix operator reports did-you-mean diagnostic" {
 test "E214 wrapper nested property typo reports did-you-mean diagnostic" {
     let ms = ExprModifiersTestSupport.model_space()
     let ctx = ExprModifiersTestSupport.context()
-    ctx.set("e", .EntityRef(EntityId.new(0)))
+    ctx.set("e", EntityWrapper.new(EntityId.new(0)).to_template_value())
     let _ = TemplateExpressions.evaluate("e.nam", ms, mut ctx)
     let joined = ExprModifiersTestSupport.join(ctx.diagnostics)
     assert joined.contains("Invalid property: 'nam'")
@@ -217,7 +217,7 @@ test "get-object and unknown-operator happy paths stay silent" {
     let ms = ExprModifiersTestSupport.model_space()
     let ctx = ExprModifiersTestSupport.context()
     let obj = TemplateExpressions.evaluate("'Customer' | get-object", ms, mut ctx)
-    assert obj is .EntityRef(_)
+    assert obj is .Entity(_)
     assert TemplateExpressions.evaluate("name contains 'Customer'", ms, mut ctx) is .Bool(_)
     assert ctx.diagnostics.is_empty()
 }

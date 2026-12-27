@@ -95,6 +95,12 @@ pub fn CodeLogicStmtKind.parse(keyword0: str) -> CodeLogicStmtKind {
     CodeLogicStmtKind.from_name(keyword) ?? .Unknown
 }
 
+impl ModelJson for CodeLogicStmtKind {
+    fn to_json_value(x: Self) -> JsonValue {
+        .Str(x.name())
+    }
+}
+
 pub fn CodeLogicStmtKind.is_data_access(k: CodeLogicStmtKind) -> bool {
     k == .Db || k == .Where || k == .Include || k == .OrderBy || k == .Skip || k == .Take || k == .ToList || k == .First || k == .Single || k == .DbInsert || k == .DbUpdate || k == .DbDelete || k == .Set || k == .GroupBy || k == .Aggregate || k == .DbProcCall || k == .Params || k == .Sql || k == .DbRaw || k == .DbEnv
 }
@@ -129,6 +135,19 @@ pub fn CodeLogicStmt.new(kind: CodeLogicStmtKind, keyword: str, text: str, depth
     CodeLogicStmt { kind, keyword: keyword.clone(), text: text.clone(), depth, is_block_opener, children: [] }
 }
 
+impl ModelJson for CodeLogicStmt {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("kind", x.kind.to_json_value()),
+            JsonField.new("keyword", .Str(x.keyword.clone())),
+            JsonField.new("text", .Str(x.text.clone())),
+            JsonField.new("depth", .Int(x.depth.to_i64())),
+            JsonField.new("isBlockOpener", .Bool(x.is_block_opener)),
+            JsonField.new("children", x.children.to_json_value()),
+        ].to_vec())
+    }
+}
+
 pub fn CodeLogicStmt.subtree_has(stmt: CodeLogicStmt, pred_kind: u8) -> bool {
     let hit = if pred_kind == 1u8 { stmt.kind.is_data_access() } else if pred_kind == 2u8 { stmt.kind.is_transaction_control() } else if pred_kind == 3u8 { stmt.kind.is_http_client() } else if pred_kind == 4u8 { stmt.kind.is_grpc_client() } else { stmt.kind == .WebSocket }
     if hit { return true }
@@ -142,6 +161,14 @@ pub struct CodeLogic {
 
 pub fn CodeLogic.empty() -> CodeLogic {
     CodeLogic { statements: [] }
+}
+
+impl ModelJson for CodeLogic {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("statements", x.statements.to_json_value()),
+        ].to_vec())
+    }
 }
 
 pub fn CodeLogic.is_separator_line(line: str) -> bool {

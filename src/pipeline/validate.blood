@@ -37,31 +37,6 @@ priv fn ValidateModelsPass.type_exists(ms: ModelSpace, target: str) -> bool {
     ms.find_type(target) is .Some(_)
 }
 
-priv fn ValidateModelsPass.module_reference_exists(ms: ModelSpace, wanted_name: str) -> bool {
-    let wanted = ParserUtil.normalize_for_variable_name(wanted_name).lower()
-    for module in ms.modules {
-        if module.name.lower() == wanted || ParserUtil.normalize_for_variable_name(module.givenname).lower() == wanted { return true }
-    }
-    false
-}
-
-priv fn ValidateModelsPass.unresolved_modules(mut out: Vec<Diagnostic>, ms: ModelSpace) {
-    let candidates = Vec.new<str>()
-    for module in ms.modules { candidates.push(module.givenname.clone()) }
-    for container in ms.containers {
-        for member in container.module_members {
-            if ValidateModelsPass.module_reference_exists(ms, member.name) { continue }
-            out.push(Diagnostic.new(
-                .Warning,
-                .Some(DIAGNOSTIC_W303),
-                "Container '${container.givenname}': module reference '+ ${member.name}' could not be resolved.",
-                .Some(member.span.clone()),
-                Suggestions.lookup_suggestions(member.name, candidates, .Some("known modules")),
-            ))
-        }
-    }
-}
-
 priv fn ValidateModelsPass.note_type(mut out: Vec<Diagnostic>, mut seen: std.Map<str, str>, name: str, givenname: str, span: SourceSpan) {
     if seen.lookup_str(name) is .Some(existing) {
         ValidateModelsPass.emit(mut out, .Warning, DIAGNOSTIC_W304, "Duplicate type name '${givenname}'. First occurrence: ${existing}.", span)
@@ -77,34 +52,6 @@ priv fn ValidateModelsPass.duplicate_type_names(mut out: Vec<Diagnostic>, ms: Mo
     }
     for dto in ms.dtos {
         ValidateModelsPass.note_type(mut out, mut seen, dto.name, dto.givenname, dto.span)
-    }
-}
-
-priv fn ValidateModelsPass.duplicate_members_for_type(mut out: Vec<Diagnostic>, type_name: str, properties: [Property], methods: [MethodObject]) {
-    let seen_props = std.Set.new<str>()
-    for prop in properties {
-        if seen_props.contains_str(prop.name) {
-            ValidateModelsPass.emit(mut out, .Warning, DIAGNOSTIC_W305, "Duplicate property '${prop.givenname}' in type '${type_name}'.", prop.span)
-        } else {
-            seen_props.insert_str_view(prop.name)
-        }
-    }
-    let seen_methods = std.Set.new<str>()
-    for method in methods {
-        if seen_methods.contains_str(method.name) {
-            ValidateModelsPass.emit(mut out, .Warning, DIAGNOSTIC_W306, "Duplicate method '${method.givenname}' in type '${type_name}'.", method.span)
-        } else {
-            seen_methods.insert_str_view(method.name)
-        }
-    }
-}
-
-priv fn ValidateModelsPass.duplicate_member_names(mut out: Vec<Diagnostic>, ms: ModelSpace) {
-    for entity in ms.entities {
-        ValidateModelsPass.duplicate_members_for_type(mut out, entity.givenname, entity.properties, entity.methods)
-    }
-    for dto in ms.dtos {
-        ValidateModelsPass.duplicate_members_for_type(mut out, dto.givenname, dto.properties, dto.methods)
     }
 }
 
@@ -202,18 +149,6 @@ priv fn ValidateModelsPass.unresolved_at_references(mut out: Vec<Diagnostic>, ms
     }
     for dto in ms.dtos {
         for prop in dto.properties { ValidateModelsPass.property_at_refs(mut out, prop, dto.givenname, known, candidates) }
-    }
-}
-
-priv fn ValidateModelsPass.identity_marking(mut out: Vec<Diagnostic>, ms: ModelSpace) {
-    for entity in ms.entities {
-        if entity.artifact_kind != .EmbeddedType { continue }
-        for prop in entity.properties {
-            if prop.name == "_id" || prop.name == "id" {
-                ValidateModelsPass.emit(mut out, .Warning, DIAGNOSTIC_W308, "Type '${entity.givenname}' has an '${prop.givenname}' property but no primary-key marker (**) or ID type, so it is treated as an embedded type. Mark the identity field with ** to make it an entity.", prop.span)
-                break
-            }
-        }
     }
 }
 
@@ -459,7 +394,7 @@ priv fn ValidateModelsPass.e618_file(file: ModelSourceFile) -> Option<Diagnostic
         let tilde_method = t.starts_with("~") && !LineParser.has_only(t, '~')
         let setext_method = !tilde_method && i + 1 < lines.len() && LineParser.has_only(lines[i + 1].trim(), '-')
         if !tilde_method && !setext_method { i += 1; continue }
-        if MethodObject.parse_signature(t, move dummy) is .None { i += 1; continue }
+        if Method.parse_signature(t, move dummy) is .None { i += 1; continue }
         if setext_method {
             if ValidateModelsPass.scan_collected(file.identifier, lines, i + 2, "---") is .Some(diag) { return .Some(diag) }
             i += 2
@@ -473,7 +408,7 @@ priv fn ValidateModelsPass.e618_file(file: ModelSourceFile) -> Option<Diagnostic
             break
         }
         if j < lines.len() {
-            if DomainParser.tilde_fence(lines[j].trim()) is .Some(fence) {
+            if domain_tilde_fence(lines[j].trim()) is .Some(fence) {
                 if ValidateModelsPass.scan_collected(file.identifier, lines, j + 1, fence) is .Some(diag) { return .Some(diag) }
                 i = j + 1
                 continue
@@ -571,8 +506,8 @@ priv fn ValidateModelsPass.syntax_file(mut out: Vec<Diagnostic>, file: ModelSour
     let in_dto = false
     while parser.lines_remaining() {
         let line = parser.current_line()
-        let is_domain = DomainObjectParser.can_parse(parser)
-        let is_dto = !is_domain && DtoObjectParser.can_parse(parser)
+        let is_domain = EntityParser.can_parse(parser)
+        let is_dto = !is_domain && DtoParser.can_parse(parser)
         if is_domain || is_dto || (!line.is_empty() && !LineParser.is_comment_line(line)) {
             if ValidateModelsPass.empty_paren_tag(line) is .Some(tag) {
                 ValidateModelsPass.push_e621(mut out, parser, tag)
@@ -629,7 +564,7 @@ priv fn ValidateModelsPass.syntax_file(mut out: Vec<Diagnostic>, file: ModelSour
                     }
                 } else if line.starts_with("~") {
                     let method_span = parser.current_span(0)
-                    if MethodObject.parse_signature(line, move method_span) is .None {
+                    if Method.parse_signature(line, move method_span) is .None {
                         ValidateModelsPass.emit(mut out, .Error, DIAGNOSTIC_E606, "invalid method: ${line}", parser.current_span(0))
                         return
                     }
@@ -643,96 +578,8 @@ priv fn ValidateModelsPass.syntax_file(mut out: Vec<Diagnostic>, file: ModelSour
 
 
 
-priv fn ValidateModelsPass.w620(mut out: Vec<Diagnostic>, message: str, move span: SourceSpan) {
+priv fn val_w620(mut out: Vec<Diagnostic>, message: str, move span: SourceSpan) {
     ValidateModelsPass.emit(mut out, .Warning, DIAGNOSTIC_W620, message, span)
-}
-
-/// Non-fatal structural warnings for extended DSL objects: flows, rules,
-/// configs and printables.
-priv fn ValidateModelsPass.extended_dsl_objects(mut out: Vec<Diagnostic>, ms: ModelSpace) {
-    for flow in ms.flows {
-        if !flow.states.is_empty() {
-            let has_initial = false
-            for transition in flow.transitions {
-                if transition.from == "[*]" { has_initial = true }
-            }
-            if !has_initial {
-                ValidateModelsPass.w620(mut out, "Flow has states but no initial [*] transition", flow.span.clone())
-            }
-            let state_names = Vec.new<str>()
-            for state in flow.states { state_names.push(state.name.clone()) }
-            for transition in flow.transitions {
-                if transition.from != "[*]" && !state_names.contains(transition.from) {
-                    ValidateModelsPass.w620(mut out, "Transition references unknown source state '${transition.from}'", transition.span.clone())
-                }
-                if transition.to != "[*]" && !state_names.contains(transition.to) {
-                    ValidateModelsPass.w620(mut out, "Transition references unknown target state '${transition.to}'", transition.span.clone())
-                }
-            }
-        }
-    }
-    for rules in ms.rules {
-        // Emitted during parsing, in source order, before the
-        // missing-directive validation below — merge the two recorded lists
-        // (each already ascending) back into line order.
-        let table_idx: u64 = 0
-        let body_idx: u64 = 0
-        while table_idx < rules.unrecognized_table_lines.len() || body_idx < rules.unrecognized_lines.len() {
-            let take_table = if table_idx >= rules.unrecognized_table_lines.len() { false }
-                else if body_idx >= rules.unrecognized_lines.len() { true }
-                else { rules.unrecognized_table_lines[table_idx].span.line <= rules.unrecognized_lines[body_idx].span.line }
-            if take_table {
-                let line = rules.unrecognized_table_lines[table_idx]
-                ValidateModelsPass.w620(mut out, "Unrecognized line in Rules decision table: ${line.text}", line.span.clone())
-                table_idx += 1
-            } else {
-                let line = rules.unrecognized_lines[body_idx]
-                ValidateModelsPass.w620(mut out, "Unrecognized line in Rules: ${line.text}", line.span.clone())
-                body_idx += 1
-            }
-        }
-        // Keyed off `directives.first?.pInfo`: a Rules block with
-        // zero directives at all gets no warning, and the warning location is
-        // the first directive line, not the block header.
-        if !rules.directives.is_empty() {
-            let first_span = rules.directives[0].span.clone()
-            if rules.inputs.is_empty() {
-                ValidateModelsPass.w620(mut out, "Rules block has no @ input:: directive", first_span.clone())
-            }
-            if rules.outputs.is_empty() {
-                ValidateModelsPass.w620(mut out, "Rules block has no @ output:: directive", move first_span)
-            }
-        }
-        let expected = rules.decision_table.input_columns.len() + rules.decision_table.output_columns.len()
-        if expected > 0 {
-            for row in rules.decision_table.rows {
-                if row.cells.len() != expected {
-                    ValidateModelsPass.w620(mut out, "Decision table row has ${row.cells.len()} cells but expected ${expected}", row.span.clone())
-                }
-            }
-        }
-    }
-    for config in ms.configs {
-        for line in config.unrecognized_lines {
-            ValidateModelsPass.w620(mut out, "Unrecognized line in Config: ${line.text}", line.span.clone())
-        }
-        if config.config_kind is .None {
-            ValidateModelsPass.w620(mut out, "Config object has no kind in header attributes, e.g. (calendar)", config.span.clone())
-        }
-    }
-    for printable in ms.printables {
-        for line in printable.unrecognized_lines {
-            ValidateModelsPass.w620(mut out, "Unrecognized line in Printable: ${line.text}", line.span.clone())
-        }
-        if printable.output_formats.is_empty() {
-            ValidateModelsPass.w620(mut out, "Printable has no @ output:: directive", printable.span.clone())
-        }
-    }
-    for view in ms.ui_views {
-        for line in view.unrecognized_lines {
-            ValidateModelsPass.w620(mut out, "Unrecognized line in UI View: ${line.text}", line.span.clone())
-        }
-    }
 }
 
 /// Parse-time syntax errors (E605-E607, E612-E621) surface while input is
@@ -753,22 +600,35 @@ pub fn ValidateModelsPass.validate(ms: ModelSpace, move input: LoadedInput) -> V
     for d in out {
         if d.severity == .Error { return out }
     }
-    ValidateModelsPass.unresolved_modules(mut out, ms)
+    for container in ms.containers {
+        container.validate_unresolved_modules(ms, mut out)
+    }
     ValidateModelsPass.duplicate_type_names(mut out, ms)
-    ValidateModelsPass.duplicate_member_names(mut out, ms)
+    for entity in ms.entities {
+        entity.validate_duplicate_members(mut out)
+    }
+    for dto in ms.dtos {
+        dto.validate_duplicate_members(mut out)
+    }
     ValidateModelsPass.unresolved_type_references(mut out, ms)
     ValidateModelsPass.unresolved_at_references(mut out, ms)
-    ValidateModelsPass.dto_derived_properties(mut out, ms)
+    for dto in ms.dtos {
+        dto.validate_derived_properties(ms, mut out)
+    }
     ValidateModelsPass.check_api_annotation_values(mut out, ms)
     ValidateModelsPass.collect_invalid_annotation_lines(mut out, ms)
-    ValidateModelsPass.check_custom_api_properties(mut out, ms)
-    ValidateModelsPass.identity_marking(mut out, ms)
-    ValidateModelsPass.extended_dsl_objects(mut out, ms)
+    for entity in ms.entities {
+        entity.validate_custom_api_properties(mut out)
+    }
+    for dto in ms.dtos {
+        dto.validate_custom_api_properties(mut out)
+    }
+    ms.validate_all(mut out)
     out
 }
 
 /// Annotation names processed for entities and their `# APIs` sections.
-pub fn ValidateModelsPass.is_entity_annotation_name(name0: str) -> bool {
+priv fn val_is_entity_annotation_name(name0: str) -> bool {
     let name = name0.lower()
     name == "apis" || name == "list-api" || name == "no-apis"
 }
@@ -778,39 +638,10 @@ priv fn ValidateModelsPass.annotation_raw_line(annotation: Annotation) -> str {
     "@ ${annotation.name}"
 }
 
-priv fn ValidateModelsPass.push_unrecognized_annotation(mut out: Vec<Diagnostic>, annotation: Annotation) {
-    if !ValidateModelsPass.is_entity_annotation_name(annotation.name) {
+priv fn val_push_unrecognized_annotation(mut out: Vec<Diagnostic>, annotation: Annotation) {
+    if !val_is_entity_annotation_name(annotation.name) {
         ValidateModelsPass.emit(mut out, .Error, DIAGNOSTIC_E615, "invalid annotation: ${ValidateModelsPass.annotation_raw_line(annotation)}", annotation.span)
     }
-}
-
-/// Test-visible wrapper over the annotation-value validation pass.
-pub fn ValidateModelsPass.api_annotation_values(mut out: Vec<Diagnostic>, ms: ModelSpace) {
-    ValidateModelsPass.check_api_annotation_values(mut out, ms)
-    ValidateModelsPass.collect_invalid_annotation_lines(mut out, ms)
-    ValidateModelsPass.check_custom_api_properties(mut out, ms)
-}
-
-/// True when the entity exposes a property matching the raw custom-API
-/// property reference, using the same case-insensitive spelling rules as
-/// property lookup.
-priv fn ValidateModelsPass.has_prop(properties: [Property], raw_prop0: str) -> bool {
-    let raw_prop = if raw_prop0.ends_with("[]") && raw_prop0.len() > 2 {
-        ((try raw_prop0.strip_suffix("[]")).ok() ?? "").trim()
-    } else { raw_prop0.trim() }
-    let wanted = raw_prop.lower()
-    let normalized_wanted = ParserUtil.normalize_for_variable_name(raw_prop).lower()
-    for prop in properties {
-        if prop.givenname.lower() == wanted { return true }
-        if prop.name.lower() == wanted { return true }
-        if prop.name.lower() == normalized_wanted { return true }
-    }
-    false
-}
-
-/// Test-visible wrapper over the custom-API property validation pass.
-pub fn ValidateModelsPass.custom_api_properties(mut out: Vec<Diagnostic>, ms: ModelSpace) {
-    ValidateModelsPass.check_custom_api_properties(mut out, ms)
 }
 
 /// Emits `E615 invalid annotation: <line>` for invalid annotation lines (any
@@ -824,16 +655,16 @@ priv fn ValidateModelsPass.collect_invalid_annotation_lines(mut out: Vec<Diagnos
     // code/message/span so each problem is reported once.
     let local = Vec.new<Diagnostic>()
     for container in ms.containers {
-        ValidateModelsPass.object_invalid_annotations(mut local, container.invalid_annotations, [], container.annotations, false)
+        container.collect_invalid_annotations(mut local)
     }
     for module in ms.modules {
-        ValidateModelsPass.object_invalid_annotations(mut local, module.invalid_annotations, module.attached_sections, module.annotations, false)
+        module.collect_invalid_annotations(mut local)
     }
     for entity in ms.entities {
-        ValidateModelsPass.object_invalid_annotations(mut local, entity.invalid_annotations, entity.attached_sections, entity.annotations, true)
+        entity.collect_invalid_annotations(mut local)
     }
     for dto in ms.dtos {
-        ValidateModelsPass.object_invalid_annotations(mut local, dto.invalid_annotations, dto.attached_sections, dto.annotations, true)
+        dto.collect_invalid_annotations(mut local)
     }
     let seen = std.Set.new<str>()
     for d in local {
@@ -851,7 +682,7 @@ priv fn ValidateModelsPass.collect_invalid_annotation_lines(mut out: Vec<Diagnos
 
 /// Collects one object's invalid annotation lines, mapping annotations and
 /// section mapping annotations in source order.
-priv fn ValidateModelsPass.object_invalid_annotations(mut local: Vec<Diagnostic>, invalid_lines: Vec<DslBodyLine>, sections: Vec<AttachedSection>, annotations: Vec<Annotation>, check_section_annotations: bool) {
+priv fn val_object_invalid_annotations(mut local: Vec<Diagnostic>, invalid_lines: Vec<DslBodyLine>, sections: Vec<AttachedSection>, annotations: Vec<Annotation>, check_section_annotations: bool) {
     ValidateModelsPass.invalid_annotations_in(mut local, invalid_lines, sections, check_section_annotations)
     ValidateModelsPass.invalid_mapping_annotations(mut local, annotations)
     for section in sections { ValidateModelsPass.invalid_mapping_annotations(mut local, section.annotations) }
@@ -904,7 +735,7 @@ priv fn ValidateModelsPass.invalid_annotations_in(mut out: Vec<Diagnostic>, inva
         // annotations to the containing object and the processor rejects
         // any name it does not handle.
         for annotation in section.annotations {
-            if !ValidateModelsPass.is_entity_annotation_name(annotation.name) {
+            if !val_is_entity_annotation_name(annotation.name) {
                 ValidateModelsPass.emit(mut out, .Error, DIAGNOSTIC_E615, "invalid annotation: ${ValidateModelsPass.annotation_raw_line(annotation)}", annotation.span)
             }
         }
@@ -917,54 +748,9 @@ pub fn ValidateModelsPass.invalid_annotation_lines(mut out: Vec<Diagnostic>, ms:
     ValidateModelsPass.collect_invalid_annotation_lines(mut out, ms)
 }
 
-/// Emits `E603` for custom list/get APIs referencing properties the entity
-/// does not expose.
-priv fn ValidateModelsPass.custom_api_props(mut out: Vec<Diagnostic>, properties: [Property], apis: [Api]) {
-    for api in apis {
-        if api.api_type != .CustomList && api.api_type != .CustomGet { continue }
-        for raw_prop in api.properties {
-            if !ValidateModelsPass.has_prop(properties, raw_prop) {
-                let candidates = Vec.new<str>()
-                for prop in properties { candidates.push(prop.givenname.clone()) }
-                let message = Suggestions.lookup_failure_message("Invalid property '${raw_prop}' used in '${api.span.line_content}'.", raw_prop, candidates, .Some("available properties"))
-                ValidateModelsPass.emit(mut out, .Error, DIAGNOSTIC_E603, message, api.span)
-            }
-        }
-    }
-}
-
-priv fn ValidateModelsPass.check_custom_api_properties(mut out: Vec<Diagnostic>, ms: ModelSpace) {
-    for ent in ms.entities {
-        ValidateModelsPass.custom_api_props(mut out, ent.properties, ent.apis)
-    }
-    for dto in ms.dtos {
-        ValidateModelsPass.custom_api_props(mut out, dto.properties, dto.apis)
-    }
-}
-
-priv fn ValidateModelsPass.dto_derived_properties(mut out: Vec<Diagnostic>, ms: ModelSpace) {
-    for dto in ms.dtos {
-        let candidates = Vec.new<str>()
-        for mixin in dto.mixins {
-            if ms.find_type(mixin) is .Some(reg) {
-                if reg.is_dto && reg.arena_index < ms.dtos.len() {
-                    for prop in ms.dtos[reg.arena_index].properties { ValidateModelsPass.push_unique(mut candidates, prop.givenname) }
-                } else if !reg.is_dto && reg.arena_index < ms.entities.len() {
-                    for prop in ms.entities[reg.arena_index].properties { ValidateModelsPass.push_unique(mut candidates, prop.givenname) }
-                }
-            }
-        }
-        for derived in dto.derived_properties {
-            if HydrateModelsPass.find_mixin_property(ms, dto.mixins, derived.name, derived.givenname) is .None {
-                ValidateModelsPass.emit(mut out, .Error, DIAGNOSTIC_E607, "invalid derived property: ${derived.givenname} in ${dto.givenname}", derived.span)
-            }
-        }
-    }
-}
-
 /// Emits `E615` for unrecognized `@apis:: ...` values on entity sections,
 /// direct entity annotations and module sections.
-priv fn ValidateModelsPass.section_api_diags(mut out: Vec<Diagnostic>, sections: Vec<AttachedSection>, span: SourceSpan) {
+priv fn val_section_api_diags(mut out: Vec<Diagnostic>, sections: Vec<AttachedSection>, span: SourceSpan) {
     for section in sections {
         if section.name.lower() == "apis" {
             let res = Api.parse_standard_annotations_full(section.annotations, section.route_prefix, span.clone())
@@ -973,7 +759,7 @@ priv fn ValidateModelsPass.section_api_diags(mut out: Vec<Diagnostic>, sections:
     }
 }
 
-priv fn ValidateModelsPass.direct_api_diags(mut out: Vec<Diagnostic>, annotations: Vec<Annotation>, span: SourceSpan) {
+priv fn val_direct_api_diags(mut out: Vec<Diagnostic>, annotations: Vec<Annotation>, span: SourceSpan) {
     let direct = [annotation.clone() for annotation in annotations if annotation.name.lower() == "apis"]
     if !direct.is_empty() {
         let res = Api.parse_standard_annotations_full(direct, .None, span.clone())
@@ -983,22 +769,15 @@ priv fn ValidateModelsPass.direct_api_diags(mut out: Vec<Diagnostic>, annotation
 
 priv fn ValidateModelsPass.check_api_annotation_values(mut out: Vec<Diagnostic>, ms: ModelSpace) {
     for entity in ms.entities {
-        ValidateModelsPass.section_api_diags(mut out, entity.attached_sections, entity.span)
-        for annotation in entity.annotations {
-            ValidateModelsPass.push_unrecognized_annotation(mut out, annotation)
-        }
+        entity.validate_api_annotations(mut out)
     }
     for dto in ms.dtos {
-        ValidateModelsPass.section_api_diags(mut out, dto.attached_sections, dto.span)
-        for annotation in dto.annotations {
-            ValidateModelsPass.push_unrecognized_annotation(mut out, annotation)
-        }
-        ValidateModelsPass.direct_api_diags(mut out, dto.annotations, dto.span)
+        dto.validate_api_annotations(mut out)
     }
     for entity in ms.entities {
-        ValidateModelsPass.direct_api_diags(mut out, entity.annotations, entity.span)
+        entity.validate_direct_api_annotations(mut out)
     }
     for module in ms.modules {
-        ValidateModelsPass.section_api_diags(mut out, module.attached_sections, module.span)
+        module.validate_api_annotations(mut out)
     }
 }

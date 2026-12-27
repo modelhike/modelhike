@@ -1,0 +1,62 @@
+namespace modelhike
+
+test "property parser handles required markers descriptions defaults values constraints attributes implications and tags" {
+    let p = Property.parse_line("* full Name: String = \"unknown\" <\"draft\", active> {min = 1, @Positive} (backend, unique = true) [indexed] #simple -- display name", test_span()) ?? return assert false
+    assert p.givenname == "full Name"
+    assert p.name == "fullName"
+    assert p.required == .Mandatory
+    assert p.type_info.kind == .String
+    assert p.default_value == .Some("\"unknown\"")
+    assert p.valid_value_set == ["\"draft\"", "active"]
+    assert p.constraints.len() == 1
+    assert p.applied_constraints == ["Positive"]
+    assert p.attributes.len() == 2
+    assert p.technical_implications == ["indexed"]
+    assert p.tags.len() == 1
+    assert p.description == .Some("display name")
+}
+
+test "property parser handles primary optional conditional cardinality and reference targets" {
+    let pk = Property.parse_line("** id: ID", test_span()) ?? return assert false
+    assert pk.required == .PrimaryKey
+    assert pk.is_object_id
+
+    let opt = Property.parse_line("- status: String", test_span()) ?? return assert false
+    assert opt.required == .Optional
+
+    let cond = Property.parse_line("*? score: Int", test_span()) ?? return assert false
+    assert cond.required == .Conditional
+
+    let refs = Property.parse_line("* customer: Reference@Customer.id", test_span()) ?? return assert false
+    if refs.type_info.kind is .Reference(target) {
+        assert target.target_name == "Customer"
+        assert target.field_name == .Some("id")
+    } else {
+        assert false
+    }
+
+    let many = Property.parse_line("* items: Reference@Customer,Order[0..*]", test_span()) ?? return assert false
+    assert many.type_info.is_array
+    assert many.array_multiplicity == .LowerBound(0)
+    if many.type_info.kind is .MultiReference(targets) {
+        assert targets.len() == 2
+    } else {
+        assert false
+    }
+
+    let quoted = Property.parse_line("* owner: Reference@\"Department Lookup\".departmentId", test_span()) ?? return assert false
+    if quoted.type_info.kind is .Reference(target) {
+        assert target.target_name == "Department Lookup"
+        assert target.field_name == .Some("departmentId")
+    } else {
+        assert false
+    }
+}
+
+test "property parser expression default and private marker" {
+    let p = Property.parse_line("* total: Decimal = @CalculateTotal", test_span()) ?? return assert false
+    assert p.applied_default_expression == .Some("CalculateTotal")
+    assert p.default_value is .None
+    let private = Property.parse_line("_ internal Note: String", test_span()) ?? return assert false
+    assert private.required == .PrivateInternal
+}

@@ -144,7 +144,7 @@ test "custom get with empty properties uses get entity by custom props" {
     let ms = ModelSpace.new("custom-get")
     ModelFileParser.parse_into_space(mut ms, "annotations.modelhike", ms_text)
     assert !ms.entities.is_empty()
-    let entity = PassDownAndProcessAnnotationsPass.process_entity(ms.entities[0].clone())
+    let entity = ms.entities[0].clone().process_annotations()
     let get_names = Vec.new<str>()
     for api in entity.apis {
         if api.api_type == .CustomGet { get_names.push(api.name.clone()) }
@@ -158,7 +158,7 @@ test "list-api annotation appends a list api when missing" {
     let ms = ModelSpace.new("list-api")
     ModelFileParser.parse_into_space(mut ms, "annotations.modelhike", ms_text)
     assert !ms.entities.is_empty()
-    let entity = PassDownAndProcessAnnotationsPass.process_entity(ms.entities[0].clone())
+    let entity = ms.entities[0].clone().process_annotations()
     let lists: u64 = 0
     for api in entity.apis { if api.api_type == .List { lists += 1 } }
     assert lists == 1
@@ -169,7 +169,8 @@ test "unrecognized entity annotations emit E615" {
     let ms = ModelSpace.new("bogus-annotations")
     ModelFileParser.parse_into_space(mut ms, "annotations.modelhike", ms_text)
     let out = Vec.new<Diagnostic>()
-    ValidateModelsPass.api_annotation_values(mut out, ms)
+    ms.entities[0].validate_api_annotations(mut out)
+    ms.entities[0].validate_direct_api_annotations(mut out)
     assert out.len() == 1
     assert out[0].code == .Some("E615")
     assert out[0].message == "invalid annotation: @bogus:: whatever"
@@ -180,14 +181,15 @@ test "recognized entity annotations stay silent" {
     let ms = ModelSpace.new("valid-annotations")
     ModelFileParser.parse_into_space(mut ms, "annotations.modelhike", ms_text)
     let out = Vec.new<Diagnostic>()
-    ValidateModelsPass.api_annotation_values(mut out, ms)
+    ms.entities[0].validate_api_annotations(mut out)
+    ms.entities[0].validate_direct_api_annotations(mut out)
     assert out.is_empty()
 }
 
 test "custom list api with unknown property emits E603" {
     let ms = ApiAnnotationsTestSupport.hydrated("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n* name: String\n\n# APIs\n## list by bogusprop\n#\n")
     let out = Vec.new<Diagnostic>()
-    ValidateModelsPass.custom_api_properties(mut out, ms)
+    ms.entities[0].validate_custom_api_properties(mut out)
     assert out.len() == 1
     assert out[0].code == .Some("E603")
     assert out[0].message == "Invalid property 'bogusprop' used in '## list by bogusprop'.. available properties: id, name"
@@ -197,14 +199,14 @@ test "custom list api with unknown property emits E603" {
 test "custom list api with valid property stays silent" {
     let ms = ApiAnnotationsTestSupport.hydrated("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n* name: String\n\n# APIs\n## list by name\n#\n")
     let out = Vec.new<Diagnostic>()
-    ValidateModelsPass.custom_api_properties(mut out, ms)
+    ms.entities[0].validate_custom_api_properties(mut out)
     assert out.is_empty()
 }
 
 test "custom list api matches case insensitively" {
     let ms = ApiAnnotationsTestSupport.hydrated("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n* display Name: String\n\n# APIs\n## list by Display name\n#\n")
     let out = Vec.new<Diagnostic>()
-    ValidateModelsPass.custom_api_properties(mut out, ms)
+    ms.entities[0].validate_custom_api_properties(mut out)
     assert out.is_empty()
 }
 

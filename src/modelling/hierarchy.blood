@@ -17,7 +17,7 @@ pub struct HierarchyOperation {
 }
 
 @derive(Eq, Show)
-pub struct HierarchyObject {
+pub struct Hierarchy {
     pub givenname: str,
     pub name: str,
     pub owner_name: str,
@@ -27,9 +27,9 @@ pub struct HierarchyObject {
     pub span: SourceSpan,
 }
 
-pub fn HierarchyObject.new(owner_name: str, section_name: str, move span: SourceSpan) -> HierarchyObject {
+pub fn Hierarchy.new(owner_name: str, section_name: str, move span: SourceSpan) -> Hierarchy {
     let given = "${owner_name} ${section_name}"
-    HierarchyObject {
+    Hierarchy {
         givenname: given.clone(),
         name: ParserUtil.normalize_for_variable_name(given),
         owner_name: owner_name.clone(),
@@ -40,7 +40,7 @@ pub fn HierarchyObject.new(owner_name: str, section_name: str, move span: Source
     }
 }
 
-priv fn HierarchyObject.directive_name(name: str) -> bool {
+priv fn Hierarchy.directive_name(name: str) -> bool {
     name == "action" || name == "aggregate" || name == "as" || name == "direction" || name == "filter" || name == "format" || name == "group-by" || name == "include-self" || name == "max-depth" || name == "multiply" || name == "order-by" || name == "returns" || name == "validate"
 }
 
@@ -60,10 +60,10 @@ pub fn HierarchyParser.is_valid_body_line(line0: str) -> bool {
     let value_parts = Vec.new<str>()
     for i in 1..parts.len() { value_parts.push(parts[i].clone()) }
     let value = std.text.join(value_parts, ":").trim()
-    HierarchyObject.directive_name(name) && !value.is_empty()
+    Hierarchy.directive_name(name) && !value.is_empty()
 }
 
-pub fn HierarchyParser.parse_body_line(mut hierarchy: HierarchyObject, line0: str, move span: SourceSpan) -> bool {
+pub fn HierarchyParser.parse_body_line(mut hierarchy: Hierarchy, line0: str, move span: SourceSpan) -> bool {
     let (depth, text) = ExtendedDsl.scope_depth_and_text(line0)
     if text.is_empty() { return false }
     hierarchy.raw_lines.push(line0.clone())
@@ -84,16 +84,140 @@ pub fn HierarchyParser.parse_body_line(mut hierarchy: HierarchyObject, line0: st
     if parts.len() < 2 { return false }
     let name = parts[0].trim()
     let value = std.text.join(parts[1..].to_vec(), ":").trim()
-    if !HierarchyObject.directive_name(name) || value.is_empty() { return false }
+    if !Hierarchy.directive_name(name) || value.is_empty() { return false }
     if hierarchy.operations.is_empty() { return false }
     hierarchy.operations[hierarchy.operations.len() - 1].directives.push(HierarchyDirective { name, value, depth, span })
     true
 }
 
-pub fn HierarchyParser.parse(owner_name: str, section_name: str, move span: SourceSpan, lines: Vec<str>) -> HierarchyObject {
-    let hierarchy = HierarchyObject.new(owner_name, section_name, move span)
+pub fn HierarchyParser.parse(owner_name: str, section_name: str, move span: SourceSpan, lines: Vec<str>) -> Hierarchy {
+    let hierarchy = Hierarchy.new(owner_name, section_name, move span)
     for line in lines {
         let _ = HierarchyParser.parse_body_line(mut hierarchy, line, SourceSpan.empty())
     }
     hierarchy
+}
+
+pub fn HierarchyParser.parse_section(owner_name: str, section: AttachedSection) -> Hierarchy {
+    let hierarchy = Hierarchy.new(owner_name, section.name, section.span.clone())
+    for body_line in section.raw_lines {
+        let _ = HierarchyParser.parse_body_line(mut hierarchy, body_line, section.span.clone())
+    }
+    hierarchy
+}
+
+@derive(Copy)
+priv struct HierarchyParser {}
+
+impl ModelBlockParser<Hierarchy> for HierarchyParser {
+    fn can_parse_block(parser: LineParser) -> bool {
+        let line = parser.current_line()
+        if !AttachedSection.is_start_line(line) { return false }
+        if AttachedSection.parse_header(line, SourceSpan.empty()) is .Some(section) {
+            return section.name.lower() == "hierarchy"
+        }
+        false
+    }
+    fn parse_block(mut parser: LineParser) -> Option<Hierarchy> {
+        if AttachedSection.parse(mut parser) is .Some(section) {
+            if section.name.lower() == "hierarchy" {
+                return .Some(HierarchyParser.parse_section("", section))
+            }
+        }
+        .None
+    }
+}
+
+@derive(Copy, Eq, Ord, Hash, Show)
+pub struct HierarchyWrapper {
+    pub id: HierarchyId,
+}
+
+pub fn HierarchyWrapper.new(id: HierarchyId) -> HierarchyWrapper {
+    HierarchyWrapper { id }
+}
+
+impl ModelJson for HierarchyDirective {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("value", .Str(x.value.clone())),
+            JsonField.new("depth", .Int(x.depth.to_i64())),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for HierarchyOperation {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("descriptionLines", JsonValue.str_array(x.description_lines)),
+            JsonField.new("directives", x.directives.to_json_value()),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for Hierarchy {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("givenname", .Str(x.givenname.clone())),
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("ownerName", .Str(x.owner_name.clone())),
+            JsonField.new("sectionName", .Str(x.section_name.clone())),
+            JsonField.new("operations", x.operations.to_json_value()),
+            JsonField.new("rawLines", JsonValue.str_array(x.raw_lines)),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ToTemplateValue for HierarchyDirective {
+    fn to_template_value(x: Self) -> TemplateValue {
+        TemplateValue.record([
+            ("name", .Str(x.name.clone())),
+            ("value", .Str(x.value.clone())),
+            ("depth", .Int(x.depth.to_i64())),
+        ])
+    }
+}
+
+impl ToTemplateValue for HierarchyOperation {
+    fn to_template_value(x: Self) -> TemplateValue {
+        TemplateValue.record([
+            ("name", .Str(x.name.clone())),
+            ("description-lines", TemplateValue.str_list(x.description_lines.clone())),
+            ("directives", .List(x.directives.map { directive => directive.to_template_value() })),
+        ])
+    }
+}
+
+impl ModelType<HierarchyId> for Hierarchy {
+    fn validate_into(x: Self, id: HierarchyId, ms: ModelSpace, mut out: Vec<Diagnostic>) {}
+    fn lower_into(x: Self, id: HierarchyId, ms: ModelSpace, mut ir: SemanticIr) {
+        ir_emit_opaque(mut ir, "hierarchy:${x.name}", .Opaque, "hierarchy operations are structural relational semantics and not executable transition IR yet", x.span.clone())
+    }
+}
+
+impl ModelWrapper for HierarchyWrapper {
+    fn wrapper_type_name(w: Self) -> str { "Hierarchy" }
+    fn wrapper_display_str(w: Self) -> str { "[hierarchy]" }
+    fn wrapper_identity(w: Self) -> str { "hierarchy:${w.id.index()}" }
+    fn wrapper_known_members(w: Self) -> Vec<str> {
+        ["given-name", "givenname", "has-operations", "name", "operations", "owner", "section"].to_vec()
+    }
+    fn wrapper_resolve_member(w: Self, member: str, ms: ModelSpace) -> Option<TemplateValue> {
+        let idx = w.id.index()
+        if idx >= ms.hierarchies.len() { return .None }
+        let obj = ms.hierarchies[idx]
+        if wrapper_is(member, "name") { return .Some(.Str(obj.name.clone())) }
+        if wrapper_is(member, "given-name") { return .Some(.Str(obj.givenname.clone())) }
+        if wrapper_is(member, "owner") { return .Some(.Str(obj.owner_name.clone())) }
+        if wrapper_is(member, "section") { return .Some(.Str(obj.section_name.clone())) }
+        if wrapper_is(member, "operations") { return .Some(to_template_list(obj.operations)) }
+        if wrapper_is(member, "has-operations") { return .Some(.Bool(!obj.operations.is_empty())) }
+        .None
+    }
+    fn to_template_value(w: Self) -> TemplateValue { .Hierarchy(w) }
 }

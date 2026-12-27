@@ -105,7 +105,7 @@ RoleIn, Conditional, Opaque
 
 ### What is outside the executable fragment
 
-Constructs outside the executable fragment are recorded in `ir.coverage` as `Opaque` or `Unsupported` items with source linkage and a reason string. Coverage describes **executable-IR lowering only** — it is not data loss: every parsed construct is also preserved losslessly in the model document (`ModelDocument.to_json`, seeded into blueprints as `model_document_json`, and exposed by generated runtimes as `MODEL.document` / `/api/v1/document`).
+Constructs outside the executable fragment are recorded in `ir.coverage` as `Opaque` or `Unsupported` items with source linkage and a reason string. Coverage describes **executable-IR lowering only** — it is not data loss: every parsed construct is also preserved losslessly in the model document (`ms.to_json`, seeded into blueprints as `model_document_json`, and exposed by generated runtimes as `MODEL.document` / `/api/v1/document`).
 
 | Construct | Status | Reason (abridged) |
 |---|---|---|

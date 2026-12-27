@@ -11,6 +11,16 @@ pub fn ConfigEntry.new(key: str, value: str, move span: SourceSpan) -> ConfigEnt
     ConfigEntry { key: key.clone(), value: value.clone(), span }
 }
 
+impl ModelJson for ConfigEntry {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("key", .Str(x.key.clone())),
+            JsonField.new("value", .Str(x.value.clone())),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
 @derive(Show)
 pub struct ConfigFile {
     pub identifier: str,
@@ -19,6 +29,15 @@ pub struct ConfigFile {
 
 pub fn ConfigFile.new(identifier: str) -> ConfigFile {
     ConfigFile { identifier: identifier.clone(), entries: [] }
+}
+
+impl ModelJson for ConfigFile {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("identifier", .Str(x.identifier.clone())),
+            JsonField.new("entries", x.entries.to_json_value()),
+        ].to_vec())
+    }
 }
 
 priv fn ConfigFile.unquote(value: str) -> str {

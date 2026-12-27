@@ -1,0 +1,203 @@
+namespace modelhike
+
+/// Lossless canonical JSON serialization contract implemented by every
+/// ModelHike model struct, nested record, enum, typed arena ID, and ModelSpace.
+pub trait ModelJson {
+    fn to_json_value(x: Self) -> JsonValue
+}
+
+impl ModelJson for str {
+    fn to_json_value(x: Self) -> JsonValue {
+        .Str(x.clone())
+    }
+}
+
+impl<T: ModelJson> ModelJson for Vec<T> {
+    fn to_json_value(x: Self) -> JsonValue {
+        .Array(x.map { item => item.to_json_value() })
+    }
+}
+
+impl<T: ModelJson> ModelJson for Option<T> {
+    fn to_json_value(x: Self) -> JsonValue {
+        match x {
+            .Some(v) => v.to_json_value(),
+            .None => .Null,
+        }
+    }
+}
+
+impl ModelJson for SourceSpan {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("file", .Str(x.file.clone())),
+            JsonField.new("startByte", .Int(x.start_byte.to_i64())),
+            JsonField.new("endByte", .Int(x.end_byte.to_i64())),
+            JsonField.new("line", .Int(x.line.to_i64())),
+            JsonField.new("col", .Int(x.col.to_i64())),
+            JsonField.new("lineContent", .Str(x.line_content.clone())),
+            JsonField.new("level", .Int(x.level.to_i64())),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for DiagnosticSuggestion {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("kind", .Str(x.kind.as_str())),
+            JsonField.new("message", .Str(x.message.clone())),
+            JsonField.new("replacement", x.replacement.to_json_value()),
+            JsonField.new("options", JsonValue.str_array(x.options)),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for Diagnostic {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("severity", .Str(x.severity.as_str())),
+            JsonField.new("code", x.code.to_json_value()),
+            JsonField.new("message", .Str(x.message.clone())),
+            JsonField.new("source", x.source.to_json_value()),
+            JsonField.new("suggestions", x.suggestions.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for SystemId {
+    fn to_json_value(x: Self) -> JsonValue { .Int(x.index().to_i64()) }
+}
+
+impl ModelJson for VirtualGroupId {
+    fn to_json_value(x: Self) -> JsonValue { .Int(x.index().to_i64()) }
+}
+
+impl ModelJson for InfraNodeId {
+    fn to_json_value(x: Self) -> JsonValue { .Int(x.index().to_i64()) }
+}
+
+impl ModelJson for ContainerId {
+    fn to_json_value(x: Self) -> JsonValue { .Int(x.index().to_i64()) }
+}
+
+impl ModelJson for ModuleId {
+    fn to_json_value(x: Self) -> JsonValue { .Int(x.index().to_i64()) }
+}
+
+impl ModelJson for EntityId {
+    fn to_json_value(x: Self) -> JsonValue { .Int(x.index().to_i64()) }
+}
+
+impl ModelJson for DtoId {
+    fn to_json_value(x: Self) -> JsonValue { .Int(x.index().to_i64()) }
+}
+
+impl ModelJson for FlowId {
+    fn to_json_value(x: Self) -> JsonValue { .Int(x.index().to_i64()) }
+}
+
+impl ModelJson for RulesId {
+    fn to_json_value(x: Self) -> JsonValue { .Int(x.index().to_i64()) }
+}
+
+impl ModelJson for UiViewId {
+    fn to_json_value(x: Self) -> JsonValue { .Int(x.index().to_i64()) }
+}
+
+impl ModelJson for PrintableId {
+    fn to_json_value(x: Self) -> JsonValue { .Int(x.index().to_i64()) }
+}
+
+impl ModelJson for ConfigId {
+    fn to_json_value(x: Self) -> JsonValue { .Int(x.index().to_i64()) }
+}
+
+impl ModelJson for HierarchyId {
+    fn to_json_value(x: Self) -> JsonValue { .Int(x.index().to_i64()) }
+}
+
+impl ModelJson for AgentId {
+    fn to_json_value(x: Self) -> JsonValue { .Int(x.index().to_i64()) }
+}
+
+impl ModelJson for ApiId {
+    fn to_json_value(x: Self) -> JsonValue { .Int(x.index().to_i64()) }
+}
+
+/// Conversion of nested model records into materialized template values.
+pub trait ToTemplateValue {
+    fn to_template_value(x: Self) -> TemplateValue
+}
+
+pub fn to_template_list<T: ToTemplateValue>(items: [T]) -> TemplateValue {
+    let out = Vec.new<TemplateValue>()
+    for item in items {
+        out.push(item.to_template_value())
+    }
+    .List(out)
+}
+
+/// Owner discriminator for member-scoped wrapper structs.
+@derive(Copy, Eq, Ord, Hash, Show)
+pub enum MemberOwner {
+    Entity(EntityId),
+    Dto(DtoId),
+    Module(ModuleId),
+}
+
+/// Owner discriminator for API wrapper structs, including standalone arena APIs.
+@derive(Copy, Eq, Ord, Hash, Show)
+pub enum ApiOwner {
+    Entity(EntityId),
+    Dto(DtoId),
+    Module(ModuleId),
+    Standalone(ApiId),
+}
+
+/// Unified template wrapper contract implemented by every ModelHike wrapper.
+pub trait ModelWrapper {
+    fn wrapper_type_name(w: Self) -> str
+    fn wrapper_display_str(w: Self) -> str
+    fn wrapper_identity(w: Self) -> str
+    fn wrapper_known_members(w: Self) -> Vec<str>
+    fn wrapper_member_candidates(w: Self, ms: ModelSpace) -> Vec<str> {
+        w.wrapper_known_members()
+    }
+    fn wrapper_resolve_member(w: Self, member: str, ms: ModelSpace) -> Option<TemplateValue>
+    fn to_template_value(w: Self) -> TemplateValue
+}
+
+/// Per-arena pipeline contract implemented by every ModelSpace arena type.
+pub trait ModelType<Id> {
+    fn validate_into(x: Self, id: Id, ms: ModelSpace, mut out: Vec<Diagnostic>)
+    fn lower_into(x: Self, id: Id, ms: ModelSpace, mut ir: SemanticIr)
+}
+
+/// Arena JSON encoding only needs each model type to implement ModelJson.
+pub fn encode_arena_json<T: ModelJson>(arena: [T]) -> JsonValue {
+    let out = Vec.new<JsonValue>()
+    for item in arena {
+        out.push(item.to_json_value())
+    }
+    .Array(out)
+}
+
+/// Compile-time-enforced arena validation pass.
+pub fn validate_arena<Id: std.arena.Ordinal, T: ModelType<Id>>(arena: [T], ms: ModelSpace, mut out: Vec<Diagnostic>) {
+    for i in 0..arena.len() {
+        arena[i].validate_into(Id.of(i), ms, mut out)
+    }
+}
+
+/// Compile-time-enforced arena semantic lowering pass.
+pub fn lower_arena<Id: std.arena.Ordinal, T: ModelType<Id>>(arena: [T], ms: ModelSpace, mut ir: SemanticIr) {
+    for i in 0..arena.len() {
+        arena[i].lower_into(Id.of(i), ms, mut ir)
+    }
+}
+
+/// Uniform top-level block parser contract implemented by each model parser.
+pub trait ModelBlockParser<T> {
+    fn can_parse_block(parser: LineParser) -> bool
+    fn parse_block(mut parser: LineParser) -> Option<T>
+}

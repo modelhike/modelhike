@@ -169,3 +169,158 @@ pub fn UiViewParser.parse(mut parser: LineParser) -> Option<UiView> {
     }
     .Some(item)
 }
+
+@derive(Copy)
+priv struct UiViewParser {}
+
+@derive(Copy, Eq, Ord, Hash, Show)
+pub struct UiViewWrapper {
+    pub id: UiViewId,
+}
+
+pub fn UiViewWrapper.new(id: UiViewId) -> UiViewWrapper {
+    UiViewWrapper { id }
+}
+
+impl ModelJson for UiViewBinding {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("typeName", x.type_name.to_json_value()),
+            JsonField.new("required", .Bool(x.required)),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for UiViewSection {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("controls", x.controls.to_json_value()),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for UiViewSlot {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("reference", .Str(x.reference.clone())),
+            JsonField.new("directives", x.directives.to_json_value()),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for UiActionHandler {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("trigger", .Str(x.trigger.clone())),
+            JsonField.new("lines", x.lines.to_json_value()),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for UiView {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("givenname", .Str(x.givenname.clone())),
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("attributes", x.attributes.to_json_value()),
+            JsonField.new("technicalImplications", JsonValue.str_array(x.technical_implications)),
+            JsonField.new("tags", x.tags.to_json_value()),
+            JsonField.new("annotations", x.annotations.to_json_value()),
+            JsonField.new("description", x.description.to_json_value()),
+            JsonField.new("directives", x.directives.to_json_value()),
+            JsonField.new("bindings", x.bindings.to_json_value()),
+            JsonField.new("sections", x.sections.to_json_value()),
+            JsonField.new("slots", x.slots.to_json_value()),
+            JsonField.new("actions", x.actions.to_json_value()),
+            JsonField.new("rawLines", JsonValue.str_array(x.raw_lines)),
+            JsonField.new("unrecognizedLines", x.unrecognized_lines.to_json_value()),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ToTemplateValue for UiViewBinding {
+    fn to_template_value(x: Self) -> TemplateValue {
+        TemplateValue.record([
+            ("name", .Str(x.name.clone())),
+            ("type-name", wrapper_opt_text(x.type_name)),
+            ("is-required", .Bool(x.required)),
+        ])
+    }
+}
+
+impl ToTemplateValue for UiViewSection {
+    fn to_template_value(x: Self) -> TemplateValue {
+        TemplateValue.record([
+            ("name", .Str(x.name.clone())),
+            ("controls", .List(x.controls.map { control => control.to_template_value() })),
+            ("has-controls", .Bool(!x.controls.is_empty())),
+        ])
+    }
+}
+
+priv fn ui_body_text_values(lines: Vec<DslBodyLine>) -> TemplateValue {
+    TemplateValue.str_list(lines.map { line => line.text.clone() })
+}
+
+impl ToTemplateValue for UiActionHandler {
+    fn to_template_value(x: Self) -> TemplateValue {
+        TemplateValue.record([
+            ("trigger", .Str(x.trigger.clone())),
+            ("lines", ui_body_text_values(x.lines)),
+            ("has-lines", .Bool(!x.lines.is_empty())),
+        ])
+    }
+}
+
+impl ModelType<UiViewId> for UiView {
+    fn validate_into(x: Self, id: UiViewId, ms: ModelSpace, mut out: Vec<Diagnostic>) {
+        for line in x.unrecognized_lines {
+            val_w620(mut out, "Unrecognized line in UI View: ${line.text}", line.span.clone())
+        }
+    }
+    fn lower_into(x: Self, id: UiViewId, ms: ModelSpace, mut ir: SemanticIr) {
+        ir_emit_opaque(mut ir, "uiview:${x.name}", .Opaque, "UIView structural semantics are not part of the executable entity/flow/rule IR", x.span.clone())
+    }
+}
+
+impl ModelWrapper for UiViewWrapper {
+    fn wrapper_type_name(w: Self) -> str { "UIView" }
+    fn wrapper_display_str(w: Self) -> str { "[ui-view]" }
+    fn wrapper_identity(w: Self) -> str { "uiview:${w.id.index()}" }
+    fn wrapper_known_members(w: Self) -> Vec<str> {
+        ["actions", "bindings", "description", "given-name", "givenname", "has-actions", "has-bindings", "has-description", "has-sections", "name", "sections", "title"].to_vec()
+    }
+    fn wrapper_resolve_member(w: Self, member: str, ms: ModelSpace) -> Option<TemplateValue> {
+        let idx = w.id.index()
+        if idx >= ms.ui_views.len() { return .None }
+        let obj = ms.ui_views[idx]
+        if wrapper_common_value(obj.name, obj.givenname, obj.description, member) is .Some(value) { return .Some(move value) }
+        if wrapper_is(member, "title") {
+            for directive in obj.directives {
+                if directive.name == "title" { return .Some(.Str(directive.value.clone())) }
+            }
+            return .Some(.Str(""))
+        }
+        if wrapper_is(member, "sections") { return .Some(to_template_list(obj.sections)) }
+        if wrapper_is(member, "has-sections") { return .Some(.Bool(!obj.sections.is_empty())) }
+        if wrapper_is(member, "bindings") { return .Some(to_template_list(obj.bindings)) }
+        if wrapper_is(member, "has-bindings") { return .Some(.Bool(!obj.bindings.is_empty())) }
+        if wrapper_is(member, "actions") { return .Some(to_template_list(obj.actions)) }
+        if wrapper_is(member, "has-actions") { return .Some(.Bool(!obj.actions.is_empty())) }
+        wrapper_attributes_lookup(obj.attributes, member)
+    }
+    fn to_template_value(w: Self) -> TemplateValue { .UiView(w) }
+}
+
+impl ModelBlockParser<UiView> for UiViewParser {
+    fn can_parse_block(parser: LineParser) -> bool { UiViewParser.can_parse(parser) }
+    fn parse_block(mut parser: LineParser) -> Option<UiView> { UiViewParser.parse(mut parser) }
+}

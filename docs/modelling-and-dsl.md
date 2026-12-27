@@ -129,7 +129,7 @@ Hydration classifies entities and DTOs into exactly these variants:
 | `Workflow` | Workflow artifact |
 | `Unclassified` | Not yet classified or no specific classification |
 
-The exact classification logic is `HydrateModelsPass.classify_entity` and `classify_dto`.
+The exact classification logic is `Entity.classify` and `Dto.classify`.
 
 ### `TypeKind` and `TypeInfo`
 
@@ -169,7 +169,7 @@ Supported object-shaped spellings include:
 
 ## Architecture objects
 
-### `C4System`
+### `System`
 
 A system has `givenname`, normalized `name`, tags, attributes, technical implications, container references, infra nodes, virtual groups, body lines, description, and source span.
 
@@ -181,7 +181,7 @@ Virtual groups nest containers and infrastructure nodes conceptually. Fields inc
 
 Infrastructure nodes carry an optional `node_type`, attributes, technical implications, tags, description, and typed `InfraProperty` key/value entries.
 
-### `C4Container`
+### `Container`
 
 A container contains module member declarations (`module_members`), methods, annotations and invalid annotation lines, tags, attributes, technical implications, optional description, and source span.
 
@@ -189,9 +189,9 @@ Container helpers include `blueprint_tag` and `is_composite`. `#blueprint(name)`
 
 ### `CompositeContainer`
 
-`CompositeContainer` is a grouping wrapper containing multiple `C4Container` values.
+`CompositeContainer` is a grouping wrapper containing multiple `Container` values.
 
-### `C4Component` — module/submodule
+### `Module` — module/submodule
 
 A component/module has:
 
@@ -206,11 +206,11 @@ Modules are the unit used by container membership and scoped dependency traversa
 
 ## Domain objects
 
-### `DomainObject` and `DtoObject`
+### `Entity` and `Dto`
 
-`DomainObject` represents entity-like artifacts and stores `artifact_kind`, mixins, properties, methods, named constraints, metadata, annotations, attached sections, APIs, description, and span.
+`Entity` represents entity-like artifacts and stores `artifact_kind`, mixins, properties, methods, named constraints, metadata, annotations, attached sections, APIs, description, and span.
 
-`DtoObject` represents DTO-like artifacts. In addition to methods and APIs it has `derived_properties` and mixin support.
+`Dto` represents DTO-like artifacts. In addition to methods and APIs it has `derived_properties` and mixin support.
 
 ### `Property`
 
@@ -233,14 +233,14 @@ Modules are the unit used by container membership and scoped dependency traversa
 
 ### Methods and parameters
 
-`MethodObject` contains normalized identity, `params`, `return_type`, metadata, optional structured `logic`, raw declaration, and span.
+`Method` contains normalized identity, `params`, `return_type`, metadata, optional structured `logic`, raw declaration, and span.
 
 Methods use either tilde-prefix or setext style:
 
 - **Setext style** — signature line followed by a dash-only underline (`-----`). Logic starts immediately after the underline and is terminated by the exact `---` closing fence (which is consumed). Longer dash lines such as `----` inside the body are parsed as logic content, not closing fences. The body also terminates before the next DSL-prefix line (`*`, `_`, `@`, `#`, `~`, `+`, `=`, or a `-` field line) or the next top-level model member, leaving that line unconsumed — so an omitted `---` fence cannot swallow following properties or members.
 - **Tilde style** — `~`-prefixed signature line with no underline. An optional logic block uses ` ``` `, `'''`, or `"""` (three or more identical fence characters); the closing fence must exactly match the opening fence.
 
-Both styles attach parsed statements to `MethodObject.logic`; see [codelogic.dsl.md](../dsl/codelogic.dsl.md) for the complete grammar.
+Both styles attach parsed statements to `Method.logic`; see [codelogic.dsl.md](../dsl/codelogic.dsl.md) for the complete grammar.
 
 `MethodParam` combines `name`, `type_info`, and `ParameterMetadata`. Parameter metadata records presence, input/output direction, default value, description, constraints, attributes, valid values, and tags.
 
@@ -264,7 +264,7 @@ CustomList, CustomGet, CustomLogic,
 PushData, PushDataList, Unknown
 ```
 
-Standard annotations generate CRUD-style APIs. `@ apis:: none` suppresses default API generation for the object. Custom list/get APIs can reference object properties and query mappings; custom logic APIs carry an optional `MethodObject`; push APIs model inbound data pushes.
+Standard annotations generate CRUD-style APIs. `@ apis:: none` suppresses default API generation for the object. Custom list/get APIs can reference object properties and query mappings; custom logic APIs carry an optional `Method`; push APIs model inbound data pushes.
 
 ### `Api`
 
@@ -308,9 +308,9 @@ The normative grammar is [codelogic.dsl.md](../dsl/codelogic.dsl.md).
 
 ## Extended DSL objects
 
-`extended_common.blood` defines shared line structures (`DslDirective`, `DslBodyLine`) and `ExtendedDsl.is_known_top_level_start`. The seven extended object parsers are pure line parsers: each has `can_parse(parser)` and `parse(parser)` where applicable.
+`extended_common.blood` defines shared line structures (`DslDirective`, `DslBodyLine`) and `ExtendedDsl.is_known_top_level_start`. Top-level parsers implement `ModelBlockParser<T>` (`can_parse_block`, `parse_block`) alongside their line-parser helpers.
 
-### `FlowObject`
+### `Flow`
 
 Parser: `FlowParser`. Specification: [flow.dsl.md](../dsl/flow.dsl.md).
 
@@ -326,7 +326,7 @@ state DRAFT
 
 Flows support state-machine lifecycles, participant/message interactions, waits, calls, named steps, branches, parallel regions, and terminal-state modelling. `FlowState`, `FlowTransition`, `FlowParticipant`, `FlowMessage`, `FlowWait`, `FlowCall`, `FlowStep`, `FlowParallelRegion`, and `FlowBranch` are the typed line-level nodes. Flow transitions retain event, guard expression, roles, and actions; these become semantic transitions during lowering.
 
-### `RulesObject`
+### `Rules`
 
 Parser: `RulesParser`. Specification: [rules.dsl.md](../dsl/rules.dsl.md).
 
@@ -334,13 +334,13 @@ Rules objects can contain conditional rules, decision tables, decision-tree node
 
 Typed nodes include `RuleParam`, `ConditionalRule`, `DecisionTable`, `DecisionTreeNode`, `ScoreRule`, `ClassificationRule`, `MatchingRule`, `FormulaRule`, `ConstraintRule`, and `RuleCompositionCall`. During lowering, supported conditional/reject/table logic becomes `IrRule`; unsupported or opaque constructs are recorded in coverage.
 
-### `ConfigObject`
+### `Config`
 
-Parser: `ConfigObjectParser`. Specification: [config.dsl.md](../dsl/config.dsl.md).
+Parser: `ConfigParser`. Specification: [config.dsl.md](../dsl/config.dsl.md).
 
-Configuration objects model typed or grouped configuration. The object stores `config-kind` information, groups, properties, description, and metadata. Templates access them through `ConfigRef` members such as `groups` and `properties`.
+Configuration objects model typed or grouped configuration. The object stores `config-kind` information, groups, properties, description, and metadata. Templates access them through `ConfigWrapper` members such as `groups` and `properties`.
 
-### `PrintableObject`
+### `Printable`
 
 Parser: `PrintableParser`. Specification: [printable.dsl.md](../dsl/printable.dsl.md).
 
@@ -352,13 +352,13 @@ Parser: `UiViewParser`. Specification: [uiview.dsl.md](../dsl/uiview.dsl.md).
 
 UI views model screens and interaction structure. They retain title, sections, bindings, actions, description, and metadata. Template wrappers expose `title`, `sections`, `bindings`, `actions`, and `has-*` predicates.
 
-### `HierarchyObject`
+### `Hierarchy`
 
 Parser: `HierarchyParser`. Specification: [hierarchy.dsl.md](../dsl/hierarchy.dsl.md).
 
-Hierarchies attach operation trees to an owner object/section. `HierarchyObject` stores `owner`, `section`, operations, and metadata. Invalid hierarchy lines are preserved as invalid attached-section lines and diagnosed with `E614`.
+Hierarchies attach operation trees to an owner object/section. `Hierarchy` stores `owner`, `section`, operations, and metadata. Invalid hierarchy lines are preserved as invalid attached-section lines and diagnosed with `E614`.
 
-### `AgentObject`
+### `Agent`
 
 Parser: `AgentParser`. Specification: [agent.dsl.md](../dsl/agent.dsl.md).
 

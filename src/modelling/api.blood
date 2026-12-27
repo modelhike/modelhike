@@ -27,10 +27,25 @@ pub fn ApiType.as_str(t: ApiType) -> str {
     t.name()
 }
 
+impl ModelJson for ApiType {
+    fn to_json_value(x: Self) -> JsonValue {
+        .Str(x.as_str())
+    }
+}
+
 @derive(Eq, Show)
 pub struct ApiQueryParam {
     pub key: str,
     pub mapping: str,
+}
+
+impl ModelJson for ApiQueryParam {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("key", .Str(x.key.clone())),
+            JsonField.new("mapping", .Str(x.mapping.clone())),
+        ].to_vec())
+    }
 }
 
 @derive(Eq, Show)
@@ -47,7 +62,7 @@ pub struct Api {
     pub query_params: Vec<ApiQueryParam> = [],
     pub properties: Vec<str> = [],
     pub condition_and: bool = false,
-    pub method: Option<MethodObject> = .None,
+    pub method: Option<Method> = .None,
     pub annotations: Vec<Annotation> = [],
     pub attributes: Vec<Attribute> = [],
     pub span: SourceSpan,
@@ -59,6 +74,27 @@ pub fn Api.new(api_type: ApiType, name: str, move span: SourceSpan) -> Api {
         name: name.clone(),
         givenname: name.clone(),
         span,
+    }
+}
+
+impl ModelJson for Api {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("apiType", .Str(x.api_type.as_str())),
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("givenname", .Str(x.givenname.clone())),
+            JsonField.new("routePrefix", x.route_prefix.to_json_value()),
+            JsonField.new("path", .Str(x.path.clone())),
+            JsonField.new("baseUrl", .Str(x.base_url.clone())),
+            JsonField.new("version", .Int(x.version)),
+            JsonField.new("queryParams", x.query_params.to_json_value()),
+            JsonField.new("properties", JsonValue.str_array(x.properties)),
+            JsonField.new("conditionAnd", .Bool(x.condition_and)),
+            JsonField.new("method", x.method.to_json_value()),
+            JsonField.new("annotations", x.annotations.to_json_value()),
+            JsonField.new("attributes", x.attributes.to_json_value()),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
     }
 }
 
@@ -134,10 +170,325 @@ pub fn Api.parse_custom_line(line0: str, move span: SourceSpan) -> Option<Api> {
             }
         }
     }
-    if MethodObject.parse_signature(line, move span.clone()) is .Some(method) {
+    if Method.parse_signature(line, move span.clone()) is .Some(method) {
         let api = Api.new(.CustomLogic, method.name, move span)
         api.method = .Some(move method)
         return .Some(api)
     }
     .None
+}
+
+/// Classifies a custom-logic API by its method return shape: object arrays
+/// are list APIs, single objects are get APIs, everything else mutations.
+pub fn Api.custom_logic_kind(api: Api) -> str {
+    if api.api_type != .CustomLogic { return "" }
+    if api.method is .Some(method) && method.return_type.is_object() {
+        if method.return_type.is_array { return "list" }
+        return "get"
+    }
+    "mutation"
+}
+
+pub fn Api.matches_filter(api: Api, member: str) -> bool {
+    if wrapper_is(member, "apis") { return true }
+    if wrapper_is(member, "mutation-apis") {
+        return api.api_type == .Create || api.api_type == .Update || api.api_type == .Delete || (api.api_type == .CustomLogic && api.custom_logic_kind() == "mutation")
+    }
+    if wrapper_is(member, "query-apis") {
+        return api.api_type == .GetById || api.api_type == .List || api.api_type == .CustomList || api.api_type == .CustomGet
+    }
+    api.api_type == .PushData || api.api_type == .PushDataList
+}
+
+pub fn Api.configure_names_for_owner(mut apis: Vec<Api>, owner_name: str, annotations: [Annotation]) {
+    let entity_name = owner_name.clone()
+    let plural = TextUtil.pluralize(entity_name)
+    for api in mut apis {
+        let api_type = api.api_type
+        let computed = match api_type {
+            .Create => "add${entity_name}",
+            .Update => "update${entity_name}",
+            .Delete => "delete${entity_name}",
+            .GetById => "get${entity_name}ById",
+            .List => "list${plural}",
+            .CustomList | .CustomGet => {
+                let names = Vec.new<str>()
+                for prop in api.properties.clone() {
+                    let last_parts = prop.split(".")
+                    let leaf = if last_parts.is_empty() { prop.clone() } else { last_parts[last_parts.len() - 1].clone() }
+                    names.push(TextUtil.capitalize_first(ParserUtil.normalize_for_variable_name(leaf)))
+                }
+                let joiner = if api.condition_and { "And" } else { "Or" }
+                if names.is_empty() {
+                    if api_type == .CustomGet { "get${entity_name}ByCustomProps" } else { "list${plural}ByCustomProps" }
+                } else {
+                    "list${plural}By${std.text.join(names, joiner)}"
+                }
+            },
+            .CustomLogic => {
+                if api.method is .Some(method) { TextUtil.capitalize_first(method.name.clone()) } else { api.name.clone() }
+            },
+            .PushData | .PushDataList => "${plural}Subscription",
+            .Unknown => api.name.clone(),
+        }
+        let initial = match api_type {
+            .Create => "add${entity_name}",
+            .Update => "update${entity_name}",
+            .Delete => "delete${entity_name}",
+            .GetById => "get${entity_name}ById",
+            .List => "list${plural}",
+            .CustomList => "list${plural}ByCustomProps",
+            .CustomGet => "get${entity_name}ByCustomProps",
+            .CustomLogic => computed.clone(),
+            .PushData | .PushDataList => "${plural}Subscription",
+            .Unknown => api.name.clone(),
+        }
+        api.givenname = initial
+        api.name = computed
+        api.base_url = TextUtil.to_kebab(entity_name)
+        api.path = if api_type == .GetById || api_type == .Delete { ":id" } else { "" }
+        if api_type == .List {
+            for annotation in annotations {
+                if annotation.name.lower() == "list-api" {
+                    for mapping in annotation.value.split(";") {
+                        if (try mapping.split_once("->")).ok() is .Some(parts) {
+                            api.query_params.push(ApiQueryParam { key: parts.before.trim(), mapping: parts.after.trim() })
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@derive(Copy, Eq, Ord, Hash, Show)
+pub struct ApiWrapper {
+    pub owner: ApiOwner,
+    pub idx: u64,
+}
+
+pub fn ApiWrapper.for_entity(entity: EntityId, idx: u64) -> ApiWrapper {
+    ApiWrapper { owner: ApiOwner.Entity(entity), idx }
+}
+
+pub fn ApiWrapper.for_dto(dto: DtoId, idx: u64) -> ApiWrapper {
+    ApiWrapper { owner: ApiOwner.Dto(dto), idx }
+}
+
+pub fn ApiWrapper.for_module(module: ModuleId, idx: u64) -> ApiWrapper {
+    ApiWrapper { owner: ApiOwner.Module(module), idx }
+}
+
+pub fn ApiWrapper.standalone(id: ApiId) -> ApiWrapper {
+    ApiWrapper { owner: ApiOwner.Standalone(id), idx: 0 }
+}
+
+impl ModelType<ApiId> for Api {
+    fn validate_into(x: Self, id: ApiId, ms: ModelSpace, mut out: Vec<Diagnostic>) {}
+    fn lower_into(x: Self, id: ApiId, ms: ModelSpace, mut ir: SemanticIr) {}
+}
+
+priv fn api_type_is(api: Api, member: str) -> Option<bool> {
+    if wrapper_is(member, "is-create") { return .Some(api.api_type == .Create) }
+    if wrapper_is(member, "is-update") { return .Some(api.api_type == .Update) }
+    if wrapper_is(member, "is-delete") { return .Some(api.api_type == .Delete) }
+    if wrapper_is(member, "is-get-by-id") { return .Some(api.api_type == .GetById) }
+    if wrapper_is(member, "is-list") { return .Some(api.api_type == .List) }
+    if wrapper_is(member, "is-list-by-custom-props") { return .Some(api.api_type == .CustomList) }
+    if wrapper_is(member, "is-get-by-custom-props") { return .Some(api.api_type == .CustomGet) }
+    if wrapper_is(member, "is-list-by-custom-logic") { return .Some(api.custom_logic_kind() == "list") }
+    if wrapper_is(member, "is-get-by-custom-logic") { return .Some(api.custom_logic_kind() == "get") }
+    if wrapper_is(member, "is-mutation-by-custom-logic") { return .Some(api.custom_logic_kind() == "mutation") }
+    if wrapper_is(member, "is-push-data") { return .Some(api.api_type == .PushData) }
+    if wrapper_is(member, "is-push-datalist") { return .Some(api.api_type == .PushDataList) }
+    .None
+}
+
+priv fn api_find_property_path(ms: ModelSpace, entity_idx: u64, path: str) -> Option<u64> {
+    if entity_idx >= ms.entities.len() { return .None }
+    if (try path.split_once(".")).ok() is .Some(parts) {
+        if ms.entities[entity_idx].find_direct_prop(parts.before) is .Some(idx) {
+            let prop = ms.entities[entity_idx].properties[idx]
+            if prop.type_info.kind.object_name() is .Some(object_name) && ms.find_type(object_name) is .Some(reg) {
+                return api_find_property_path(ms, reg.arena_index, parts.after)
+            }
+        }
+    } else {
+        return ms.entities[entity_idx].find_direct_prop(path)
+    }
+    .None
+}
+
+priv fn api_value(api: Api, entity_opt: Option<EntityId>, member: str, ms: ModelSpace) -> Option<TemplateValue> {
+    if wrapper_is(member, "entity") {
+        if entity_opt is .Some(entity_id) { return .Some(.Entity(EntityWrapper.new(entity_id))) }
+        return .None
+    }
+    if wrapper_is(member, "name") { return .Some(.Str(ParserUtil.normalize_for_variable_name(api.name))) }
+    if wrapper_is(member, "givenname") { return .Some(.Str(api.givenname.clone())) }
+    if wrapper_is(member, "type") {
+        let label = match api.api_type {
+            .Create => "create",
+            .Update => "update",
+            .Delete => "delete",
+            .GetById => "getById",
+            .List => "list",
+            .CustomList => "listByCustomProperties",
+            .CustomGet => "getByCustomProperties",
+            .CustomLogic => {
+                let kind = api.custom_logic_kind()
+                if kind == "list" { "listByUsingCustomLogic" } else if kind == "get" { "getByUsingCustomLogic" } else { "mutationUsingCustomLogic" }
+            },
+            .PushData => "pushData",
+            .PushDataList => "pushDataList",
+            .Unknown => "unKnown",
+        }
+        return .Some(.Str(label))
+    }
+    if wrapper_is(member, "return-type") {
+        if api.method is .Some(method) { return .Some(.TypeValue(method.return_type.clone())) }
+        if entity_opt is .Some(entity_id) && entity_id.index() < ms.entities.len() { return .Some(.Str(ms.entities[entity_id.index()].name.clone())) }
+        return .Some(.Str(""))
+    }
+    if wrapper_is(member, "input-type") {
+        if entity_opt is .Some(entity_id) && entity_id.index() < ms.entities.len() { return .Some(.Str(ms.entities[entity_id.index()].name.clone())) }
+        return .Some(.Str(""))
+    }
+    if wrapper_is(member, "has-path") { return .Some(.Bool(!api.path.is_empty())) }
+    if wrapper_is(member, "path") { return .Some(.Str(api.path.clone())) }
+    if wrapper_is(member, "route") {
+        if api.method is .Some(method) {
+            if wrapper_api_attribute(method.attributes, "route") is .Some(text) { return .Some(.Str(text)) }
+        }
+        if wrapper_api_attribute(api.attributes, "route") is .Some(text) { return .Some(.Str(text)) }
+        return .Some(.Str(""))
+    }
+    if wrapper_is(member, "http-method") {
+        if api.method is .Some(method) {
+            if wrapper_api_attribute(method.attributes, "method") is .Some(text) { return .Some(.Str(text)) }
+        }
+        if wrapper_api_attribute(api.attributes, "method") is .Some(text) { return .Some(.Str(text)) }
+        return .Some(.Str(""))
+    }
+    if wrapper_is(member, "protocol") {
+        if api.method is .Some(method) {
+            if wrapper_api_attribute(method.attributes, "protocol") is .Some(text) { return .Some(.Str(text)) }
+        }
+        if wrapper_api_attribute(api.attributes, "protocol") is .Some(text) { return .Some(.Str(text)) }
+        return .Some(.Str(""))
+    }
+    if wrapper_is(member, "route-prefix") { return .Some(if api.route_prefix is .Some(p) { .Str(p.clone()) } else { .Str("") }) }
+    if wrapper_is(member, "base-url") { return .Some(.Str(api.base_url.clone())) }
+    if wrapper_is(member, "version") { return .Some(.Int(api.version)) }
+    if wrapper_is(member, "query-params") {
+        let items = api.query_params.map { qp => let parts = qp.key.split(",")
+            let first_raw = if parts.is_empty() { qp.key.clone() } else { parts[0].trim() }
+            let multiple = first_raw.ends_with("...")
+            let first = if multiple { (try first_raw.strip_suffix("...")).ok() ?? "" } else { first_raw.clone() }
+            let second = if parts.len() > 1 { parts[1].trim() } else { "" }
+            TemplateValue.record([
+                ("prop-mapping-first", .Str((qp.mapping.split(","))[0].trim())),
+                ("param-name", .Str(first)),
+                ("has-second-param-name", .Bool(!second.is_empty())),
+                ("second-param-name", .Str(second)),
+                ("has-multiple-params", .Bool(multiple)),
+                ("mapping", .Str(qp.mapping.clone())),
+                ("entity-index", .Str(if entity_opt is .Some(entity_id) { "${entity_id.index()}" } else { "" })),
+            ]) }
+        return .Some(.List(items))
+    }
+    if wrapper_is(member, "custom-params") {
+        if api.method is .Some(method) {
+            let items = method.params.map { param => TemplateValue.record([
+                    ("name", .Str(param.name.clone())),
+                    ("type", .TypeValue(param.type_info.clone())),
+                    ("is-array", .Bool(param.type_info.is_array)),
+                ]) }
+            return .Some(.List(items))
+        }
+        return .Some(.List([]))
+    }
+    if wrapper_is(member, "properties-involved") {
+        let items = Vec.new<TemplateValue>()
+        if entity_opt is .Some(entity_id) && entity_id.index() < ms.entities.len() {
+            for propname in api.properties.clone() {
+                if api_find_property_path(ms, entity_id.index(), propname) is .Some(prop_idx) {
+                    items.push(PropertyWrapper.for_entity(entity_id, prop_idx).to_template_value())
+                }
+            }
+        }
+        return .Some(.List(items))
+    }
+    if wrapper_is(member, "is-and-condition-for-properties-involved") { return .Some(.Bool(api.condition_and)) }
+    if api_type_is(api, member) is .Some(b) { return .Some(.Bool(b)) }
+    wrapper_attributes_lookup(api.attributes, member)
+}
+
+impl ModelWrapper for ApiWrapper {
+    fn wrapper_type_name(w: Self) -> str { "Api" }
+    fn wrapper_display_str(w: Self) -> str { "[api]" }
+    fn wrapper_identity(w: Self) -> str {
+        match w.owner {
+            .Entity(id) => "api:${id.index()}:${w.idx}",
+            .Dto(id) => "dto-api:${id.index()}:${w.idx}",
+            .Module(id) => "module-api:${id.index()}:${w.idx}",
+            .Standalone(id) => "standalone-api:${id.index()}",
+        }
+    }
+    fn wrapper_known_members(w: Self) -> Vec<str> {
+        ["base-url", "custom-params", "entity", "given-name", "givenname", "has-path", "http-method", "input-type", "is-and-condition-for-properties-involved", "name", "path", "properties-involved", "protocol", "query-params", "return-type", "route", "route-prefix", "type", "version", "is-create", "is-delete", "is-get-by-custom-logic", "is-get-by-custom-props", "is-get-by-id", "is-list", "is-list-by-custom-logic", "is-list-by-custom-props", "is-mutation-by-custom-logic", "is-push-data", "is-push-datalist", "is-update"].to_vec()
+    }
+    fn wrapper_resolve_member(w: Self, member: str, ms: ModelSpace) -> Option<TemplateValue> {
+        match w.owner {
+            .Entity(entity_id) => {
+                let idx = entity_id.index()
+                if idx >= ms.entities.len() || w.idx >= ms.entities[idx].apis.len() { return .None }
+                let api = ms.entities[idx].apis[w.idx]
+                api_value(api, .Some(entity_id), member, ms)
+            },
+            .Dto(dto_id) => {
+                let idx = dto_id.index()
+                if idx >= ms.dtos.len() || w.idx >= ms.dtos[idx].apis.len() { return .None }
+                let item = ms.dtos[idx]
+                let api = item.apis[w.idx]
+                if wrapper_is(member, "entity") { return .Some(.Dto(DtoWrapper.new(dto_id))) }
+                if wrapper_is(member, "return-type") && api.method is .None { return .Some(.Str(item.name.clone())) }
+                if wrapper_is(member, "input-type") { return .Some(.Str(item.name.clone())) }
+                if wrapper_is(member, "query-params") {
+                    let vals = Vec.new<TemplateValue>()
+                    if api_value(api, .None, member, ms) is .Some(.List(params)) {
+                        for param in params {
+                            if param is .Map(original) {
+                                let map = original.clone()
+                                map.insert("dto-index", .Str("${dto_id.index()}"))
+                                vals.push(.Map(move map))
+                            }
+                        }
+                    }
+                    return .Some(.List(vals))
+                }
+                if wrapper_is(member, "properties-involved") {
+                    let vals = Vec.new<TemplateValue>()
+                    for name in api.properties {
+                        let prop = TemplateModifiers.last_recursive_dto_prop(ms, dto_id.index(), name, 0)
+                        if !(prop is .Null) { vals.push(move prop) }
+                    }
+                    return .Some(.List(vals))
+                }
+                api_value(api, .None, member, ms)
+            },
+            .Module(module_id) => {
+                let idx = module_id.index()
+                if idx >= ms.modules.len() || w.idx >= ms.modules[idx].apis.len() { return .None }
+                if wrapper_is(member, "input-type") { return .Some(.Str(ms.modules[idx].name.clone())) }
+                api_value(ms.modules[idx].apis[w.idx], .None, member, ms)
+            },
+            .Standalone(api_id) => {
+                let idx = api_id.index()
+                if idx >= ms.apis.len() { return .None }
+                api_value(ms.apis[idx], .None, member, ms)
+            },
+        }
+    }
+    fn to_template_value(w: Self) -> TemplateValue { .Api(w) }
 }

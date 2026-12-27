@@ -25,14 +25,14 @@ pub fn ContainerModuleMember.parse_line(line0: str, move span: SourceSpan) -> Op
 }
 
 @derive(Show)
-pub struct C4Container {
+pub struct Container {
     pub givenname: str = "",
     pub name: str = "",
     pub attributes: Vec<Attribute> = [],
     pub technical_implications: Vec<str> = [],
     pub tags: Vec<Tag> = [],
     pub module_members: Vec<ContainerModuleMember> = [],
-    pub methods: Vec<MethodObject> = [],
+    pub methods: Vec<Method> = [],
     pub annotations: Vec<Annotation> = [],
     /// `@` lines that are not valid annotations — reports `E615
     /// invalid annotation: <line>` for these.
@@ -41,22 +41,22 @@ pub struct C4Container {
     pub span: SourceSpan,
 }
 
-pub fn C4Container.new(givenname: str, move span: SourceSpan) -> C4Container {
-    C4Container {
+pub fn Container.new(givenname: str, move span: SourceSpan) -> Container {
+    Container {
         givenname: givenname.trim(),
         name: ParserUtil.normalize_for_variable_name(givenname),
         span,
     }
 }
 
-pub fn C4Container.blueprint_tag(c: C4Container) -> Option<str> {
+pub fn Container.blueprint_tag(c: Container) -> Option<str> {
     for tag in c.tags {
         if tag.name.lower() == "blueprint" { return tag.arg.clone() }
     }
     .None
 }
 
-pub fn C4Container.is_composite(c: C4Container) -> bool {
+pub fn Container.is_composite(c: Container) -> bool {
     for attr in c.attributes {
         let key = attr.key.replace("-", "").replace("_", "").lower()
         if key == "compositecontainer" || key == "microservices" { return true }
@@ -68,13 +68,13 @@ pub fn ContainerParser.can_parse(parser: LineParser) -> bool {
     LineParser.has_only(parser.current_line(), '=') && LineParser.has_only(parser.lookahead_line(2), '=')
 }
 
-pub fn ContainerParser.parse(mut parser: LineParser) -> Option<C4Container> {
+pub fn ContainerParser.parse(mut parser: LineParser) -> Option<Container> {
     if !ContainerParser.can_parse(parser) { return .None }
     parser.skip_line()
     let span = parser.current_span(0)
     let (header, inline_desc) = ParserUtil.extract_inline_description(parser.current_line())
     let meta = ParserUtil.parse_name_metadata(header)?
-    let item = C4Container { attributes: meta.attributes.clone(), technical_implications: meta.technical_implications.clone(), tags: meta.tags.clone(), description: inline_desc, ..C4Container.new(meta.name, move span) }
+    let item = Container { attributes: meta.attributes.clone(), technical_implications: meta.technical_implications.clone(), tags: meta.tags.clone(), description: inline_desc, ..Container.new(meta.name, move span) }
     parser.skip_lines(2)
     while parser.lines_remaining() {
         let line = parser.current_line()
@@ -96,8 +96,8 @@ pub fn ContainerParser.parse(mut parser: LineParser) -> Option<C4Container> {
             parser.skip_line()
             continue
         }
-        if MethodObject.can_parse(parser) {
-            if MethodObject.parse_from_parser(mut parser) is .Some(method) {
+        if Method.can_parse(parser) {
+            if Method.parse_from_parser(mut parser) is .Some(method) {
                 item.methods.push(move method)
                 continue
             }
@@ -109,7 +109,7 @@ pub fn ContainerParser.parse(mut parser: LineParser) -> Option<C4Container> {
 
 @derive(Show)
 pub struct CompositeContainer {
-    pub containers: Vec<C4Container> = [],
+    pub containers: Vec<Container> = [],
 }
 
 pub fn CompositeContainer.new() -> CompositeContainer {
@@ -117,7 +117,7 @@ pub fn CompositeContainer.new() -> CompositeContainer {
 }
 
 @derive(Show)
-pub struct C4Component {
+pub struct Module {
     pub givenname: str = "",
     pub name: str = "",
     pub level: u64,
@@ -133,7 +133,7 @@ pub struct C4Component {
     pub config_ids: Vec<ConfigId> = [],
     pub ui_view_ids: Vec<UiViewId> = [],
     pub agent_ids: Vec<AgentId> = [],
-    pub methods: Vec<MethodObject> = [],
+    pub methods: Vec<Method> = [],
     pub expressions: Vec<Property> = [],
     pub named_constraints: Vec<NamedConstraint> = [],
     pub annotations: Vec<Annotation> = [],
@@ -146,8 +146,8 @@ pub struct C4Component {
     pub span: SourceSpan,
 }
 
-pub fn C4Component.new(givenname: str, level: u64, move span: SourceSpan) -> C4Component {
-    C4Component {
+pub fn Module.new(givenname: str, level: u64, move span: SourceSpan) -> Module {
+    Module {
         givenname: givenname.trim(),
         name: ParserUtil.normalize_for_variable_name(givenname),
         level,
@@ -155,7 +155,7 @@ pub fn C4Component.new(givenname: str, level: u64, move span: SourceSpan) -> C4C
     }
 }
 
-priv fn C4Component.first_word_fence_count(line0: str) -> u64 {
+priv fn Module.first_word_fence_count(line0: str) -> u64 {
     let line = line0.trim()
     let bytes = std.bytes.of_str(line)
     let end: u64 = 0
@@ -167,7 +167,7 @@ priv fn C4Component.first_word_fence_count(line0: str) -> u64 {
     end
 }
 
-priv fn C4Component.last_word_is_fence(line0: str) -> bool {
+priv fn Module.last_word_is_fence(line0: str) -> bool {
     let line = line0.trim()
     let bytes = std.bytes.of_str(line)
     let start = line.len()
@@ -180,7 +180,7 @@ priv fn C4Component.last_word_is_fence(line0: str) -> bool {
 }
 
 pub fn ModuleParser.level(parser: LineParser) -> u64 {
-    C4Component.first_word_fence_count(parser.current_line())
+    Module.first_word_fence_count(parser.current_line())
 }
 
 pub fn ModuleParser.can_parse(parser: LineParser) -> bool {
@@ -189,14 +189,14 @@ pub fn ModuleParser.can_parse(parser: LineParser) -> bool {
 
 pub fn ModuleParser.can_parse_level(parser: LineParser, level: u64) -> bool {
     let line = parser.current_line()
-    C4Component.first_word_fence_count(line) == level && C4Component.last_word_is_fence(line) && !line.trim().is_empty()
+    Module.first_word_fence_count(line) == level && Module.last_word_is_fence(line) && !line.trim().is_empty()
 }
 
 pub fn SubModuleParser.can_parse(parser: LineParser) -> bool {
     ModuleParser.can_parse_level(parser, 4)
 }
 
-pub fn ModuleParser.parse(mut parser: LineParser) -> Option<C4Component> {
+pub fn ModuleParser.parse(mut parser: LineParser) -> Option<Module> {
     let level = ModuleParser.level(parser)
     if level != 3 && level != 4 { return .None }
     let span = parser.current_span(0)
@@ -204,7 +204,482 @@ pub fn ModuleParser.parse(mut parser: LineParser) -> Option<C4Component> {
     let inner0 = ExtendedDsl.drop_first_and_last_words(line)
     let (inner, inline_desc) = ParserUtil.extract_inline_description(inner0)
     let meta = ParserUtil.parse_name_metadata(inner)?
-    let item = C4Component { attributes: meta.attributes.clone(), technical_implications: meta.technical_implications.clone(), tags: meta.tags.clone(), description: inline_desc, ..C4Component.new(meta.name, level, move span) }
+    let item = Module { attributes: meta.attributes.clone(), technical_implications: meta.technical_implications.clone(), tags: meta.tags.clone(), description: inline_desc, ..Module.new(meta.name, level, move span) }
     parser.skip_line()
     .Some(item)
+}
+
+@derive(Copy)
+priv struct ContainerParser {}
+
+@derive(Copy)
+priv struct ModuleParser {}
+
+@derive(Copy)
+priv struct SubModuleParser {}
+
+@derive(Copy, Eq, Ord, Hash, Show)
+pub struct ContainerWrapper {
+    pub id: ContainerId,
+}
+
+pub fn ContainerWrapper.new(id: ContainerId) -> ContainerWrapper {
+    ContainerWrapper { id }
+}
+
+@derive(Copy, Eq, Ord, Hash, Show)
+pub struct ModuleWrapper {
+    pub id: ModuleId,
+}
+
+pub fn ModuleWrapper.new(id: ModuleId) -> ModuleWrapper {
+    ModuleWrapper { id }
+}
+
+impl ModelJson for ContainerModuleMember {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("attributes", x.attributes.to_json_value()),
+            JsonField.new("technicalImplications", JsonValue.str_array(x.technical_implications)),
+            JsonField.new("tags", x.tags.to_json_value()),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for Container {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("givenname", .Str(x.givenname.clone())),
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("attributes", x.attributes.to_json_value()),
+            JsonField.new("technicalImplications", JsonValue.str_array(x.technical_implications)),
+            JsonField.new("tags", x.tags.to_json_value()),
+            JsonField.new("moduleMembers", x.module_members.to_json_value()),
+            JsonField.new("methods", x.methods.to_json_value()),
+            JsonField.new("annotations", x.annotations.to_json_value()),
+            JsonField.new("invalidAnnotations", x.invalid_annotations.to_json_value()),
+            JsonField.new("description", x.description.to_json_value()),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for Module {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("givenname", .Str(x.givenname.clone())),
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("level", .Int(x.level.to_i64())),
+            JsonField.new("attributes", x.attributes.to_json_value()),
+            JsonField.new("technicalImplications", JsonValue.str_array(x.technical_implications)),
+            JsonField.new("tags", x.tags.to_json_value()),
+            JsonField.new("entityIds", x.entity_ids.to_json_value()),
+            JsonField.new("dtoIds", x.dto_ids.to_json_value()),
+            JsonField.new("submoduleIds", x.submodule_ids.to_json_value()),
+            JsonField.new("flowIds", x.flow_ids.to_json_value()),
+            JsonField.new("rulesIds", x.rules_ids.to_json_value()),
+            JsonField.new("printableIds", x.printable_ids.to_json_value()),
+            JsonField.new("configIds", x.config_ids.to_json_value()),
+            JsonField.new("uiViewIds", x.ui_view_ids.to_json_value()),
+            JsonField.new("agentIds", x.agent_ids.to_json_value()),
+            JsonField.new("methods", x.methods.to_json_value()),
+            JsonField.new("expressions", x.expressions.to_json_value()),
+            JsonField.new("namedConstraints", x.named_constraints.to_json_value()),
+            JsonField.new("annotations", x.annotations.to_json_value()),
+            JsonField.new("invalidAnnotations", x.invalid_annotations.to_json_value()),
+            JsonField.new("attachedSections", x.attached_sections.to_json_value()),
+            JsonField.new("apis", x.apis.to_json_value()),
+            JsonField.new("description", x.description.to_json_value()),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+pub fn Container.resolve_module(container: Container, ms: ModelSpace) -> Option<ModuleId> {
+    for member in container.module_members {
+        let wanted = ParserUtil.normalize_for_variable_name(member.name).lower()
+        for i in 0..ms.modules.len() {
+            if ms.modules[i].name.lower() == wanted || ParserUtil.normalize_for_variable_name(ms.modules[i].givenname).lower() == wanted {
+                return .Some(ModuleId.new(i))
+            }
+        }
+    }
+    .None
+}
+
+pub fn Container.resolve_modules(container: Container, ms: ModelSpace) -> Vec<ModuleId> {
+    let out = Vec.new<ModuleId>()
+    for member in container.module_members {
+        let wanted = ParserUtil.normalize_for_variable_name(member.name).lower()
+        out.append_move([ModuleId.new(i) for i in 0..ms.modules.len() if ms.modules[i].level == 3 && (ms.modules[i].name.lower() == wanted || ParserUtil.normalize_for_variable_name(ms.modules[i].givenname).lower() == wanted)])
+    }
+    out
+}
+
+priv fn container_module_reference_exists(ms: ModelSpace, wanted_name: str) -> bool {
+    let wanted = ParserUtil.normalize_for_variable_name(wanted_name).lower()
+    for module in ms.modules {
+        if module.name.lower() == wanted || ParserUtil.normalize_for_variable_name(module.givenname).lower() == wanted { return true }
+    }
+    false
+}
+
+pub fn Container.validate_unresolved_modules(container: Container, ms: ModelSpace, mut out: Vec<Diagnostic>) {
+    let candidates = Vec.new<str>()
+    for module in ms.modules { candidates.push(module.givenname.clone()) }
+    for member in container.module_members {
+        if container_module_reference_exists(ms, member.name) { continue }
+        out.push(Diagnostic.new(
+            .Warning,
+            .Some(DIAGNOSTIC_W303),
+            "Container '${container.givenname}': module reference '+ ${member.name}' could not be resolved.",
+            .Some(member.span.clone()),
+            Suggestions.lookup_suggestions(member.name, candidates, .Some("known modules")),
+        ))
+    }
+}
+
+pub fn Container.collect_invalid_annotations(container: Container, mut local: Vec<Diagnostic>) {
+    val_object_invalid_annotations(mut local, container.invalid_annotations, [], container.annotations, false)
+}
+
+pub fn Module.hydrate_direct_apis(mut module: Module) {
+    let direct = Vec.new<Annotation>()
+    for annotation in module.annotations {
+        if annotation.name.lower() == "apis" { direct.push(annotation.clone()) }
+    }
+    if !direct.is_empty() {
+        let res = Api.parse_standard_annotations_full(direct, .None, module.span.clone())
+        let apis = res.apis.clone()
+        for api in move apis {
+            let exists = module.apis.any { existing => existing.api_type == api.api_type && existing.name == api.name }
+            if !exists { module.apis.push(move api) }
+        }
+    }
+}
+
+pub fn Module.assign_default_port(mut module: Module, port: u64) {
+    let has_port = false
+    for attribute in module.attributes {
+        if attribute.key == "port" { has_port = true }
+    }
+    if !has_port {
+        module.attributes.push(Attribute.new("port", "${port}"))
+    }
+}
+
+pub fn Module.validate_api_annotations(module: Module, mut out: Vec<Diagnostic>) {
+    val_section_api_diags(mut out, module.attached_sections, module.span)
+}
+
+pub fn Module.collect_invalid_annotations(module: Module, mut local: Vec<Diagnostic>) {
+    val_object_invalid_annotations(mut local, module.invalid_annotations, module.attached_sections, module.annotations, false)
+}
+
+impl ModelType<ContainerId> for Container {
+    fn validate_into(x: Self, id: ContainerId, ms: ModelSpace, mut out: Vec<Diagnostic>) {}
+    fn lower_into(x: Self, id: ContainerId, ms: ModelSpace, mut ir: SemanticIr) {}
+}
+
+impl ModelType<ModuleId> for Module {
+    fn validate_into(x: Self, id: ModuleId, ms: ModelSpace, mut out: Vec<Diagnostic>) {}
+    fn lower_into(x: Self, id: ModuleId, ms: ModelSpace, mut ir: SemanticIr) {
+        let module_id = "module:${x.name}"
+        for expr in x.expressions {
+            ir_emit_opaque(mut ir, "${module_id}:expression:${expr.name}", .Opaque, "module expression is structural input and not executable IR", expr.span.clone())
+        }
+        for method in x.methods {
+            if method.logic is .Some(_) {
+                ir_emit_opaque(mut ir, "${module_id}:function:${method.name}", .Opaque, "module CodeLogic function body is intentionally uninterpreted", method.span.clone())
+            } else {
+                ir_emit_opaque(mut ir, "${module_id}:function:${method.name}", .Unsupported, "module function signature has no executable body in the model", method.span.clone())
+            }
+        }
+        for section in x.attached_sections {
+            if section.name.lower() == "apis" {
+                for attr in section.attributes {
+                    if attr.key.lower() == "protocol" {
+                        let protocol = attr.value.replace("\"", "").replace("'", "").trim().lower()
+                        if !protocol.is_empty() && protocol != "rest" {
+                            ir_emit_opaque(mut ir, "${module_id}:api-protocol:${protocol}", .Opaque, "API protocol '${protocol}' is not executed by REST-route blueprints", section.span.clone())
+                        }
+                    }
+                }
+            } else {
+                ir_emit_opaque(mut ir, "${module_id}:section:${section.name}", .Opaque, "attached section '${section.name}' is structural and not executable IR", section.span.clone())
+            }
+        }
+    }
+}
+
+priv fn container_module_list(move ids: Vec<ModuleId>) -> TemplateValue {
+    .List(ids.map { id => ModuleWrapper.new(id).to_template_value() })
+}
+
+priv fn container_module_ids(ms: ModelSpace, container: Container) -> Vec<ModuleId> {
+    let ids = Vec.new<ModuleId>()
+    for member in container.module_members {
+        let wanted = ParserUtil.normalize_for_variable_name(member.name).lower()
+        for i in 0..ms.modules.len() {
+            let module = ms.modules[i]
+            if module.name.lower() == wanted || module.givenname.lower() == member.name.lower() {
+                let id = ModuleId.new(i)
+                if !ids.contains(id) { ids.push(id) }
+            }
+        }
+    }
+    ids
+}
+
+priv fn container_collect_module_ids<T: std.Eq + std.Copy>(ms: ModelSpace, module: Module, pick: fn(Module) -> Vec<T>) -> Vec<T> {
+    let ids = Vec.new<T>()
+    for id in pick(module) {
+        if !ids.contains(id) { ids.push(id.clone()) }
+    }
+    for submodule_id in module.submodule_ids {
+        if submodule_id.index() < ms.modules.len() {
+            for id in container_collect_module_ids(ms, ms.modules[submodule_id.index()], pick) {
+                if !ids.contains(id) { ids.push(id.clone()) }
+            }
+        }
+    }
+    ids
+}
+
+priv fn container_module_filtered(ms: ModelSpace, module: Module, wanted: u8) -> TemplateValue {
+    let items = Vec.new<TemplateValue>()
+    for id in (container_collect_module_ids(ms, module) { m => m.entity_ids.clone() }) {
+        if id.index() < ms.entities.len() {
+            let kind = ms.entities[id.index()].artifact_kind
+            let hit = if wanted == 1u8 || wanted == 5u8 { kind == .Entity } else if wanted == 2u8 { kind == .EmbeddedType } else if wanted == 3u8 { kind == .Service } else { false }
+            if hit { items.push(EntityWrapper.new(id).to_template_value()) }
+        }
+    }
+    if wanted == 4u8 || wanted == 5u8 {
+        for id in (container_collect_module_ids(ms, module) { m => m.dto_ids.clone() }) {
+            if id.index() < ms.dtos.len() && ms.dtos[id.index()].artifact_kind == .Dto { items.push(DtoWrapper.new(id).to_template_value()) }
+        }
+    }
+    .List(items)
+}
+
+impl ModelWrapper for ContainerWrapper {
+    fn wrapper_type_name(w: Self) -> str { "Container" }
+    fn wrapper_display_str(w: Self) -> str { "[container]" }
+    fn wrapper_identity(w: Self) -> str { "container:${w.id.index()}" }
+    fn wrapper_known_members(w: Self) -> Vec<str> {
+        ["name", "given-name", "givenname", "description", "has-description", "modules", "commons", "default-module", "types", "has-any-apis"].to_vec()
+    }
+    fn wrapper_resolve_member(w: Self, member: str, ms: ModelSpace) -> Option<TemplateValue> {
+        let idx = w.id.index()
+        if idx >= ms.containers.len() { return .None }
+        let c = ms.containers[idx]
+        if wrapper_common_value(c.name, c.givenname, c.description, member) is .Some(value) { return .Some(move value) }
+        if wrapper_is(member, "modules") {
+            let ids = container_module_ids(ms, c)
+            return .Some(container_module_list(move ids))
+        }
+        if wrapper_is(member, "commons") {
+            let vals = Vec.new<TemplateValue>()
+            for i in 0..ms.modules.len() {
+                let file = ms.modules[i].span.file
+                if BuiltinCommonTypes.is_common_model_file(file) { vals.push(ModuleWrapper.new(ModuleId.new(i)).to_template_value()) }
+            }
+            return .Some(.List(vals))
+        }
+        if wrapper_is(member, "default-module") {
+            let ids = container_module_ids(ms, c)
+            if ids.is_empty() { return .Some(.Null) }
+            return .Some(ModuleWrapper.new(ids[0]).to_template_value())
+        }
+        if wrapper_is(member, "types") {
+            let vals = Vec.new<TemplateValue>()
+            let seen_entities = Vec.new<EntityId>()
+            let seen_dtos = Vec.new<DtoId>()
+            for module_id in container_module_ids(ms, c) {
+                if module_id.index() < ms.modules.len() {
+                    for entity_id in (container_collect_module_ids(ms, ms.modules[module_id.index()]) { m => m.entity_ids.clone() }) {
+                        if !seen_entities.contains(entity_id) {
+                            seen_entities.push(entity_id)
+                            vals.push(EntityWrapper.new(entity_id).to_template_value())
+                        }
+                    }
+                    for dto_id in (container_collect_module_ids(ms, ms.modules[module_id.index()]) { m => m.dto_ids.clone() }) {
+                        if !seen_dtos.contains(dto_id) {
+                            seen_dtos.push(dto_id)
+                            vals.push(DtoWrapper.new(dto_id).to_template_value())
+                        }
+                    }
+                }
+            }
+            return .Some(.List(vals))
+        }
+        if wrapper_is(member, "has-any-apis") {
+            for module_id in container_module_ids(ms, c) {
+                let module = ms.modules[module_id.index()]
+                for entity_id in (container_collect_module_ids(ms, module) { m => m.entity_ids.clone() }) {
+                    if !ms.entities[entity_id.index()].apis.is_empty() { return .Some(.Bool(true)) }
+                }
+                for dto_id in (container_collect_module_ids(ms, module) { m => m.dto_ids.clone() }) {
+                    if !ms.dtos[dto_id.index()].apis.is_empty() { return .Some(.Bool(true)) }
+                }
+            }
+            return .Some(.Bool(false))
+        }
+        wrapper_attributes_lookup(c.attributes, member)
+    }
+    fn to_template_value(w: Self) -> TemplateValue { .Container(w) }
+}
+
+impl ModelWrapper for ModuleWrapper {
+    fn wrapper_type_name(w: Self) -> str { "Module" }
+    fn wrapper_display_str(w: Self) -> str { "[module]" }
+    fn wrapper_identity(w: Self) -> str { "module:${w.id.index()}" }
+    fn wrapper_known_members(w: Self) -> Vec<str> {
+        ["agent-prompts", "agent-tools", "agents", "apis", "configs", "module-level-apis", "description", "dtos", "embedded-types", "entities", "entities-and-dtos", "expressions", "flows", "functions", "given-name", "givenname", "guardrails", "has-agents", "has-any-apis", "has-configs", "has-description", "has-dtos", "has-embedded-types", "has-entities", "has-expressions", "has-flows", "has-functions", "has-mutation-apis", "has-named-constraints", "has-printables", "has-push-apis", "has-query-apis", "has-rules", "has-services", "has-ui-views", "methods", "mutation-apis", "name", "named-constraints", "printables", "push-apis", "query-apis", "rules", "services", "slash-commands", "types", "ui-views"].to_vec()
+    }
+    fn wrapper_resolve_member(w: Self, member: str, ms: ModelSpace) -> Option<TemplateValue> {
+        let idx = w.id.index()
+        if idx >= ms.modules.len() { return .None }
+        let module = ms.modules[idx]
+        let module_id = w.id
+        if wrapper_common_value(module.name, module.givenname, module.description, member) is .Some(value) { return .Some(move value) }
+        if wrapper_is(member, "types") {
+            let vals = Vec.new<TemplateValue>()
+            for id in (container_collect_module_ids(ms, module) { m => m.entity_ids.clone() }) { vals.push(EntityWrapper.new(id).to_template_value()) }
+            for id in (container_collect_module_ids(ms, module) { m => m.dto_ids.clone() }) { vals.push(DtoWrapper.new(id).to_template_value()) }
+            return .Some(.List(vals))
+        }
+        if wrapper_is(member, "entities") { return .Some(container_module_filtered(ms, module, 1)) }
+        if wrapper_is(member, "embedded-types") { return .Some(container_module_filtered(ms, module, 2)) }
+        if wrapper_is(member, "services") { return .Some(container_module_filtered(ms, module, 3)) }
+        if wrapper_is(member, "dtos") { return .Some(container_module_filtered(ms, module, 4)) }
+        if wrapper_is(member, "has-embedded-types") { return .Some(.Bool(if container_module_filtered(ms, module, 2) is .List(items) { !items.is_empty() } else { false })) }
+        if wrapper_is(member, "has-entities") { return .Some(.Bool(if container_module_filtered(ms, module, 1) is .List(items) { !items.is_empty() } else { false })) }
+        if wrapper_is(member, "has-services") { return .Some(.Bool(if container_module_filtered(ms, module, 3) is .List(items) { !items.is_empty() } else { false })) }
+        if wrapper_is(member, "has-dtos") { return .Some(.Bool(if container_module_filtered(ms, module, 4) is .List(items) { !items.is_empty() } else { false })) }
+        if wrapper_is(member, "entities-and-dtos") { return .Some(container_module_filtered(ms, module, 5u8)) }
+        if wrapper_is(member, "expressions") {
+            return .Some(.List(Vec.from_fn(module.expressions.len()) { i => PropertyWrapper.for_module(module_id, i).to_template_value() }))
+        }
+        if wrapper_is(member, "has-expressions") { return .Some(.Bool(!module.expressions.is_empty())) }
+        if wrapper_is(member, "functions") || wrapper_is(member, "methods") {
+            return .Some(.List(Vec.from_fn(module.methods.len()) { i => MethodWrapper.for_module(module_id, i).to_template_value() }))
+        }
+        if wrapper_is(member, "has-functions") { return .Some(.Bool(!module.methods.is_empty())) }
+        if wrapper_is(member, "named-constraints") {
+            return .Some(to_template_list(module.named_constraints))
+        }
+        if wrapper_is(member, "has-named-constraints") { return .Some(.Bool(!module.named_constraints.is_empty())) }
+        if wrapper_is(member, "flows") {
+            return .Some(.List(container_collect_module_ids(ms, module) { m => m.flow_ids.clone() }.map { id => FlowWrapper.new(id).to_template_value() }))
+        }
+        if wrapper_is(member, "rules") {
+            return .Some(.List(container_collect_module_ids(ms, module) { m => m.rules_ids.clone() }.map { id => RulesWrapper.new(id).to_template_value() }))
+        }
+        if wrapper_is(member, "printables") {
+            return .Some(.List(container_collect_module_ids(ms, module) { m => m.printable_ids.clone() }.map { id => PrintableWrapper.new(id).to_template_value() }))
+        }
+        if wrapper_is(member, "configs") {
+            return .Some(.List(container_collect_module_ids(ms, module) { m => m.config_ids.clone() }.map { id => ConfigWrapper.new(id).to_template_value() }))
+        }
+        if wrapper_is(member, "ui-views") {
+            return .Some(.List(container_collect_module_ids(ms, module) { m => m.ui_view_ids.clone() }.map { id => UiViewWrapper.new(id).to_template_value() }))
+        }
+        if wrapper_is(member, "agents") {
+            return .Some(.List(container_collect_module_ids(ms, module) { m => m.agent_ids.clone() }.map { id => AgentWrapper.new(id).to_template_value() }))
+        }
+        if wrapper_is(member, "agent-prompts") {
+            let vals = Vec.new<TemplateValue>()
+            for id in (container_collect_module_ids(ms, module) { m => m.agent_ids.clone() }) {
+                if id.index() < ms.agents.len() {
+                    for prompt in ms.agents[id.index()].prompts { vals.push(prompt.to_template_value()) }
+                }
+            }
+            return .Some(.List(vals))
+        }
+        if wrapper_is(member, "agent-tools") {
+            let vals = Vec.new<TemplateValue>()
+            for id in (container_collect_module_ids(ms, module) { m => m.agent_ids.clone() }) {
+                if id.index() < ms.agents.len() {
+                    for tool in ms.agents[id.index()].tools { vals.push(tool.to_template_value()) }
+                }
+            }
+            return .Some(.List(vals))
+        }
+        if wrapper_is(member, "slash-commands") || wrapper_is(member, "guardrails") {
+            let vals = Vec.new<TemplateValue>()
+            let wanted = if wrapper_is(member, "slash-commands") { "slash commands" } else { "guardrails" }
+            for id in (container_collect_module_ids(ms, module) { m => m.agent_ids.clone() }) {
+                if id.index() < ms.agents.len() {
+                    for section in ms.agents[id.index()].sections {
+                        if section.name.lower() == wanted { vals.push(section.to_template_value()) }
+                    }
+                }
+            }
+            return .Some(.List(vals))
+        }
+        if wrapper_is(member, "has-flows") { return .Some(.Bool(!container_collect_module_ids(ms, module) { m => m.flow_ids.clone() }.is_empty())) }
+        if wrapper_is(member, "has-rules") { return .Some(.Bool(!container_collect_module_ids(ms, module) { m => m.rules_ids.clone() }.is_empty())) }
+        if wrapper_is(member, "has-printables") { return .Some(.Bool(!container_collect_module_ids(ms, module) { m => m.printable_ids.clone() }.is_empty())) }
+        if wrapper_is(member, "has-configs") { return .Some(.Bool(!container_collect_module_ids(ms, module) { m => m.config_ids.clone() }.is_empty())) }
+        if wrapper_is(member, "has-ui-views") { return .Some(.Bool(!container_collect_module_ids(ms, module) { m => m.ui_view_ids.clone() }.is_empty())) }
+        if wrapper_is(member, "has-agents") { return .Some(.Bool(!container_collect_module_ids(ms, module) { m => m.agent_ids.clone() }.is_empty())) }
+        if wrapper_is(member, "module-level-apis") {
+            return .Some(.List(Vec.from_fn(module.apis.len()) { i => ApiWrapper.for_module(module_id, i).to_template_value() }))
+        }
+        if wrapper_is(member, "apis") || wrapper_is(member, "push-apis") || wrapper_is(member, "query-apis") || wrapper_is(member, "mutation-apis") {
+            let vals = Vec.new<TemplateValue>()
+            for ai in 0..module.apis.len() {
+                let api = module.apis[ai]
+                if Api.matches_filter(api, member) { vals.push(ApiWrapper.for_module(module_id, ai).to_template_value()) }
+            }
+            for entity_id in (container_collect_module_ids(ms, module) { m => m.entity_ids.clone() }) {
+                if entity_id.index() < ms.entities.len() {
+                    let ent = ms.entities[entity_id.index()]
+                    for ai in 0..ent.apis.len() {
+                        let api = ent.apis[ai]
+                        if Api.matches_filter(api, member) { vals.push(ApiWrapper.for_entity(entity_id, ai).to_template_value()) }
+                    }
+                }
+            }
+            for dto_id in (container_collect_module_ids(ms, module) { m => m.dto_ids.clone() }) {
+                if dto_id.index() < ms.dtos.len() {
+                    let dto = ms.dtos[dto_id.index()]
+                    for ai in 0..dto.apis.len() {
+                        let api = dto.apis[ai]
+                        if Api.matches_filter(api, member) { vals.push(ApiWrapper.for_dto(dto_id, ai).to_template_value()) }
+                    }
+                }
+            }
+            return .Some(.List(vals))
+        }
+        if wrapper_is(member, "has-push-apis") || wrapper_is(member, "has-query-apis") || wrapper_is(member, "has-mutation-apis") {
+            let vals = w.wrapper_resolve_member(if wrapper_is(member, "has-push-apis") { "push-apis" } else if wrapper_is(member, "has-query-apis") { "query-apis" } else { "mutation-apis" }, ms) ?? .List([])
+            return .Some(.Bool(if vals is .List(items) { !items.is_empty() } else { false }))
+        }
+        if wrapper_is(member, "has-any-apis") || wrapper_is(member, "has-apis") {
+            let vals = w.wrapper_resolve_member("apis", ms) ?? .List([])
+            return .Some(.Bool(if vals is .List(items) { !items.is_empty() } else { false }))
+        }
+        wrapper_attributes_lookup(module.attributes, member)
+    }
+    fn to_template_value(w: Self) -> TemplateValue { .Module(w) }
+}
+
+impl ModelBlockParser<Container> for ContainerParser {
+    fn can_parse_block(parser: LineParser) -> bool { ContainerParser.can_parse(parser) }
+    fn parse_block(mut parser: LineParser) -> Option<Container> { ContainerParser.parse(mut parser) }
+}
+
+impl ModelBlockParser<Module> for ModuleParser {
+    fn can_parse_block(parser: LineParser) -> bool { ModuleParser.can_parse(parser) }
+    fn parse_block(mut parser: LineParser) -> Option<Module> { ModuleParser.parse(mut parser) }
+}
+
+impl ModelBlockParser<Module> for SubModuleParser {
+    fn can_parse_block(parser: LineParser) -> bool { SubModuleParser.can_parse(parser) }
+    fn parse_block(mut parser: LineParser) -> Option<Module> { ModuleParser.parse(mut parser) }
 }

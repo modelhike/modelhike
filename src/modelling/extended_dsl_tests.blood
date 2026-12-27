@@ -194,8 +194,8 @@ test "config object parser captures kind properties and nested groups" {
 
         """
     let parser = LineParser.new("config.modelhike", text)
-    assert ConfigObjectParser.can_parse(parser)
-    let config = ConfigObjectParser.parse(mut parser) ?? return assert false
+    assert ConfigParser.can_parse(parser)
+    let config = ConfigParser.parse(mut parser) ?? return assert false
     assert config.config_kind == .Some("calendar")
     assert config.properties.len() == 1
     assert config.groups.len() == 1
@@ -203,7 +203,7 @@ test "config object parser captures kind properties and nested groups" {
 }
 
 test "hierarchy parser captures operations nested directives and descriptions" {
-    let hierarchy = HierarchyObject.new("Order", "Hierarchy", SourceSpan.empty())
+    let hierarchy = Hierarchy.new("Order", "Hierarchy", SourceSpan.empty())
     assert HierarchyParser.parse_body_line(mut hierarchy, "ancestors:", SourceSpan.empty())
     assert HierarchyParser.parse_body_line(mut hierarchy, "| direction: up", SourceSpan.empty())
     assert HierarchyParser.parse_body_line(mut hierarchy, "| include-self: true", SourceSpan.empty())
@@ -230,7 +230,7 @@ test "agent parser captures prompts tools methods and delegations" {
 
         """
     let parser = LineParser.new("agent.modelhike", text)
-    assert AgentParser.can_parse_agent(parser)
+    assert AgentParser.can_parse(parser)
     let agent = AgentParser.parse(mut parser) ?? return assert false
     assert agent.component_kind == .Agent
     assert agent.prompts.len() == 1
@@ -323,7 +323,7 @@ test "extended dsl can-parse rejects mismatched fences" {
         /;;;;;/
 
         """))
-    assert !ConfigObjectParser.can_parse(LineParser.new("x", """
+    assert !ConfigParser.can_parse(LineParser.new("x", """
         Thing
         ========
 
@@ -364,7 +364,7 @@ test "agent headers and tool resources use regex metadata captures" {
         ~~~~~~
 
         """)
-    assert !AgentParser.can_parse_agent(malformed)
+    assert !AgentParser.can_parse(malformed)
 
     let parser = LineParser.new("agent.modelhike", """
         === Support Agent (agent) ===
@@ -374,7 +374,7 @@ test "agent headers and tool resources use regex metadata captures" {
         -- Lookup details.
 
         """)
-    assert AgentParser.can_parse_agent(parser)
+    assert AgentParser.can_parse(parser)
     let agent = AgentParser.parse(mut parser) ?? return assert false
     assert agent.tools.len() == 1
     assert agent.tools[0].name == "Lookup"
@@ -389,7 +389,7 @@ test "agent and tool headers strip inline descriptions before regex matching" {
         ==============
 
         """)
-    assert AgentParser.can_parse_agent(parser)
+    assert AgentParser.can_parse(parser)
     let agent = AgentParser.parse(mut parser) ?? return assert false
     assert agent.givenname == "Support Agent"
     assert agent.description == .Some("inline agent summary")

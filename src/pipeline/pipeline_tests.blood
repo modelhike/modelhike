@@ -18,12 +18,12 @@ test "bare references have empty targets and no unresolved warning" {
 
 test "container binding distinguishes composites in inline and bundle rendering" {
     let ms = ModelSpace.new("containers")
-    let normal = ms.add_container(C4Container.new("Normal", SourceSpan.empty()))
-    let composite = C4Container.new("Composite", SourceSpan.empty())
+    let normal = ms.add_container(Container.new("Normal", SourceSpan.empty()))
+    let composite = Container.new("Composite", SourceSpan.empty())
     composite.attributes.push(Attribute.new("composite-container", ""))
     assert composite.is_composite()
     let composite_id = ms.add_container(move composite)
-    let micro = C4Container.new("Micro", SourceSpan.empty())
+    let micro = Container.new("Micro", SourceSpan.empty())
     micro.attributes.push(Attribute.new("microservices", ""))
     assert micro.is_composite()
     let snapshot = InlineBlueprintSnapshot.new("binding")
@@ -50,35 +50,35 @@ test "container binding distinguishes composites in inline and bundle rendering"
 }
 
 test "hydration classifies entity cache api input embedded and service kinds" {
-    let entity = DomainObject.new("Customer", .Unclassified, PipelineTestSupport.span())
+    let entity = Entity.new("Customer", .Unclassified, PipelineTestSupport.span())
     let prop = Property.parse_line("** id: ID", PipelineTestSupport.span()) ?? return assert false
     entity.properties.push(move prop)
-    assert HydrateModelsPass.classify_entity(entity) == .Entity
+    assert entity.classify() == .Entity
 
-    let cache = DomainObject.new("SessionCache", .Unclassified, PipelineTestSupport.span())
+    let cache = Entity.new("SessionCache", .Unclassified, PipelineTestSupport.span())
     let prop = Property.parse_line("** id: ID", PipelineTestSupport.span()) ?? return assert false
     cache.properties.push(move prop)
-    assert HydrateModelsPass.classify_entity(cache) == .Cache
+    assert cache.classify() == .Cache
 
-    let input = DomainObject.new("CustomerInput", .Unclassified, PipelineTestSupport.span())
+    let input = Entity.new("CustomerInput", .Unclassified, PipelineTestSupport.span())
     let prop = Property.parse_line("** id: ID", PipelineTestSupport.span()) ?? return assert false
     input.properties.push(move prop)
-    assert HydrateModelsPass.classify_entity(input) == .ApiInput
+    assert input.classify() == .ApiInput
 
-    let embedded = DomainObject.new("Address", .Unclassified, PipelineTestSupport.span())
+    let embedded = Entity.new("Address", .Unclassified, PipelineTestSupport.span())
     let prop = Property.parse_line("* line1: String", PipelineTestSupport.span()) ?? return assert false
     embedded.properties.push(move prop)
-    assert HydrateModelsPass.classify_entity(embedded) == .EmbeddedType
+    assert embedded.classify() == .EmbeddedType
 
-    let service = DomainObject.new("Payment Service", .Unclassified, PipelineTestSupport.span())
-    let method = MethodObject.parse_signature("~ charge(amount: Decimal): Bool", PipelineTestSupport.span()) ?? return assert false
+    let service = Entity.new("Payment Service", .Unclassified, PipelineTestSupport.span())
+    let method = Method.parse_signature("~ charge(amount: Decimal): Bool", PipelineTestSupport.span()) ?? return assert false
     service.methods.push(move method)
-    assert HydrateModelsPass.classify_entity(service) == .Service
+    assert service.classify() == .Service
 }
 
 test "hydration resolves mixins derived fields types and references" {
     let ms = ModelSpace.new("links")
-    let entity = DomainObject.new("Customer", .Unclassified, PipelineTestSupport.span())
+    let entity = Entity.new("Customer", .Unclassified, PipelineTestSupport.span())
     let name = Property.parse_line("* full name: String -- source", PipelineTestSupport.span()) ?? return assert false
     let parent = Property.parse_line("* parent: Ref@CUSTOMER.FULLNAME", PipelineTestSupport.span()) ?? return assert false
     let copy = Property.parse_line("* copy: customer", PipelineTestSupport.span()) ?? return assert false
@@ -86,11 +86,11 @@ test "hydration resolves mixins derived fields types and references" {
     entity.properties.push(move parent)
     entity.properties.push(move copy)
     ms.add_entity(move entity)
-    let entity_mixin = DomainObject.new("Profile", .Unclassified, PipelineTestSupport.span())
+    let entity_mixin = Entity.new("Profile", .Unclassified, PipelineTestSupport.span())
     entity_mixin.attributes.push(Attribute.new("Customer", ""))
     entity_mixin.tags.push(Tag.with_arg("saved-from", "customer"))
     ms.add_entity(move entity_mixin)
-    let dto = DtoObject.new("CustomerDto", PipelineTestSupport.span())
+    let dto = Dto.new("CustomerDto", PipelineTestSupport.span())
     dto.attributes.push(Attribute.new("CUSTOMER", ""))
     dto.tags.push(Tag.with_arg("saved-from", "customer"))
     let derived = DerivedProperty.parse_line(". full name -- override", PipelineTestSupport.span()) ?? return assert false
@@ -98,7 +98,7 @@ test "hydration resolves mixins derived fields types and references" {
     dto.derived_properties.push(move derived)
     dto.derived_properties.push(move missing)
     ms.add_dto(move dto)
-    let input_dto = DtoObject.new("CustomerInput", PipelineTestSupport.span())
+    let input_dto = Dto.new("CustomerInput", PipelineTestSupport.span())
     input_dto.attributes.push(Attribute.new("CustomerDto", ""))
     let inherited = DerivedProperty.parse_line(". full name", PipelineTestSupport.span()) ?? return assert false
     input_dto.derived_properties.push(move inherited)

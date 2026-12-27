@@ -234,10 +234,10 @@ pub fn TemplateModifiers.find_recursive_prop(ms: ModelSpace, entity_idx: u64, pa
     if depth > 32 || entity_idx >= ms.entities.len() { return .None }
     let pieces = path.split(".")
     if pieces.is_empty() { return .None }
-    if TemplateWrappers.find_direct_prop(ms, entity_idx, pieces[0]) is .Some(prop_idx) {
+    if modifiers_find_direct_prop(ms, entity_idx, pieces[0]) is .Some(prop_idx) {
         if pieces.len() == 1 { return .Some((entity_idx, prop_idx)) }
         let prop = ms.entities[entity_idx].properties[prop_idx]
-        if TemplateWrappers.type_object_name(prop.type_info.kind) is .Some(object_name) && ms.find_type(object_name) is .Some(reg) && !reg.is_dto {
+        if prop.type_info.kind.object_name() is .Some(object_name) && ms.find_type(object_name) is .Some(reg) && !reg.is_dto {
             return TemplateModifiers.find_recursive_prop(ms, reg.arena_index, std.text.join(pieces[1..].to_vec(), "."), depth + 1)
         }
     }
@@ -251,12 +251,12 @@ pub fn TemplateModifiers.find_recursive_array_prop(ms: ModelSpace, entity_idx: u
     if depth > 32 || entity_idx >= ms.entities.len() { return .None }
     let pieces = path.split(".")
     if pieces.len() < 2 { return .None }
-    if TemplateWrappers.find_direct_prop(ms, entity_idx, pieces[0]) is .Some(prop_idx) {
+    if modifiers_find_direct_prop(ms, entity_idx, pieces[0]) is .Some(prop_idx) {
         let prop = ms.entities[entity_idx].properties[prop_idx]
         if prop.type_info.is_array {
             return .Some((pieces[0].clone(), std.text.join(pieces[1..].to_vec(), ".")))
         }
-        if TemplateWrappers.type_object_name(prop.type_info.kind) is .Some(object_name) && ms.find_type(object_name) is .Some(reg) && !reg.is_dto {
+        if prop.type_info.kind.object_name() is .Some(object_name) && ms.find_type(object_name) is .Some(reg) && !reg.is_dto {
             if TemplateModifiers.find_recursive_array_prop(ms, reg.arena_index, std.text.join(pieces[1..].to_vec(), "."), depth + 1) is .Some((inner_prefix, remaining)) {
                 return .Some(("${pieces[0]}.${inner_prefix}", remaining))
             }
@@ -293,7 +293,7 @@ priv fn TemplateModifiers.dto_property_path(ms: ModelSpace, dto: DtoId, path: st
         if prop.name.lower() != parts[0].lower() && prop.givenname.lower() != parts[0].lower() { continue }
         if parts.len() == 1 { return .Some(prop.clone()) }
         let rest = std.text.join(parts[1..].to_vec(), ".")
-        if TemplateWrappers.type_object_name(prop.type_info.kind) is .Some(name) && ms.find_type(name) is .Some(reg) {
+        if prop.type_info.kind.object_name() is .Some(name) && ms.find_type(name) is .Some(reg) {
             if reg.is_dto { return TemplateModifiers.dto_property_path(ms, DtoId.new(reg.arena_index), rest, depth + 1) }
             if TemplateModifiers.find_recursive_prop(ms, reg.arena_index, rest, depth + 1) is .Some((owner, index)) {
                 return .Some(ms.entities[owner].properties[index].clone())
@@ -312,7 +312,7 @@ priv fn TemplateModifiers.dto_array_path(ms: ModelSpace, dto: DtoId, path: str, 
     for prop in ms.dtos[dto.index()].properties {
         if prop.name.lower() != parts[0].lower() && prop.givenname.lower() != parts[0].lower() { continue }
         if prop.type_info.is_array { return .Some((parts[0].clone(), rest)) }
-        if TemplateWrappers.type_object_name(prop.type_info.kind) is .Some(name) && ms.find_type(name) is .Some(reg) {
+        if prop.type_info.kind.object_name() is .Some(name) && ms.find_type(name) is .Some(reg) {
             let found = if reg.is_dto {
                 TemplateModifiers.dto_array_path(ms, DtoId.new(reg.arena_index), rest, depth + 1)
             } else {
@@ -521,16 +521,21 @@ priv fn TemplateModifiers.type_candidates(ms: ModelSpace) -> Vec<str> {
     out
 }
 
+priv fn modifiers_find_direct_prop(ms: ModelSpace, entity_idx: u64, wanted: str) -> Option<u64> {
+    if entity_idx >= ms.entities.len() { return .None }
+    ms.entities[entity_idx].find_direct_prop(wanted)
+}
+
 priv fn TemplateModifiers.lookup_object(ms: ModelSpace, name: str) -> TemplateValue {
     if ms.find_type(name) is .Some(reg) {
-        if reg.is_dto { return .DtoRef(DtoId.new(reg.arena_index)) }
-        return .EntityRef(EntityId.new(reg.arena_index))
+        if reg.is_dto { return DtoWrapper.new(DtoId.new(reg.arena_index)).to_template_value() }
+        return EntityWrapper.new(EntityId.new(reg.arena_index)).to_template_value()
     }
     for i in 0..ms.entities.len() {
-        if ms.entities[i].name == name || ms.entities[i].givenname == name { return .EntityRef(EntityId.new(i)) }
+        if ms.entities[i].name == name || ms.entities[i].givenname == name { return EntityWrapper.new(EntityId.new(i)).to_template_value() }
     }
     for i in 0..ms.dtos.len() {
-        if ms.dtos[i].name == name || ms.dtos[i].givenname == name { return .DtoRef(DtoId.new(i)) }
+        if ms.dtos[i].name == name || ms.dtos[i].givenname == name { return DtoWrapper.new(DtoId.new(i)).to_template_value() }
     }
     .Null
 }
@@ -550,10 +555,10 @@ priv fn TemplateModifiers.last_recursive_prop(ms: ModelSpace, entity_idx: u64, p
     let pieces = path.split(".")
     if pieces.is_empty() { return .Null }
     let head = pieces[0]
-    if TemplateWrappers.find_direct_prop(ms, entity_idx, head) is .Some(prop_idx) {
+    if modifiers_find_direct_prop(ms, entity_idx, head) is .Some(prop_idx) {
         let prop = ms.entities[entity_idx].properties[prop_idx]
-        if pieces.len() == 1 { return .PropertyRef { entity: EntityId.new(entity_idx), prop_idx } }
-        if TemplateWrappers.type_object_name(prop.type_info.kind) is .Some(object_name) {
+        if pieces.len() == 1 { return PropertyWrapper.for_entity(EntityId.new(entity_idx), prop_idx).to_template_value() }
+        if prop.type_info.kind.object_name() is .Some(object_name) {
             if ms.find_type(object_name) is .Some(reg) {
                 let rest = std.text.join(pieces[1..].to_vec(), ".")
                 if reg.is_dto { return TemplateModifiers.last_recursive_dto_prop(ms, reg.arena_index, rest, depth + 1) }
@@ -571,8 +576,8 @@ pub fn TemplateModifiers.last_recursive_dto_prop(ms: ModelSpace, dto_idx: u64, p
     for i in 0..ms.dtos[dto_idx].properties.len() {
         let prop = ms.dtos[dto_idx].properties[i]
         if prop.name.lower() != pieces[0].lower() && prop.givenname.lower() != pieces[0].lower() { continue }
-        if pieces.len() == 1 { return .DtoPropertyRef { dto: DtoId.new(dto_idx), prop_idx: i } }
-        if TemplateWrappers.type_object_name(prop.type_info.kind) is .Some(name) && ms.find_type(name) is .Some(reg) {
+        if pieces.len() == 1 { return PropertyWrapper.for_dto(DtoId.new(dto_idx), i).to_template_value() }
+        if prop.type_info.kind.object_name() is .Some(name) && ms.find_type(name) is .Some(reg) {
             let rest = std.text.join(pieces[1..].to_vec(), ".")
             if reg.is_dto { return TemplateModifiers.last_recursive_dto_prop(ms, reg.arena_index, rest, depth + 1) }
             return TemplateModifiers.last_recursive_prop(ms, reg.arena_index, rest, depth + 1)
@@ -604,29 +609,29 @@ priv fn TemplateModifiers.get_last_recursive_prop(value: TemplateValue, args: Ve
 }
 
 priv fn TemplateModifiers.apis_for_value(v: TemplateValue, ms: ModelSpace) -> TemplateValue {
-    if v is .DtoRef(id) && id.index() < ms.dtos.len() {
+    if v is .Dto(w) && w.id.index() < ms.dtos.len() {
         let items = Vec.new<TemplateValue>()
-        for i in 0..ms.dtos[id.index()].apis.len() { items.push(.DtoApiRef { dto: id, api_idx: i }) }
+        for i in 0..ms.dtos[w.id.index()].apis.len() { items.push(ApiWrapper.for_dto(w.id, i).to_template_value()) }
         return .List(items)
     }
-    if v is .EntityRef(id) {
-        if id.index() < ms.entities.len() {
+    if v is .Entity(w) {
+        if w.id.index() < ms.entities.len() {
             let items = Vec.new<TemplateValue>()
-            for i in 0..ms.entities[id.index()].apis.len() { items.push(.ApiRef { entity: id, api_idx: i }) }
+            for i in 0..ms.entities[w.id.index()].apis.len() { items.push(ApiWrapper.for_entity(w.id, i).to_template_value()) }
             return .List(items)
         }
     }
     if v is .Str(name) {
         let obj = TemplateModifiers.lookup_object(ms, name)
-        if obj is .DtoRef(id) && id.index() < ms.dtos.len() {
+        if obj is .Dto(w) && w.id.index() < ms.dtos.len() {
             let items = Vec.new<TemplateValue>()
-            for i in 0..ms.dtos[id.index()].apis.len() { items.push(.DtoApiRef { dto: id, api_idx: i }) }
+            for i in 0..ms.dtos[w.id.index()].apis.len() { items.push(ApiWrapper.for_dto(w.id, i).to_template_value()) }
             return .List(items)
         }
-        if obj is .EntityRef(id) {
+        if obj is .Entity(w) {
             let items = Vec.new<TemplateValue>()
-            if id.index() < ms.entities.len() {
-                for i in 0..ms.entities[id.index()].apis.len() { items.push(.ApiRef { entity: id, api_idx: i }) }
+            if w.id.index() < ms.entities.len() {
+                for i in 0..ms.entities[w.id.index()].apis.len() { items.push(ApiWrapper.for_entity(w.id, i).to_template_value()) }
             }
             return .List(items)
         }
@@ -874,16 +879,18 @@ pub fn TemplateValue.apply_modifier(move value: TemplateValue, name: str, move a
         },
         .JsonString => .Str(TemplateModifiers.json_string(TemplateModifiers.string(value))),
         .SampleJson => {
-            if value is .EntityRef(id) { .Str(TemplateModifiers.sample_json_for_entity(ms, id)) } else if value is .DtoRef(id) { .Str(TemplateModifiers.sample_json_for_dto(ms, id)) } else { .Null }
+            if value is .Entity(w) { .Str(TemplateModifiers.sample_json_for_entity(ms, w.id)) } else if value is .Dto(w) { .Str(TemplateModifiers.sample_json_for_dto(ms, w.id)) } else { .Null }
         },
         .SampleValue => TemplateModifiers.sample_value(value, ms),
         .SampleQuery => {
             if TemplateValue.api_ref(value, ms) is .Some(api) {
-                if value is .ApiRef { entity, .. } {
-                    return .Str(TemplateModifiers.sample_query_for_api(api, .Some(entity), .None, ms))
-                }
-                if value is .DtoApiRef { dto, .. } {
-                    return .Str(TemplateModifiers.sample_query_for_api(api, .None, .Some(dto), ms))
+                if value is .Api(w) {
+                    if w.owner is .Entity(entity) {
+                        return .Str(TemplateModifiers.sample_query_for_api(api, .Some(entity), .None, ms))
+                    }
+                    if w.owner is .Dto(dto) {
+                        return .Str(TemplateModifiers.sample_query_for_api(api, .None, .Some(dto), ms))
+                    }
                 }
             }
             .Str("")

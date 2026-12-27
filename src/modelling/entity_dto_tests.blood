@@ -1,0 +1,105 @@
+namespace modelhike
+
+test "domain object headers use whole-line regex and reject fallback names" {
+    let valid_parser = LineParser.new("x", """
+        Customer Account (tier=core) [db] #entity
+        =========================================
+
+        """)
+    let valid = EntityParser.parse(mut valid_parser) ?? return assert false
+    assert valid.givenname == "Customer Account"
+    assert valid.attributes.len() == 1
+    assert valid.technical_implications == ["db"]
+    assert valid.tags.len() == 1
+
+    let invalid_parser = LineParser.new("x", """
+        9Customer
+        =========
+
+        """)
+    assert EntityParser.parse(mut invalid_parser) is .None
+
+    let malformed_attr_parser = LineParser.new("x", """
+        Customer (tier=)
+        ================
+
+        """)
+    assert EntityParser.parse(mut malformed_attr_parser) is .None
+}
+
+test "domain parser reads properties methods annotations and api attached section" {
+    let text = """
+        Customer
+        ========
+        ** id: ID
+        * email: String
+        - status: String
+        ~ find(email: String): Customer
+
+        # APIs ["/customer"]
+        @ apis:: create, list, get-by-id, update, delete
+        ## list by status
+        #
+
+        """
+    let parser = LineParser.new("test.modelhike", text)
+    let obj = EntityParser.parse(mut parser) ?? return assert false
+    assert obj.name == "Customer"
+    assert obj.properties.len() == 3
+    assert obj.methods.len() == 1
+    assert obj.attached_sections.len() == 1
+    let section = obj.attached_sections[0]
+    assert section.name == "APIs"
+    assert section.route_prefix == .Some("/customer")
+    assert section.annotations.len() == 1
+    assert section.annotations[0].values.len() == 5
+    assert section.apis.len() == 1
+    assert section.apis[0].api_type == .CustomList
+    assert section.apis[0].properties == ["status"]
+}
+
+test "dto parser reads derived properties" {
+    let text = """
+        CustomerDto
+        /===/
+        . full Name
+        . email #masked
+
+        """
+    let parser = LineParser.new("test.modelhike", text)
+    let dto = DtoParser.parse(mut parser) ?? return assert false
+    assert dto.name == "CustomerDto"
+    assert dto.derived_properties.len() == 2
+    assert dto.derived_properties[0].name == "fullName"
+    assert dto.derived_properties[1].tags.len() == 1
+}
+
+test "entity and dto descriptions attach to the most recent member" {
+    let entity_parser = LineParser.new("test", """
+        Order
+        =====
+        -- entity description
+        * name: String
+        -- property description
+        ~ process()
+        -- method description
+        """)
+    let entity = EntityParser.parse(mut entity_parser) ?? return assert false
+    assert entity.description == .Some("entity description")
+    assert entity.properties[0].description == .Some("property description")
+    assert entity.methods[0].description == .Some("method description")
+
+    let dto_parser = LineParser.new("test", """
+        OrderDto
+        /===/
+        -- dto description
+        . name
+        -- derived description
+        ~ process()
+        -- method description
+        """)
+    let dto = DtoParser.parse(mut dto_parser) ?? return assert false
+    assert dto.description == .Some("dto description")
+    assert dto.derived_properties[0].description == .Some("derived description")
+    assert dto.methods[0].description == .Some("method description")
+}

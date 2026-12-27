@@ -17,6 +17,15 @@ pub fn Tag.with_arg(name: str, arg: str) -> Tag {
     Tag { name: name.clone(), arg: .Some(arg.clone()) }
 }
 
+impl ModelJson for Tag {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("arg", x.arg.to_json_value()),
+        ].to_vec())
+    }
+}
+
 @derive(Eq, Show, std.Json)
 pub struct Attribute {
     pub key: str,
@@ -26,6 +35,16 @@ pub struct Attribute {
 
 pub fn Attribute.new(given_key: str, value: str) -> Attribute {
     Attribute { key: given_key.trim().lower(), given_key: given_key.trim(), value: value.trim() }
+}
+
+impl ModelJson for Attribute {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("key", .Str(x.key.clone())),
+            JsonField.new("givenKey", .Str(x.given_key.clone())),
+            JsonField.new("value", .Str(x.value.clone())),
+        ].to_vec())
+    }
 }
 
 @derive(Eq, Show, std.Json)
@@ -39,6 +58,52 @@ pub fn ConstraintItem.new(name: str, value: str) -> ConstraintItem {
     ConstraintItem { name: name.trim(), value: value.trim(), description: .None }
 }
 
+impl ModelJson for ConstraintItem {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("value", .Str(x.value.clone())),
+            JsonField.new("description", x.description.to_json_value()),
+        ].to_vec())
+    }
+}
+
+priv fn constraint_insert_rendering(mut map: std.OrderedMap<str, TemplateValue>, name: str, raw: str) {
+    let parsed = ConstraintExpr.parse(raw)
+    let rendered_val = if parsed is .Some(expr) { expr.render() } else { raw.clone() }
+    let trimmed_name = name.trim()
+    let expression = if !trimmed_name.is_empty() { "${trimmed_name} = ${rendered_val}" } else { rendered_val.clone() }
+    map.insert("expression", .Str(expression.clone()))
+    map.insert("rendered", .Str(expression))
+    map.insert("value", .Str(rendered_val))
+    if parsed is .Some(expr) {
+        map.insert("expr", expr.to_template_value())
+    }
+}
+
+priv fn constraint_to_template(name: str, raw: str, description: Option<str>) -> TemplateValue {
+    let map = std.OrderedMap.new<str, TemplateValue>()
+    map.insert("name", .Str(name.clone()))
+    map.insert("has-name", .Bool(!name.is_empty()))
+    map.insert("kind", .Str(if name.is_empty() { "predicate" } else { "named" }))
+    constraint_insert_rendering(mut map, name, raw)
+    let desc = description.clone() ?? ""
+    map.insert("description", .Str(desc.clone()))
+    map.insert("has-description", .Bool(!desc.is_empty()))
+    .Map(move map)
+}
+
+impl ToTemplateValue for ConstraintItem {
+    fn to_template_value(x: Self) -> TemplateValue {
+        constraint_to_template(x.name, x.value, x.description)
+    }
+}
+
+impl ToTemplateValue for NamedConstraint {
+    fn to_template_value(x: Self) -> TemplateValue {
+        constraint_to_template(x.name, x.expression, x.description)
+    }
+}
 
 @derive(Eq, Show, std.Json)
 pub struct NamedConstraint {
@@ -50,6 +115,17 @@ pub struct NamedConstraint {
 
 pub fn NamedConstraint.new(name: str, expression: str, move span: SourceSpan) -> NamedConstraint {
     NamedConstraint { name: name.trim(), expression: expression.trim(), span, description: .None }
+}
+
+impl ModelJson for NamedConstraint {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("expression", .Str(x.expression.clone())),
+            JsonField.new("span", x.span.to_json_value()),
+            JsonField.new("description", x.description.to_json_value()),
+        ].to_vec())
+    }
 }
 
 pub fn NamedConstraint.is_start_line(line: str) -> bool {

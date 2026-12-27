@@ -1,0 +1,326 @@
+namespace modelhike
+
+@derive(Copy)
+priv struct ModelContractTestSupport {}
+
+priv fn ModelContractTestSupport.span() -> SourceSpan {
+    SourceSpan.empty()
+}
+
+priv fn ModelContractTestSupport.assert_model_contract<Id: std.arena.Ordinal, T: ModelJson + ModelType<Id>>() -> bool {
+    true
+}
+
+priv fn ModelContractTestSupport.assert_wrapper_contract<W: ModelWrapper>() -> bool {
+    true
+}
+
+priv fn ModelContractTestSupport.assert_parser_contract<T, P: ModelBlockParser<T>>() -> bool {
+    true
+}
+
+test "all fifteen arena types and eighteen wrapper structs satisfy compile-time contracts" {
+    assert ModelContractTestSupport.assert_model_contract<SystemId, System>()
+    assert ModelContractTestSupport.assert_model_contract<VirtualGroupId, VirtualGroup>()
+    assert ModelContractTestSupport.assert_model_contract<InfraNodeId, InfraNode>()
+    assert ModelContractTestSupport.assert_model_contract<ContainerId, Container>()
+    assert ModelContractTestSupport.assert_model_contract<ModuleId, Module>()
+    assert ModelContractTestSupport.assert_model_contract<EntityId, Entity>()
+    assert ModelContractTestSupport.assert_model_contract<DtoId, Dto>()
+    assert ModelContractTestSupport.assert_model_contract<FlowId, Flow>()
+    assert ModelContractTestSupport.assert_model_contract<RulesId, Rules>()
+    assert ModelContractTestSupport.assert_model_contract<UiViewId, UiView>()
+    assert ModelContractTestSupport.assert_model_contract<PrintableId, Printable>()
+    assert ModelContractTestSupport.assert_model_contract<ConfigId, Config>()
+    assert ModelContractTestSupport.assert_model_contract<HierarchyId, Hierarchy>()
+    assert ModelContractTestSupport.assert_model_contract<AgentId, Agent>()
+    assert ModelContractTestSupport.assert_model_contract<ApiId, Api>()
+
+    assert ModelContractTestSupport.assert_wrapper_contract<SystemWrapper>()
+    assert ModelContractTestSupport.assert_wrapper_contract<VirtualGroupWrapper>()
+    assert ModelContractTestSupport.assert_wrapper_contract<InfraNodeWrapper>()
+    assert ModelContractTestSupport.assert_wrapper_contract<ContainerWrapper>()
+    assert ModelContractTestSupport.assert_wrapper_contract<ModuleWrapper>()
+    assert ModelContractTestSupport.assert_wrapper_contract<EntityWrapper>()
+    assert ModelContractTestSupport.assert_wrapper_contract<DtoWrapper>()
+    assert ModelContractTestSupport.assert_wrapper_contract<PropertyWrapper>()
+    assert ModelContractTestSupport.assert_wrapper_contract<MethodWrapper>()
+    assert ModelContractTestSupport.assert_wrapper_contract<ParamWrapper>()
+    assert ModelContractTestSupport.assert_wrapper_contract<ApiWrapper>()
+    assert ModelContractTestSupport.assert_wrapper_contract<FlowWrapper>()
+    assert ModelContractTestSupport.assert_wrapper_contract<RulesWrapper>()
+    assert ModelContractTestSupport.assert_wrapper_contract<UiViewWrapper>()
+    assert ModelContractTestSupport.assert_wrapper_contract<PrintableWrapper>()
+    assert ModelContractTestSupport.assert_wrapper_contract<ConfigWrapper>()
+    assert ModelContractTestSupport.assert_wrapper_contract<HierarchyWrapper>()
+    assert ModelContractTestSupport.assert_wrapper_contract<AgentWrapper>()
+
+    assert ModelContractTestSupport.assert_parser_contract<System, SystemParser>()
+    assert ModelContractTestSupport.assert_parser_contract<Container, ContainerParser>()
+    assert ModelContractTestSupport.assert_parser_contract<Module, ModuleParser>()
+    assert ModelContractTestSupport.assert_parser_contract<Module, SubModuleParser>()
+    assert ModelContractTestSupport.assert_parser_contract<Entity, EntityParser>()
+    assert ModelContractTestSupport.assert_parser_contract<Dto, DtoParser>()
+    assert ModelContractTestSupport.assert_parser_contract<Flow, FlowParser>()
+    assert ModelContractTestSupport.assert_parser_contract<Rules, RulesParser>()
+    assert ModelContractTestSupport.assert_parser_contract<UiView, UiViewParser>()
+    assert ModelContractTestSupport.assert_parser_contract<Printable, PrintableParser>()
+    assert ModelContractTestSupport.assert_parser_contract<Config, ConfigParser>()
+    assert ModelContractTestSupport.assert_parser_contract<Agent, AgentParser>()
+    assert ModelContractTestSupport.assert_parser_contract<Hierarchy, HierarchyParser>()
+}
+
+test "system wrapper resolves containers infra nodes virtual groups tags attributes and candidates" {
+    let ms = ModelSpace.new("system-contract")
+    let system = System.new("Platform", ModelContractTestSupport.span())
+    system.container_refs.push("API")
+    system.tags.push(Tag.with_arg("owner", "platform"))
+    system.attributes.push(Attribute.new("tier", "core"))
+    let group = VirtualGroup.new("Payments", ModelContractTestSupport.span())
+    group.container_refs.push("API")
+    let node = InfraNode.new("Postgres", ModelContractTestSupport.span())
+    node.node_type = .Some("database")
+    node.properties.push(InfraProperty { key: "port", value: "5432" })
+    group.infra_nodes.push(move node)
+    system.infra_nodes.push(InfraNode.new("Gateway", ModelContractTestSupport.span()))
+    system.virtual_groups.push(move group)
+    ms.add_system(move system)
+    ms.add_container(Container.new("API", ModelContractTestSupport.span()))
+
+    let wrapper = SystemWrapper.new(SystemId.new(0))
+    assert wrapper.wrapper_type_name() == "System"
+    assert wrapper.wrapper_identity() == "system:0"
+    if wrapper.wrapper_resolve_member("name", ms) is .Some(.Str(value)) { assert value == "Platform" } else { assert false }
+    if wrapper.wrapper_resolve_member("containers", ms) is .Some(.List(items)) {
+        assert items.len() == 1
+        assert items[0] is .Container(cw) && cw.id == ContainerId.new(0)
+    } else { assert false }
+    if wrapper.wrapper_resolve_member("infra-nodes", ms) is .Some(.List(items)) {
+        assert items.len() == 1
+    } else { assert false }
+    if wrapper.wrapper_resolve_member("virtual-groups", ms) is .Some(.List(items)) {
+        assert items.len() == 1
+    } else { assert false }
+    if wrapper.wrapper_resolve_member("tags", ms) is .Some(.List(items)) {
+        assert items.len() == 1
+    } else { assert false }
+    if wrapper.wrapper_resolve_member("attributes", ms) is .Some(.Map(attrs)) {
+        assert attrs.get_cloned("tier") is .Some(.Str("core"))
+    } else { assert false }
+    let candidates = wrapper.wrapper_member_candidates(ms)
+    assert candidates.contains("tier")
+}
+
+test "virtual group and infra node wrappers resolve their members" {
+    let ms = ModelSpace.new("nested-contract")
+    let group = VirtualGroup.new("Payments", ModelContractTestSupport.span())
+    group.container_refs.push("API")
+    group.lines.push("note")
+    let node = InfraNode.new("Postgres", ModelContractTestSupport.span())
+    node.node_type = .Some("database")
+    node.properties.push(InfraProperty { key: "port", value: "5432" })
+    node.attributes.push(Attribute.new("zone", "eu"))
+    group.infra_nodes.push(move node)
+    ms.add_virtual_group(move group)
+    let standalone = InfraNode.new("Redis", ModelContractTestSupport.span())
+    standalone.node_type = .Some("cache")
+    standalone.attributes.push(Attribute.new("zone", "eu"))
+    ms.add_infra_node(move standalone)
+
+    let gw = VirtualGroupWrapper.new(VirtualGroupId.new(0))
+    assert gw.wrapper_identity() == "virtual-group:0"
+    if gw.wrapper_resolve_member("name", ms) is .Some(.Str(value)) { assert value == "Payments" } else { assert false }
+    if gw.wrapper_resolve_member("infra-nodes", ms) is .Some(.List(items)) { assert items.len() == 1 } else { assert false }
+    if gw.wrapper_resolve_member("container-refs", ms) is .Some(.List(items)) { assert items.len() == 1 } else { assert false }
+    if gw.wrapper_resolve_member("lines", ms) is .Some(.List(items)) { assert items.len() == 1 } else { assert false }
+
+    let nw = InfraNodeWrapper.new(InfraNodeId.new(0))
+    assert nw.wrapper_identity() == "infra-node:0"
+    if nw.wrapper_resolve_member("node-type", ms) is .Some(.Str(value)) { assert value == "cache" } else { assert false }
+    let candidates = nw.wrapper_member_candidates(ms)
+    assert candidates.contains("zone")
+}
+
+test "api wrapper resolves entity dto module and standalone owners" {
+    let ms = ModelSpace.new("api-contract")
+    let entity = Entity.new("Order", .Entity, ModelContractTestSupport.span())
+    entity.apis.push(Api.new(.List, "list", ModelContractTestSupport.span()))
+    let entity_id = ms.add_entity(move entity)
+    let dto = Dto.new("OrderDto", ModelContractTestSupport.span())
+    dto.apis.push(Api.new(.Create, "create", ModelContractTestSupport.span()))
+    let dto_id = ms.add_dto(move dto)
+    let module = Module.new("Orders", 3, ModelContractTestSupport.span())
+    module.apis.push(Api.new(.GetById, "get", ModelContractTestSupport.span()))
+    let module_id = ms.add_module(move module)
+    let standalone_id = ms.add_api(Api.new(.Update, "update", ModelContractTestSupport.span()))
+
+    let ew = ApiWrapper.for_entity(entity_id, 0)
+    assert ew.wrapper_identity() == "api:0:0"
+    if ew.wrapper_resolve_member("type", ms) is .Some(.Str(value)) { assert value == "list" } else { assert false }
+    if ew.wrapper_resolve_member("input-type", ms) is .Some(.Str(value)) { assert value == "Order" } else { assert false }
+    if ew.wrapper_resolve_member("entity", ms) is .Some(.Entity(target)) { assert target.id == entity_id } else { assert false }
+
+    let dw = ApiWrapper.for_dto(dto_id, 0)
+    assert dw.wrapper_identity() == "dto-api:0:0"
+    if dw.wrapper_resolve_member("entity", ms) is .Some(.Dto(target)) { assert target.id == dto_id } else { assert false }
+    if dw.wrapper_resolve_member("input-type", ms) is .Some(.Str(value)) { assert value == "OrderDto" } else { assert false }
+
+    let mw = ApiWrapper.for_module(module_id, 0)
+    assert mw.wrapper_identity() == "module-api:0:0"
+    if mw.wrapper_resolve_member("input-type", ms) is .Some(.Str(value)) { assert value == "Orders" } else { assert false }
+
+    let sw = ApiWrapper.standalone(standalone_id)
+    assert sw.wrapper_identity() == "standalone-api:0"
+    if sw.wrapper_resolve_member("name", ms) is .Some(.Str(value)) { assert value == "update" } else { assert false }
+}
+
+test "template value identity covers all wrapper variants and filled member owners" {
+    assert SystemWrapper.new(SystemId.new(0)).to_template_value().identity() == .Some("system:0")
+    assert VirtualGroupWrapper.new(VirtualGroupId.new(0)).to_template_value().identity() == .Some("virtual-group:0")
+    assert InfraNodeWrapper.new(InfraNodeId.new(0)).to_template_value().identity() == .Some("infra-node:0")
+    assert ContainerWrapper.new(ContainerId.new(0)).to_template_value().identity() == .Some("container:0")
+    assert ModuleWrapper.new(ModuleId.new(0)).to_template_value().identity() == .Some("module:0")
+    assert EntityWrapper.new(EntityId.new(0)).to_template_value().identity() == .Some("entity:0")
+    assert DtoWrapper.new(DtoId.new(0)).to_template_value().identity() == .Some("dto:0")
+    assert PropertyWrapper.for_entity(EntityId.new(0), 0).to_template_value().identity() == .Some("property:0:0")
+    assert PropertyWrapper.for_dto(DtoId.new(0), 0).to_template_value().identity() == .Some("dto-property:0:0")
+    assert PropertyWrapper.for_module(ModuleId.new(0), 0).to_template_value().identity() == .Some("module-property:0:0")
+    assert MethodWrapper.for_entity(EntityId.new(0), 0).to_template_value().identity() == .Some("method:0:0")
+    assert MethodWrapper.for_dto(DtoId.new(0), 0).to_template_value().identity() == .Some("dto-method:0:0")
+    assert MethodWrapper.for_module(ModuleId.new(0), 0).to_template_value().identity() == .Some("module-method:0:0")
+    assert ParamWrapper.for_entity(EntityId.new(0), 0, 0).to_template_value().identity() == .Some("param:0:0:0")
+    assert ParamWrapper.for_dto(DtoId.new(0), 0, 0).to_template_value().identity() == .Some("dto-param:0:0:0")
+    assert ParamWrapper.for_module(ModuleId.new(0), 0, 0).to_template_value().identity() == .Some("module-param:0:0:0")
+    assert ApiWrapper.for_entity(EntityId.new(0), 0).to_template_value().identity() == .Some("api:0:0")
+    assert ApiWrapper.for_dto(DtoId.new(0), 0).to_template_value().identity() == .Some("dto-api:0:0")
+    assert ApiWrapper.for_module(ModuleId.new(0), 0).to_template_value().identity() == .Some("module-api:0:0")
+    assert ApiWrapper.standalone(ApiId.new(0)).to_template_value().identity() == .Some("standalone-api:0")
+    assert FlowWrapper.new(FlowId.new(0)).to_template_value().identity() == .Some("flow:0")
+    assert RulesWrapper.new(RulesId.new(0)).to_template_value().identity() == .Some("rules:0")
+    assert UiViewWrapper.new(UiViewId.new(0)).to_template_value().identity() == .Some("uiview:0")
+    assert PrintableWrapper.new(PrintableId.new(0)).to_template_value().identity() == .Some("printable:0")
+    assert ConfigWrapper.new(ConfigId.new(0)).to_template_value().identity() == .Some("config:0")
+    assert HierarchyWrapper.new(HierarchyId.new(0)).to_template_value().identity() == .Some("hierarchy:0")
+    assert AgentWrapper.new(AgentId.new(0)).to_template_value().identity() == .Some("agent:0")
+}
+
+test "model space exposes views for every arena" {
+    let ms = ModelSpace.new("views")
+    ms.add_system(System.new("Sys", ModelContractTestSupport.span()))
+    ms.add_virtual_group(VirtualGroup.new("Group", ModelContractTestSupport.span()))
+    ms.add_infra_node(InfraNode.new("Node", ModelContractTestSupport.span()))
+    ms.add_container(Container.new("Container", ModelContractTestSupport.span()))
+    ms.add_module(Module.new("Module", 3, ModelContractTestSupport.span()))
+    ms.add_entity(Entity.new("Entity", .Entity, ModelContractTestSupport.span()))
+    ms.add_dto(Dto.new("Dto", ModelContractTestSupport.span()))
+    ms.add_flow(Flow.new("Flow", ModelContractTestSupport.span()))
+    ms.add_rules(Rules.new("Rules", ModelContractTestSupport.span()))
+    ms.add_ui_view(UiView.new("View", ModelContractTestSupport.span()))
+    ms.add_printable(Printable.new("Printable", ModelContractTestSupport.span()))
+    ms.add_config_object(Config.new("Config", ModelContractTestSupport.span()))
+    ms.add_hierarchy(Hierarchy.new("Entity", "Hierarchy", ModelContractTestSupport.span()))
+    ms.add_agent(Agent.new("Agent", .Agent, ModelContractTestSupport.span()))
+    ms.add_api(Api.new(.List, "list", ModelContractTestSupport.span()))
+
+    assert ms.system_view(SystemId.new(0)) is .Some(_)
+    assert ms.virtual_group_view(VirtualGroupId.new(0)) is .Some(_)
+    assert ms.infra_node_view(InfraNodeId.new(0)) is .Some(_)
+    assert ms.container_view(ContainerId.new(0)) is .Some(_)
+    assert ms.module_view(ModuleId.new(0)) is .Some(_)
+    assert ms.entity_view(EntityId.new(0)) is .Some(_)
+    assert ms.dto_view(DtoId.new(0)) is .Some(_)
+    assert ms.flow_view(FlowId.new(0)) is .Some(_)
+    assert ms.rules_view(RulesId.new(0)) is .Some(_)
+    assert ms.ui_view_view(UiViewId.new(0)) is .Some(_)
+    assert ms.printable_view(PrintableId.new(0)) is .Some(_)
+    assert ms.config_view(ConfigId.new(0)) is .Some(_)
+    assert ms.hierarchy_view(HierarchyId.new(0)) is .Some(_)
+    assert ms.agent_view(AgentId.new(0)) is .Some(_)
+    assert ms.api_view(ApiId.new(0)) is .Some(_)
+    assert ms.system_view(SystemId.new(1)) is .None
+}
+
+test "model space validate_all and lower_all exercise every arena" {
+    let ms = ModelSpace.new("passes")
+    ms.add_system(System.new("Sys", ModelContractTestSupport.span()))
+    ms.add_virtual_group(VirtualGroup.new("Group", ModelContractTestSupport.span()))
+    ms.add_infra_node(InfraNode.new("Node", ModelContractTestSupport.span()))
+    ms.add_container(Container.new("Container", ModelContractTestSupport.span()))
+    ms.add_module(Module.new("Module", 3, ModelContractTestSupport.span()))
+    ms.add_entity(Entity.new("Entity", .Entity, ModelContractTestSupport.span()))
+    ms.add_dto(Dto.new("Dto", ModelContractTestSupport.span()))
+    ms.add_flow(Flow.new("Flow", ModelContractTestSupport.span()))
+    ms.add_rules(Rules.new("Rules", ModelContractTestSupport.span()))
+    ms.add_ui_view(UiView.new("View", ModelContractTestSupport.span()))
+    ms.add_printable(Printable.new("Printable", ModelContractTestSupport.span()))
+    ms.add_config_object(Config.new("Config", ModelContractTestSupport.span()))
+    ms.add_hierarchy(Hierarchy.new("Entity", "Hierarchy", ModelContractTestSupport.span()))
+    ms.add_agent(Agent.new("Agent", .Agent, ModelContractTestSupport.span()))
+    ms.add_api(Api.new(.List, "list", ModelContractTestSupport.span()))
+    let diagnostics = Vec.new<Diagnostic>()
+    ms.validate_all(mut diagnostics)
+    let ir = SemanticIr.new()
+    ms.lower_all(mut ir)
+    assert ir.entities.len() == 1
+}
+
+test "hierarchy parser satisfies block parser contract for hierarchy sections" {
+    let parser = LineParser.new("hierarchy.modelhike", "# Hierarchy\nancestors:\n  returns: Self\n#\n")
+    assert HierarchyParser.can_parse_block(parser)
+    if HierarchyParser.parse_block(mut parser) is .Some(hierarchy) {
+        assert hierarchy.operations.len() == 1
+    } else { assert false }
+}
+
+test "all wrapper structs expose stable type display and known members" {
+    let wrappers: Vec<TemplateValue> = [
+        SystemWrapper.new(SystemId.new(0)).to_template_value(),
+        VirtualGroupWrapper.new(VirtualGroupId.new(0)).to_template_value(),
+        InfraNodeWrapper.new(InfraNodeId.new(0)).to_template_value(),
+        ContainerWrapper.new(ContainerId.new(0)).to_template_value(),
+        ModuleWrapper.new(ModuleId.new(0)).to_template_value(),
+        EntityWrapper.new(EntityId.new(0)).to_template_value(),
+        DtoWrapper.new(DtoId.new(0)).to_template_value(),
+        PropertyWrapper.for_entity(EntityId.new(0), 0).to_template_value(),
+        MethodWrapper.for_entity(EntityId.new(0), 0).to_template_value(),
+        ParamWrapper.for_entity(EntityId.new(0), 0, 0).to_template_value(),
+        ApiWrapper.for_entity(EntityId.new(0), 0).to_template_value(),
+        FlowWrapper.new(FlowId.new(0)).to_template_value(),
+        RulesWrapper.new(RulesId.new(0)).to_template_value(),
+        UiViewWrapper.new(UiViewId.new(0)).to_template_value(),
+        PrintableWrapper.new(PrintableId.new(0)).to_template_value(),
+        ConfigWrapper.new(ConfigId.new(0)).to_template_value(),
+        HierarchyWrapper.new(HierarchyId.new(0)).to_template_value(),
+        AgentWrapper.new(AgentId.new(0)).to_template_value(),
+    ]
+    for value in wrappers {
+        assert !value.type_name().is_empty()
+        assert !value.to_display_str().is_empty()
+        assert !value.known_members().is_empty()
+    }
+}
+
+test "model document canonical json includes all fifteen arena keys deterministically" {
+    let ms = ModelSpace.new("document-contract")
+    ms.add_system(System.new("Sys", ModelContractTestSupport.span()))
+    ms.add_virtual_group(VirtualGroup.new("Group", ModelContractTestSupport.span()))
+    ms.add_infra_node(InfraNode.new("Node", ModelContractTestSupport.span()))
+    ms.add_container(Container.new("Container", ModelContractTestSupport.span()))
+    ms.add_module(Module.new("Module", 3, ModelContractTestSupport.span()))
+    ms.add_entity(Entity.new("Entity", .Entity, ModelContractTestSupport.span()))
+    ms.add_dto(Dto.new("Dto", ModelContractTestSupport.span()))
+    ms.add_flow(Flow.new("Flow", ModelContractTestSupport.span()))
+    ms.add_rules(Rules.new("Rules", ModelContractTestSupport.span()))
+    ms.add_ui_view(UiView.new("View", ModelContractTestSupport.span()))
+    ms.add_printable(Printable.new("Printable", ModelContractTestSupport.span()))
+    ms.add_config_object(Config.new("Config", ModelContractTestSupport.span()))
+    ms.add_hierarchy(Hierarchy.new("Entity", "Hierarchy", ModelContractTestSupport.span()))
+    ms.add_agent(Agent.new("Agent", .Agent, ModelContractTestSupport.span()))
+    ms.add_api(Api.new(.List, "list", ModelContractTestSupport.span()))
+    let first = ms.to_json()
+    let second = ms.to_json()
+    assert first == second
+    for key in ["\"systems\":", "\"virtualGroups\":", "\"infraNodes\":", "\"containers\":", "\"modules\":", "\"entities\":", "\"dtos\":", "\"flows\":", "\"rules\":", "\"uiViews\":", "\"printables\":", "\"configs\":", "\"hierarchies\":", "\"agents\":", "\"apis\":"] {
+        assert first.contains(key)
+    }
+}

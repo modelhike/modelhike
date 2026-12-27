@@ -56,22 +56,21 @@ Builder-style methods are `new`, `with_blueprint`, `with_containers`, `with_syst
 `HydrateModelsPass.hydrate(move ms)` performs model linking and normalization. Its observable responsibilities include:
 
 1. resolving container module members to module IDs;
-2. classifying artifacts with `classify_entity` and `classify_dto`;
+2. classifying artifacts with `Entity.classify` and `Dto.classify`;
 3. assigning deterministic default module listener numbers while preserving explicit `(port=...)` attributes;
 4. resolving mixin properties into consuming entities/DTOs;
 5. normalizing API and reference metadata;
 6. linking owned objects into module arena ID lists.
 
-Useful public helpers:
+Useful model methods:
 
-| Helper | Purpose |
+| Method | Purpose |
 |---|---|
-| `HydrateModelsPass.microservice_port(index)` | Deterministic default listener number for microservice-style modules |
-| `HydrateModelsPass.classify_entity(entity)` | Computes `ArtifactKind` for entity-like objects |
-| `HydrateModelsPass.classify_dto(dto)` | Computes `ArtifactKind` for DTO-like objects |
-| `HydrateModelsPass.resolve_module_for_container(ms, container)` | First module resolution for a container |
-| `HydrateModelsPass.resolve_modules_for_container(ms, container)` | All module resolutions for a container |
-| `HydrateModelsPass.find_mixin_property(ms, mixins, name, givenname)` | Mixin property lookup |
+| `Entity.classify(entity)` | Computes `ArtifactKind` for entity-like objects |
+| `Dto.classify(dto)` | Computes `ArtifactKind` for DTO-like objects |
+| `Container.resolve_module(ms)` | First module resolution for a container |
+| `Container.resolve_modules(ms)` | All module resolutions for a container |
+| `ModelSpace.find_mixin_property(mixins, name, givenname)` | Mixin property lookup |
 
 Hydration is deterministic: default listener assignment derives from the stable module index/order, and explicit module attributes win over defaults.
 
@@ -89,7 +88,7 @@ Important behavior:
 - Push annotations produce `PushData` or `PushDataList` API entries.
 - Invalid or unrecognized annotation lines are preserved so validation can emit precise `E615` diagnostics.
 
-Individual object transforms are exposed as `process_entity` and `process_dto`.
+Individual object transforms are exposed as `Entity.process_annotations` and `Dto.process_annotations`.
 
 ---
 

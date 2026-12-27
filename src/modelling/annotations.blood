@@ -14,6 +14,18 @@ pub fn Annotation.new(name: str, value: str, move span: SourceSpan) -> Annotatio
     Annotation { name: name.trim(), value: value.trim(), values, raw_line: "", span }
 }
 
+impl ModelJson for Annotation {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("value", .Str(x.value.clone())),
+            JsonField.new("values", JsonValue.str_array(x.values)),
+            JsonField.new("rawLine", .Str(x.raw_line.clone())),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
 pub fn Annotation.can_parse_line(line: str) -> bool {
     line.trim().starts_with("@")
 }
@@ -78,6 +90,26 @@ pub fn AttachedSection.new(name: str, move span: SourceSpan) -> AttachedSection 
         invalid_hierarchy_lines: [],
         description: .None,
         span,
+    }
+}
+
+impl ModelJson for AttachedSection {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("routePrefix", x.route_prefix.to_json_value()),
+            JsonField.new("attributes", x.attributes.to_json_value()),
+            JsonField.new("technicalImplications", JsonValue.str_array(x.technical_implications)),
+            JsonField.new("tags", x.tags.to_json_value()),
+            JsonField.new("annotations", x.annotations.to_json_value()),
+            JsonField.new("apis", x.apis.to_json_value()),
+            JsonField.new("rawLines", JsonValue.str_array(x.raw_lines)),
+            JsonField.new("invalidAnnotations", x.invalid_annotations.to_json_value()),
+            JsonField.new("invalidApiLines", x.invalid_api_lines.to_json_value()),
+            JsonField.new("invalidHierarchyLines", x.invalid_hierarchy_lines.to_json_value()),
+            JsonField.new("description", x.description.to_json_value()),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
     }
 }
 

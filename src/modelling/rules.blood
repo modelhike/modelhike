@@ -81,7 +81,7 @@ pub struct RuleCompositionCall {
 }
 
 @derive(Eq, Show)
-pub struct RulesObject {
+pub struct Rules {
     pub givenname: str = "",
     pub name: str = "",
     pub attributes: Vec<Attribute> = [],
@@ -112,8 +112,8 @@ pub struct RulesObject {
     pub span: SourceSpan,
 }
 
-pub fn RulesObject.new(givenname: str, move span: SourceSpan) -> RulesObject {
-    RulesObject {
+pub fn Rules.new(givenname: str, move span: SourceSpan) -> Rules {
+    Rules {
         givenname: givenname.trim(),
         name: ParserUtil.normalize_for_variable_name(givenname),
         attributes: [],
@@ -141,7 +141,7 @@ pub fn RulesObject.new(givenname: str, move span: SourceSpan) -> RulesObject {
     }
 }
 
-priv fn RulesObject.table_cells(text: str) -> Vec<str> {
+priv fn Rules.table_cells(text: str) -> Vec<str> {
     let out = Vec.new<str>()
     for cell in text.split("|") {
         let c = cell.trim()
@@ -150,7 +150,7 @@ priv fn RulesObject.table_cells(text: str) -> Vec<str> {
     out
 }
 
-priv fn RulesObject.parse_table(mut item: RulesObject, text: str, raw_line: str, move span: SourceSpan) {
+priv fn Rules.parse_table(mut item: Rules, text: str, raw_line: str, move span: SourceSpan) {
     let sides = Vec.new<str>()
     for side in text.split("||") {
         let side = side.trim()
@@ -160,8 +160,8 @@ priv fn RulesObject.parse_table(mut item: RulesObject, text: str, raw_line: str,
         item.unrecognized_table_lines.push(DslBodyLine { text: raw_line.clone(), depth: 0, span: move span })
         return
     }
-    let left = RulesObject.table_cells(sides[0])
-    let right = RulesObject.table_cells(sides[1])
+    let left = Rules.table_cells(sides[0])
+    let right = Rules.table_cells(sides[1])
     let all = left.clone()
     all.append_move(move right.clone())
     let separator = !all.is_empty()
@@ -177,7 +177,7 @@ priv fn RulesObject.parse_table(mut item: RulesObject, text: str, raw_line: str,
     }
 }
 
-priv fn RulesObject.is_tree_line(text: str) -> bool {
+priv fn Rules.is_tree_line(text: str) -> bool {
     let bytes = std.bytes.of_str(text)
     let i: u64 = 0
     while i < bytes.len() {
@@ -189,7 +189,7 @@ priv fn RulesObject.is_tree_line(text: str) -> bool {
     tail.starts_with("├──") || tail.starts_with("└──") || tail.starts_with("+--") || tail.starts_with("\\--")
 }
 
-priv fn RulesObject.tree_node(text0: str, move span: SourceSpan) -> DecisionTreeNode {
+priv fn Rules.tree_node(text0: str, move span: SourceSpan) -> DecisionTreeNode {
     let bytes = std.bytes.of_str(text0)
     let i: u64 = 0
     let count: u64 = 0
@@ -205,7 +205,7 @@ priv fn RulesObject.tree_node(text0: str, move span: SourceSpan) -> DecisionTree
     DecisionTreeNode { condition_or_action: normalized, is_condition, depth: count / 4, span }
 }
 
-priv fn RulesObject.formula(text: str, move span: SourceSpan) -> FormulaRule {
+priv fn Rules.formula(text: str, move span: SourceSpan) -> FormulaRule {
     let body = ParserUtil.after_prefix(text, "=")
     let parts = body.split(":")
     if parts.len() >= 2 {
@@ -214,7 +214,7 @@ priv fn RulesObject.formula(text: str, move span: SourceSpan) -> FormulaRule {
     FormulaRule { name: body.clone(), type_name: .None, clauses: [], span }
 }
 
-priv fn RulesObject.composition(text: str, move span: SourceSpan) -> Option<RuleCompositionCall> {
+priv fn Rules.composition(text: str, move span: SourceSpan) -> Option<RuleCompositionCall> {
     if !text.starts_with("decide @\"") { return .None }
     let target = ExtendedDsl.extract_between(text, '"', '"')?
     let rest_parts = text.split("->")
@@ -228,7 +228,7 @@ priv fn RulesObject.composition(text: str, move span: SourceSpan) -> Option<Rule
     })
 }
 
-priv fn RulesObject.append_clause(mut item: RulesObject, block: str, line: DslBodyLine) {
+priv fn Rules.append_clause(mut item: Rules, block: str, line: DslBodyLine) {
     if block == "rule" && !item.rules.is_empty() {
         let text = line.text.clone()
         if text.starts_with("when:") { item.rules[item.rules.len() - 1].when_clauses.push(ParserUtil.after_prefix(text, "when:")) }
@@ -260,12 +260,12 @@ pub fn RulesParser.can_parse(parser: LineParser) -> bool {
     LineParser.has_only(parser.lookahead_line(1), '?')
 }
 
-pub fn RulesParser.parse(mut parser: LineParser) -> Option<RulesObject> {
+pub fn RulesParser.parse(mut parser: LineParser) -> Option<Rules> {
     if !RulesParser.can_parse(parser) { return .None }
     let span = parser.current_span(0)
     let (header_line, inline_desc) = ParserUtil.extract_inline_description(parser.current_line())
     let meta = ParserUtil.parse_name_metadata(header_line)?
-    let item = RulesObject { attributes: meta.attributes.clone(), technical_implications: meta.technical_implications.clone(), tags: meta.tags.clone(), description: inline_desc, ..RulesObject.new(meta.name, move span) }
+    let item = Rules { attributes: meta.attributes.clone(), technical_implications: meta.technical_implications.clone(), tags: meta.tags.clone(), description: inline_desc, ..Rules.new(meta.name, move span) }
     parser.skip_lines(2)
     let current_block = ""
     while parser.lines_remaining() {
@@ -278,8 +278,8 @@ pub fn RulesParser.parse(mut parser: LineParser) -> Option<RulesObject> {
         item.raw_lines.push(line.clone())
         // Body-line dispatch: exactly one construct may claim the
         // line; anything unclaimed is an `Unrecognized line in Rules` warning.
-        let recognized = if RulesObject.is_tree_line(parser.current_line_trim_trailing()) {
-            item.decision_tree.push(RulesObject.tree_node(parser.current_line_trim_trailing(), move line_span.clone()))
+        let recognized = if Rules.is_tree_line(parser.current_line_trim_trailing()) {
+            item.decision_tree.push(Rules.tree_node(parser.current_line_trim_trailing(), move line_span.clone()))
             true
         } else if line.trim().starts_with("|") && line.contains("||") {
             item.parse_table(line.trim(), line, move line_span.clone())
@@ -323,12 +323,12 @@ pub fn RulesParser.parse(mut parser: LineParser) -> Option<RulesObject> {
             current_block = "constraint"
             item.constraints.push(ConstraintRule { name: ParserUtil.after_prefix(text, "constraint"), when_clauses: [], reject_clauses: [], span: line_span.clone() })
             true
-        } else if RulesObject.composition(text, move line_span.clone()) is .Some(call) {
+        } else if Rules.composition(text, move line_span.clone()) is .Some(call) {
             item.composition_calls.push(move call)
             true
         } else if text.starts_with("=") {
             current_block = "formula"
-            item.formulas.push(RulesObject.formula(text, move line_span.clone()))
+            item.formulas.push(Rules.formula(text, move line_span.clone()))
             true
         } else if depth > 0 || text.starts_with("|>") || text == "end" || !current_block.is_empty() || text.contains("=") {
             item.append_clause(current_block, DslBodyLine.new(text, depth, move line_span.clone()))
@@ -342,4 +342,531 @@ pub fn RulesParser.parse(mut parser: LineParser) -> Option<RulesObject> {
         parser.skip_line()
     }
     .Some(item)
+}
+
+@derive(Copy)
+priv struct RulesParser {}
+
+@derive(Copy, Eq, Ord, Hash, Show)
+pub struct RulesWrapper {
+    pub id: RulesId,
+}
+
+pub fn RulesWrapper.new(id: RulesId) -> RulesWrapper {
+    RulesWrapper { id }
+}
+
+impl ModelJson for RuleParam {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("typeName", x.type_name.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for ConditionalRule {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("whenClauses", JsonValue.str_array(x.when_clauses)),
+            JsonField.new("thenClauses", JsonValue.str_array(x.then_clauses)),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for DecisionTableRow {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("cells", JsonValue.str_array(x.cells)),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for DecisionTable {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("inputColumns", JsonValue.str_array(x.input_columns)),
+            JsonField.new("outputColumns", JsonValue.str_array(x.output_columns)),
+            JsonField.new("rows", x.rows.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for DecisionTreeNode {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("conditionOrAction", .Str(x.condition_or_action.clone())),
+            JsonField.new("isCondition", .Bool(x.is_condition)),
+            JsonField.new("depth", .Int(x.depth.to_i64())),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for ScoreRule {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("clauses", x.clauses.to_json_value()),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for ClassificationRule {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("outputName", .Str(x.output_name.clone())),
+            JsonField.new("clauses", x.clauses.to_json_value()),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for MatchingRule {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("filterClauses", x.filter_clauses.to_json_value()),
+            JsonField.new("rankClauses", x.rank_clauses.to_json_value()),
+            JsonField.new("limit", x.limit.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for FormulaRule {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("typeName", x.type_name.to_json_value()),
+            JsonField.new("clauses", x.clauses.to_json_value()),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for ConstraintRule {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("whenClauses", JsonValue.str_array(x.when_clauses)),
+            JsonField.new("rejectClauses", JsonValue.str_array(x.reject_clauses)),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for RuleCompositionCall {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("target", .Str(x.target.clone())),
+            JsonField.new("arguments", x.arguments.to_json_value()),
+            JsonField.new("result", x.result.to_json_value()),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for Rules {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("givenname", .Str(x.givenname.clone())),
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("attributes", x.attributes.to_json_value()),
+            JsonField.new("technicalImplications", JsonValue.str_array(x.technical_implications)),
+            JsonField.new("tags", x.tags.to_json_value()),
+            JsonField.new("annotations", x.annotations.to_json_value()),
+            JsonField.new("description", x.description.to_json_value()),
+            JsonField.new("directives", x.directives.to_json_value()),
+            JsonField.new("inputs", x.inputs.to_json_value()),
+            JsonField.new("outputs", x.outputs.to_json_value()),
+            JsonField.new("rules", x.rules.to_json_value()),
+            JsonField.new("decisionTable", x.decision_table.to_json_value()),
+            JsonField.new("decisionTree", x.decision_tree.to_json_value()),
+            JsonField.new("scoring", x.scoring.to_json_value()),
+            JsonField.new("classifications", x.classifications.to_json_value()),
+            JsonField.new("matching", x.matching.to_json_value()),
+            JsonField.new("formulas", x.formulas.to_json_value()),
+            JsonField.new("constraints", x.constraints.to_json_value()),
+            JsonField.new("compositionCalls", x.composition_calls.to_json_value()),
+            JsonField.new("assignments", x.assignments.to_json_value()),
+            JsonField.new("rawLines", JsonValue.str_array(x.raw_lines)),
+            JsonField.new("unrecognizedLines", x.unrecognized_lines.to_json_value()),
+            JsonField.new("unrecognizedTableLines", x.unrecognized_table_lines.to_json_value()),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ToTemplateValue for RuleParam {
+    fn to_template_value(x: Self) -> TemplateValue {
+        TemplateValue.record([
+            ("name", .Str(x.name.clone())),
+            ("type-name", wrapper_opt_text(x.type_name)),
+        ])
+    }
+}
+
+impl ToTemplateValue for ConditionalRule {
+    fn to_template_value(x: Self) -> TemplateValue {
+        TemplateValue.record([
+            ("name", .Str(x.name.clone())),
+            ("when-clauses", TemplateValue.str_list(x.when_clauses.clone())),
+            ("then-clauses", TemplateValue.str_list(x.then_clauses.clone())),
+        ])
+    }
+}
+
+impl ToTemplateValue for DecisionTableRow {
+    fn to_template_value(x: Self) -> TemplateValue {
+        TemplateValue.record([
+            ("cells", TemplateValue.str_list(x.cells.clone())),
+        ])
+    }
+}
+
+impl ToTemplateValue for DecisionTable {
+    fn to_template_value(x: Self) -> TemplateValue {
+        TemplateValue.record([
+            ("input-columns", TemplateValue.str_list(x.input_columns.clone())),
+            ("output-columns", TemplateValue.str_list(x.output_columns.clone())),
+            ("rows", to_template_list(x.rows)),
+        ])
+    }
+}
+
+impl ToTemplateValue for DecisionTreeNode {
+    fn to_template_value(x: Self) -> TemplateValue {
+        TemplateValue.record([
+            ("condition-or-action", .Str(x.condition_or_action.clone())),
+            ("is-condition", .Bool(x.is_condition)),
+            ("depth", .Int(x.depth.to_i64())),
+        ])
+    }
+}
+
+impl ToTemplateValue for ScoreRule {
+    fn to_template_value(x: Self) -> TemplateValue {
+        TemplateValue.record([
+            ("name", .Str(x.name.clone())),
+            ("clauses", to_template_list(x.clauses)),
+        ])
+    }
+}
+
+impl ToTemplateValue for ClassificationRule {
+    fn to_template_value(x: Self) -> TemplateValue {
+        TemplateValue.record([
+            ("output-name", .Str(x.output_name.clone())),
+            ("clauses", to_template_list(x.clauses)),
+        ])
+    }
+}
+
+impl ToTemplateValue for MatchingRule {
+    fn to_template_value(x: Self) -> TemplateValue {
+        TemplateValue.record([
+            ("filter-clauses", to_template_list(x.filter_clauses)),
+            ("rank-clauses", to_template_list(x.rank_clauses)),
+            ("limit", wrapper_optional_null(x.limit)),
+        ])
+    }
+}
+
+impl ToTemplateValue for FormulaRule {
+    fn to_template_value(x: Self) -> TemplateValue {
+        TemplateValue.record([
+            ("name", .Str(x.name.clone())),
+            ("type-name", wrapper_opt_text(x.type_name)),
+            ("clauses", to_template_list(x.clauses)),
+        ])
+    }
+}
+
+impl ToTemplateValue for ConstraintRule {
+    fn to_template_value(x: Self) -> TemplateValue {
+        TemplateValue.record([
+            ("name", .Str(x.name.clone())),
+            ("when-clauses", TemplateValue.str_list(x.when_clauses.clone())),
+            ("reject-clauses", TemplateValue.str_list(x.reject_clauses.clone())),
+        ])
+    }
+}
+
+impl ToTemplateValue for RuleCompositionCall {
+    fn to_template_value(x: Self) -> TemplateValue {
+        TemplateValue.record([
+            ("target", .Str(x.target.clone())),
+            ("arguments", wrapper_optional_null(x.arguments)),
+            ("result", wrapper_optional_null(x.result)),
+        ])
+    }
+}
+
+impl ModelType<RulesId> for Rules {
+    fn validate_into(x: Self, id: RulesId, ms: ModelSpace, mut out: Vec<Diagnostic>) {
+        let table_idx: u64 = 0
+        let body_idx: u64 = 0
+        while table_idx < x.unrecognized_table_lines.len() || body_idx < x.unrecognized_lines.len() {
+            let take_table = if table_idx >= x.unrecognized_table_lines.len() { false }
+                else if body_idx >= x.unrecognized_lines.len() { true }
+                else { x.unrecognized_table_lines[table_idx].span.line <= x.unrecognized_lines[body_idx].span.line }
+            if take_table {
+                let line = x.unrecognized_table_lines[table_idx]
+                val_w620(mut out, "Unrecognized line in Rules decision table: ${line.text}", line.span.clone())
+                table_idx += 1
+            } else {
+                let line = x.unrecognized_lines[body_idx]
+                val_w620(mut out, "Unrecognized line in Rules: ${line.text}", line.span.clone())
+                body_idx += 1
+            }
+        }
+        if !x.directives.is_empty() {
+            let first_span = x.directives[0].span.clone()
+            if x.inputs.is_empty() {
+                val_w620(mut out, "Rules block has no @ input:: directive", first_span.clone())
+            }
+            if x.outputs.is_empty() {
+                val_w620(mut out, "Rules block has no @ output:: directive", move first_span)
+            }
+        }
+        let expected = x.decision_table.input_columns.len() + x.decision_table.output_columns.len()
+        if expected > 0 {
+            for row in x.decision_table.rows {
+                if row.cells.len() != expected {
+                    val_w620(mut out, "Decision table row has ${row.cells.len()} cells but expected ${expected}", row.span.clone())
+                }
+            }
+        }
+    }
+    fn lower_into(x: Self, id: RulesId, ms: ModelSpace, mut ir: SemanticIr) {
+        let rules_id = "rules:${x.name}"
+        let default_output = if x.outputs.len() == 1 { Option<str>.Some(x.outputs[0].name.clone()) } else { Option<str>.None }
+        let shared_table = ir_decision_table(mut ir, x.decision_table, rules_id, x.span.clone())
+        for conditional in x.rules {
+            let conditional_id = "${rules_id}.${ParserUtil.normalize_for_variable_name(conditional.name)}"
+            let whens = [ir_expression_or_opaque(mut ir, text, true, "${conditional_id}:when", conditional.span.clone()) for text in conditional.when_clauses]
+            let assignments = Vec.new<IrRuleAssignment>()
+            for text in conditional.then_clauses {
+                if ir_assignment(mut ir, text, "${conditional_id}:then", conditional.span.clone(), default_output) is .Some(assignment) {
+                    assignments.push(move assignment)
+                }
+            }
+            ir.rules.push(IrRule { id: conditional_id.clone(), name: conditional.name.clone(), when_clauses: whens, then_assignments: assignments, reject_clauses: [], reject_messages: [], decision_table: .None, source: IrSource.from_span(conditional.span.clone()) })
+        }
+        for constraint in x.constraints {
+            let constraint_id = "${rules_id}.${ParserUtil.normalize_for_variable_name(constraint.name)}"
+            let whens = [ir_expression_or_opaque(mut ir, text, true, "${constraint_id}:when", constraint.span.clone()) for text in constraint.when_clauses]
+            let reject_messages = [text.trim() for text in constraint.reject_clauses]
+            ir.rules.push(IrRule { id: constraint_id.clone(), name: constraint.name.clone(), when_clauses: whens, then_assignments: [], reject_clauses: [], reject_messages, decision_table: .None, source: IrSource.from_span(constraint.span.clone()) })
+        }
+        if shared_table is .Some(table) {
+            ir.rules.push(IrRule { id: "${rules_id}.decisionTable", name: x.givenname.clone(), when_clauses: [], then_assignments: [], reject_clauses: [], reject_messages: [], decision_table: .Some(move table), source: IrSource.from_span(x.span.clone()) })
+        }
+        for formula in x.formulas {
+            if !formula.clauses.is_empty() {
+                if formula.clauses.len() > 1 {
+                    ir_emit_opaque(mut ir, "${rules_id}.${formula.name}:formula-clauses", .Opaque, "multi-clause formula bodies are not executable IR yet; only the first expression clause was lowered", formula.span.clone())
+                }
+                let first = formula.clauses[0].text.clone()
+                let expression = ir_expression_or_opaque(mut ir, first, true, "${rules_id}.${formula.name}:formula", formula.span.clone())
+                ir.rules.push(IrRule { id: "${rules_id}.${ParserUtil.normalize_for_variable_name(formula.name)}", name: formula.name.clone(), when_clauses: [], then_assignments: [IrRuleAssignment { target: formula.name.clone(), expression }].to_vec(), reject_clauses: [], reject_messages: [], decision_table: .None, source: IrSource.from_span(formula.span.clone()) })
+            }
+        }
+        for score_rule in x.scoring {
+            let pending_when: Option<str> = .None
+            let pending_points: Option<i64> = .None
+            for clause in score_rule.clauses {
+                let text = clause.text.trim()
+                let parts = text.split(" when ")
+                if parts.len() == 2 && (parts[0].starts_with("+") || parts[0].starts_with("-")) {
+                    let magnitude_text = parts[0].replace("+", "").replace("-", "").trim()
+                    let sign: i64 = if parts[0].starts_with("-") { -1 } else { 1 }
+                    let magnitude = (try std.text.parse_i64(magnitude_text)).ok() ?? 0i64
+                    let condition_text = parts[1]
+                    let when_expr = ir_expression_or_opaque(mut ir, condition_text, true, "${rules_id}.${ParserUtil.normalize_for_variable_name(score_rule.name)}:score-when", clause.span.clone())
+                    let base = Expr.Field("score")
+                    let increment = Expr.LitInt(sign * magnitude)
+                    let add_operands = Vec.new<Expr>()
+                    add_operands.push(base.clone())
+                    add_operands.push(increment.clone())
+                    let conditional_operands = Vec.new<Expr>()
+                    let present_operands = Vec.new<Expr>()
+                    present_operands.push(base.clone())
+                    conditional_operands.push(Expr.IsPresent(present_operands))
+                    conditional_operands.push(Expr.BinOp(.Add, add_operands))
+                    conditional_operands.push(move increment)
+                    ir.rules.push(IrRule {
+                        id: "${rules_id}.${ParserUtil.normalize_for_variable_name(score_rule.name)}:score${ir.rules.len()}",
+                        name: score_rule.name.clone(),
+                        when_clauses: [move when_expr].to_vec(),
+                        then_assignments: [IrRuleAssignment { target: "score", expression: Expr.Conditional(conditional_operands) }].to_vec(),
+                        source: IrSource.from_span(clause.span.clone()),
+                    })
+                    continue
+                }
+                let lower_text = text.lower()
+                if lower_text.starts_with("when:") || lower_text.starts_with("when ") {
+                    let condition_text = if lower_text.starts_with("when:") { ParserUtil.after_prefix(text, "when:") } else { ParserUtil.after_prefix(text, "when") }
+                    pending_when = .Some(condition_text.trim().clone())
+                } else if lower_text.starts_with("points:") || lower_text.starts_with("points ") {
+                    let raw = if lower_text.starts_with("points:") { ParserUtil.after_prefix(text, "points:") } else { ParserUtil.after_prefix(text, "points") }
+                    let trimmed = raw.trim()
+                    let magnitude_text = trimmed.replace("+", "").replace("-", "").trim()
+                    if (try std.text.parse_i64(magnitude_text)).ok() is .Some(magnitude) {
+                        let sign: i64 = if trimmed.starts_with("-") { -1 } else { 1 }
+                        pending_points = .Some(sign * magnitude)
+                    } else {
+                        ir_emit_opaque(mut ir, "${rules_id}.${score_rule.name}:score-clause", .Opaque, "scoring points are not an integer: ${text}", clause.span.clone())
+                    }
+                } else {
+                    ir_emit_opaque(mut ir, "${rules_id}.${score_rule.name}:score-clause", .Opaque, "scoring clause is not a when/points pair or '+N when condition': ${text}", clause.span.clone())
+                }
+                if pending_when is .Some(condition_text) && pending_points is .Some(points) {
+                    let when_expr = ir_expression_or_opaque(mut ir, condition_text, true, "${rules_id}.${ParserUtil.normalize_for_variable_name(score_rule.name)}:score-when", clause.span.clone())
+                    let base = Expr.Field("score")
+                    let increment = Expr.LitInt(points)
+                    let add_operands = Vec.new<Expr>()
+                    add_operands.push(base.clone())
+                    add_operands.push(increment.clone())
+                    let conditional_operands = Vec.new<Expr>()
+                    let present_operands = Vec.new<Expr>()
+                    present_operands.push(base.clone())
+                    conditional_operands.push(Expr.IsPresent(present_operands))
+                    conditional_operands.push(Expr.BinOp(.Add, add_operands))
+                    conditional_operands.push(move increment)
+                    ir.rules.push(IrRule {
+                        id: "${rules_id}.${ParserUtil.normalize_for_variable_name(score_rule.name)}:score${ir.rules.len()}",
+                        name: score_rule.name.clone(),
+                        when_clauses: [move when_expr].to_vec(),
+                        then_assignments: [IrRuleAssignment { target: "score", expression: Expr.Conditional(conditional_operands) }].to_vec(),
+                        source: IrSource.from_span(clause.span.clone()),
+                    })
+                    pending_when = .None
+                    pending_points = .None
+                }
+            }
+            if pending_when is .Some(_) || pending_points is .Some(_) {
+                ir_emit_opaque(mut ir, "${rules_id}.${score_rule.name}:score-pair", .Opaque, "scoring clause has an unmatched when/points pair", score_rule.span.clone())
+            }
+        }
+        for classification in x.classifications {
+            for clause in classification.clauses {
+                let text = clause.text.trim()
+                let handled = false
+                if (try text.split_once("->")).ok() is .Some(arrow) {
+                    let left = arrow.before.trim()
+                    let label = arrow.after.trim()
+                    let lower_left = left.lower()
+                    let cond_text = if lower_left.starts_with("when:") { ParserUtil.after_prefix(left, "when:") } else if lower_left.starts_with("when ") { ParserUtil.after_prefix(left, "when") } else if lower_left == "otherwise" { "true" } else { "" }
+                    if !cond_text.trim().is_empty() {
+                        let raw_when = ir_expression_or_opaque(mut ir, cond_text.trim(), true, "${rules_id}.${classification.output_name}:classify-when", clause.span.clone())
+                        let when_expr = ir_classification_guard(raw_when, classification.output_name)
+                        let label_expr = ir_literal_text(label)
+                        ir.rules.push(IrRule {
+                            id: "${rules_id}.${ParserUtil.normalize_for_variable_name(classification.output_name)}:classify${ir.rules.len()}",
+                            name: classification.output_name.clone(),
+                            when_clauses: [move when_expr].to_vec(),
+                            then_assignments: [IrRuleAssignment { target: classification.output_name.clone(), expression: label_expr }].to_vec(),
+                            source: IrSource.from_span(clause.span.clone()),
+                        })
+                        handled = true
+                    }
+                }
+                if handled { continue }
+                let parts = text.split(" when ")
+                if parts.len() == 2 {
+                    let raw_when = ir_expression_or_opaque(mut ir, parts[1], true, "${rules_id}.${classification.output_name}:classify-when", clause.span.clone())
+                    let when_expr = ir_classification_guard(raw_when, classification.output_name)
+                    ir.rules.push(IrRule {
+                        id: "${rules_id}.${ParserUtil.normalize_for_variable_name(classification.output_name)}:classify${ir.rules.len()}",
+                        name: classification.output_name.clone(),
+                        when_clauses: [move when_expr].to_vec(),
+                        then_assignments: [IrRuleAssignment { target: classification.output_name.clone(), expression: Expr.LitStr(parts[0].clone()) }].to_vec(),
+                        source: IrSource.from_span(clause.span.clone()),
+                    })
+                } else {
+                    ir_emit_opaque(mut ir, "${rules_id}.${classification.output_name}:classify-clause", .Opaque, "classification clause is not in the executable 'label when condition' or 'when condition -> label' form", clause.span.clone())
+                }
+            }
+        }
+        for directive in x.directives {
+            let directive_name = directive.name.lower()
+            if directive_name == "hit" && directive.value.lower() != "first" {
+                ir_emit_opaque(mut ir, "${rules_id}:hit-policy", .Unsupported, "decision-table hit policy '${directive.value}' is represented but only first-hit execution is implemented", directive.span.clone())
+            } else if directive_name == "source" {
+                ir_emit_opaque(mut ir, "${rules_id}:source-directive", .Opaque, "rules source selection is structural matching semantics and is not executable IR yet", directive.span.clone())
+            } else if directive_name == "score" {
+                ir_emit_opaque(mut ir, "${rules_id}:score-range", .Opaque, "score range directive is metadata and is not enforced as an executable invariant yet", directive.span.clone())
+            }
+        }
+        if !x.composition_calls.is_empty() {
+            ir_emit_opaque(mut ir, "${rules_id}:composition", .Opaque, "rules composition calls are represented but remote rule invocation is not executable IR yet", x.span.clone())
+        }
+        if !x.assignments.is_empty() {
+            ir_emit_opaque(mut ir, "${rules_id}:free-assignments", .Opaque, "free-standing rules assignments are preserved but not lowered as executable effect semantics yet", x.span.clone())
+        }
+        ir.coverage.push(IrCoverageItem { id: rules_id.clone(), status: .Lowered, reason: "conditional rules reject constraints formulas and decision tables lowered where expressible", source: IrSource.from_span(x.span.clone()) })
+        if !x.matching.filter_clauses.is_empty() || !x.matching.rank_clauses.is_empty() || x.matching.limit is .Some(_) || !x.decision_tree.is_empty() {
+            ir_emit_opaque(mut ir, "${rules_id}:extended-rule-forms", .Opaque, "matching and decision-tree forms are preserved as opaque coverage items", x.span.clone())
+        }
+    }
+}
+
+priv fn rules_directive(obj: Rules, wanted: str) -> str {
+    for directive in obj.directives {
+        if directive.name == wanted { return directive.value.clone() }
+    }
+    ""
+}
+
+priv fn rules_kind(obj: Rules) -> str {
+    let count: u64 = 0
+    let kind = ""
+    if !obj.rules.is_empty() { count += 1; kind = "conditional" }
+    if !obj.decision_table.rows.is_empty() { count += 1; kind = "decision-table" }
+    if !obj.decision_tree.is_empty() { count += 1; kind = "decision-tree" }
+    if !obj.scoring.is_empty() { count += 1; kind = "scoring" }
+    if !obj.matching.filter_clauses.is_empty() || !obj.matching.rank_clauses.is_empty() { count += 1; kind = "matching" }
+    if !obj.formulas.is_empty() { count += 1; kind = "formula" }
+    if !obj.constraints.is_empty() { count += 1; kind = "constraint" }
+    if count == 1 { kind.clone() } else { "mixed" }
+}
+
+impl ModelWrapper for RulesWrapper {
+    fn wrapper_type_name(w: Self) -> str { "Rules" }
+    fn wrapper_display_str(w: Self) -> str { "[rules]" }
+    fn wrapper_identity(w: Self) -> str { "rules:${w.id.index()}" }
+    fn wrapper_known_members(w: Self) -> Vec<str> {
+        ["classifications", "composition-calls", "conditional-rules", "constraint-rules", "decision-table", "description", "formulas", "given-name", "givenname", "has-description", "hit-policy", "inputs", "matching-rule", "name", "outputs", "rule-type", "score-rules", "source", "tree-nodes"].to_vec()
+    }
+    fn wrapper_resolve_member(w: Self, member: str, ms: ModelSpace) -> Option<TemplateValue> {
+        let idx = w.id.index()
+        if idx >= ms.rules.len() { return .None }
+        let obj = ms.rules[idx]
+        if wrapper_common_value(obj.name, obj.givenname, obj.description, member) is .Some(value) { return .Some(move value) }
+        if wrapper_is(member, "rule-type") { return .Some(.Str(rules_kind(obj))) }
+        if wrapper_is(member, "inputs") { return .Some(to_template_list(obj.inputs)) }
+        if wrapper_is(member, "outputs") { return .Some(to_template_list(obj.outputs)) }
+        if wrapper_is(member, "hit-policy") { return .Some(.Str(rules_directive(obj, "hit"))) }
+        if wrapper_is(member, "source") { return .Some(.Str(rules_directive(obj, "source"))) }
+        if wrapper_is(member, "conditional-rules") { return .Some(to_template_list(obj.rules)) }
+        if wrapper_is(member, "decision-table") { return .Some(obj.decision_table.to_template_value()) }
+        if wrapper_is(member, "tree-nodes") { return .Some(to_template_list(obj.decision_tree)) }
+        if wrapper_is(member, "score-rules") { return .Some(to_template_list(obj.scoring)) }
+        if wrapper_is(member, "classifications") { return .Some(to_template_list(obj.classifications)) }
+        if wrapper_is(member, "matching-rule") { return .Some(obj.matching.to_template_value()) }
+        if wrapper_is(member, "formulas") { return .Some(to_template_list(obj.formulas)) }
+        if wrapper_is(member, "constraint-rules") { return .Some(to_template_list(obj.constraints)) }
+        if wrapper_is(member, "composition-calls") { return .Some(to_template_list(obj.composition_calls)) }
+        wrapper_attributes_lookup(obj.attributes, member)
+    }
+    fn to_template_value(w: Self) -> TemplateValue { .Rules(w) }
+}
+
+impl ModelBlockParser<Rules> for RulesParser {
+    fn can_parse_block(parser: LineParser) -> bool { RulesParser.can_parse(parser) }
+    fn parse_block(mut parser: LineParser) -> Option<Rules> { RulesParser.parse(mut parser) }
 }

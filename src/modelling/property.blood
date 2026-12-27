@@ -1,0 +1,400 @@
+namespace modelhike
+
+@derive(Copy, Eq, Ord, Hash, Show, std.Json)
+pub enum PropertyRequired {
+    Optional,
+    Mandatory,
+    PrimaryKey,
+    Conditional,
+    PrivateInternal,
+}
+
+@derive(Eq, Show, std.Json, Copy)
+pub enum Multiplicity {
+    NoBounds,
+    LowerBound(u64),
+    Bounded(u64, u64),
+}
+
+impl ModelJson for PropertyRequired {
+    fn to_json_value(x: Self) -> JsonValue {
+        .Str(match x {
+            .Optional => "optional",
+            .Mandatory => "mandatory",
+            .PrimaryKey => "primaryKey",
+            .Conditional => "conditional",
+            .PrivateInternal => "privateInternal",
+        })
+    }
+}
+
+impl ModelJson for Multiplicity {
+    fn to_json_value(x: Self) -> JsonValue {
+        match x {
+            .NoBounds => JsonValue.object([JsonField.new("kind", .Str("noBounds"))].to_vec()),
+            .LowerBound(minimum) => JsonValue.object([
+                JsonField.new("kind", .Str("lowerBound")),
+                JsonField.new("min", .Int(minimum.to_i64())),
+            ].to_vec()),
+            .Bounded(minimum, maximum) => JsonValue.object([
+                JsonField.new("kind", .Str("bounded")),
+                JsonField.new("min", .Int(minimum.to_i64())),
+                JsonField.new("max", .Int(maximum.to_i64())),
+            ].to_vec()),
+        }
+    }
+}
+
+@derive(Eq, Show)
+pub struct Property {
+    pub givenname: str = "",
+    pub name: str = "",
+    pub type_info: TypeInfo,
+    pub required: PropertyRequired,
+    pub array_multiplicity: Multiplicity,
+    pub is_unique: bool = false,
+    pub is_object_id: bool = false,
+    pub is_searchable: bool = false,
+    pub default_value: Option<str> = .None,
+    pub valid_value_set: Vec<str> = [],
+    pub constraints: Vec<ConstraintItem> = [],
+    pub applied_constraints: Vec<str> = [],
+    pub applied_default_expression: Option<str> = .None,
+    pub attributes: Vec<Attribute> = [],
+    pub technical_implications: Vec<str> = [],
+    pub tags: Vec<Tag> = [],
+    pub description: Option<str> = .None,
+    pub raw_line: str = "",
+    pub span: SourceSpan,
+}
+
+priv fn domain_parse_multiplicity(raw: str) -> Multiplicity {
+    let t = raw.trim()
+    if t == "*" { return .NoBounds }
+    let parts = t.split("..")
+    if parts.len() == 2 {
+        let lower = std.text.parse_u64(parts[0]) ?? 0
+        if parts[1] == "*" { return .LowerBound(lower) }
+        let upper = std.text.parse_u64(parts[1]) ?? lower
+        return .Bounded(lower, upper)
+    }
+    .NoBounds
+}
+
+pub fn Property.new(givenname: str, move span: SourceSpan) -> Property {
+    Property {
+        givenname: givenname.trim(),
+        name: ParserUtil.normalize_for_variable_name(givenname),
+        type_info: TypeInfo.unknown(),
+        required: .Optional,
+        array_multiplicity: .NoBounds,
+        span,
+    }
+}
+
+impl ModelJson for Property {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("givenname", .Str(x.givenname.clone())),
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("typeInfo", x.type_info.to_json_value()),
+            JsonField.new("required", x.required.to_json_value()),
+            JsonField.new("arrayMultiplicity", x.array_multiplicity.to_json_value()),
+            JsonField.new("isUnique", .Bool(x.is_unique)),
+            JsonField.new("isObjectId", .Bool(x.is_object_id)),
+            JsonField.new("isSearchable", .Bool(x.is_searchable)),
+            JsonField.new("defaultValue", x.default_value.to_json_value()),
+            JsonField.new("validValueSet", JsonValue.str_array(x.valid_value_set)),
+            JsonField.new("constraints", x.constraints.to_json_value()),
+            JsonField.new("appliedConstraints", JsonValue.str_array(x.applied_constraints)),
+            JsonField.new("appliedDefaultExpression", x.applied_default_expression.to_json_value()),
+            JsonField.new("attributes", x.attributes.to_json_value()),
+            JsonField.new("technicalImplications", JsonValue.str_array(x.technical_implications)),
+            JsonField.new("tags", x.tags.to_json_value()),
+            JsonField.new("description", x.description.to_json_value()),
+            JsonField.new("rawLine", .Str(x.raw_line.clone())),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+pub fn Property.can_parse_first_word(first_word: str) -> bool {
+    first_word == "**" || first_word == "*" || first_word == "-" || first_word == "_" || first_word == "=" || first_word.starts_with("*?")
+}
+
+pub fn Property.parse_line(line: str, move span: SourceSpan) -> Option<Property> {
+    let original = line.trim()
+    let first = ParserUtil.first_word(original)
+    if !Property.can_parse_first_word(first) { return .None }
+    let body0 = ParserUtil.drop_first_word(original)
+    let (body, inline_desc) = ParserUtil.extract_inline_description(body0)
+    let found = RegexUtil.whole_match(ModelRegex.property_capturing(), body)
+    if found is .Some(m) {
+        let given = if m.group_owned(1, body) is .Some(v) { v } else { return .None }
+        let type_name = if m.group_owned(2, body) is .Some(v) { v } else { return .None }
+        let prop = Property.new(given, move span)
+        prop.raw_line = original.clone()
+        prop.type_info = TypeInfo.parse(type_name)
+        if m.group_owned(3, body) is .Some(mult) {
+            prop.type_info.is_array = true
+            prop.array_multiplicity = domain_parse_multiplicity(mult)
+        }
+        if m.group_owned(4, body) is .Some(default_value) {
+            let d = default_value.trim()
+            if d.starts_with("@") && !d.contains("::") {
+                prop.applied_default_expression = .Some((try d.strip_prefix("@")).ok() ?? "")
+            } else {
+                prop.default_value = .Some(d)
+            }
+        }
+        if m.group_owned(5, body) is .Some(values) { prop.valid_value_set = ParserUtil.parse_valid_value_set(values) }
+        if m.group_owned(6, body) is .Some(constraint_text) {
+            prop.constraints = ParserUtil.parse_constraints(constraint_text)
+            prop.applied_constraints = ParserUtil.extract_at_references(constraint_text)
+        }
+        if m.group_owned(7, body) is .Some(attribute_text) { prop.attributes = ParserUtil.parse_attributes(attribute_text) }
+        if m.group_owned(8, body) is .Some(technical_text) { prop.technical_implications = ParserUtil.parse_technical_implications(technical_text) }
+        if m.group_owned(9, body) is .Some(tag_text) { prop.tags = ParserUtil.parse_tags(tag_text) }
+        if first == "**" { prop.required = .PrimaryKey; prop.is_object_id = true
+        } else if first == "*" { prop.required = .Mandatory
+        } else if first == "_" { prop.required = .PrivateInternal
+        } else if first.starts_with("*?") { prop.required = .Conditional
+        } else { prop.required = .Optional }
+        if inline_desc is .Some(desc) { prop.description = .Some(desc) }
+        return .Some(prop)
+    }
+    .None
+}
+
+@derive(Eq, Show)
+pub struct DerivedProperty {
+    pub givenname: str = "",
+    pub name: str = "",
+    pub attributes: Vec<Attribute> = [],
+    pub technical_implications: Vec<str> = [],
+    pub tags: Vec<Tag> = [],
+    pub description: Option<str> = .None,
+    pub raw_line: str = "",
+    pub span: SourceSpan,
+}
+
+impl ModelJson for DerivedProperty {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("givenname", .Str(x.givenname.clone())),
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("attributes", x.attributes.to_json_value()),
+            JsonField.new("technicalImplications", JsonValue.str_array(x.technical_implications)),
+            JsonField.new("tags", x.tags.to_json_value()),
+            JsonField.new("description", x.description.to_json_value()),
+            JsonField.new("rawLine", .Str(x.raw_line.clone())),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+pub fn DerivedProperty.parse_line(line: str, move span: SourceSpan) -> Option<DerivedProperty> {
+    let original = line.trim()
+    if ParserUtil.first_word(original) != "." { return .None }
+    let body0 = ParserUtil.drop_first_word(original)
+    let (body, inline_desc) = ParserUtil.extract_inline_description(body0)
+    let found = RegexUtil.whole_match(ModelRegex.derived_property_capturing(), body)
+    if found is .Some(m) {
+        if m.group_owned(1, body) is .Some(given) {
+            let item = DerivedProperty {
+                givenname: given.trim(),
+                name: ParserUtil.normalize_for_variable_name(given),
+                raw_line: original.clone(),
+                span,
+            }
+            if m.group_owned(2, body) is .Some(attribute_text) { item.attributes = ParserUtil.parse_attributes(attribute_text) }
+            if m.group_owned(3, body) is .Some(technical_text) { item.technical_implications = ParserUtil.parse_technical_implications(technical_text) }
+            if m.group_owned(4, body) is .Some(tag_text) { item.tags = ParserUtil.parse_tags(tag_text) }
+            if inline_desc is .Some(desc) { item.description = .Some(desc) }
+            return .Some(item)
+        }
+    }
+    .None
+}
+
+@derive(Copy, Eq, Ord, Hash, Show)
+pub struct PropertyWrapper {
+    pub owner: MemberOwner,
+    pub idx: u64,
+}
+
+pub fn PropertyWrapper.for_entity(entity: EntityId, idx: u64) -> PropertyWrapper {
+    PropertyWrapper { owner: MemberOwner.Entity(entity), idx }
+}
+
+pub fn PropertyWrapper.for_dto(dto: DtoId, idx: u64) -> PropertyWrapper {
+    PropertyWrapper { owner: MemberOwner.Dto(dto), idx }
+}
+
+pub fn PropertyWrapper.for_module(module: ModuleId, idx: u64) -> PropertyWrapper {
+    PropertyWrapper { owner: MemberOwner.Module(module), idx }
+}
+
+priv fn domain_first_reference_target(kind: TypeKind) -> Option<ReferenceTarget> {
+    match kind {
+        .Reference(target) => .Some(target.clone()),
+        .ExtendedReference(target) => .Some(target.clone()),
+        .MultiReference(targets) => if targets.is_empty() { .None } else { .Some(targets[0].clone()) },
+        .MultiExtendedReference(targets) => if targets.is_empty() { .None } else { .Some(targets[0].clone()) },
+        _ => .None,
+    }
+}
+
+priv fn domain_property_value(prop: Property, member: str, ms: ModelSpace) -> Option<TemplateValue> {
+    if wrapper_common_value(prop.name, prop.givenname, prop.description, member) is .Some(value) { return .Some(move value) }
+    if wrapper_is(member, "type") || wrapper_is(member, "type-info") { return .Some(.TypeValue(prop.type_info.clone())) }
+    if wrapper_is(member, "type-name") { return .Some(.Str(prop.type_info.type_name_for_debugging())) }
+    if wrapper_is(member, "is-array") { return .Some(.Bool(prop.type_info.is_array)) }
+    if wrapper_is(member, "is-number") { return .Some(.Bool(prop.type_info.is_numeric())) }
+    if wrapper_is(member, "is-bool") || wrapper_is(member, "is-boolean") || wrapper_is(member, "is-yesno") { return .Some(.Bool(prop.type_info.kind == .Bool)) }
+    if wrapper_is(member, "is-string") { return .Some(.Bool(prop.type_info.kind == .String)) }
+    if wrapper_is(member, "is-id") { return .Some(.Bool(prop.type_info.kind == .Id || prop.is_object_id)) }
+    if wrapper_is(member, "is-any") { return .Some(.Bool(prop.type_info.kind == .Any)) }
+    if wrapper_is(member, "is-date") { return .Some(.Bool(prop.type_info.kind == .Date || prop.type_info.kind == .DateTime)) }
+    if wrapper_is(member, "is-buffer") { return .Some(.Bool(prop.type_info.kind == .Buffer)) }
+    if wrapper_is(member, "is-reference") { return .Some(.Bool(prop.type_info.kind is .Reference(_) || prop.type_info.kind is .MultiReference(_))) }
+    if wrapper_is(member, "is-extended-reference") { return .Some(.Bool(prop.type_info.kind is .ExtendedReference(_) || prop.type_info.kind is .MultiExtendedReference(_))) }
+    if wrapper_is(member, "is-coded-value") { return .Some(.Bool(prop.type_info.kind is .CodedValue(_))) }
+    if wrapper_is(member, "is-custom-type") { return .Some(.Bool(prop.type_info.kind is .CustomType(_))) }
+    if wrapper_is(member, "is-object") { return .Some(.Bool(prop.type_info.is_object())) }
+    if wrapper_is(member, "obj-type") { return .Some(.Str(prop.type_info.object_string())) }
+    if wrapper_is(member, "custom-type") {
+        return .Some(match prop.type_info.kind { .CustomType(name) => .Str(name.clone()), _ => .Str("") })
+    }
+    if wrapper_is(member, "reference-target") {
+        if domain_first_reference_target(prop.type_info.kind) is .Some(target) { return .Some(.Str(target.target_name.clone())) }
+        return .Some(.Str(""))
+    }
+    if wrapper_is(member, "reference-field") {
+        if domain_first_reference_target(prop.type_info.kind) is .Some(target) && target.field_name is .Some(field) { return .Some(.Str(field.clone())) }
+        return .Some(.Str(""))
+    }
+    if wrapper_is(member, "reference-field-type") {
+        if domain_first_reference_target(prop.type_info.kind) is .Some(target) && target.field_type_name is .Some(field_type) {
+            return .Some(.Str(field_type.clone()))
+        }
+        if domain_first_reference_target(prop.type_info.kind) is .Some(target) && target.field_name is .Some(field) && ms.find_type(target.target_name) is .Some(reg) && !reg.is_dto && reg.arena_index < ms.entities.len() {
+            if ms.entities[reg.arena_index].find_direct_prop(field) is .Some(field_idx) {
+                return .Some(.Str(ms.entities[reg.arena_index].properties[field_idx].type_info.type_name_for_debugging()))
+            }
+        }
+        return .Some(.Str(""))
+    }
+    if wrapper_is(member, "is-derived") { return .Some(.Bool(prop.raw_line.trim().starts_with("="))) }
+    if wrapper_is(member, "is-required") { return .Some(.Bool(prop.required == .Mandatory || prop.required == .PrimaryKey)) }
+    if wrapper_is(member, "is-primary-key") { return .Some(.Bool(prop.required == .PrimaryKey)) }
+    if wrapper_is(member, "is-unique") { return .Some(.Bool(prop.is_unique)) }
+    if wrapper_is(member, "is-searchable") { return .Some(.Bool(prop.is_searchable)) }
+    if wrapper_is(member, "default-value") { return .Some(if prop.default_value is .Some(v) { .Str(v.clone()) } else { .Str("") }) }
+    if wrapper_is(member, "has-default-value") { return .Some(.Bool(prop.default_value is .Some(_))) }
+    if wrapper_is(member, "valid-value-set") { return .Some(.Str(std.text.join(prop.valid_value_set, ", "))) }
+    if wrapper_is(member, "has-valid-value-set") { return .Some(.Bool(!prop.valid_value_set.is_empty())) }
+    if wrapper_is(member, "constraints") {
+        return .Some(.List(prop.constraints.map { constraint => constraint.to_template_value() }))
+    }
+    if wrapper_is(member, "has-constraints") { return .Some(.Bool(!prop.constraints.is_empty())) }
+    if wrapper_is(member, "applied-constraints") { return .Some(.Str(std.text.join(prop.applied_constraints, ", "))) }
+    if wrapper_is(member, "has-applied-constraints") { return .Some(.Bool(!prop.applied_constraints.is_empty())) }
+    if wrapper_is(member, "applied-default-expression") { return .Some(if prop.applied_default_expression is .Some(v) { .Str(v.clone()) } else { .Str("") }) }
+    if wrapper_is(member, "has-applied-default-expression") { return .Some(.Bool(prop.applied_default_expression is .Some(_))) }
+    if member.starts_with("has-attrib-") || member.starts_with("has-attrib_") {
+        let wanted = TextUtil.slice(member, 11, member.len())
+        return .Some(.Bool(prop.attributes.any { attr => wrapper_is(attr.given_key, wanted) || wrapper_is(attr.key, wanted) }))
+    }
+    if member.starts_with("has-constraint-") || member.starts_with("has-constraint_") {
+        let wanted = TextUtil.slice(member, 15, member.len())
+        return .Some(.Bool(prop.constraints.any { constraint => wrapper_is(constraint.name, wanted) }))
+    }
+    if member.starts_with("constraint-") || member.starts_with("constraint_") {
+        let wanted = TextUtil.slice(member, 11, member.len())
+        for constraint in prop.constraints {
+            if wrapper_is(constraint.name, wanted) {
+                let rendered = if ConstraintExpr.parse(constraint.value) is .Some(parsed) { parsed.render() } else { constraint.value.clone() }
+                return .Some(.Str(rendered))
+            }
+        }
+        return .Some(.Null)
+    }
+    let attr_member = if member.starts_with("attrib-") { TextUtil.slice(member, 7, member.len()) } else { member.clone() }
+    if wrapper_attributes_lookup(prop.attributes, attr_member) is .Some(value) { return .Some(move value) }
+    if member.starts_with("attrib-") { return .Some(.Null) }
+    for constraint in prop.constraints {
+        if wrapper_is(constraint.name, member) {
+            let rendered = if ConstraintExpr.parse(constraint.value) is .Some(parsed) { parsed.render() } else { constraint.value.clone() }
+            return .Some(.Str(rendered))
+        }
+    }
+    .None
+}
+
+impl ModelWrapper for PropertyWrapper {
+    fn wrapper_type_name(w: Self) -> str { "Property" }
+    fn wrapper_display_str(w: Self) -> str { "[property]" }
+    fn wrapper_identity(w: Self) -> str {
+        match w.owner {
+            .Entity(id) => "property:${id.index()}:${w.idx}",
+            .Dto(id) => "dto-property:${id.index()}:${w.idx}",
+            .Module(id) => "module-property:${id.index()}:${w.idx}",
+        }
+    }
+    fn wrapper_known_members(w: Self) -> Vec<str> {
+        ["applied-constraints", "applied-default-expression", "constraints", "custom-type", "default-value", "description", "given-name", "givenname", "has-applied-constraints", "has-applied-default-expression", "has-constraints", "has-default-value", "has-description", "has-valid-value-set", "is-any", "is-array", "is-bool", "is-boolean", "is-buffer", "is-coded-value", "is-custom-type", "is-date", "is-derived", "is-extended-reference", "is-id", "is-number", "is-object", "is-primary-key", "is-reference", "is-required", "is-searchable", "is-string", "is-unique", "is-yesno", "name", "obj-type", "reference-field", "reference-field-type", "reference-target", "type", "type-info", "type-name", "valid-value-set"].to_vec()
+    }
+    fn wrapper_resolve_member(w: Self, member: str, ms: ModelSpace) -> Option<TemplateValue> {
+        match w.owner {
+            .Entity(id) => {
+                let idx = id.index()
+                if idx >= ms.entities.len() || w.idx >= ms.entities[idx].properties.len() { return .None }
+                domain_property_value(ms.entities[idx].properties[w.idx], member, ms)
+            },
+            .Dto(id) => {
+                let idx = id.index()
+                if idx >= ms.dtos.len() || w.idx >= ms.dtos[idx].properties.len() { return .None }
+                domain_property_value(ms.dtos[idx].properties[w.idx], member, ms)
+            },
+            .Module(id) => {
+                let idx = id.index()
+                if idx >= ms.modules.len() || w.idx >= ms.modules[idx].expressions.len() { return .None }
+                domain_property_value(ms.modules[idx].expressions[w.idx], member, ms)
+            },
+        }
+    }
+    fn to_template_value(w: Self) -> TemplateValue { .Property(w) }
+}
+
+priv fn domain_reference_target(ms: ModelSpace, move target: ReferenceTarget) -> ReferenceTarget {
+    let reg_opt: Option<TypeRegistration> = if ms.find_type(target.target_name) is .Some(reg) { .Some(reg) } else if target.given_name is .Some(given) { ms.find_type(given) } else { .None }
+    if reg_opt is .Some(reg) {
+        target.target_name = reg.name.clone()
+        if target.field_name is .Some(field) && ms.find_mixin_property([reg.name].to_vec(), field, field) is .Some(prop) {
+            target.field_name = .Some(prop.name.clone())
+            target.field_type_name = .Some(prop.type_info.type_name_for_debugging())
+        }
+    }
+    target
+}
+
+pub fn Property.hydrate_type(move prop: Property, ms: ModelSpace) -> Property {
+    prop.type_info.kind = match move prop.type_info.kind {
+        .CustomType(raw) => if ms.find_type(raw) is .Some(reg) { .CustomType(reg.name.clone()) } else { .CustomType(move raw) },
+        .Reference(target) => .Reference(domain_reference_target(ms, move target)),
+        .ExtendedReference(target) => .ExtendedReference(domain_reference_target(ms, move target)),
+        .MultiReference(targets) => {
+            let resolved = Vec.new<ReferenceTarget>()
+            for target in targets { resolved.push(domain_reference_target(ms, target.clone())) }
+            .MultiReference(move resolved)
+        },
+        .MultiExtendedReference(targets) => {
+            let resolved = Vec.new<ReferenceTarget>()
+            for target in targets { resolved.push(domain_reference_target(ms, target.clone())) }
+            .MultiExtendedReference(move resolved)
+        },
+        other => move other,
+    }
+    prop
+}

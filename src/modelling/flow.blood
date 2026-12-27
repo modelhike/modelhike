@@ -44,6 +44,12 @@ pub fn FlowMessageArrow.as_str(a: FlowMessageArrow) -> str {
     a.name()
 }
 
+impl ModelJson for FlowMessageArrow {
+    fn to_json_value(x: Self) -> JsonValue {
+        .Str(x.as_str())
+    }
+}
+
 @derive(Eq, Show)
 pub struct FlowMessage {
     pub from: str,
@@ -93,7 +99,7 @@ pub struct FlowBranch {
 }
 
 @derive(Eq, Show)
-pub struct FlowObject {
+pub struct Flow {
     pub givenname: str = "",
     pub name: str = "",
     pub attributes: Vec<Attribute> = [],
@@ -116,8 +122,8 @@ pub struct FlowObject {
     pub span: SourceSpan,
 }
 
-pub fn FlowObject.new(givenname: str, move span: SourceSpan) -> FlowObject {
-    FlowObject {
+pub fn Flow.new(givenname: str, move span: SourceSpan) -> Flow {
+    Flow {
         givenname: givenname.trim(),
         name: ParserUtil.normalize_for_variable_name(givenname),
         attributes: [],
@@ -141,12 +147,12 @@ pub fn FlowObject.new(givenname: str, move span: SourceSpan) -> FlowObject {
     }
 }
 
-priv fn FlowObject.split_arrow(text: str) -> Vec<str> {
+priv fn Flow.split_arrow(text: str) -> Vec<str> {
     if text.contains("-->") { return text.split("-->") }
     text.split("->")
 }
 
-priv fn FlowObject.parse_transition(text0: str, move span: SourceSpan) -> Option<FlowTransition> {
+priv fn Flow.parse_transition(text0: str, move span: SourceSpan) -> Option<FlowTransition> {
     let text = if text0.starts_with("\\__") { ParserUtil.after_prefix(text0, "\\__") } else { text0.clone() }
     let pieces = text.split(":")
     let route_text = (if pieces.len() > 0 { pieces[0] } else { "" }).trim()
@@ -161,7 +167,7 @@ priv fn FlowObject.parse_transition(text0: str, move span: SourceSpan) -> Option
         let cut = event_text[0..pos].clone().trim()
         if cut.is_empty() { .None } else { .Some(cut) }
     }
-    let route = FlowObject.split_arrow(route_text)
+    let route = Flow.split_arrow(route_text)
     if route.len() < 2 { return .None }
     .Some(FlowTransition {
         from: route[0].trim(),
@@ -174,7 +180,7 @@ priv fn FlowObject.parse_transition(text0: str, move span: SourceSpan) -> Option
     })
 }
 
-priv fn FlowObject.parse_participant(text: str, move span: SourceSpan) -> Option<FlowParticipant> {
+priv fn Flow.parse_participant(text: str, move span: SourceSpan) -> Option<FlowParticipant> {
     if !text.starts_with("[") { return .None }
     if ExtendedDsl.extract_between(text, '[', ']') is .Some(name) {
         let after = ((try text.split_once("]")).ok()?.after).trim()
@@ -185,7 +191,7 @@ priv fn FlowObject.parse_participant(text: str, move span: SourceSpan) -> Option
     .None
 }
 
-priv fn FlowObject.parse_message(text: str, move span: SourceSpan) -> Option<FlowMessage> {
+priv fn Flow.parse_message(text: str, move span: SourceSpan) -> Option<FlowMessage> {
     let arrows = ["~~>", "-->", "<--"]
     for arrow in arrows {
         if text.contains(arrow) {
@@ -202,7 +208,7 @@ priv fn FlowObject.parse_message(text: str, move span: SourceSpan) -> Option<Flo
     .None
 }
 
-priv fn FlowObject.parse_wait(text: str, move span: SourceSpan) -> Option<FlowWait> {
+priv fn Flow.parse_wait(text: str, move span: SourceSpan) -> Option<FlowWait> {
     if !text.starts_with("wait ") { return .None }
     let body = ParserUtil.after_prefix(text, "wait")
     let result_parts = body.split("->")
@@ -212,7 +218,7 @@ priv fn FlowObject.parse_wait(text: str, move span: SourceSpan) -> Option<FlowWa
     .Some(FlowWait { participant: left[0].trim(), task: left[1].trim(), result, directives: [], span })
 }
 
-priv fn FlowObject.parse_call(text: str, move span: SourceSpan) -> Option<FlowCall> {
+priv fn Flow.parse_call(text: str, move span: SourceSpan) -> Option<FlowCall> {
     let kind = if text.starts_with("run @\"") { "run" } else if text.starts_with("decide @\"") { "decide" } else if text.starts_with("generate @\"") { "generate" } else { return .None }
     let target = ExtendedDsl.extract_between(text, '"', '"')?
     let bytes = std.bytes.of_str(text)
@@ -233,14 +239,14 @@ priv fn FlowObject.parse_call(text: str, move span: SourceSpan) -> Option<FlowCa
     .Some(FlowCall { kind, target, arguments, result, span })
 }
 
-priv fn FlowObject.parse_branch(text: str, depth: u64, move span: SourceSpan) -> FlowBranch {
+priv fn Flow.parse_branch(text: str, depth: u64, move span: SourceSpan) -> FlowBranch {
     if text == "end" { return FlowBranch { keyword: "end", condition: .None, depth, span } }
     let keyword = if text.starts_with("|> ELSEIF") { "elseif" } else if text.starts_with("|> ELSE") { "else" } else { "if" }
     let stripped = text.replace("|> ELSEIF", "").replace("|> ELSE", "").replace("|> IF", "").trim()
     FlowBranch { keyword, condition: if stripped.is_empty() { .None } else { .Some(stripped) }, depth, span }
 }
 
-priv fn FlowObject.append_action(mut item: FlowObject, text: str, depth: u64, move span: SourceSpan) {
+priv fn Flow.append_action(mut item: Flow, text: str, depth: u64, move span: SourceSpan) {
     let action = FlowAction { text: text.clone(), depth, span: span.clone() }
     if text == "terminal" && !item.states.is_empty() {
         item.states[item.states.len() - 1].is_terminal = true
@@ -256,12 +262,12 @@ pub fn FlowParser.can_parse(parser: LineParser) -> bool {
     LineParser.has_only(parser.lookahead_line(1), '>')
 }
 
-pub fn FlowParser.parse(mut parser: LineParser) -> Option<FlowObject> {
+pub fn FlowParser.parse(mut parser: LineParser) -> Option<Flow> {
     if !FlowParser.can_parse(parser) { return .None }
     let span = parser.current_span(0)
     let (header_line, inline_desc) = ParserUtil.extract_inline_description(parser.current_line())
     let meta = ParserUtil.parse_name_metadata(header_line)?
-    let item = FlowObject { attributes: meta.attributes.clone(), technical_implications: meta.technical_implications.clone(), tags: meta.tags.clone(), description: inline_desc, ..FlowObject.new(meta.name, move span) }
+    let item = Flow { attributes: meta.attributes.clone(), technical_implications: meta.technical_implications.clone(), tags: meta.tags.clone(), description: inline_desc, ..Flow.new(meta.name, move span) }
     parser.skip_lines(2)
     while parser.lines_remaining() {
         let line = parser.current_line()
@@ -270,7 +276,7 @@ pub fn FlowParser.parse(mut parser: LineParser) -> Option<FlowObject> {
         let line_span = parser.current_span(0)
         if line.starts_with("|> IF") || line.starts_with("|> ELSEIF") || line.starts_with("|> ELSE") {
             item.raw_lines.push(line.clone())
-            item.branches.push(FlowObject.parse_branch(line, 0, move line_span))
+            item.branches.push(Flow.parse_branch(line, 0, move line_span))
             parser.skip_line()
             continue
         }
@@ -278,7 +284,7 @@ pub fn FlowParser.parse(mut parser: LineParser) -> Option<FlowObject> {
         if text.is_empty() { parser.skip_line(); continue }
         item.raw_lines.push(line.clone())
         if depth > 0 && (text.starts_with("> IF") || text.starts_with("> ELSEIF") || text.starts_with("> ELSE")) {
-            item.branches.push(FlowObject.parse_branch("|${text}", depth - 1, move line_span))
+            item.branches.push(Flow.parse_branch("|${text}", depth - 1, move line_span))
             parser.skip_line()
             continue
         }
@@ -287,14 +293,14 @@ pub fn FlowParser.parse(mut parser: LineParser) -> Option<FlowObject> {
         } else if text.starts_with("state ") {
             item.states.push(FlowState { name: ParserUtil.after_prefix(text, "state"), actions: [], is_terminal: false, span: line_span.clone() })
         } else if text.starts_with("\\__") || text.starts_with("[*]") || text.contains("--> [*]") {
-            if FlowObject.parse_transition(text, move line_span.clone()) is .Some(transition) { item.transitions.push(move transition) }
-        } else if FlowObject.parse_participant(text, move line_span.clone()) is .Some(participant) {
+            if Flow.parse_transition(text, move line_span.clone()) is .Some(transition) { item.transitions.push(move transition) }
+        } else if Flow.parse_participant(text, move line_span.clone()) is .Some(participant) {
             item.participants.push(move participant)
-        } else if FlowObject.parse_message(text, move line_span.clone()) is .Some(message) {
+        } else if Flow.parse_message(text, move line_span.clone()) is .Some(message) {
             item.messages.push(move message)
-        } else if FlowObject.parse_wait(text, move line_span.clone()) is .Some(wait) {
+        } else if Flow.parse_wait(text, move line_span.clone()) is .Some(wait) {
             item.waits.push(move wait)
-        } else if FlowObject.parse_call(text, move line_span.clone()) is .Some(call) {
+        } else if Flow.parse_call(text, move line_span.clone()) is .Some(call) {
             item.calls.push(move call)
         } else if text.starts_with("return ") {
             item.returns.push(DslBodyLine.new(ParserUtil.after_prefix(text, "return"), depth, move line_span.clone()))
@@ -304,11 +310,376 @@ pub fn FlowParser.parse(mut parser: LineParser) -> Option<FlowObject> {
             let name = ParserUtil.after_prefix(text, "---")
             item.parallel_regions.push(FlowParallelRegion { name: if name.is_empty() { .None } else { .Some(name) }, actions: [], span: line_span.clone() })
         } else if text.starts_with("|> IF") || text.starts_with("|> ELSEIF") || text.starts_with("|> ELSE") || text == "end" {
-            item.branches.push(FlowObject.parse_branch(text, depth, move line_span.clone()))
+            item.branches.push(Flow.parse_branch(text, depth, move line_span.clone()))
         } else if depth > 0 || !item.states.is_empty() || !item.transitions.is_empty() || !item.waits.is_empty() || !item.parallel_regions.is_empty() {
             item.append_action(text, depth, move line_span)
         }
         parser.skip_line()
     }
     .Some(item)
+}
+
+@derive(Copy)
+priv struct FlowParser {}
+
+@derive(Copy, Eq, Ord, Hash, Show)
+pub struct FlowWrapper {
+    pub id: FlowId,
+}
+
+pub fn FlowWrapper.new(id: FlowId) -> FlowWrapper {
+    FlowWrapper { id }
+}
+
+impl ModelJson for FlowAction {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("text", .Str(x.text.clone())),
+            JsonField.new("depth", .Int(x.depth.to_i64())),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for FlowState {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("actions", x.actions.to_json_value()),
+            JsonField.new("isTerminal", .Bool(x.is_terminal)),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for FlowTransition {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("from", .Str(x.from.clone())),
+            JsonField.new("to", .Str(x.to.clone())),
+            JsonField.new("event", x.event.to_json_value()),
+            JsonField.new("guardExpression", x.guard_expression.to_json_value()),
+            JsonField.new("roles", JsonValue.str_array(x.roles)),
+            JsonField.new("actions", x.actions.to_json_value()),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for FlowParticipant {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("kind", .Str(x.kind.clone())),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for FlowMessage {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("from", .Str(x.from.clone())),
+            JsonField.new("to", .Str(x.to.clone())),
+            JsonField.new("arrow", .Str(x.arrow.as_str())),
+            JsonField.new("call", .Str(x.call.clone())),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for FlowWait {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("participant", .Str(x.participant.clone())),
+            JsonField.new("task", .Str(x.task.clone())),
+            JsonField.new("result", x.result.to_json_value()),
+            JsonField.new("directives", x.directives.to_json_value()),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for FlowCall {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("kind", .Str(x.kind.clone())),
+            JsonField.new("target", .Str(x.target.clone())),
+            JsonField.new("arguments", x.arguments.to_json_value()),
+            JsonField.new("result", x.result.to_json_value()),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for FlowStep {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("title", .Str(x.title.clone())),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for FlowParallelRegion {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("name", x.name.to_json_value()),
+            JsonField.new("actions", x.actions.to_json_value()),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for FlowBranch {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("keyword", .Str(x.keyword.clone())),
+            JsonField.new("condition", x.condition.to_json_value()),
+            JsonField.new("depth", .Int(x.depth.to_i64())),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for Flow {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("givenname", .Str(x.givenname.clone())),
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("attributes", x.attributes.to_json_value()),
+            JsonField.new("technicalImplications", JsonValue.str_array(x.technical_implications)),
+            JsonField.new("tags", x.tags.to_json_value()),
+            JsonField.new("annotations", x.annotations.to_json_value()),
+            JsonField.new("description", x.description.to_json_value()),
+            JsonField.new("directives", x.directives.to_json_value()),
+            JsonField.new("states", x.states.to_json_value()),
+            JsonField.new("transitions", x.transitions.to_json_value()),
+            JsonField.new("participants", x.participants.to_json_value()),
+            JsonField.new("messages", x.messages.to_json_value()),
+            JsonField.new("waits", x.waits.to_json_value()),
+            JsonField.new("calls", x.calls.to_json_value()),
+            JsonField.new("steps", x.steps.to_json_value()),
+            JsonField.new("parallelRegions", x.parallel_regions.to_json_value()),
+            JsonField.new("branches", x.branches.to_json_value()),
+            JsonField.new("returns", x.returns.to_json_value()),
+            JsonField.new("rawLines", JsonValue.str_array(x.raw_lines)),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ToTemplateValue for FlowAction {
+    fn to_template_value(x: Self) -> TemplateValue {
+        TemplateValue.record([
+            ("text", .Str(x.text.clone())),
+            ("depth", .Int(x.depth.to_i64())),
+        ])
+    }
+}
+
+impl ToTemplateValue for FlowState {
+    fn to_template_value(x: Self) -> TemplateValue {
+        TemplateValue.record([
+            ("name", .Str(x.name.clone())),
+            ("is-terminal", .Bool(x.is_terminal)),
+            ("actions", .List(x.actions.map { action => action.to_template_value() })),
+        ])
+    }
+}
+
+impl ToTemplateValue for FlowTransition {
+    fn to_template_value(x: Self) -> TemplateValue {
+        TemplateValue.record([
+            ("from", .Str(x.from.clone())),
+            ("to", .Str(x.to.clone())),
+            ("event", wrapper_optional_null(x.event)),
+            ("guard-expression", wrapper_optional_null(x.guard_expression)),
+            ("roles", TemplateValue.str_list(x.roles.clone())),
+            ("actions", .List(x.actions.map { action => action.to_template_value() })),
+        ])
+    }
+}
+
+impl ToTemplateValue for FlowParticipant {
+    fn to_template_value(x: Self) -> TemplateValue {
+        TemplateValue.record([
+            ("name", .Str(x.name.clone())),
+            ("kind", .Str(x.kind.clone())),
+        ])
+    }
+}
+
+impl ToTemplateValue for FlowMessage {
+    fn to_template_value(x: Self) -> TemplateValue {
+        TemplateValue.record([
+            ("from", .Str(x.from.clone())),
+            ("to", .Str(x.to.clone())),
+            ("arrow", .Str(x.arrow.as_str())),
+            ("call", .Str(x.call.clone())),
+        ])
+    }
+}
+
+impl ToTemplateValue for FlowWait {
+    fn to_template_value(x: Self) -> TemplateValue {
+        TemplateValue.record([
+            ("participant", .Str(x.participant.clone())),
+            ("task", .Str(x.task.clone())),
+            ("result", wrapper_optional_null(x.result)),
+            ("directives", to_template_list(x.directives)),
+        ])
+    }
+}
+
+impl ToTemplateValue for FlowCall {
+    fn to_template_value(x: Self) -> TemplateValue {
+        TemplateValue.record([
+            ("kind", .Str(x.kind.clone())),
+            ("target", .Str(x.target.clone())),
+            ("arguments", wrapper_optional_null(x.arguments)),
+            ("result", wrapper_optional_null(x.result)),
+        ])
+    }
+}
+
+impl ToTemplateValue for FlowStep {
+    fn to_template_value(x: Self) -> TemplateValue {
+        TemplateValue.record([
+            ("title", .Str(x.title.clone())),
+        ])
+    }
+}
+
+impl ToTemplateValue for FlowParallelRegion {
+    fn to_template_value(x: Self) -> TemplateValue {
+        TemplateValue.record([
+            ("name", wrapper_optional_null(x.name)),
+            ("actions", .List(x.actions.map { action => action.to_template_value() })),
+        ])
+    }
+}
+
+impl ToTemplateValue for FlowBranch {
+    fn to_template_value(x: Self) -> TemplateValue {
+        TemplateValue.record([
+            ("keyword", .Str(x.keyword.clone())),
+            ("condition", wrapper_optional_null(x.condition)),
+            ("depth", .Int(x.depth.to_i64())),
+        ])
+    }
+}
+
+impl ModelType<FlowId> for Flow {
+    fn validate_into(x: Self, id: FlowId, ms: ModelSpace, mut out: Vec<Diagnostic>) {
+        if !x.states.is_empty() {
+            let has_initial = false
+            for transition in x.transitions {
+                if transition.from == "[*]" { has_initial = true }
+            }
+            if !has_initial {
+                val_w620(mut out, "Flow has states but no initial [*] transition", x.span.clone())
+            }
+            let state_names = Vec.new<str>()
+            for state in x.states { state_names.push(state.name.clone()) }
+            for transition in x.transitions {
+                if transition.from != "[*]" && !state_names.contains(transition.from) {
+                    val_w620(mut out, "Transition references unknown source state '${transition.from}'", transition.span.clone())
+                }
+                if transition.to != "[*]" && !state_names.contains(transition.to) {
+                    val_w620(mut out, "Transition references unknown target state '${transition.to}'", transition.span.clone())
+                }
+            }
+        }
+    }
+    fn lower_into(x: Self, id: FlowId, ms: ModelSpace, mut ir: SemanticIr) {
+        let flow_id = "flow:${x.name}"
+        let states = [state.name.clone() for state in x.states if state.name != "[*]"]
+        let transitions = Vec.new<IrTransition>()
+        for item in x.transitions {
+            if item.from == "[*]" {
+                if states.is_empty() && item.to != "[*]" { states.push(item.to.clone()) }
+                continue
+            }
+            let trigger = if item.event is .Some(event) { event.clone() } else { "transition${transitions.len()}" }
+            let transition_id = "${flow_id}:${trigger}:${transitions.len()}"
+            let guard = if item.guard_expression is .Some(text) {
+                Option<Expr>.Some(ir_expression_or_opaque(mut ir, text, false, "${transition_id}:guard", item.span.clone()))
+            } else { Option<Expr>.None }
+            transitions.push(IrTransition {
+                id: transition_id,
+                flow_name: x.givenname.clone(),
+                from_state: item.from.clone(),
+                to_state: item.to.clone(),
+                trigger,
+                roles: item.roles.clone(),
+                guard,
+                source: IrSource.from_span(item.span.clone()),
+            })
+        }
+        let initial = if !states.is_empty() { states[0].clone() } else if !transitions.is_empty() { transitions[0].from_state.clone() } else { "" }
+        ir.flows.push(IrFlow { id: flow_id.clone(), name: x.givenname.clone(), states, initial_state: initial, transitions, source: IrSource.from_span(x.span.clone()) })
+        ir.coverage.push(IrCoverageItem { id: flow_id.clone(), status: .Lowered, reason: "lifecycle states transitions guards and roles lowered", source: IrSource.from_span(x.span.clone()) })
+        let has_transition_actions = false
+        for transition in x.transitions {
+            if !transition.actions.is_empty() { has_transition_actions = true }
+        }
+        let has_state_actions = false
+        for state in x.states {
+            if !state.actions.is_empty() { has_state_actions = true }
+        }
+        if has_transition_actions {
+            ir_emit_opaque(mut ir, "${flow_id}:transition-actions", .Opaque, "transition action bodies are preserved structurally but their effects are not executable IR yet", x.span.clone())
+        }
+        if has_state_actions {
+            ir_emit_opaque(mut ir, "${flow_id}:state-actions", .Opaque, "state entry/exit actions are preserved structurally but their effects are not executable IR yet", x.span.clone())
+        }
+        if !x.waits.is_empty() || !x.calls.is_empty() || !x.messages.is_empty() {
+            ir_emit_opaque(mut ir, "${flow_id}:workflow-effects", .Opaque, "workflow participants waits calls and messages are structural but not executable transition semantics", x.span.clone())
+        }
+        if !x.parallel_regions.is_empty() || !x.branches.is_empty() || !x.steps.is_empty() || !x.returns.is_empty() || !x.directives.is_empty() {
+            ir_emit_opaque(mut ir, "${flow_id}:orchestration", .Opaque, "parallel regions branches steps returns and flow directives are structural and not executable transition semantics", x.span.clone())
+        }
+    }
+}
+
+impl ModelWrapper for FlowWrapper {
+    fn wrapper_type_name(w: Self) -> str { "Flow" }
+    fn wrapper_display_str(w: Self) -> str { "[flow]" }
+    fn wrapper_identity(w: Self) -> str { "flow:${w.id.index()}" }
+    fn wrapper_known_members(w: Self) -> Vec<str> {
+        ["description", "flow-mode", "given-name", "givenname", "has-description", "kind", "mode", "name", "branches", "calls", "messages", "participants", "returns", "states", "steps", "transitions", "waits"].to_vec()
+    }
+    fn wrapper_resolve_member(w: Self, member: str, ms: ModelSpace) -> Option<TemplateValue> {
+        let idx = w.id.index()
+        if idx >= ms.flows.len() { return .None }
+        let obj = ms.flows[idx]
+        if wrapper_common_value(obj.name, obj.givenname, obj.description, member) is .Some(value) { return .Some(move value) }
+        if wrapper_is(member, "kind") {
+            let has_states = !obj.states.is_empty()
+            let has_workflow = !obj.participants.is_empty() || !obj.messages.is_empty() || !obj.waits.is_empty()
+            return .Some(.Str(if has_states && has_workflow { "flow" } else if has_states { "lifecycle" } else { "workflow" }))
+        }
+        if wrapper_is(member, "flow-mode") || wrapper_is(member, "mode") {
+            let has_states = !obj.states.is_empty()
+            let has_workflow = !obj.participants.is_empty() || !obj.messages.is_empty() || !obj.waits.is_empty()
+            return .Some(.Str(if has_states && has_workflow { "unified" } else if has_states { "lifecycle" } else { "workflow" }))
+        }
+        if wrapper_is(member, "states") { return .Some(to_template_list(obj.states)) }
+        if wrapper_is(member, "transitions") { return .Some(to_template_list(obj.transitions)) }
+        if wrapper_is(member, "participants") { return .Some(to_template_list(obj.participants)) }
+        if wrapper_is(member, "messages") { return .Some(to_template_list(obj.messages)) }
+        if wrapper_is(member, "waits") { return .Some(to_template_list(obj.waits)) }
+        if wrapper_is(member, "calls") { return .Some(to_template_list(obj.calls)) }
+        if wrapper_is(member, "steps") { return .Some(to_template_list(obj.steps)) }
+        if wrapper_is(member, "branches") { return .Some(to_template_list(obj.branches)) }
+        if wrapper_is(member, "returns") { return .Some(to_template_list(obj.returns)) }
+        wrapper_attributes_lookup(obj.attributes, member)
+    }
+    fn to_template_value(w: Self) -> TemplateValue { .Flow(w) }
+}
+
+impl ModelBlockParser<Flow> for FlowParser {
+    fn can_parse_block(parser: LineParser) -> bool { FlowParser.can_parse(parser) }
+    fn parse_block(mut parser: LineParser) -> Option<Flow> { FlowParser.parse(mut parser) }
 }

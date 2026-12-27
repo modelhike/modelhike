@@ -1,0 +1,5 @@
+namespace modelhike
+
+priv fn test_span() -> SourceSpan {
+    SourceSpan.new("test.modelhike", 0, 10, 1, 1, "", 0)
+}

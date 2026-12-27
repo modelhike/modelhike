@@ -1,0 +1,470 @@
+namespace modelhike
+
+@derive(Eq, Show)
+pub struct ParameterMetadata {
+    pub required: PropertyRequired,
+    pub is_output: bool = false,
+    pub default_value: Option<str> = .None,
+    pub description: Option<str> = .None,
+    pub constraints: Vec<ConstraintItem> = [],
+    pub attributes: Vec<Attribute> = [],
+    pub valid_value_set: Vec<str> = [],
+    pub tags: Vec<Tag> = [],
+    pub technical_implications: Vec<str> = [],
+}
+
+pub fn ParameterMetadata.input() -> ParameterMetadata {
+    ParameterMetadata {
+        required: .Optional,
+    }
+}
+
+impl ModelJson for ParameterMetadata {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("required", x.required.to_json_value()),
+            JsonField.new("isOutput", .Bool(x.is_output)),
+            JsonField.new("defaultValue", x.default_value.to_json_value()),
+            JsonField.new("description", x.description.to_json_value()),
+            JsonField.new("constraints", x.constraints.to_json_value()),
+            JsonField.new("attributes", x.attributes.to_json_value()),
+            JsonField.new("validValueSet", JsonValue.str_array(x.valid_value_set)),
+            JsonField.new("tags", x.tags.to_json_value()),
+            JsonField.new("technicalImplications", JsonValue.str_array(x.technical_implications)),
+        ].to_vec())
+    }
+}
+
+pub fn ParameterMetadata.parse_metadata_line(line0: str, move span: SourceSpan) -> Option<ParameterMetadata> {
+    let line = line0.trim()
+    let token = ParserUtil.first_word(line)
+    if !ParserUtil.is_parameter_metadata_marker_token(token) { return .None }
+    let parse_line = if token == "-->" {
+        "- ${ParserUtil.drop_first_word(line)}"
+    } else if token == "<-->" {
+        "* ${ParserUtil.drop_first_word(line)}"
+    } else {
+        line.clone()
+    }
+    if Property.parse_line(parse_line, move span) is .Some(prop) {
+        let metadata = ParameterMetadata.input()
+        metadata.required = prop.required
+        metadata.default_value = prop.default_value.clone()
+        metadata.description = prop.description.clone()
+        metadata.constraints = prop.constraints.clone()
+        metadata.attributes = prop.attributes.clone()
+        metadata.valid_value_set = prop.valid_value_set.clone()
+        metadata.tags = prop.tags.clone()
+        metadata.technical_implications = prop.technical_implications.clone()
+        if token == "-->" {
+            metadata.required = .Optional
+            metadata.is_output = true
+        } else if token == "<-->" {
+            metadata.required = .Mandatory
+            metadata.is_output = true
+        }
+        for tag in metadata.tags {
+            if tag.name.lower() == "output" { metadata.is_output = true }
+        }
+        return .Some(metadata)
+    }
+    .None
+}
+
+@derive(Eq, Show)
+pub struct MethodParam {
+    pub name: str,
+    pub type_info: TypeInfo,
+    pub metadata: ParameterMetadata,
+}
+
+pub fn MethodParam.new(name: str, type_text: str, move metadata: ParameterMetadata) -> MethodParam {
+    MethodParam { name: name.trim(), type_info: TypeInfo.parse(type_text), metadata }
+}
+
+impl ModelJson for MethodParam {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("typeInfo", x.type_info.to_json_value()),
+            JsonField.new("metadata", x.metadata.to_json_value()),
+        ].to_vec())
+    }
+}
+
+@derive(Eq, Show)
+pub struct Method {
+    pub givenname: str = "",
+    pub name: str = "",
+    pub params: Vec<MethodParam> = [],
+    pub return_type: TypeInfo,
+    pub attributes: Vec<Attribute> = [],
+    pub technical_implications: Vec<str> = [],
+    pub tags: Vec<Tag> = [],
+    pub description: Option<str> = .None,
+    pub logic: Option<CodeLogic> = .None,
+    pub raw_line: str = "",
+    pub span: SourceSpan,
+}
+
+impl ModelJson for Method {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("givenname", .Str(x.givenname.clone())),
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("params", x.params.to_json_value()),
+            JsonField.new("returnType", x.return_type.to_json_value()),
+            JsonField.new("attributes", x.attributes.to_json_value()),
+            JsonField.new("technicalImplications", JsonValue.str_array(x.technical_implications)),
+            JsonField.new("tags", x.tags.to_json_value()),
+            JsonField.new("description", x.description.to_json_value()),
+            JsonField.new("logic", x.logic.to_json_value()),
+            JsonField.new("rawLine", .Str(x.raw_line.clone())),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+priv fn domain_split_once_byte(s: str, wanted: u8) -> Option<(str, str)> {
+    let delimiter = if wanted == ':' { ":" } else if wanted == '=' { "=" } else { return .None }
+    if (try s.split_once(delimiter)).ok() is .Some(parts) {
+        return .Some((parts.before, parts.after))
+    }
+    .None
+}
+
+pub fn MethodParam.parse_segment(segment: str) -> Option<MethodParam> {
+    let s0 = segment.trim()
+    if s0.is_empty() { return .None }
+    let metadata = ParameterMetadata.input()
+    let s = s0.clone()
+    if s.starts_with("<-->") {
+        metadata.required = .Mandatory
+        metadata.is_output = true
+        s = ((try s.strip_prefix("<-->")).ok() ?? "").trim()
+    } else if s.starts_with("-->") {
+        metadata.is_output = true
+        s = ((try s.strip_prefix("-->")).ok() ?? "").trim()
+    }
+    if domain_split_once_byte(s, ':') is .Some((name, remainder)) {
+        let (type_part, default_part) = ParserUtil.extract_inline_description(remainder)
+        metadata.description = default_part.clone()
+        let type_text = type_part.trim()
+        if domain_split_once_byte(type_text, '=') is .Some((typ, default)) {
+            metadata.default_value = .Some(default.trim())
+            return .Some(MethodParam.new(name, typ, move metadata))
+        }
+        return .Some(MethodParam.new(name, type_text, move metadata))
+    }
+    .None
+}
+
+pub fn Method.parse_signature(signature0: str, move span: SourceSpan) -> Option<Method> {
+    let (signature1, inline_desc) = ParserUtil.extract_inline_description(signature0)
+    let signature = if signature1.starts_with("~") {
+        ((try signature1.strip_prefix("~")).ok() ?? "").trim()
+    } else { signature1 }
+    let found = RegexUtil.whole_match(ModelRegex.method_capturing(), signature)
+    let matched = if found is .Some(m) { m.group_owned(1, signature) is .Some(_) } else { false }
+    let shift: u64 = 1
+    if !matched {
+        found = RegexUtil.whole_match(ModelRegex.method_paramless_capturing(), signature)
+        shift = 0
+    }
+    if found is .Some(m) {
+        if m.group_owned(1, signature) is .Some(given) {
+            let method = Method {
+                givenname: given.trim(),
+                name: ParserUtil.normalize_for_variable_name(given),
+                return_type: TypeInfo.unknown(),
+                raw_line: signature0.trim(),
+                span,
+            }
+            if shift == 1 && m.group_owned(2, signature) is .Some(arguments) {
+                for segment in ParserUtil.split_top_level_commas(arguments) {
+                    if MethodParam.parse_segment(segment) is .Some(param) { method.params.push(move param) }
+                }
+            }
+            if m.group_owned(2 + shift, signature) is .Some(return_type) { method.return_type = TypeInfo.parse(return_type) }
+            if m.group_owned(3 + shift, signature) is .Some(attribute_text) { method.attributes = ParserUtil.parse_attributes(attribute_text) }
+            if m.group_owned(4 + shift, signature) is .Some(technical_text) { method.technical_implications = ParserUtil.parse_technical_implications(technical_text) }
+            if m.group_owned(5 + shift, signature) is .Some(tag_text) { method.tags = ParserUtil.parse_tags(tag_text) }
+            if inline_desc is .Some(desc) { method.description = .Some(desc) }
+            return .Some(method)
+        }
+    }
+    .None
+}
+
+/// Structural method lookahead: a
+/// tilde-prefixed signature, or any signature line followed by a dash-only
+/// setext underline. The signature itself is validated later by the regex-based
+/// `parse_signature`; no parenthesis- or word-specific special cases are needed.
+pub fn Method.can_parse_at(parser: LineParser, start_offset: u64) -> bool {
+    let signature_offset = start_offset
+    if parser.lookahead_line(start_offset).starts_with(">>>") {
+        while parser.lookahead_line(signature_offset).starts_with(">>>") { signature_offset += 1 }
+    }
+    let signature_line = parser.lookahead_line(signature_offset)
+    if signature_line.is_empty() { return false }
+    if signature_line.starts_with("~") && !LineParser.has_only(signature_line, '~') { return true }
+    let underline = parser.lookahead_line(signature_offset + 1)
+    if underline.is_empty() || !LineParser.has_only(underline, '-') { return false }
+    // Structure alone is not enough: arbitrary logic/prose can also be followed
+    // by a dashed line. Validate the candidate with the same regex-based method
+    // signature parser used for the actual parse. This is deliberately generic
+    // and does not special-case any parenthesized words.
+    Method.parse_signature(signature_line, SourceSpan.empty()) is .Some(_)
+}
+
+pub fn Method.can_parse(parser: LineParser) -> bool {
+    Method.can_parse_at(parser, 0)
+}
+
+pub fn Method.can_parse_line(line: str) -> bool {
+    Method.parse_signature(line.trim(), SourceSpan.empty()) is .Some(_)
+}
+
+pub fn Method.apply_pending_metadata(mut method: Method, move pending: PendingMetadata, move span: SourceSpan) {
+    method.description = ParserUtil.joined_description(pending.description, method.description)
+    for line in pending.parameter_metadata_lines {
+        let meta_span = span.clone()
+        if ParameterMetadata.parse_metadata_line(line, move meta_span) is .Some(metadata) {
+            let meta_name = if Property.parse_line(if ParserUtil.first_word(line) == "-->" { "- ${ParserUtil.drop_first_word(line)}" } else if ParserUtil.first_word(line) == "<-->" { "* ${ParserUtil.drop_first_word(line)}" } else { line.clone() }, span.clone()) is .Some(prop) { prop.name.clone() } else { "" }
+            for i in 0..method.params.len() {
+                if method.params[i].name == meta_name || ParserUtil.normalize_for_variable_name(method.params[i].name) == meta_name {
+                    method.params[i].metadata = metadata.clone()
+                }
+            }
+        }
+    }
+}
+
+pub fn domain_tilde_fence(line: str) -> Option<str> {
+    let t = line.trim()
+    if t.len() >= 3 && (LineParser.has_only(t, '`') || LineParser.has_only(t, '\'') || LineParser.has_only(t, '"')) { return .Some(t) }
+    .None
+}
+
+pub fn Method.parse_from_parser(mut parser: LineParser) -> Option<Method> {
+    let current = parser.current_line()
+    let setext = !current.starts_with("~") && LineParser.has_only(parser.lookahead_line(1), '-')
+    if !current.starts_with("~") && !setext { return .None }
+    let span = parser.current_span(0)
+    if Method.parse_signature(current, move span) is .Some(method) {
+        parser.skip_lines(if current.starts_with("~") { 1 } else { 2 })
+        if !setext {
+            let offset: u64 = 0
+            while parser.position() + offset < parser.line_count() {
+                let line = parser.lookahead_line(offset)
+                if line.is_empty() || LineParser.is_comment_line(line) { offset += 1 } else { break }
+            }
+            if parser.position() + offset < parser.line_count() && domain_tilde_fence(parser.lookahead_line(offset)) is .Some(marker) {
+                parser.skip_lines(offset + 1)
+                let lines = Vec.new<str>()
+                while parser.lines_remaining() {
+                    if parser.current_line().trim() == marker {
+                        parser.skip_line()
+                        break
+                    }
+                    lines.push(parser.current_raw())
+                    parser.skip_line()
+                }
+                method.logic = .Some(CodeLogic.parse_lines(move lines))
+            }
+        } else {
+            while parser.lines_remaining() && parser.is_current_line_empty_or_commented() { parser.skip_line() }
+            let body_lines = Vec.new<str>()
+            while parser.lines_remaining() {
+                if parser.current_line() == "---" {
+                    parser.skip_line()
+                    break
+                }
+                if domain_is_top_level_boundary(parser) { break }
+                let line = parser.current_line()
+                if !line.is_empty() {
+                    let c = std.bytes.of_str(line)[0]
+                    let prefix_boundary = c == '*' || c == '_' || c == '@' || c == '#' || c == '~' || c == '+' || c == '='
+                    let dash_property = c == '-' && !LineParser.has_only(line, '-')
+                    if prefix_boundary || dash_property { break }
+                }
+                body_lines.push(parser.current_raw())
+                parser.skip_line()
+            }
+            let logic = CodeLogic.parse_lines(move body_lines)
+            if !logic.statements.is_empty() { method.logic = .Some(move logic) }
+        }
+        return .Some(method)
+    }
+    .None
+}
+
+@derive(Copy, Eq, Ord, Hash, Show)
+pub struct MethodWrapper {
+    pub owner: MemberOwner,
+    pub idx: u64,
+}
+
+pub fn MethodWrapper.for_entity(entity: EntityId, idx: u64) -> MethodWrapper {
+    MethodWrapper { owner: MemberOwner.Entity(entity), idx }
+}
+
+pub fn MethodWrapper.for_dto(dto: DtoId, idx: u64) -> MethodWrapper {
+    MethodWrapper { owner: MemberOwner.Dto(dto), idx }
+}
+
+pub fn MethodWrapper.for_module(module: ModuleId, idx: u64) -> MethodWrapper {
+    MethodWrapper { owner: MemberOwner.Module(module), idx }
+}
+
+@derive(Copy, Eq, Ord, Hash, Show)
+pub struct ParamWrapper {
+    pub owner: MemberOwner,
+    pub method_idx: u64,
+    pub param_idx: u64,
+}
+
+pub fn ParamWrapper.for_entity(entity: EntityId, method_idx: u64, param_idx: u64) -> ParamWrapper {
+    ParamWrapper { owner: MemberOwner.Entity(entity), method_idx, param_idx }
+}
+
+pub fn ParamWrapper.for_dto(dto: DtoId, method_idx: u64, param_idx: u64) -> ParamWrapper {
+    ParamWrapper { owner: MemberOwner.Dto(dto), method_idx, param_idx }
+}
+
+pub fn ParamWrapper.for_module(module: ModuleId, method_idx: u64, param_idx: u64) -> ParamWrapper {
+    ParamWrapper { owner: MemberOwner.Module(module), method_idx, param_idx }
+}
+
+pub fn ParamWrapper.for_owner(owner: MemberOwner, method_idx: u64, param_idx: u64) -> ParamWrapper {
+    ParamWrapper { owner, method_idx, param_idx }
+}
+
+priv fn domain_method_logic_flag(method: Method, member: str) -> bool {
+    if method.logic is .Some(logic) {
+        if wrapper_is(member, "has-db-logic") { return logic.contains_data_access() }
+        if wrapper_is(member, "has-db-txn-logic") { return logic.contains_transaction_control() }
+        if wrapper_is(member, "has-http-logic") { return logic.contains_http_client() }
+        if wrapper_is(member, "has-grpc-logic") { return logic.contains_grpc_client() }
+        if wrapper_is(member, "has-ws-logic") { return logic.contains_websocket() }
+    }
+    false
+}
+
+priv fn domain_logic_flag(methods: [Method], member: str) -> bool {
+    methods.any { method => domain_method_logic_flag(method, member) }
+}
+
+priv fn domain_method_value(method: Method, member: str) -> Option<TemplateValue> {
+    if wrapper_common_value(method.name, method.givenname, method.description, member) is .Some(value) { return .Some(move value) }
+    if wrapper_is(member, "return-type") { return .Some(.TypeValue(method.return_type.clone())) }
+    if wrapper_is(member, "has-return-type") { return .Some(.Bool(!(method.return_type.kind == .Unknown))) }
+    if wrapper_is(member, "parameters") { return .None }
+    if wrapper_is(member, "has-parameters") { return .Some(.Bool(!method.params.is_empty())) }
+    if wrapper_is(member, "has-logic") { return .Some(.Bool(method.logic is .Some(_))) }
+    if wrapper_is(member, "logic-lines") {
+        if method.logic is .Some(logic) { return .Some(.List(logic.flatten_template_lines())) }
+        return .Some(.List([]))
+    }
+    if wrapper_is(member, "has-db-logic") || wrapper_is(member, "has-db-txn-logic") || wrapper_is(member, "has-http-logic") || wrapper_is(member, "has-grpc-logic") || wrapper_is(member, "has-ws-logic") {
+        return .Some(.Bool(domain_method_logic_flag(method, member)))
+    }
+    wrapper_attributes_lookup(method.attributes, member)
+}
+
+impl ModelWrapper for MethodWrapper {
+    fn wrapper_type_name(w: Self) -> str { "Method" }
+    fn wrapper_display_str(w: Self) -> str { "[method]" }
+    fn wrapper_identity(w: Self) -> str {
+        match w.owner {
+            .Entity(id) => "method:${id.index()}:${w.idx}",
+            .Dto(id) => "dto-method:${id.index()}:${w.idx}",
+            .Module(id) => "module-method:${id.index()}:${w.idx}",
+        }
+    }
+    fn wrapper_known_members(w: Self) -> Vec<str> {
+        ["description", "given-name", "givenname", "has-db-logic", "has-db-txn-logic", "has-description", "has-grpc-logic", "has-http-logic", "has-logic", "has-parameters", "has-return-type", "has-ws-logic", "logic-lines", "name", "parameters", "return-type"].to_vec()
+    }
+    fn wrapper_resolve_member(w: Self, member: str, ms: ModelSpace) -> Option<TemplateValue> {
+        match w.owner {
+            .Entity(id) => {
+                let idx = id.index()
+                if idx >= ms.entities.len() || w.idx >= ms.entities[idx].methods.len() { return .None }
+                let method = ms.entities[idx].methods[w.idx]
+                if wrapper_is(member, "parameters") {
+                    return .Some(.List(Vec.from_fn(method.params.len()) { i => ParamWrapper.for_owner(w.owner, w.idx, i).to_template_value() }))
+                }
+                domain_method_value(method, member)
+            },
+            .Dto(id) => {
+                let idx = id.index()
+                if idx >= ms.dtos.len() || w.idx >= ms.dtos[idx].methods.len() { return .None }
+                let method = ms.dtos[idx].methods[w.idx]
+                if wrapper_is(member, "parameters") {
+                    return .Some(.List(Vec.from_fn(method.params.len()) { i => ParamWrapper.for_owner(w.owner, w.idx, i).to_template_value() }))
+                }
+                domain_method_value(method, member)
+            },
+            .Module(id) => {
+                let idx = id.index()
+                if idx >= ms.modules.len() || w.idx >= ms.modules[idx].methods.len() { return .None }
+                let method = ms.modules[idx].methods[w.idx]
+                if wrapper_is(member, "parameters") {
+                    return .Some(.List(Vec.from_fn(method.params.len()) { i => ParamWrapper.for_owner(w.owner, w.idx, i).to_template_value() }))
+                }
+                domain_method_value(method, member)
+            },
+        }
+    }
+    fn to_template_value(w: Self) -> TemplateValue { .Method(w) }
+}
+
+priv fn domain_param_value(param: MethodParam, member: str) -> Option<TemplateValue> {
+    if wrapper_is(member, "name") { return .Some(.Str(param.name.clone())) }
+    if wrapper_is(member, "type") { return .Some(.TypeValue(param.type_info.clone())) }
+    if wrapper_is(member, "type-name") { return .Some(.Str(param.type_info.type_name_for_debugging())) }
+    if wrapper_is(member, "is-array") { return .Some(.Bool(param.type_info.is_array)) }
+    if wrapper_is(member, "is-required") { return .Some(.Bool(param.metadata.required == .Mandatory || param.metadata.required == .PrimaryKey)) }
+    if wrapper_is(member, "default-value") { return .Some(if param.metadata.default_value is .Some(default_text) { .Str(default_text.clone()) } else { .Str("") }) }
+    if wrapper_is(member, "has-default-value") { return .Some(.Bool(param.metadata.default_value is .Some(_))) }
+    if wrapper_is(member, "is-output") { return .Some(.Bool(param.metadata.is_output)) }
+    if wrapper_is(member, "is-inout") { return .Some(.Bool(param.metadata.is_output && (param.metadata.required == .Mandatory || param.metadata.required == .PrimaryKey))) }
+    if wrapper_is(member, "description") { return .Some(if param.metadata.description is .Some(d) { .Str(d.clone()) } else { .Str("") }) }
+    if wrapper_is(member, "has-description") { return .Some(.Bool(if param.metadata.description is .Some(d) { !d.is_empty() } else { false })) }
+    .None
+}
+
+impl ModelWrapper for ParamWrapper {
+    fn wrapper_type_name(w: Self) -> str { "Parameter" }
+    fn wrapper_display_str(w: Self) -> str { "[param]" }
+    fn wrapper_identity(w: Self) -> str {
+        match w.owner {
+            .Entity(id) => "param:${id.index()}:${w.method_idx}:${w.param_idx}",
+            .Dto(id) => "dto-param:${id.index()}:${w.method_idx}:${w.param_idx}",
+            .Module(id) => "module-param:${id.index()}:${w.method_idx}:${w.param_idx}",
+        }
+    }
+    fn wrapper_known_members(w: Self) -> Vec<str> {
+        ["default-value", "description", "has-default-value", "has-description", "is-array", "is-inout", "is-output", "is-required", "name", "type", "type-name"].to_vec()
+    }
+    fn wrapper_resolve_member(w: Self, member: str, ms: ModelSpace) -> Option<TemplateValue> {
+        match w.owner {
+            .Entity(id) => {
+                let idx = id.index()
+                if idx >= ms.entities.len() || w.method_idx >= ms.entities[idx].methods.len() || w.param_idx >= ms.entities[idx].methods[w.method_idx].params.len() { return .None }
+                domain_param_value(ms.entities[idx].methods[w.method_idx].params[w.param_idx], member)
+            },
+            .Dto(id) => {
+                let idx = id.index()
+                if idx >= ms.dtos.len() || w.method_idx >= ms.dtos[idx].methods.len() || w.param_idx >= ms.dtos[idx].methods[w.method_idx].params.len() { return .None }
+                domain_param_value(ms.dtos[idx].methods[w.method_idx].params[w.param_idx], member)
+            },
+            .Module(id) => {
+                let idx = id.index()
+                if idx >= ms.modules.len() || w.method_idx >= ms.modules[idx].methods.len() || w.param_idx >= ms.modules[idx].methods[w.method_idx].params.len() { return .None }
+                domain_param_value(ms.modules[idx].methods[w.method_idx].params[w.param_idx], member)
+            },
+        }
+    }
+    fn to_template_value(w: Self) -> TemplateValue { .Param(w) }
+}

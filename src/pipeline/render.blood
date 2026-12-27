@@ -107,11 +107,11 @@ pub struct GenerateCodePass {}
 /// Output folder suffix for a container: the `#output-folder(name)` tag
 /// value when present, otherwise the container's own name, normalized for
 /// use as a folder name.
-pub fn GenerateCodePass.output_folder_suffix(container: C4Container) -> str {
+pub fn GenerateCodePass.output_folder_suffix(container: Container) -> str {
     GenerateCodePass.container_output_folder(container)
 }
 
-priv fn GenerateCodePass.container_output_folder(container: C4Container) -> str {
+priv fn GenerateCodePass.container_output_folder(container: Container) -> str {
     for tag in container.tags {
         if tag.name.lower() == "output-folder" && tag.arg is .Some(arg) && !arg.trim().is_empty() {
             return TemplateText.normalize_for_folder_name(arg)
@@ -154,7 +154,7 @@ priv fn GenerateCodePass.seed_config(ms: ModelSpace, mut ctx: GenerationContext)
 /// `model_document_json` with the lossless full `ModelSpace` document.
 priv fn GenerateCodePass.seed_semantic_context(ms: ModelSpace, mut ctx: GenerationContext) {
     ctx.set_str("model_json", SemanticLowerer.semantic_fingerprint_json(ms))
-    ctx.set_str("model_document_json", ModelDocument.to_json(ms))
+    ctx.set_str("model_document_json", ms.to_json())
 }
 
 pub fn GenerateCodePass.render_container(ms: ModelSpace, container_id: ContainerId, bundle: BlueprintAssetBundle) -> ArtifactPlan {
@@ -171,7 +171,7 @@ pub fn GenerateCodePass.render_container_with_shell(ms: ModelSpace, container_id
     let container = ms.containers[container_id.index()]
     let ctx = GenerationContext.new()
     GenerateCodePass.seed_config(ms, mut ctx)
-    ctx.set(if container.is_composite() { "@composite-container" } else { "@container" }, .ContainerRef(container_id))
+    ctx.set(if container.is_composite() { "@composite-container" } else { "@container" }, ContainerWrapper.new(container_id).to_template_value())
     ctx.set("@mock", .MockData)
     GenerateCodePass.seed_semantic_context(ms, mut ctx)
     ctx.set_str("working_dir", "/")
@@ -189,7 +189,7 @@ pub fn GenerateCodePass.render_inline(ms: ModelSpace, container_id: ContainerId,
     GenerateCodePass.seed_config(ms, mut ctx)
     if container_id.index() < ms.containers.len() {
         let container = ms.containers[container_id.index()]
-        ctx.set(if container.is_composite() { "@composite-container" } else { "@container" }, .ContainerRef(container_id))
+        ctx.set(if container.is_composite() { "@composite-container" } else { "@container" }, ContainerWrapper.new(container_id).to_template_value())
     }
     ctx.set("@mock", .MockData)
     GenerateCodePass.seed_semantic_context(ms, mut ctx)
@@ -198,7 +198,7 @@ pub fn GenerateCodePass.render_inline(ms: ModelSpace, container_id: ContainerId,
     GenerateCodePass.finalize_plan(move plan, move ctx, ok, snapshot.name)
 }
 
-pub fn GenerateCodePass.w307(container: C4Container, available: Vec<str>) -> Diagnostic {
+pub fn GenerateCodePass.w307(container: Container, available: Vec<str>) -> Diagnostic {
     let suggestion = DiagnosticSuggestion.new(.AvailableOptions, "available blueprints: ${std.text.join(available, ", ")}", .None, available)
     // W307 uses the synthetic `App-State` identity with lineNo -1
     // (u64-wrap sentinel).

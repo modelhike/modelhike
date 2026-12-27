@@ -43,7 +43,7 @@ test "injected builtin types are findable through the get-object modifier" {
     let ms = BuiltinCommonTypesTestSupport.hydrate("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n* customer: Reference@Customer\n")
     let ctx = GenerationContext.new()
     let found = TemplateExpressions.evaluate("'Reference' | get-object", ms, mut ctx)
-    assert found is .EntityRef(_)
+    assert found is .Entity(_)
     assert ctx.diagnostics.is_empty()
 }
 
@@ -63,7 +63,7 @@ test "injected builtin types are classified as value types" {
 test "container commons includes the injected commons module" {
     let ms = BuiltinCommonTypesTestSupport.hydrate("===\nAPIs\n====\n+ Billing\n\n=== Billing ===\n\nCustomer\n========\n** id: ID\n* customer: Reference@Customer\n")
     let ctx = GenerationContext.new()
-    let container: TemplateValue = .ContainerRef(ContainerId.new(0))
+    let container: TemplateValue = ContainerWrapper.new(ContainerId.new(0)).to_template_value()
     if container.resolve_member("commons", ms, ctx) is .Some(.List(mods)) {
         assert mods.len() == 1
         assert (mods[0].clone().resolve_member("name", ms, ctx) ?? .Null).as_str() == .Some("Commons")

@@ -39,7 +39,7 @@ pub struct AgentTool {
     pub name: str = "",
     pub resource_kind: AgentResourceKind,
     pub description_lines: Vec<str> = [],
-    pub method: Option<MethodObject> = .None,
+    pub method: Option<Method> = .None,
     pub directives: Vec<DslDirective> = [],
     pub prompts: Vec<AgentPrompt> = [],
     pub delegations: Vec<AgentDelegation> = [],
@@ -54,7 +54,7 @@ pub struct AgentSection {
 }
 
 @derive(Eq, Show)
-pub struct AgentObject {
+pub struct Agent {
     pub givenname: str = "",
     pub name: str = "",
     pub component_kind: AgentComponentKind,
@@ -70,8 +70,8 @@ pub struct AgentObject {
     pub span: SourceSpan,
 }
 
-pub fn AgentObject.new(givenname: str, kind: AgentComponentKind, move span: SourceSpan) -> AgentObject {
-    AgentObject {
+pub fn Agent.new(givenname: str, kind: AgentComponentKind, move span: SourceSpan) -> Agent {
+    Agent {
         givenname: givenname.trim(),
         name: ParserUtil.normalize_for_variable_name(givenname),
         component_kind: kind,
@@ -131,7 +131,7 @@ priv fn AgentParser.resource_kind(attribute_string: Option<str>) -> Option<Agent
     .Some(.Tool)
 }
 
-pub fn AgentParser.can_parse_agent(parser: LineParser) -> bool {
+pub fn AgentParser.can_parse(parser: LineParser) -> bool {
     (ModuleParser.can_parse_level(parser, 3) || SubModuleParser.can_parse(parser)) &&
     LineParser.has_only(parser.lookahead_line(1), '~') &&
     (AgentParser.header_has_attr(parser.current_line(), "agent") || AgentParser.header_has_attr(parser.current_line(), "sub-agent"))
@@ -155,15 +155,15 @@ priv fn AgentParser.parse_delegation(text: str, move span: SourceSpan) -> Option
     .None
 }
 
-pub fn AgentParser.parse(mut parser: LineParser) -> Option<AgentObject> {
-    if !AgentParser.can_parse_agent(parser) { return .None }
+pub fn AgentParser.parse(mut parser: LineParser) -> Option<Agent> {
+    if !AgentParser.can_parse(parser) { return .None }
     let span = parser.current_span(0)
     let header_line = parser.current_line()
     let header_inner0 = ExtendedDsl.drop_first_and_last_words(header_line)
     let (_, header_inline_desc) = ParserUtil.extract_inline_description(header_inner0)
     let kind = if AgentParser.header_has_attr(header_line, "sub-agent") { AgentComponentKind.SubAgent } else { AgentComponentKind.Agent }
     let item = if AgentParser.parse_header(header_line) is .Some(meta) {
-        let o = AgentObject.new(meta.name, kind, move span)
+        let o = Agent.new(meta.name, kind, move span)
         o.attributes = meta.attributes.clone()
         o.technical_implications = meta.technical_implications.clone()
         o.tags = meta.tags.clone()
@@ -176,7 +176,7 @@ pub fn AgentParser.parse(mut parser: LineParser) -> Option<AgentObject> {
     while parser.lines_remaining() {
         let line = parser.current_line()
         if line.is_empty() || LineParser.is_comment_line(line) { parser.skip_line(); continue }
-        if AgentParser.can_parse_agent(parser) { break }
+        if AgentParser.can_parse(parser) { break }
         let line_span = parser.current_span(0)
         let (depth, text) = ExtendedDsl.scope_depth_and_text(line)
         item.raw_lines.push(line.clone())
@@ -199,7 +199,7 @@ pub fn AgentParser.parse(mut parser: LineParser) -> Option<AgentObject> {
             }
             continue
         }
-        if DomainObjectParser.can_parse(parser) {
+        if EntityParser.can_parse(parser) {
             let (tool_header, _) = ParserUtil.extract_inline_description(parser.current_line())
             if ParserUtil.parse_name_metadata(tool_header) is .Some(meta) {
                 let tool_span = parser.current_span(0)
@@ -220,10 +220,10 @@ pub fn AgentParser.parse(mut parser: LineParser) -> Option<AgentObject> {
         if current_tool is .Some(tool_index) && line.starts_with(">>>") {
             let offset: u64 = 0
             while parser.lookahead_line(offset).starts_with(">>>") { offset += 1 }
-            if !MethodObject.can_parse_at(parser, offset) { break }
+            if !Method.can_parse_at(parser, offset) { break }
             let pending = ParserUtil.collect_pending_metadata(mut parser)
-            if MethodObject.can_parse(parser) {
-                if MethodObject.parse_from_parser(mut parser) is .Some(method) {
+            if Method.can_parse(parser) {
+                if Method.parse_from_parser(mut parser) is .Some(method) {
                     method.apply_pending_metadata(move pending, parser.current_span(0))
                     item.tools[tool_index].method = .Some(move method)
                     continue
@@ -253,8 +253,8 @@ pub fn AgentParser.parse(mut parser: LineParser) -> Option<AgentObject> {
                 item.tools[tool_index].directives.push(move directive)
             } else if depth > 0 && AgentParser.parse_delegation(text, move line_span.clone()) is .Some(delegation) {
                 item.tools[tool_index].delegations.push(move delegation)
-            } else if MethodObject.can_parse(parser) {
-                if MethodObject.parse_from_parser(mut parser) is .Some(method) {
+            } else if Method.can_parse(parser) {
+                if Method.parse_from_parser(mut parser) is .Some(method) {
                     item.tools[tool_index].method = .Some(move method)
                     continue
                 }
@@ -265,4 +265,177 @@ pub fn AgentParser.parse(mut parser: LineParser) -> Option<AgentObject> {
         parser.skip_line()
     }
     .Some(item)
+}
+
+@derive(Copy, Eq, Ord, Hash, Show)
+pub struct AgentWrapper {
+    pub id: AgentId,
+}
+
+pub fn AgentWrapper.new(id: AgentId) -> AgentWrapper {
+    AgentWrapper { id }
+}
+
+impl ModelJson for AgentPrompt {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("kind", .Str(x.kind.clone())),
+            JsonField.new("condition", x.condition.to_json_value()),
+            JsonField.new("body", JsonValue.str_array(x.body)),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for AgentDelegation {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("keyword", .Str(x.keyword.clone())),
+            JsonField.new("target", x.target.to_json_value()),
+            JsonField.new("arguments", x.arguments.to_json_value()),
+            JsonField.new("result", x.result.to_json_value()),
+            JsonField.new("raw", .Str(x.raw.clone())),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for AgentResourceKind {
+    fn to_json_value(x: Self) -> JsonValue {
+        .Str(match x {
+            .Tool => "tool",
+            .Skill => "skill",
+            .McpServer => "mcpServer",
+        })
+    }
+}
+
+impl ModelJson for AgentTool {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("resourceKind", x.resource_kind.to_json_value()),
+            JsonField.new("descriptionLines", JsonValue.str_array(x.description_lines)),
+            JsonField.new("method", x.method.to_json_value()),
+            JsonField.new("directives", x.directives.to_json_value()),
+            JsonField.new("prompts", x.prompts.to_json_value()),
+            JsonField.new("delegations", x.delegations.to_json_value()),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for AgentSection {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("lines", x.lines.to_json_value()),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ModelJson for AgentComponentKind {
+    fn to_json_value(x: Self) -> JsonValue {
+        .Str(match x {
+            .Agent => "agent",
+            .SubAgent => "sub-agent",
+        })
+    }
+}
+
+impl ModelJson for Agent {
+    fn to_json_value(x: Self) -> JsonValue {
+        JsonValue.object([
+            JsonField.new("givenname", .Str(x.givenname.clone())),
+            JsonField.new("name", .Str(x.name.clone())),
+            JsonField.new("componentKind", x.component_kind.to_json_value()),
+            JsonField.new("attributes", x.attributes.to_json_value()),
+            JsonField.new("technicalImplications", JsonValue.str_array(x.technical_implications)),
+            JsonField.new("tags", x.tags.to_json_value()),
+            JsonField.new("annotations", x.annotations.to_json_value()),
+            JsonField.new("description", x.description.to_json_value()),
+            JsonField.new("prompts", x.prompts.to_json_value()),
+            JsonField.new("tools", x.tools.to_json_value()),
+            JsonField.new("sections", x.sections.to_json_value()),
+            JsonField.new("rawLines", JsonValue.str_array(x.raw_lines)),
+            JsonField.new("span", x.span.to_json_value()),
+        ].to_vec())
+    }
+}
+
+impl ToTemplateValue for AgentPrompt {
+    fn to_template_value(x: Self) -> TemplateValue {
+        TemplateValue.record([
+            ("kind", .Str(x.kind.clone())),
+            ("condition", wrapper_optional_null(x.condition)),
+            ("body", TemplateValue.str_list(x.body.clone())),
+        ])
+    }
+}
+
+impl ToTemplateValue for AgentTool {
+    fn to_template_value(x: Self) -> TemplateValue {
+        TemplateValue.record([
+            ("name", .Str(x.name.clone())),
+            ("description-lines", TemplateValue.str_list(x.description_lines.clone())),
+            ("has-method", .Bool(x.method is .Some(_))),
+        ])
+    }
+}
+
+impl ToTemplateValue for AgentSection {
+    fn to_template_value(x: Self) -> TemplateValue {
+        TemplateValue.record([
+            ("name", .Str(x.name.clone())),
+            ("lines", to_template_list(x.lines)),
+        ])
+    }
+}
+
+impl ModelType<AgentId> for Agent {
+    fn validate_into(x: Self, id: AgentId, ms: ModelSpace, mut out: Vec<Diagnostic>) {}
+    fn lower_into(x: Self, id: AgentId, ms: ModelSpace, mut ir: SemanticIr) {
+        ir_emit_opaque(mut ir, "agent:${x.name}", .Opaque, "agent orchestration is structural and not interpreted as domain semantics", x.span.clone())
+    }
+}
+
+priv fn agent_sections_value(sections: Vec<AgentSection>, wanted: str) -> TemplateValue {
+    let vals = Vec.new<TemplateValue>()
+    for section in sections {
+        if wanted.is_empty() || section.name.lower() == wanted {
+            vals.push(section.to_template_value())
+        }
+    }
+    .List(vals)
+}
+
+impl ModelWrapper for AgentWrapper {
+    fn wrapper_type_name(w: Self) -> str { "Agent" }
+    fn wrapper_display_str(w: Self) -> str { "[agent]" }
+    fn wrapper_identity(w: Self) -> str { "agent:${w.id.index()}" }
+    fn wrapper_known_members(w: Self) -> Vec<str> {
+        ["description", "given-name", "givenname", "guardrails", "has-description", "has-prompts", "has-tools", "kind", "name", "prompts", "sections", "slash-commands", "tools"].to_vec()
+    }
+    fn wrapper_resolve_member(w: Self, member: str, ms: ModelSpace) -> Option<TemplateValue> {
+        let idx = w.id.index()
+        if idx >= ms.agents.len() { return .None }
+        let obj = ms.agents[idx]
+        if wrapper_common_value(obj.name, obj.givenname, obj.description, member) is .Some(value) { return .Some(move value) }
+        if wrapper_is(member, "kind") { return .Some(.Str(match obj.component_kind { .Agent => "agent", .SubAgent => "sub-agent" })) }
+        if wrapper_is(member, "prompts") { return .Some(to_template_list(obj.prompts)) }
+        if wrapper_is(member, "has-prompts") { return .Some(.Bool(!obj.prompts.is_empty())) }
+        if wrapper_is(member, "tools") { return .Some(to_template_list(obj.tools)) }
+        if wrapper_is(member, "has-tools") { return .Some(.Bool(!obj.tools.is_empty())) }
+        if wrapper_is(member, "sections") { return .Some(agent_sections_value(obj.sections, "")) }
+        if wrapper_is(member, "slash-commands") { return .Some(agent_sections_value(obj.sections, "slash commands")) }
+        if wrapper_is(member, "guardrails") { return .Some(agent_sections_value(obj.sections, "guardrails")) }
+        .None
+    }
+    fn to_template_value(w: Self) -> TemplateValue { .Agent(w) }
+}
+
+impl ModelBlockParser<Agent> for AgentParser {
+    fn can_parse_block(parser: LineParser) -> bool { AgentParser.can_parse(parser) }
+    fn parse_block(mut parser: LineParser) -> Option<Agent> { AgentParser.parse(mut parser) }
 }
