@@ -6,6 +6,8 @@ Package-local working notes for agents. Keep this file current when package stru
 
 `modelhike` is the core deterministic ModelHike compiler package: `.modelhike` parsing, arena-backed model representation, TemplateSoup/SoupyScript rendering, pipeline orchestration, Canonical Semantic IR, behavioral verification, and reference emission. The offline WASM playground bridge, ABI, worker, and UI live in `modelhike-blueprints/src/wasm/`. It depends on `regex_builder`, Blood `verify`, and Blood `decimal`; downstream packages are `modelhike_blueprints` and `modelhike_cli`.
 
+Do not name a specific Blood version in current-state prose, docs, or examples; the `toolchain:` pins in the manifests are authoritative. Dated historical records such as changelogs are exempt.
+
 ## Commands
 
 Run normal Blood commands from this package directory:
