@@ -193,3 +193,17 @@ test "emit conformance evidence reports when MH_CONFORMANCE_OUT is set" {
         }
     }
 }
+
+test "conformance events tolerate mismatched input arrays" {
+    let ir = SemanticIr.new()
+    let event = ConformanceEvent {
+        trigger: "go",
+        role: "any",
+        input_names: ["a", "b"].to_vec(),
+        input_values: [7i64].to_vec(),
+    }
+    assert ConformanceHarness.encode_events([event.clone()].to_vec()) == "go|any|a=7\n"
+    let expected = ConformanceHarness.interpreter_expectations(ir, [event].to_vec())
+    assert expected.len() == 1
+    assert expected[0].contains("outcome=accepted")
+}

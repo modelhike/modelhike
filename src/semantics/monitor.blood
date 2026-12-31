@@ -65,7 +65,7 @@ pub fn RuntimeMonitor.new(ir: SemanticIr) -> RuntimeMonitor {
 priv fn RuntimeMonitor.apply(mut mon: RuntimeMonitor, event: MonitorEvent) -> MonitorStatus {
     let cmd = Command.new(event.action)
     for i in 0..event.input_names.len() {
-        if !event.redacted_fields.contains(event.input_names[i]) {
+        if i < event.input_values.len() && !event.redacted_fields.contains(event.input_names[i]) {
             cmd.args.insert(event.input_names[i].clone(), .Int(event.input_values[i]))
         }
     }

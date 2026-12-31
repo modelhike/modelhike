@@ -154,6 +154,16 @@ test "monitor checkpoint tolerates missing and partial fields" {
     assert restored.buffer_events[0].input_values.is_empty()
 }
 
+test "monitor checkpoint tolerates mismatched buffered input arrays" {
+    let ir = SemanticIr.new()
+    let restored = RuntimeMonitor.from_checkpoint(ir, "{\"nextSeq\":0,\"buffered\":[{\"eventId\":\"bad\",\"seq\":1,\"action\":\"x\",\"role\":\"any\",\"inputNames\":[\"a\",\"b\"],\"inputValues\":[1]}]}")
+    let status = restored.ingest(MonitorEvent { event_id: "e0", seq: 0, actor_role: "any", action: "x", input_names: [], input_values: [], redacted_fields: [] })
+    assert status == MonitorStatus.Applied
+    assert restored.next_seq == 2
+    assert restored.violations.is_empty()
+    assert restored.buffer_events.is_empty()
+}
+
 test "monitor checkpoint with a wrong-typed field falls back to a fresh monitor" {
     let ir = SemanticIr.new()
     let restored = RuntimeMonitor.from_checkpoint(ir, "{\"nextSeq\":\"seven\"}")
