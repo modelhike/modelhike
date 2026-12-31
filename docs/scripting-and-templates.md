@@ -410,7 +410,7 @@ It also accepts the shorthand `scripts` / `templates` / `folders` / `modifiers` 
 
 | API | Behavior |
 |---|---|
-| `BlueprintAssetBundle.load_local_dir(path, name)` | Recursively load one local blueprint directory |
+| `BlueprintAssetBundle.load_local_dir(path, name)` | Recursively load one local blueprint directory, preserving binary content and host permission bits |
 | `BlueprintAggregator.new()` | Empty aggregator |
 | `add_local_root(root)` | Register a directory containing one subdirectory per blueprint and discover names once |
 | `add_embedded(bundle)` | Register an embedded bundle |
@@ -418,7 +418,7 @@ It also accepts the shorthand `scripts` / `templates` / `folders` / `modifiers` 
 | `embedded_bundle(name)` | Lookup only embedded bundles |
 | `bundle_named(name)` | Local directories overlay embedded blueprints by name |
 
-Local lookup expects `<root>/<blueprint-name>/main.ss`. Non-directory roots are ignored, and discovery happens at registration time so pure queries remain data-only.
+Local lookup expects `<root>/<blueprint-name>/main.ss`. Non-directory roots and non-directory blueprint entries are ignored, path-like blueprint names are rejected so lookups cannot escape the overlay root, and discovery happens at registration time so pure queries remain data-only. Loading sorts entries deterministically, skips `.DS_Store`, and preserves binary files and POSIX mode bits (with a `0644` fallback on virtual filesystems).
 
 ### Execution
 

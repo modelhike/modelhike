@@ -114,14 +114,24 @@ pub fn InlineBlueprintSnapshot.to_asset_bundle(snap: InlineBlueprintSnapshot) ->
 
 priv fn BlueprintAssetBundle.load_dir_recursive(root: str, rel: str, move assets: Vec<EmbeddedAsset>) -> Vec<EmbeddedAsset> needs { std.sys.Fs } fails { std.sys.IoError } {
     let dir = if rel.is_empty() { root.clone() } else { std.path.join(root, rel) }
-    for entry in std.sys.Fs.list(dir)? {
+    let entries = std.sys.Fs.list(dir)?
+    entries.sort_by_key { entry => entry.name.clone() }
+    for entry in entries {
+        if entry.name == ".DS_Store" { continue }
         let child_rel = if rel.is_empty() { entry.name.clone() } else { std.path.join(rel, entry.name) }
         let path = std.path.join(root, child_rel)
         if entry.kind == std.sys.FileKind.Dir {
             assets = BlueprintAssetBundle.load_dir_recursive(root, child_rel, move assets)?
         } else if entry.kind == std.sys.FileKind.File {
-            if (try std.sys.Fs.read_text(path)).ok() is .Some(text) {
-                assets.push(EmbeddedAsset.new(child_rel, 420u32, "", AssetContent.text(text)))
+            let data = std.sys.Fs.read(path)?
+            let raw_mode = std.sys.Fs.stat(path)?.mode.to_u32() & 0o7777u32
+            let mode = if raw_mode == 0u32 { 420u32 } else { raw_mode }
+            let is_text = try { std.bytes.validate_utf8(data)?; true } catch { std.Malformed { .. } => false }
+            if is_text {
+                let text = std.text.from_utf8_slice(data) ?? ""
+                assets.push(EmbeddedAsset.new(child_rel, mode, "", AssetContent.text(text)))
+            } else {
+                assets.push(EmbeddedAsset.new(child_rel, mode, "", AssetContent.binary(move data)))
             }
         }
     }
@@ -163,7 +173,9 @@ pub fn BlueprintAggregator.add_local_root(mut agg: BlueprintAggregator, root: st
     // Local blueprint roots that are not directories are ignored.
     if std.sys.Fs.stat(root)?.kind != std.sys.FileKind.Dir { return false }
     agg.local_paths.push(root.clone())
-    for entry in std.sys.Fs.list(root)? {
+    let entries = std.sys.Fs.list(root)?
+    entries.sort_by_key { entry => entry.name.clone() }
+    for entry in entries {
         if entry.kind == std.sys.FileKind.Dir && !agg.local_names.contains(entry.name) {
             agg.local_names.push(entry.name.clone())
         }
@@ -191,14 +203,24 @@ pub fn BlueprintAggregator.embedded_bundle(agg: BlueprintAggregator, name: str) 
 }
 
 
+priv fn BlueprintAggregator.is_valid_local_name(name: str) -> bool {
+    if name.is_empty() || name == "." || name == ".." { return false }
+    if name.contains("/") || name.contains("\\") { return false }
+    for byte in std.bytes.of_str(name) { if byte == 0u8 { return false } }
+    true
+}
+
 /// Resolves a bundle with local-directory precedence over embedded official
 /// blueprints. Local lookup expects aggregator roots of the form
-/// `<root>/<blueprint-name>/main.ss`.
+/// `<root>/<blueprint-name>/main.ss` and rejects path-like names so a model or
+/// CLI flag cannot escape the configured overlay root.
 pub fn BlueprintAggregator.bundle_named(agg: BlueprintAggregator, name: str) -> Option<BlueprintAssetBundle> needs { std.sys.Fs } fails { std.sys.IoError } {
-    for root in agg.local_paths {
-        let dir = if name.starts_with("/") { "${root}/${name}" } else { std.path.join(root, name) }
-        if std.sys.Fs.exists(dir)? {
-            if BlueprintAssetBundle.load_local_dir(dir, name)? is .Some(bundle) { return .Some(move bundle) }
+    if BlueprintAggregator.is_valid_local_name(name) {
+        for root in agg.local_paths {
+            let dir = std.path.join(root, name)
+            if std.sys.Fs.exists(dir)? && std.sys.Fs.stat(dir)?.kind == std.sys.FileKind.Dir {
+                if BlueprintAssetBundle.load_local_dir(dir, name)? is .Some(bundle) { return .Some(move bundle) }
+            }
         }
     }
     agg.embedded_bundle(name)
