@@ -296,7 +296,7 @@ test "validation emits exact E621 for empty-paren tags" {
     assert diagnostics.len() == 1
     assert diagnostics[0].code == .Some("E621")
     assert diagnostics[0].severity is .Error
-    assert diagnostics[0].message == "##blueprint() has empty parentheses. Either remove them — '#blueprint' — or supply an argument, e.g. '#blueprint(value)'.() has empty parentheses — supply an argument or remove the parentheses"
+    assert diagnostics[0].message == "#blueprint() has empty parentheses. Either remove them — '#blueprint' — or supply an argument, e.g. '#blueprint(value)'."
 }
 
 test "validation emits exact E620 for constraint references outside the brace block" {

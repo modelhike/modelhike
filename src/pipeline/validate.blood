@@ -187,7 +187,7 @@ priv fn ValidateModelsPass.remove_first_brace_block(line: str) -> str {
 }
 
 priv fn ValidateModelsPass.push_e621(mut out: Vec<Diagnostic>, parser: LineParser, tag: str) {
-    ValidateModelsPass.emit(mut out, .Error, DIAGNOSTIC_E621, "##${tag}() has empty parentheses. Either remove them — '#${tag}' — or supply an argument, e.g. '#${tag}(value)'.() has empty parentheses — supply an argument or remove the parentheses", parser.current_span(0))
+    ValidateModelsPass.emit(mut out, .Error, DIAGNOSTIC_E621, "#${tag}() has empty parentheses. Either remove them — '#${tag}' — or supply an argument, e.g. '#${tag}(value)'.", parser.current_span(0))
 }
 
 
