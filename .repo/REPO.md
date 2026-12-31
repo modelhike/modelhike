@@ -35,7 +35,9 @@ modelhike/
 ├── src/
 │   ├── embedding/
 │   │   ├── dsl_embedded.blood       # GENERATED — embedded DslSchema markdown
-│   │   └── dsl_embedded_tests.blood # GENERATED — digest and length pins
+│   │   ├── dsl_embedded_tests.blood # GENERATED — digest and length pins
+│   │   ├── verify_embedded.blood    # GENERATED — embedded verification fixture texts
+│   │   └── verify_embedded_tests.blood # GENERATED — digest and length pins
 │   ├── foundation/
 │   │   ├── asset.blood
 │   │   ├── canonical_json.blood
@@ -70,21 +72,26 @@ modelhike/
 │   │   ├── render.blood
 │   │   ├── strict_publish.blood
 │   │   └── validate.blood
-│   ├── semantics/
-│   │   ├── ir.blood / lower.blood / interpreter.blood / verifier.blood
-│   │   ├── ref_emitter.blood / behavioral_diff.blood / conformance.blood / monitor.blood
-│   │   └── docs_gen.blood / evidence.blood / cache.blood / orchestration.blood
-│   ├── fixtures/
-│   │   ├── regex_golden/
-│   │   ├── react/
-│   │   ├── verify/
-│   │   ├── verify_embedded.blood       # GENERATED — embedded fixture texts
-│   │   └── verify_embedded_tests.blood # GENERATED — digest/length pins
+│   └── semantics/
+│       ├── ir.blood / lower.blood / interpreter.blood / verifier.blood
+│       ├── ref_emitter.blood / behavioral_diff.blood / conformance.blood / monitor.blood
+│       └── docs_gen.blood / evidence.blood / cache.blood / orchestration.blood
+├── tests/
+│   ├── verifier_tests.blood / conformance_tests.blood / ref_emitter_tests.blood
+│   ├── monitor_tests.blood / behavioral_diff_tests.blood / docs_gen_tests.blood
+│   ├── regex_golden_tests.blood / devtester_tests.blood / model_file_fixture_tests.blood
+│   ├── refactor_regression_tests.blood / refactor_property_tests.blood
+│   └── fixtures/
+│       ├── react/
+│       ├── verify/
+│       ├── regex_golden/
+│       ├── refactor_corpus/
+│       └── README.md
 ├── devtester/
 │   ├── dev_main.blood
-│   └── devtester_tests.blood
+│   └── examples/helpdesk.modelhike
 └── tools/
     └── embed_dsl.blood          # regenerates DSL and verification fixture embeddings
 ```
 
-The exact directory listings include focused `*_tests.blood` files beside the implementation files they exercise.
+The exact directory listings include focused `*_tests.blood` files beside the implementation files they exercise; integration tests live under `tests/`.

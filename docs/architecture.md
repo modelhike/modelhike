@@ -212,15 +212,19 @@ Without `--input`, the executable uses the inline Registry Management model. Wit
 
 ---
 
-## `src/fixtures/` — checked-in model inputs
+## `tests/` — integration tests and fixtures
+
+Unit tests remain co-located with the implementation files they exercise (`src/**/*_tests.blood`). Cross-subsystem integration tests and all checked-in fixture data live under `tests/`:
 
 | Directory | Purpose |
 |---|---|
-| `src/fixtures/react/` | Frontend application fixture with `app.modelhike`, `common.modelhike`, and `main.tconfig` |
-| `src/fixtures/verify/` | Verification fixtures: `inventory.modelhike`, `leave.modelhike`, and `order_payment.modelhike` |
-| `src/fixtures/regex_golden/` | Regex golden corpus (`corpus.txt`, `words.txt`) plus expected-behavior captures used by the regex golden-corpus regression tests |
+| `tests/` | Integration tests such as `verifier_tests.blood`, `conformance_tests.blood`, `ref_emitter_tests.blood`, `monitor_tests.blood`, `behavioral_diff_tests.blood`, `docs_gen_tests.blood`, `regex_golden_tests.blood`, `devtester_tests.blood`, `model_file_fixture_tests.blood`, `refactor_regression_tests.blood`, and `refactor_property_tests.blood` |
+| `tests/fixtures/react/` | Frontend application fixture with `app.modelhike`, `common.modelhike`, and `main.tconfig` |
+| `tests/fixtures/verify/` | Verification fixtures: `inventory.modelhike`, `leave.modelhike`, and `order_payment.modelhike` |
+| `tests/fixtures/regex_golden/` | Regex golden corpus (`corpus.txt`, `words.txt`) plus expected-behavior captures used by the regex golden-corpus regression tests |
+| `tests/fixtures/refactor_corpus/` | Refactor-verification corpus pinning malformed recovery, Unicode/CRLF spans, precedence/duplicates/lowering, adversarial semantics, and a realistic mixed model; see `tests/fixtures/README.md` |
 
-The verification fixtures are used by semantics tests to exercise flow lowering, integer domain bounds, rule evaluation, invariant checking, scenario generation, reference emission, conformance harness generation, behavioral diffing, and runtime monitoring.
+The verification fixtures are used by semantics tests to exercise flow lowering, integer domain bounds, rule evaluation, invariant checking, scenario generation, reference emission, conformance harness generation, behavioral diffing, and runtime monitoring. The generated public `VerifyFixtures` API remains in `src/embedding/verify_embedded.blood` because Blood treats every `*/tests/*` file as test-only and excludes it from library builds.
 
 ---
 

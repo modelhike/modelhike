@@ -1,9 +1,9 @@
 namespace modelhike.embedding
 
 // Deterministic generator for `src/embedding/dsl_embedded.blood`,
-// `src/embedding/dsl_embedded_tests.blood`, `src/fixtures/verify_embedded.blood`,
-// and `src/fixtures/verify_embedded_tests.blood` from the verbatim DSL
-// specifications in `dsl/` and verification fixtures in `src/fixtures/verify/`.
+// `src/embedding/dsl_embedded_tests.blood`, `src/embedding/verify_embedded.blood`,
+// and `src/embedding/verify_embedded_tests.blood` from the verbatim DSL
+// specifications in `dsl/` and verification fixtures in `tests/fixtures/verify/`.
 // Run from the modelhike package directory:
 //
 //     blood run modelhike.embedding.main
@@ -151,26 +151,26 @@ priv fn write_tests(model_hike: str, code_logic: str, template_soup: str) -> boo
 
 priv fn write_verify_fixtures() -> bool needs { std.sys.Fs, std.os.Libc } {
     let inventory = try {
-        read_text_normalized("src/fixtures/verify/inventory.modelhike")?
+        read_text_normalized("tests/fixtures/verify/inventory.modelhike")?
     } catch {
         std.sys.IoError { .. } | std.Malformed { .. } => {
-            std.os.eprint("embed_dsl: cannot read src/fixtures/verify/inventory.modelhike\n") ?? ()
+            std.os.eprint("embed_dsl: cannot read tests/fixtures/verify/inventory.modelhike\n") ?? ()
             return false
         },
     }
     let leave = try {
-        read_text_normalized("src/fixtures/verify/leave.modelhike")?
+        read_text_normalized("tests/fixtures/verify/leave.modelhike")?
     } catch {
         std.sys.IoError { .. } | std.Malformed { .. } => {
-            std.os.eprint("embed_dsl: cannot read src/fixtures/verify/leave.modelhike\n") ?? ()
+            std.os.eprint("embed_dsl: cannot read tests/fixtures/verify/leave.modelhike\n") ?? ()
             return false
         },
     }
     let order_payment = try {
-        read_text_normalized("src/fixtures/verify/order_payment.modelhike")?
+        read_text_normalized("tests/fixtures/verify/order_payment.modelhike")?
     } catch {
         std.sys.IoError { .. } | std.Malformed { .. } => {
-            std.os.eprint("embed_dsl: cannot read src/fixtures/verify/order_payment.modelhike\n") ?? ()
+            std.os.eprint("embed_dsl: cannot read tests/fixtures/verify/order_payment.modelhike\n") ?? ()
             return false
         },
     }
@@ -192,14 +192,14 @@ priv fn write_verify_fixtures() -> bool needs { std.sys.Fs, std.os.Libc } {
     out.push_str("    \"\"\n}\n")
     let content = out.finish()
     let fixtures_changed = try {
-        write_generated("src/fixtures/verify_embedded.blood", content)?
+        write_generated("src/embedding/verify_embedded.blood", content)?
     } catch {
         std.sys.IoError { .. } => {
-            std.os.eprint("embed_dsl: cannot write src/fixtures/verify_embedded.blood\n") ?? ()
+            std.os.eprint("embed_dsl: cannot write src/embedding/verify_embedded.blood\n") ?? ()
             return false
         },
     }
-    print_write_result("src/fixtures/verify_embedded.blood", fixtures_changed, content.len())
+    print_write_result("src/embedding/verify_embedded.blood", fixtures_changed, content.len())
 
     let tests = std.text.Builder.new()
     tests.push_str("namespace modelhike\n\n")
@@ -228,14 +228,14 @@ priv fn write_verify_fixtures() -> bool needs { std.sys.Fs, std.os.Libc } {
     tests.push_str("}\n")
     let tests_content = tests.finish()
     let tests_changed = try {
-        write_generated("src/fixtures/verify_embedded_tests.blood", tests_content)?
+        write_generated("src/embedding/verify_embedded_tests.blood", tests_content)?
     } catch {
         std.sys.IoError { .. } => {
-            std.os.eprint("embed_dsl: cannot write src/fixtures/verify_embedded_tests.blood\n") ?? ()
+            std.os.eprint("embed_dsl: cannot write src/embedding/verify_embedded_tests.blood\n") ?? ()
             return false
         },
     }
-    print_write_result("src/fixtures/verify_embedded_tests.blood", tests_changed, tests_content.len())
+    print_write_result("src/embedding/verify_embedded_tests.blood", tests_changed, tests_content.len())
     true
 }
 
@@ -245,15 +245,15 @@ pub fn main() -> u8 needs { std.sys.Fs, std.os.Libc } {
         "dsl/modelHike.dsl.md",
         "dsl/codelogic.dsl.md",
         "dsl/templatesoup.dsl.md",
-        "src/fixtures/verify/inventory.modelhike",
-        "src/fixtures/verify/leave.modelhike",
-        "src/fixtures/verify/order_payment.modelhike",
+        "tests/fixtures/verify/inventory.modelhike",
+        "tests/fixtures/verify/leave.modelhike",
+        "tests/fixtures/verify/order_payment.modelhike",
     ].to_vec()
     let output_paths = [
         "src/embedding/dsl_embedded.blood",
         "src/embedding/dsl_embedded_tests.blood",
-        "src/fixtures/verify_embedded.blood",
-        "src/fixtures/verify_embedded_tests.blood",
+        "src/embedding/verify_embedded.blood",
+        "src/embedding/verify_embedded_tests.blood",
     ].to_vec()
     let inputs_hash = try {
         paths_fingerprint(input_paths)?
