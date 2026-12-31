@@ -58,11 +58,14 @@ priv fn Publisher.remove_quiet(path: str) -> bool needs { std.sys.Fs } {
     }
 }
 
-/// Creates parent directories and atomically writes `bytes` to `target`.
-pub fn Publisher.write_bytes(target: str, bytes: Vec<u8>) -> bool needs { std.sys.Fs } {
+/// Creates parent directories and atomically writes `bytes` to `target` with
+/// the requested permission bits, falling back to `0644` when mode is zero.
+pub fn Publisher.write_bytes_with_mode(target: str, bytes: Vec<u8>, mode: u32) -> bool needs { std.sys.Fs } {
     let parent = Publisher.parent_path(target)
     if !parent.is_empty() && !(try std.sys.Fs.make_dir_all(parent)).is_ok() { return false }
-    let file = (try std.sys.AtomicFile.create(target, 0o644u32)).ok() ?? return false
+    let masked = mode & 0o7777u32
+    let effective = if masked == 0u32 { 0o644u32 } else { masked }
+    let file = (try std.sys.AtomicFile.create(target, effective)).ok() ?? return false
     let wrote = (try std.sys.AtomicFile.write_all(file, bytes)).is_ok()
     if !wrote {
         std.sys.AtomicFile.abort(move file)
@@ -71,12 +74,17 @@ pub fn Publisher.write_bytes(target: str, bytes: Vec<u8>) -> bool needs { std.sy
     (try std.sys.AtomicFile.commit(move file)).is_ok()
 }
 
-priv fn Publisher.write_one(target: str, content: AssetContent) -> bool needs { std.sys.Fs } {
+/// Creates parent directories and atomically writes `bytes` with default `0644` mode.
+pub fn Publisher.write_bytes(target: str, bytes: Vec<u8>) -> bool needs { std.sys.Fs } {
+    Publisher.write_bytes_with_mode(target, bytes, 0o644u32)
+}
+
+priv fn Publisher.write_one(target: str, content: AssetContent, mode: u32) -> bool needs { std.sys.Fs } {
     let bytes = match content {
         .Text(text) => std.bytes.of_str(text),
         .Binary(binary) => binary.clone(),
     }
-    Publisher.write_bytes(target, bytes)
+    Publisher.write_bytes_with_mode(target, bytes, mode)
 }
 
 /// Resolves the output target and verifies containment after symlink folding.
@@ -119,7 +127,7 @@ pub fn Publisher.publish(mut publisher: Publisher, plan: ArtifactPlan) -> u64 ne
     let count: u64 = 0
     for artifact in plan.sorted_artifacts() {
         if publisher.resolve_target(artifact.path) is .Some(target) {
-            if Publisher.write_one(target, artifact.content) {
+            if Publisher.write_one(target, artifact.content, artifact.mode) {
                 publisher.written_paths.push(target)
                 count += 1
             } else {

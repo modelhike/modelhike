@@ -47,7 +47,7 @@ test "publisher dry run validates paths but writes nothing" {
     }
 }
 
-test "publisher writes exact binary bytes with default non-executable mode" {
+test "publisher writes exact binary bytes and preserves executable mode" {
     let bytes = Vec.new<u8>()
     bytes.push(0u8)
     bytes.push(159u8)
@@ -76,7 +76,21 @@ test "publisher writes exact binary bytes with default non-executable mode" {
         assert read.byte(2) == 255u8
         assert read.byte(3) == 10u8
         let stat = std.sys.Fs.lstat(target)?
-        assert (stat.mode.to_u32() & 0o111u32) == 0u32
+        assert (stat.mode.to_u32() & 0o111u32) != 0u32
+        assert (stat.mode.to_u32() & 0o777u32) == 0o755u32
+    }
+}
+
+test "publisher preserves default 0644 mode for text artifacts" {
+    let plan = PersistTestSupport.plan([PersistTestSupport.text_artifact("docs/readme.txt", "hello")])
+    provide { std.sys.Host } {
+        let temp = std.test.TempDir.with_prefix("modelhike-publish-mode")?
+        defer std.test.TempDir.close_quiet(move temp)
+        let root = temp.path()
+        let publisher = Publisher.new(root, false)
+        assert publisher.publish(plan)? == 1
+        let stat = std.sys.Fs.lstat(temp.join("docs/readme.txt")?)?
+        assert (stat.mode.to_u32() & 0o777u32) == 0o644u32
     }
 }
 

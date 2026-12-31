@@ -129,3 +129,29 @@ test "strict publish detects post-authorization staging tampering via re-hash" {
         assert !(std.sys.Fs.exists("${root}/dest/src/index.ts")?)
     }
 }
+
+test "strict publish preserves executable mode through staging and promotion" {
+    provide { std.sys.Host } {
+        let temp = std.test.TempDir.with_prefix("modelhike-strict-mode")?
+        defer std.test.TempDir.close_quiet(move temp)
+        let staging = temp.join("staging")?
+        let dest = temp.join("dest")?
+        let plan = ArtifactPlan {
+            artifacts: [GeneratedArtifact {
+                path: "bin/run.sh",
+                content: AssetContent.text("#!/bin/sh\necho ok\n"),
+                mode: 0o755u32,
+                template_name: .None,
+                object_name: .None,
+            }].to_vec(),
+            diagnostics: [],
+            shell_commands: [],
+            aborted: false,
+        }
+        let staged = StrictPublisher.stage(plan, staging)?
+        assert staged.modes == [0o755u32]
+        assert StrictPublisher.promote(staged, dest)? == 1
+        let stat = std.sys.Fs.lstat(temp.join("dest/bin/run.sh")?)?
+        assert (stat.mode.to_u32() & 0o777u32) == 0o755u32
+    }
+}

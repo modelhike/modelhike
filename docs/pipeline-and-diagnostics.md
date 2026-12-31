@@ -209,7 +209,7 @@ Path validation is lexical and strict. `Publisher.valid_artifact_path(path)` rej
 - NUL bytes;
 - empty, `.`, or `..` path components.
 
-`resolve_target` folds symlinks in existing path prefixes and verifies containment under the output root. `publish` first validates every artifact, then writes in sorted order through `std.sys.AtomicFile`. If any write fails, files written by that invocation are removed. In `dry_run` mode it validates all paths and writes nothing.
+`resolve_target` folds symlinks in existing path prefixes and verifies containment under the output root. `publish` first validates every artifact, then writes in sorted order through `std.sys.AtomicFile`, applying each artifact's permission bits (with `0644` as the zero-mode fallback). If any write fails, files written by that invocation are removed. In `dry_run` mode it validates all paths and writes nothing.
 
 `PublishError` variants are `InvalidPath(str)` and `IoFailure(str)`.
 
@@ -235,9 +235,9 @@ There is no automatic fallback to lenient publication.
 |---|---|
 | `StrictPublisher.stage(plan, staging_dir)` | Validate and write all artifacts into an isolated staging directory |
 | `StrictPublisher.candidate_digest(entries)` | SHA-256 over sorted `path:digest` lines |
-| `StagedPlan` | `staging_dir`, `candidate_digest`, `paths` |
+| `StagedPlan` | `staging_dir`, `candidate_digest`, `paths`, `modes` |
 | `StrictPublisher.rehash(staged)` | Re-read staged files and recompute the candidate digest |
-| `StrictPublisher.promote(staged, dest)` | Copy staged files to destination with rollback on failure |
+| `StrictPublisher.promote(staged, dest)` | Copy staged files to destination with original modes and rollback on failure |
 | `StrictPublisher.publish(...)` | Full strict pipeline including evidence gate evaluation |
 | `StrictPublisher.publish_authorized(staged, dest)` | Post-authorization rehash and promotion path |
 | `PublishOutcome` | `Published`, `GateDenied`, `TamperDetected`, or `IoFailed` |

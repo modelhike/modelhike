@@ -8,6 +8,7 @@ pub struct StagedPlan {
     pub staging_dir: str,
     pub candidate_digest: str,
     pub paths: Vec<str>,
+    pub modes: Vec<u32>,
 }
 
 @derive(Show)
@@ -59,17 +60,19 @@ pub fn StrictPublisher.stage(plan: ArtifactPlan, staging_dir: str) -> StagedPlan
     }
     let entries = Vec.new<(str, str)>()
     let paths = Vec.new<str>()
+    let modes = Vec.new<u32>()
     for artifact in plan.artifacts {
         let target = StrictPublisher.join(staging_dir, artifact.path)
         let bytes = match artifact.content {
             .Text(text) => std.bytes.of_str(text),
             .Binary(binary) => binary.clone(),
         }
-        if !Publisher.write_bytes(target, bytes) { fail PublishError.IoFailure(artifact.path.clone()) }
+        if !Publisher.write_bytes_with_mode(target, bytes, artifact.mode) { fail PublishError.IoFailure(artifact.path.clone()) }
         entries.push((artifact.path.clone(), StrictPublisher.content_digest(artifact.content)))
         paths.push(artifact.path.clone())
+        modes.push(artifact.mode)
     }
-    StagedPlan { staging_dir: staging_dir.clone(), candidate_digest: StrictPublisher.candidate_digest(entries), paths }
+    StagedPlan { staging_dir: staging_dir.clone(), candidate_digest: StrictPublisher.candidate_digest(entries), paths, modes }
 }
 
 /// Re-hashes every staged file and recomputes the candidate digest. Returns
@@ -102,7 +105,8 @@ priv fn StrictPublisher.remove_quiet(path: str) -> bool needs { std.sys.Fs } {
 pub fn StrictPublisher.promote(staged: StagedPlan, dest: str) -> u64 needs { std.sys.Fs } fails { PublishError } {
     let written = Vec.new<str>()
     let count: u64 = 0
-    for rel in staged.paths {
+    for i in 0..staged.paths.len() {
+        let rel = staged.paths[i].clone()
         if !Publisher.valid_artifact_path(rel) { fail Publisher.invalid_path(rel) }
         let source = StrictPublisher.join(staged.staging_dir, rel)
         let target = StrictPublisher.join(dest, rel)
@@ -114,7 +118,8 @@ pub fn StrictPublisher.promote(staged: StagedPlan, dest: str) -> u64 needs { std
                 fail PublishError.IoFailure(rel.clone())
             },
         }
-        if !Publisher.write_bytes(target, StrictPublisher.bytes_to_vec(raw)) {
+        let mode = if i < staged.modes.len() { staged.modes[i] } else { 0o644u32 }
+        if !Publisher.write_bytes_with_mode(target, StrictPublisher.bytes_to_vec(raw), mode) {
             for w in written { if !StrictPublisher.remove_quiet(w) { } }
             fail PublishError.IoFailure(rel.clone())
         }
