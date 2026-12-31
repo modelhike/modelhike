@@ -1,0 +1,41 @@
+===
+RecoveryApp
+====
++ Core
+
+=== Core ===
+
+BrokenEntity
+============
+** id ID
+~ broken method line (((
+@ broken
+#broken()
+#
+
+SurvivingEntity
+===============
+** id: ID
+* name: String
+
+SurvivingDto (SurvivingEntity)
+/===/
+. name
+
+Surviving Flow
+>>>>>>>>>>>>>>
+state OPEN
+state CLOSED
+[*] --> OPEN
+\__ OPEN -> CLOSED : close [any]
+
+Surviving Rules
+???????????????
+@ input:: amount: Int
+@ output:: status: String
+rule positive
+| when amount > 0
+| then ok
+constraint negative
+| when amount < 0
+| reject negative

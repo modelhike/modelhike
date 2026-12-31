@@ -1,0 +1,360 @@
+namespace modelhike
+
+@derive(Copy)
+priv struct RefactorPropertySupport {}
+
+priv fn RefactorPropertySupport.assert_sampled(name: str, seed: u64, verdict: verify.Proof<()>) needs { std.sys.Stdio } {
+    if verdict is verify.Proof.Sampled { .. } { return }
+    if verdict is verify.Proof.Violated { witness, .. } {
+        if witness is verify.Witness.Tape { witness: tw } {
+            if tw.origin is verify.WitnessOrigin.Trial { draws, token, trial_seed, .. } {
+                let draw_text = ""
+                for draw in draws {
+                    if !draw_text.is_empty() { draw_text.push(",") }
+                    draw_text.push("${draw}")
+                }
+                std.sys.Stdio.eprintln("property '${name}' failed seed=${seed} trial_seed=${trial_seed} token=${token ?? ""} draws=[${draw_text}]")
+            }
+        }
+    }
+    assert false
+}
+
+priv fn RefactorPropertySupport.action_command(key: str) -> Option<(Command, str)> {
+    let at = (try key.split_once("@")).ok() ?? return .None
+    let trigger = at.before.clone()
+    let paren = (try at.after.split_once("(")).ok() ?? return .None
+    let role = paren.before.clone()
+    let args_text = paren.after
+    let args_trimmed = if args_text.ends_with(")") { args_text[0..args_text.len() - 1].clone() } else { args_text.clone() }
+    let cmd = Command.new(trigger)
+    if !args_trimmed.is_empty() {
+        for pair_text in args_trimmed.split(",") {
+            let pair = (try pair_text.trim().split_once("=")).ok() ?? continue
+            let arg_name = pair.before.trim()
+            if (try std.text.parse_i64(pair.after.trim())).ok() is .Some(value) {
+                cmd.args.insert(arg_name.clone(), .Int(value))
+            }
+        }
+    }
+    .Some((cmd, role))
+}
+
+priv fn RefactorPropertySupport.replay_reproduces(ir: SemanticIr, trace: Vec<str>, violation_id: str) -> bool {
+    let state = FiniteExploration.initial_state(ir)
+    let ok = true
+    let last = trace.len()
+    for i in 0..trace.len() {
+        let parsed = RefactorPropertySupport.action_command(trace[i].clone()) ?? return false
+        let outcome = Interpreter.step(ir, state, parsed.0, StepEnv.new(parsed.1))
+        if i + 1 == last {
+            match outcome {
+                .InvariantViolated { invariant_id, next_state, .. } => {
+                    state = next_state
+                    if !violation_id.contains(invariant_id) { ok = false }
+                },
+                _ => ok = false,
+            }
+        } else {
+            match outcome {
+                .Accepted { next_state, .. } => state = next_state,
+                .InvariantViolated { next_state, .. } => state = next_state,
+                _ => ok = false,
+            }
+        }
+    }
+    ok
+}
+
+priv fn RefactorPropertySupport.verifier_agrees(ir: SemanticIr, profile: FiniteProfile, name: str) -> bool {
+    let bfs = BfsExplorer.explore(ir, profile)
+    let model = IrVerifyModel { ir: ir.clone(), profile: profile.clone() }
+    let found = verify.spec<IrVerifyModel, IrExplState, IrExplAction>(model).try_explore(.{
+        name: name.clone(),
+        max_states: .Some(profile.max_states),
+        max_depth: .Some(profile.max_depth),
+    })
+    if bfs.violation_id.is_empty() {
+        if bfs.exhausted {
+            if found.verdict is verify.Proof.Proved { stats: verify.ProofStats.Graph { states, edges, .. } } {
+                return states == bfs.states && edges == bfs.edges
+            }
+            return false
+        }
+        if bfs.cutoff {
+            if found.verdict is verify.Proof.Bounded { states, edges, .. } {
+                return states == bfs.states && edges == bfs.edges
+            }
+            return false
+        }
+        return false
+    }
+    if found.verdict is verify.Proof.Violated { id, witness, .. } {
+        if id.suite_name() != .Some(name.clone()) { return false }
+        if "${id.op} ${id.kind.text()}" != bfs.violation_id { return false }
+        if witness is verify.Witness.Trace { steps, .. } {
+            if steps.len() != bfs.violation_trace.len() { return false }
+            for i in 0..steps.len() {
+                if steps[i].key != bfs.violation_trace[i] { return false }
+            }
+        } else {
+            return false
+        }
+        return RefactorPropertySupport.replay_reproduces(ir, bfs.violation_trace, bfs.violation_id)
+    }
+    false
+}
+
+test "property canonical and pretty json key order invariance" {
+    provide { std.sys.Host } {
+        let seed = 1337u64
+        let verdict = verify.check(name: "refactor-json-key-order", seed: seed, trials: 100u64, shrink_replays: 256u64) { mut t =>
+            let n = t.uint_span(1u64, 6u64)
+            let keys = Vec.new<str>()
+            for i in 0..n { keys.push("k${i}") }
+            let values = Vec.new<JsonValue>()
+            for _ in 0..n {
+                let kind = t.uint_span(0u64, 3u64)
+                if kind == 0 {
+                    let v = t.uint_span(0u64, 100u64).to_i64() - 50
+                    values.push(JsonValue.int(v))
+                } else if kind == 1 {
+                    let v = t.uint_span(0u64, 9u64)
+                    values.push(JsonValue.str("v${v}"))
+                } else if kind == 2 {
+                    let v = t.uint_span(0u64, 1u64)
+                    values.push(JsonValue.bool(v == 1u64))
+                } else {
+                    values.push(JsonValue.array([JsonValue.int(1), JsonValue.str("x")].to_vec()))
+                }
+            }
+            let fields = Vec.new<JsonField>()
+            for i in 0..n { fields.push(JsonField.new(keys[i].clone(), values[i].clone())) }
+            let used = Vec.new<bool>()
+            for _ in 0..n { used.push(false) }
+            let shuffled = Vec.new<JsonField>()
+            let picks = 0u64
+            while picks < n {
+                let idx = t.uint_span(0u64, n - 1u64)
+                if !used[idx] {
+                    used[idx] = true
+                    shuffled.push(fields[idx].clone())
+                    picks += 1
+                }
+            }
+            let a_canonical = JsonValue.object(fields.clone()).encode_canonical()
+            let b_canonical = JsonValue.object(shuffled.clone()).encode_canonical()
+            let a_pretty = JsonValue.object(fields).encode_pretty()
+            let b_pretty = JsonValue.object(shuffled).encode_pretty()
+            a_canonical == b_canonical && a_pretty == b_pretty
+        }
+        RefactorPropertySupport.assert_sampled("refactor-json-key-order", seed, verdict)
+        let nested_left = JsonValue.object([
+            JsonField.new("nested", JsonValue.object([
+                JsonField.new("z", JsonValue.str("last")),
+                JsonField.new("a", JsonValue.str("first")),
+            ].to_vec())),
+            JsonField.new("empty", JsonValue.object([])),
+        ].to_vec())
+        let nested_right = JsonValue.object([
+            JsonField.new("empty", JsonValue.object([])),
+            JsonField.new("nested", JsonValue.object([
+                JsonField.new("a", JsonValue.str("first")),
+                JsonField.new("z", JsonValue.str("last")),
+            ].to_vec())),
+        ].to_vec())
+        assert nested_left.encode_canonical() == nested_right.encode_canonical()
+        assert nested_left.encode_pretty() == nested_right.encode_pretty()
+    }
+}
+
+test "property finite exploration state codec round trip" {
+    provide { std.sys.Host } {
+        let seed = 4242u64
+        let verdict = verify.check(name: "refactor-state-codec", seed: seed, trials: 100u64, shrink_replays: 256u64) { mut t =>
+            let state = DomainState.new()
+            let flows = t.uint_span(0u64, 3u64)
+            for i in 0..flows {
+                let st = t.uint_span(0u64, 2u64)
+                let state_text = if st == 0 { "OPEN" } else if st == 1 { "CLOSED" } else { "PENDING" }
+                state.lifecycles.insert("Flow${i}", state_text.clone())
+            }
+            let vals = t.uint_span(0u64, 4u64)
+            for i in 0..vals {
+                let kind = t.uint_span(0u64, 4u64)
+                if kind == 0 {
+                    let v = t.uint_span(0u64, 1000u64).to_i64() - 500
+                    state.values.insert("v${i}", .Int(v))
+                } else if kind == 1 {
+                    let v = t.uint_span(0u64, 1u64)
+                    state.values.insert("v${i}", .Bool(v == 1u64))
+                } else if kind == 2 {
+                    let v = t.uint_span(0u64, 99u64)
+                    state.values.insert("v${i}", .Str("value-${v},|:>%"))
+                } else if kind == 3 {
+                    state.values.insert("v${i}", .Null)
+                } else {
+                    state.values.insert("v${i}", .Absent)
+                }
+            }
+            let encoded = FiniteExploration.encode_state(state)
+            let decoded = FiniteExploration.decode_state(encoded)
+            let reencoded = FiniteExploration.encode_state(decoded)
+            encoded == reencoded
+        }
+        RefactorPropertySupport.assert_sampled("refactor-state-codec", seed, verdict)
+    }
+}
+
+test "state codec preserves every runtime value including absent" {
+    let state = DomainState.new()
+    state.lifecycles.insert("Flow,|>", "OPEN,|> café😀")
+    state.values.insert("absent", .Absent)
+    state.values.insert("bool", .Bool(true))
+    state.values.insert("int", .Int(std.i64.MIN))
+    state.values.insert("null", .Null)
+    state.values.insert("name,|:>", .Str("value,|:>%3A%25 café😀"))
+    let encoded = FiniteExploration.encode_state(state)
+    let decoded = FiniteExploration.decode_state(encoded)
+    assert FiniteExploration.encode_state(decoded) == encoded
+    let empty_names = DomainState.new()
+    empty_names.lifecycles.insert("", "OPEN")
+    empty_names.lifecycles.insert("Flow", "")
+    empty_names.values.insert("", .Int(1))
+    let empty_encoded = FiniteExploration.encode_state(empty_names)
+    assert FiniteExploration.encode_state(FiniteExploration.decode_state(empty_encoded)) == empty_encoded
+}
+
+test "property monitor checkpoint resume equivalence" {
+    provide { std.sys.Host } {
+        let text = VerifyTestFixtures.fixture_text("inventory.modelhike")?
+        let ir = VerifyTestFixtures.lower_fixture("inventory.modelhike", text)
+        let seed = 9090u64
+        let verdict = verify.check(name: "refactor-monitor-checkpoint", seed: seed, trials: 80u64, shrink_replays: 256u64) { mut t =>
+            let count = t.uint_span(3u64, 7u64)
+            let base = Vec.new<MonitorEvent>()
+            for i in 0..count {
+                let action_kind = t.uint_span(0u64, 2u64)
+                let action = if action_kind == 0 { "deplete" } else if action_kind == 1 { "restock" } else { "sell" }
+                let stock = t.uint_span(0u64, 2u64).to_i64() - 1
+                let names = ["stock"].to_vec()
+                let values = [stock].to_vec()
+                base.push(MonitorEvent { event_id: "e${i}", seq: i, actor_role: "any", action: action.clone(), input_names: names, input_values: values, redacted_fields: [] })
+            }
+            let used = Vec.new<bool>()
+            for _ in 0..count { used.push(false) }
+            let arrival = Vec.new<MonitorEvent>()
+            let picks = 0u64
+            while picks < count {
+                let idx = t.uint_span(0u64, count - 1u64)
+                if !used[idx] {
+                    used[idx] = true
+                    arrival.push(base[idx].clone())
+                    picks += 1
+                    if t.uint_span(0u64, 3u64) == 0u64 {
+                        arrival.push(base[idx].clone())
+                    }
+                }
+            }
+            let split = t.uint_span(1u64, count - 1u64)
+            let reference = RuntimeMonitor.new(ir.clone())
+            for ev in arrival { let _ = reference.ingest(ev) }
+            let resumed = RuntimeMonitor.new(ir.clone())
+            for i in 0..split { let _ = resumed.ingest(arrival[i].clone()) }
+            let checkpoint = resumed.to_checkpoint_json()
+            let restored = RuntimeMonitor.from_checkpoint(ir.clone(), checkpoint)
+            if restored.to_checkpoint_json() != checkpoint { return false }
+            for i in split..arrival.len() {
+                let _ = resumed.ingest(arrival[i].clone())
+                let _ = restored.ingest(arrival[i].clone())
+            }
+            let final_reference = reference.to_checkpoint_json()
+            let final_resumed = resumed.to_checkpoint_json()
+            let final_restored = restored.to_checkpoint_json()
+            final_reference == final_resumed
+                && final_reference == final_restored
+                && reference.next_seq == restored.next_seq
+                && FiniteExploration.encode_state(reference.state) == FiniteExploration.encode_state(restored.state)
+        }
+        RefactorPropertySupport.assert_sampled("refactor-monitor-checkpoint", seed, verdict)
+    }
+}
+
+test "property verifier witness replay agreement" {
+    provide { std.sys.Host } {
+        let (ms, loaded) = RefactorCorpusSupport.pipeline("semantics_adversarial.modelhike")?
+        let ir = SemanticLowerer.lower(ms, loaded)
+        let inventory_text = VerifyTestFixtures.fixture_text("inventory.modelhike")?
+        let inventory_ir = VerifyTestFixtures.lower_fixture("inventory.modelhike", inventory_text)
+        let seed = 7777u64
+        let verdict = verify.check(name: "refactor-verifier-witness", seed: seed, trials: 40u64, shrink_replays: 256u64) { mut t =>
+            let max_states = t.uint_span(8u64, 40u64)
+            let max_depth = t.uint_span(1u64, 5u64)
+            let lo_amount = t.uint_span(0u64, 2u64).to_i64() - 2
+            let hi_amount = t.uint_span(0u64, 2u64).to_i64()
+            let bounds = [DomainBound { input: "amount", lo: lo_amount, hi: hi_amount }, DomainBound { input: "quota", lo: 0 - 1, hi: 0 }].to_vec()
+            let profile = FiniteProfile { max_states, max_depth, domain_bounds: bounds.clone(), roles: ["any", "manager", "admin"].to_vec(), profile_id: "prop-adv" }
+            let ok = RefactorPropertySupport.verifier_agrees(ir, profile, "prop-adv")
+            let inv_bounds = [DomainBound { input: "stock", lo: 0 - 1, hi: 1 }].to_vec()
+            let inv_profile = FiniteProfile { max_states: 200, max_depth: 20, domain_bounds: inv_bounds, roles: ["any"].to_vec(), profile_id: "prop-inv" }
+            let inv_bfs = BfsExplorer.explore(inventory_ir, inv_profile)
+            if inv_bfs.exhausted && inv_bfs.violation_id.is_empty() {
+                let inv_model = IrVerifyModel { ir: inventory_ir.clone(), profile: inv_profile.clone() }
+                let inv_found = verify.spec<IrVerifyModel, IrExplState, IrExplAction>(inv_model).try_explore(.{ name: "prop-inv" })
+                if inv_found.verdict is verify.Proof.Proved { stats: verify.ProofStats.Graph { states, edges, .. } } {
+                    if states != inv_bfs.states || edges != inv_bfs.edges { ok = false }
+                } else {
+                    ok = false
+                }
+            }
+            ok
+        }
+        RefactorPropertySupport.assert_sampled("refactor-verifier-witness", seed, verdict)
+    }
+}
+
+test "finite verifier agrees across exhaustive compact profile matrix" {
+    provide { std.sys.Host } {
+        let (ms, loaded) = RefactorCorpusSupport.pipeline("semantics_adversarial.modelhike")?
+        let ir = SemanticLowerer.lower(ms, loaded)
+        let amount_ranges: Vec<(i64, i64)> = [
+            (-2i64, -2i64),
+            (-2i64, 0i64),
+            (-1i64, 1i64),
+            (0i64, 2i64),
+            (-2i64, 2i64),
+        ].to_vec()
+        let quota_ranges: Vec<(i64, i64)> = [(-1i64, 0i64), (0i64, 0i64)].to_vec()
+        let state_caps = [1u64, 2u64, 4u64, 8u64, 40u64].to_vec()
+        let depth_caps = [1u64, 2u64, 4u64, 8u64].to_vec()
+        let role_sets: Vec<Vec<str>> = [
+            ["any"].to_vec(),
+            ["manager"].to_vec(),
+            ["any", "manager", "admin"].to_vec(),
+        ].to_vec()
+        let cases = 0u64
+        for (amount_lo, amount_hi) in amount_ranges {
+            for (quota_lo, quota_hi) in quota_ranges {
+                for max_states in state_caps {
+                    for max_depth in depth_caps {
+                        for roles in role_sets {
+                            let profile = FiniteProfile {
+                                max_states,
+                                max_depth,
+                                domain_bounds: [
+                                    DomainBound { input: "amount", lo: amount_lo, hi: amount_hi },
+                                    DomainBound { input: "quota", lo: quota_lo, hi: quota_hi },
+                                ].to_vec(),
+                                roles: roles.clone(),
+                                profile_id: "matrix-${cases}",
+                            }
+                            assert RefactorPropertySupport.verifier_agrees(ir, profile, "matrix-${cases}")
+                            cases += 1
+                        }
+                    }
+                }
+            }
+        }
+        assert cases == 600u64
+    }
+}

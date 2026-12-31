@@ -1,0 +1,6 @@
+-----
+Product-name : Commerce Suite
+Company-name : ModelHike
+api-port-start : 5200
+api-base-path : /api/v1
+-----

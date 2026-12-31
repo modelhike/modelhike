@@ -1,0 +1,18 @@
+===
+OwnershipApp
+====
++ Registry Management
+
+=== Registry Management ===
+
+Registry
+========
+* _id: Id
+* name: String
+
+checkStatus(percent: Float) : Float
+-----------------------------------
+|> IF percent <= 0
+|return "yes"
+return "no"
+---

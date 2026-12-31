@@ -1,0 +1,10 @@
+===
+TagApp #blueprint()
+====
++ Core
+
+=== Core ===
+
+Customer
+========
+** id: ID

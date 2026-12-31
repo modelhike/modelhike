@@ -1,0 +1,58 @@
+===
+RegistryApp
+====
++ Registry Management
++ Shared
+@ apis:: list
+
+=== Registry Management ===
+= defaultPriority: Int
+= positive: { priority > 0 }
+@ apis:: get-by-id
+
+==== Audit Details ====
+
+AuditRecord
+===========
+** id: ID
+* note: String
+~ stamp(at: String): Bool
+
+=== Shared ===
+= positive: { priority > 0 }
+
+BaseRecord
+==========
+** id: ID
+* code: String -- base code
+
+Item
+====
+** id: ID
+* code: String -- override code
+* code: String -- duplicate code
+* priority: Int = @DEFAULTPRIORITY { @POSITIVE }
+* slot pick: Slot Type
+~ ping
+~ ping
+
+Item
+====
+** id: ID
+* name: String
+
+Note
+====
+* _id: String
+
+ItemDto (Item)
+/===/
+. code
+. priority -- dto priority
+
+Item Flow
+>>>>>>>>>
+state NEW
+state DONE
+[*] --> NEW
+\__ NEW -> DONE : finish [any]

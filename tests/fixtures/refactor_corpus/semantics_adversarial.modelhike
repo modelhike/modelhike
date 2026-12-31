@@ -1,0 +1,57 @@
+===
+AdversarialApp
+====
++ Engine
+
+=== Engine ===
+
+AdvEntity
+=========
+** id: ID
+- amount: Int { amount >= 0 }
+- quota: Int { quota >= 0 }
+
+Adv Flow
+>>>>>>>>
+state DRAFT
+state REVIEW
+state APPROVED
+state REJECTED
+[*] --> DRAFT
+\__ DRAFT -> REVIEW : advance { amount >= 0 } [any]
+\__ DRAFT -> REJECTED : override { quota >= 0 } [manager]
+\__ REVIEW -> APPROVED : advance { amount >= 0 } [any]
+\__ REVIEW -> REJECTED : override { amount < 0 } [manager]
+\__ REVIEW -> APPROVED : override { quota >= 0 } [admin]
+
+Adv Rules
+?????????
+@ input:: amount: Int, quota: Int, tier: String
+@ output:: decision: String, score: Int, level: String, band: String
+rule high
+| when amount >= 10
+| then decision = "high"
+rule low
+| when amount <= 0
+| then decision = "low"
+constraint non negative
+| when amount < 0
+| reject negative amount
+score risk
+| +5 when quota >= 2
+| -2 when quota <= 0
+classify level
+| when quota >= 2 -> "safe"
+| otherwise -> "watch"
+
+Decision Table
+??????????????
+@ input:: amount: Int, tier: String
+@ output:: band: String
+| amount | tier || band |
+| --- | --- || --- |
+| >= 10 | GOLD || HIGH |
+| <= 0 | GOLD || LOW |
+| == 5 | SILVER || MID |
+| != 0 | - || OTHER |
+| - | - || DEFAULT |

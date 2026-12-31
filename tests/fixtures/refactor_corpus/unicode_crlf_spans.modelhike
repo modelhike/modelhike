@@ -1,0 +1,18 @@
+﻿===
+UnicodeApp -- café 日本語 —
+====
++ Unicode Module
+>>> Module café 日本語 —
+=== Unicode Module ===
+
+UnicodeItem -- café 日本語 —
+===========
+** id: ID
+* label: String -- café 日本語 —
+* title: String = "café — 日本語"
+* status: MissingKind
+
+NoteEntity
+==========
+** id: ID
+* note: String -- 日本語 —

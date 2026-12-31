@@ -1,0 +1,94 @@
+===
+CommerceApp #blueprint(web-react-app)
+====
++ Public API
++ Admin Portal
+
+=== Public API ===
+
+==== Billing ====
+
+Auditable
+=========
+- createdAt: Date
+
+Customer (Auditable)
+====================
+** id: ID
+* email: String
+* name: String
+- tier: String
+
+Invoice (Auditable)
+===================
+** id: ID
+* number: String
+* customer: Reference@Customer
+- total: Int { total >= 0 }
+- status: String = "OPEN"
+
+# APIs ["/invoices"]
+@ apis:: create, list, get-by-id, update
+#
+
+Invoice Lifecycle
+>>>>>>>>>>>>>>>>>
+state OPEN
+state PAID
+state VOID
+[*] --> OPEN
+\__ OPEN -> PAID : pay { total >= 0 } [customer]
+\__ OPEN -> VOID : void [manager]
+
+==== Catalog ====
+
+Product
+=======
+** id: ID
+* sku: String
+* price: Int { price >= 0 }
+
+==== Billing Summaries ====
+
+InvoiceSummary (Invoice)
+/======================/
+. number
+. total -- summary total
+
+=== Admin Portal ===
+
+==== Reporting ====
+
+Payment Service
+===============
+~ charge(amount: Int): Bool
+
+# APIs ["/payments"]
+@ apis:: create, list
+#
+
+Payment Rules
+?????????????
+@ input:: total: Int, tier: String
+@ output:: charge: Bool, score: Int, band: String
+rule large
+| when total >= 100
+| then charge = true
+constraint non negative
+| when total < 0
+| reject negative total
+score value
+| +10 when total >= 50
+| +1 when tier == "GOLD"
+classify band
+| when score >= 10 -> "high"
+| otherwise -> "standard"
+
+Shipping Table
+??????????????
+@ input:: total: Int, tier: String
+@ output:: label: String
+| total | tier || label |
+| --- | --- || --- |
+| >= 100 | GOLD || priority |
+| < 100 | - || standard |
