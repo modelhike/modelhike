@@ -109,6 +109,28 @@ test "behavioral diff reports role changes even when the transition name is stab
     }
 }
 
+test "behavioral diff exhausts exactly at the state cap and reports matching BFS counts" {
+    provide { std.sys.Host } {
+        let text = VerifyTestFixtures.fixture_text("inventory.modelhike")?
+        let ir = VerifyTestFixtures.lower_fixture("inventory.modelhike", text)
+        let full_profile = FiniteProfile { max_states: 12, max_depth: 0, domain_bounds: [DomainBound { input: "stock", lo: 0 - 1, hi: 2 }].to_vec(), roles: ["any"].to_vec(), profile_id: "diff-exact-cap" }
+        let bfs = BfsExplorer.explore(ir, full_profile)
+        assert bfs.exhausted
+        assert !bfs.cutoff
+        assert bfs.states == 12
+        let report = BehavioralDiff.compare(ir, ir, full_profile)
+        assert report.verdict == .Identical
+        assert report.old_states == bfs.states
+        assert report.new_states == bfs.states
+        let capped_profile = FiniteProfile { max_states: 11, max_depth: 0, domain_bounds: [DomainBound { input: "stock", lo: 0 - 1, hi: 2 }].to_vec(), roles: ["any"].to_vec(), profile_id: "diff-under-cap" }
+        let capped_bfs = BfsExplorer.explore(ir, capped_profile)
+        assert capped_bfs.cutoff
+        let capped_report = BehavioralDiff.compare(ir, ir, capped_profile)
+        assert capped_report.verdict == .Unknown
+        assert capped_report.old_states == capped_bfs.states
+    }
+}
+
 test "behavioral diff reports unknown when max depth cuts off exploration" {
     provide { std.sys.Host } {
         let text = VerifyTestFixtures.fixture_text("inventory.modelhike")?

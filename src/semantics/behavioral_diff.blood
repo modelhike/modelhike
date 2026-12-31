@@ -61,18 +61,25 @@ priv fn BehavioralDiff.explore(ir: SemanticIr, profile: FiniteProfile) -> DiffSp
     paths.insert(initial_key.clone(), [])
     depths.insert(initial_key.clone(), 0u64)
     let cutoff = false
+    let state_cap_hit = false
     let violation_id = ""
     while !queue.is_empty() {
         let key = queue.pop_front() ?? break
         let depth = depths.lookup_str(key) ?? 0u64
-        if profile.max_depth > 0 && depth >= profile.max_depth { cutoff = true; continue }
         let state = FiniteExploration.decode_state(key)
         let broken = Vec.new<verify.FailureId>()
         model.verify_failures(state, mut broken)
         if !broken.is_empty() && violation_id.is_empty() { violation_id = broken[0].text() }
+        if profile.max_depth > 0 && depth >= profile.max_depth { cutoff = true; continue }
+        if state_cap_hit { continue }
         for action in FiniteExploration.actions_for(ir, state, profile) {
             if BfsExplorer.apply(model, state, action) is .Some(next) {
                 let next_key = FiniteExploration.encode_state(next)
+                if !state_set.contains_str(next_key) && profile.max_states > 0 && state_set.len() >= profile.max_states {
+                    cutoff = true
+                    state_cap_hit = true
+                    break
+                }
                 let edge_key = "${key}\n==${action.key}==>\n${next_key}"
                 if !edge_set.contains_str(edge_key) {
                     edge_set.insert(edge_key.clone())
@@ -86,11 +93,9 @@ priv fn BehavioralDiff.explore(ir: SemanticIr, profile: FiniteProfile) -> DiffSp
                     path.push(action.key.clone())
                     paths.insert(next_key.clone(), path)
                     queue.push_back(next_key.clone())
-                    if profile.max_states > 0 && state_set.len() >= profile.max_states { cutoff = true }
                 }
             }
         }
-        if profile.max_states > 0 && state_set.len() >= profile.max_states { cutoff = true; break }
     }
     DiffSpace { states: state_keys, edges: edge_keys, state_set, edge_set, paths, cutoff, violation_id }
 }

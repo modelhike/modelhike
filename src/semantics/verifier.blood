@@ -3,6 +3,22 @@ namespace modelhike
 @derive(Copy)
 pub struct FiniteExploration {}
 
+priv fn FiniteExploration.encode_state_component(value: str) -> str {
+    value.replace("%", "%25")
+        .replace(",", "%2C")
+        .replace("|", "%7C")
+        .replace(":", "%3A")
+        .replace(">", "%3E")
+}
+
+priv fn FiniteExploration.decode_state_component(value: str) -> str {
+    value.replace("%3E", ">")
+        .replace("%3A", ":")
+        .replace("%7C", "|")
+        .replace("%2C", ",")
+        .replace("%25", "%")
+}
+
 /// Verdict taxonomy for finite verification reporting. Wire strings match the
 /// Evidence schema status enum.
 @derive(Copy, Eq, std.Name)
@@ -61,8 +77,8 @@ pub fn FiniteProfile.digest(p: FiniteProfile) -> str {
 
 /// Canonical lossless encoding of one interpreter state for exploration.
 /// Format: `L|flow>state,flow>state|V|key:typevalue,...` where typed values are
-/// `i42` (int), `b0`/`b1` (bool), `stext` (string), `n` (null). Strings in the
-/// verification fixtures never contain `,` or `|`.
+/// `i42` (int), `b0`/`b1` (bool), `stext` (string), `n` (null), or `a`
+/// (absent). String components escape the structural delimiters and `%`.
 pub fn FiniteExploration.encode_state(state: DomainState) -> str {
     let out = std.text.Builder.new()
     out.push_str("L|")
@@ -70,9 +86,9 @@ pub fn FiniteExploration.encode_state(state: DomainState) -> str {
     flow_keys.sort()
     for flow in flow_keys {
         if state.lifecycles.lookup_str(flow) is .Some(value) {
-            out.push_str(flow)
+            out.push_str(FiniteExploration.encode_state_component(flow))
             out.push_str(">")
-            out.push_str(value)
+            out.push_str(FiniteExploration.encode_state_component(value))
             out.push_str(",")
         }
     }
@@ -81,12 +97,12 @@ pub fn FiniteExploration.encode_state(state: DomainState) -> str {
     value_keys.sort()
     for key in value_keys {
         if state.values.lookup_str(key) is .Some(value) {
-            out.push_str(key)
+            out.push_str(FiniteExploration.encode_state_component(key))
             out.push_str(":")
             match value {
                 .Int(i) => { out.push_str("i"); out.push_i64(i) },
                 .Bool(b) => out.push_str(if b { "b1" } else { "b0" }),
-                .Str(s) => { out.push_str("s"); out.push_str(s) },
+                .Str(s) => { out.push_str("s"); out.push_str(FiniteExploration.encode_state_component(s)) },
                 .Null => out.push_str("n"),
                 .Absent => out.push_str("a"),
             }
@@ -109,7 +125,10 @@ pub fn FiniteExploration.decode_state(key: str) -> DomainState {
                 if (try pair.split_once(">")).ok() is .Some(parts) {
                     let name = parts.before
                     let value = parts.after
-                    if !name.is_empty() { state.lifecycles.insert(name.clone(), value.clone()) }
+                    state.lifecycles.insert(
+                        FiniteExploration.decode_state_component(name),
+                        FiniteExploration.decode_state_component(value),
+                    )
                 }
             }
         }
@@ -123,18 +142,21 @@ pub fn FiniteExploration.decode_state(key: str) -> DomainState {
                     let name = parts.before
                     let typed = parts.after
                     if typed.len() >= 1 {
+                        let decoded_name = FiniteExploration.decode_state_component(name)
                         let tag = std.bytes.of_str(typed)[0]
                         let rest = if typed.len() > 1 { typed[1..typed.len()].clone() } else { "" }
                         if tag == 'i' {
                             if (try std.text.parse_i64(rest)).ok() is .Some(value) {
-                                state.values.insert(name.clone(), .Int(value))
+                                state.values.insert(decoded_name, .Int(value))
                             }
                         } else if tag == 'b' {
-                            state.values.insert(name.clone(), .Bool(rest == "1"))
+                            state.values.insert(decoded_name, .Bool(rest == "1"))
                         } else if tag == 's' {
-                            state.values.insert(name.clone(), .Str(rest.clone()))
+                            state.values.insert(decoded_name, .Str(FiniteExploration.decode_state_component(rest)))
                         } else if tag == 'n' {
-                            state.values.insert(name.clone(), .Null)
+                            state.values.insert(decoded_name, .Null)
+                        } else if tag == 'a' {
+                            state.values.insert(decoded_name, .Absent)
                         }
                     }
                 }
@@ -176,12 +198,15 @@ pub fn FiniteExploration.input_combos(bounds: Vec<DomainBound>) -> Vec<Vec<i64>>
     for bound in bounds {
         let next = Vec.new<Vec<i64>>()
         for combo in combos {
-            let value = bound.lo
-            while value <= bound.hi {
-                let extended = combo.clone()
-                extended.push(value)
-                next.push(move extended)
-                value += 1
+            if bound.lo <= bound.hi {
+                let value = bound.lo
+                while true {
+                    let extended = combo.clone()
+                    extended.push(value)
+                    next.push(move extended)
+                    if value == bound.hi { break }
+                    value += 1
+                }
             }
         }
         combos = move next
@@ -358,12 +383,12 @@ pub fn BfsExplorer.explore(ir: SemanticIr, profile: FiniteProfile) -> BfsResult 
     depths.insert(initial_key.clone(), 0u64)
     let edges: u64 = 0
     let cutoff = false
+    let state_cap_hit = false
     let violation_id = ""
     let violation_trace = Vec.new<str>()
     while !queue.is_empty() {
         let key = queue.pop_front() ?? break
         let depth = depths.lookup_str(key) ?? 0u64
-        if profile.max_depth > 0 && depth >= profile.max_depth { cutoff = true; continue }
         let state = FiniteExploration.decode_state(key)
         let broken = Vec.new<verify.FailureId>()
         model.verify_failures(state, mut broken)
@@ -379,21 +404,26 @@ pub fn BfsExplorer.explore(ir: SemanticIr, profile: FiniteProfile) -> BfsResult 
             rev.reverse()
             violation_trace.append_move(rev)
         }
+        if profile.max_depth > 0 && depth >= profile.max_depth { cutoff = true; continue }
+        if state_cap_hit { continue }
         for action in FiniteExploration.actions_for(ir, state, profile) {
             if BfsExplorer.apply(model, state, action) is .Some(next) {
-                edges += 1
                 let next_key = FiniteExploration.encode_state(next)
+                if !visited.contains_str(next_key) && profile.max_states > 0 && visited.len() >= profile.max_states {
+                    cutoff = true
+                    state_cap_hit = true
+                    break
+                }
+                edges += 1
                 if !visited.contains_str(next_key) {
                     visited.insert(next_key.clone())
                     depths.insert(next_key.clone(), depth + 1)
                     parent_keys.insert(next_key.clone(), key.clone())
                     parent_actions.insert(next_key.clone(), action.key.clone())
                     queue.push_back(next_key.clone())
-                    if profile.max_states > 0 && visited.len() >= profile.max_states { cutoff = true }
                 }
             }
         }
-        if profile.max_states > 0 && visited.len() >= profile.max_states { cutoff = true; break }
     }
     BfsResult {
         states: visited.len(),
